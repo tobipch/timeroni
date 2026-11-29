@@ -10,7 +10,10 @@ export const metadata: Metadata = {
     icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
-  appleWebApp: { capable: true, title: "Timeroni", statusBarStyle: "black-translucent" },
+  // "black" (not "black-translucent"): the background is black anyway, and the translucent style
+  // makes iOS standalone apps compute the viewport without the status bar, which lifts everything
+  // anchored at the bottom by the status bar height.
+  appleWebApp: { capable: true, title: "Timeroni", statusBarStyle: "black" },
   // Next.js emits only the generic tag; older iOS versions still read the Apple-prefixed one.
   other: { "apple-mobile-web-app-capable": "yes" },
 };

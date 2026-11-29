@@ -26,8 +26,8 @@ Last updated: Phase 4 (plus gestures and the new timer layout).
 - [ ] Switching apps during a solve and coming back: the final time is correct.
 
 ## Gestures (timer standing still)
-- [ ] Swipe left: a new scramble appears; the timer does not start.
-- [ ] Swipe right: the shown solve is deleted; "Undo" brings it back.
+- [ ] Swipe left: the shown solve is deleted; "Undo" brings it back.
+- [ ] Swipe right: a new scramble appears; the timer does not start.
 - [ ] Swipe down: the bar OK / +2 / DNF / Delete / Comment appears; swipe up or a tap hides it.
 - [ ] A slightly shaky hold still starts normally (no accidental swipe); a real swipe never starts the timer.
 
@@ -48,6 +48,7 @@ Last updated: Phase 4 (plus gestures and the new timer layout).
 - [ ] The banner never appears during a solve; Reload switches to the new version.
 
 ## Rotation and layout
+- [ ] Installed app: the tab bar sits directly above the home indicator, no big empty gap below it.
 - [ ] Portrait and landscape: time centred, scramble readable, navigation reachable.
 - [ ] The time does not jump when the scramble, actions or statistics appear.
 

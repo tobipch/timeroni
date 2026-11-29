@@ -368,9 +368,9 @@ export function TimerScreen() {
       if ((state.phase === "idle" || state.phase === "result") && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
         // Desktop equivalents of the gestures.
         const shortcut: Record<string, () => void> = {
-          Backspace: () => commandsRef.current.swipe("right"),
-          Delete: () => commandsRef.current.swipe("right"),
-          "+": () => commandsRef.current.swipe("left"),
+          Backspace: () => commandsRef.current.swipe("left"),
+          Delete: () => commandsRef.current.swipe("left"),
+          "+": () => commandsRef.current.swipe("right"),
           "1": () => commandsRef.current.penalty("none"),
           "2": () => commandsRef.current.penalty("plus2"),
           "3": () => commandsRef.current.penalty("dnf"),
@@ -462,12 +462,13 @@ export function TimerScreen() {
   useEffect(() => {
     commandsRef.current = {
       swipe: (direction) => {
-        if (direction === "left") {
+        // Same mapping as CubeTime: left deletes, right gives a new scramble.
+        if (direction === "right") {
           // New scramble (only when one is ready, so a swipe never waits on the generator).
           if (queue.getSnapshot().status !== "ready") return;
           triggerHaptic("ready");
           queue.advance();
-        } else if (direction === "right") {
+        } else if (direction === "left") {
           if (!savedSolve) return;
           triggerHaptic("stop");
           void deleteLast();

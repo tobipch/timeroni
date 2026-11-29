@@ -141,12 +141,15 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   target / solve n of the round (BPA/WPA/target only in comp sim, as in CubeTime).
 - **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than 24 px turns a
   press into a swipe (aborts the hold / just-started inspection, never starts the timer); at release the
-  dominant axis >= 48 px decides. Left = new scramble, right = delete the shown solve (undo toast, no
-  confirm dialog), down = show the bar OK / +2 / DNF / Delete / Comment, up = hide it (a tap also hides it).
-  Left/right are as the user specified; CubeTime has them the other way round. The bar is not shown
+  dominant axis >= 48 px decides. As in CubeTime (user decision): left = delete the shown solve (undo
+  toast instead of CubeTime's confirm dialog), right = new scramble, down = show the bar OK / +2 / DNF /
+  Delete / Comment, up = hide it (a tap also hides it). The bar is not shown
   automatically after a timed solve (as CubeTime); after a manual entry it is.
   Keyboard: Backspace/Delete = delete, "+" = new scramble, 1/2/3 = OK/+2/DNF.
 - The timer shows the latest solve of the session after a reload (so swipes/penalties apply to it).
+- iOS status bar style is "black", not "black-translucent": with translucent, installed iOS apps
+  compute the viewport without the status bar and everything anchored at the bottom moves up by
+  that height (big gap under the tab bar).
 - Lighthouse PWA category no longer exists (removed in Lighthouse 12); installability is checked with
   Chrome's `Page.getInstallabilityErrors` in `tests/e2e/pwa.spec.ts`, offline start is tested there too.
 
