@@ -14,6 +14,7 @@ interface WorkerLike extends EventTarget {
 }
 
 interface RegistrationLike extends EventTarget {
+  active: WorkerLike | null;
   waiting: WorkerLike | null;
   installing: WorkerLike | null;
   update(): Promise<unknown>;
@@ -61,7 +62,7 @@ export class SwClient {
       const registration = await container.register("/sw.js", { scope: "/", updateViaCache: "none" });
       this.registration = registration;
       if (registration.waiting && container.controller) this.setReady();
-      registration.addEventListener("updatefound", () => this.watchInstalling(registration.installing));
+      registration.addEventListener("updatefound", () => this.watchInstalling(registration, registration.installing));
     } catch (error: unknown) {
       this.deps.onError(`Service worker registration failed: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -83,12 +84,15 @@ export class SwClient {
     waiting.postMessage({ type: "SKIP_WAITING" });
   }
 
-  private watchInstalling(worker: WorkerLike | null): void {
+  private watchInstalling(registration: RegistrationLike, worker: WorkerLike | null): void {
     if (!worker) return;
     let bInstalled = false;
     worker.addEventListener("statechange", () => {
-      // "installed" with an existing controller = an update is waiting (not the first install).
-      if (worker.state === "installed" && this.deps.container.controller) this.setReady();
+      // An update is waiting only if this worker really waits next to an older active one. A
+      // controller alone is not enough: WebKit can report the first install as "installed" after
+      // clients.claim() has already made the page controlled.
+      const bWaitingUpdate = registration.waiting === worker && registration.active !== null && registration.active !== worker;
+      if (worker.state === "installed" && this.deps.container.controller && bWaitingUpdate) this.setReady();
       // "redundant" straight from installing = precaching failed; the app then has no offline mode.
       if (worker.state === "redundant" && !bInstalled) {
         this.deps.onError("Service worker installation failed; offline mode is not available. It is retried on the next visit.");

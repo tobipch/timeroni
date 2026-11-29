@@ -11,6 +11,7 @@ class FakeWorker extends EventTarget {
 }
 
 class FakeRegistration extends EventTarget {
+  active: FakeWorker | null = null;
   waiting: FakeWorker | null = null;
   installing: FakeWorker | null = null;
   update = vi.fn(async () => undefined);
@@ -55,6 +56,9 @@ describe("SwClient", () => {
     container.registration.dispatchEvent(new Event("updatefound"));
     worker.setState("installing");
     expect(client.getSnapshot().bUpdateReady).toBe(false);
+    // As in the spec, the registration lists the worker as waiting before its state becomes "installed".
+    container.registration.active = new FakeWorker();
+    container.registration.waiting = worker;
     worker.setState("installed");
     expect(client.getSnapshot().bUpdateReady).toBe(true);
     worker.setState("installed");
@@ -66,6 +70,19 @@ describe("SwClient", () => {
     expect(reload).not.toHaveBeenCalled();
     container.dispatchEvent(new Event("controllerchange"));
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("a first install reported as installed while already controlled shows no banner (WebKit)", async () => {
+    const { container, client } = setup(true);
+    await client.register();
+    const worker = new FakeWorker();
+    container.registration.installing = worker;
+    container.registration.dispatchEvent(new Event("updatefound"));
+    // No older active worker, or the worker is already the active one: not an update.
+    worker.setState("installed");
+    container.registration.active = worker;
+    worker.setState("installed");
+    expect(client.getSnapshot().bUpdateReady).toBe(false);
   });
 
   it("detects a worker that was already waiting at page load", async () => {
