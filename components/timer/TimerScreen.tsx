@@ -248,16 +248,20 @@ export function TimerScreen() {
       if (!bLockedRef.current) queue.advance();
       queue.resume();
       getDataStore().resume();
-      const saved = await getDataStore()
-        .addSolve({
+      let saved: Awaited<ReturnType<ReturnType<typeof getDataStore>["addSolve"]>> = null;
+      try {
+        saved = await getDataStore().addSolve({
           timeMs: result.nTimeMs,
           penalty: result.penalty,
           scramble: slot.status === "ready" ? slot.scramble : "",
           ...(result.phasesMs ? { phasesMs: result.phasesMs } : {}),
-        })
-        .finally(resolveSaved);
-      bAwaitingSaveRef.current = false;
-      setLastSolveId(saved ? saved.solve.id : null);
+        });
+      } finally {
+        bAwaitingSaveRef.current = false;
+        setLastSolveId(saved ? saved.solve.id : null);
+        // Only now: a delete waiting for this save must see the new solve id (WebKit ran it earlier).
+        resolveSaved();
+      }
       if (saved && settingsRef.current.bShowConfetti && isBestSingle([saved.solve, ...getDataStore().getSnapshot().solves], saved.solve)) {
         const elTimeNode = elTime.current;
         const rect = elTimeNode?.getBoundingClientRect();
