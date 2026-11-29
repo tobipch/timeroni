@@ -54,18 +54,34 @@ export async function swipe(page: Page, direction: "left" | "right" | "up" | "do
 }
 
 /** Creates a session on the sessions page and returns to the timer. */
+/** CubeTime's type names in "Add New Session"; tests may still say "Standard" / "Comp sim". */
+const M_TYPE_BUTTON: Record<string, string> = {
+  Standard: "Standard Session",
+  Multiphase: "Multiphase",
+  "Comp sim": "Compsim",
+  Compsim: "Compsim",
+  Playground: "Playground",
+  "Timer Only": "Timer Only",
+};
+
+/**
+ * Creates a session through "New Session" (type, name, event, phases; comp sim gets the target
+ * 10.00 because CubeTime requires one) and returns to the timer.
+ */
 export async function createSession(page: Page, sName: string, sType: string, sEvent = "3x3", nPhases?: number) {
   await page.getByRole("link", { name: "Sessions" }).click();
-  await page.getByRole("button", { name: "New session" }).click();
-  await page.getByLabel("Name").fill(sName);
-  await page.getByLabel("Event").selectOption({ label: sEvent });
-  await page.getByLabel("Type").selectOption({ label: sType });
-  if (nPhases) await page.getByLabel("Phases").fill(String(nPhases));
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("button", { name: new RegExp(`^${sName}`) })).toHaveAttribute("aria-current", "true");
+  await page.getByRole("button", { name: "New Session" }).click();
+  await page.getByRole("dialog", { name: "Add New Session" }).getByRole("button", { name: M_TYPE_BUTTON[sType] ?? sType, exact: true }).click();
+  const form = page.getByRole("dialog", { name: /^New .* Session$/ });
+  await form.getByLabel("Session Name").fill(sName);
+  if (sType !== "Timer Only") await form.getByLabel("Session Event").selectOption({ label: sEvent });
+  for (let n = 2; n < (nPhases ?? 2); n++) await form.getByRole("button", { name: "More phases" }).click();
+  if (sType === "Comp sim" || sType === "Compsim") await form.getByLabel("Target").fill("10.00");
+  await form.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`^${sName},`) })).toHaveAttribute("aria-current", "true");
   await page.getByRole("link", { name: "Timer" }).click();
   await expect(page.getByTestId("session-picker")).toContainText(sName);
-  await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+  if (sType !== "Timer Only") await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
 }
 
 export async function expectPhase(page: Page, sPhase: string): Promise<void> {

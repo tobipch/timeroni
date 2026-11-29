@@ -122,3 +122,5 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
 - Package 5c (comp sim stats): done. Package 5 complete.
 - Package 4 (Times tab): done. Menus are small dialogs instead of iOS context menus; the trash stays
   (sort menu > Trash); 3 columns always (no Dynamic Type sizes).
+- Package 6a/6b (sessions list, cards, menu, new session flow, Playground and Timer Only types): done.
+  Next: Tools (Timer Only, Scramble Generator, Calculator) and Export (with phase 5).

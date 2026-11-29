@@ -41,7 +41,8 @@ export type SessionSettings = z.infer<typeof sessionSettingsSchema>;
 
 export const defaultSessionSettings: SessionSettings = { nHoldMs: 500, bInspection: false, bManualEntry: false };
 
-export const sessionTypeSchema = z.enum(["standard", "multiphase", "compsim"]);
+/** CubeTime's session types; playground changes its event from the timer, timeronly has no scrambles. */
+export const sessionTypeSchema = z.enum(["standard", "multiphase", "compsim", "playground", "timeronly"]);
 export type SessionType = z.infer<typeof sessionTypeSchema>;
 
 export const N_MIN_PHASES = 2;

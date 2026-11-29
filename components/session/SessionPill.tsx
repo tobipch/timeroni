@@ -5,13 +5,15 @@ import { GridIcon, TargetIcon } from "@/components/Icons";
 import { TargetInput } from "@/components/session/TargetInput";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { SessionType } from "@/lib/db/schema";
-import { getEvent } from "@/lib/scramble/events";
+import { A_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
 import { buildRounds } from "@/lib/stats/compsim";
 
-const M_TYPE_NAME: Record<SessionType, string> = {
+export const M_TYPE_NAME: Record<SessionType, string> = {
   standard: "Standard Session",
   multiphase: "Multiphase Session",
-  compsim: "Comp Sim Session",
+  compsim: "Compsim Session",
+  playground: "Playground Session",
+  timeronly: "Timer Only Session",
 };
 
 function Divider() {
@@ -57,10 +59,28 @@ export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
       >
         {session ? session.name : "Loading..."}
         {/* The event name is left out where the timer header needs the space (multiphase, comp sim). */}
-        {session && event && session.name !== event.name && !(bTimer && session.type !== "standard") && (
+        {session && event && session.name !== event.name && !(bTimer && session.type !== "standard") && session.type !== "timeronly" && (
           <span className="ml-2 text-muted">{event.name}</span>
         )}
       </Link>
+      {bTimer && session?.type === "playground" && (
+        <>
+          <Divider />
+          {/* Playground: the puzzle is changed right here (CubeTime's scramble type picker). */}
+          <select
+            aria-label="Puzzle"
+            className="shrink-0 bg-transparent pr-1 text-[15px]"
+            value={session.event}
+            onChange={(e) => void getDataStore().updateSession(session.id, { event: e.target.value as EventId })}
+          >
+            {A_EVENTS.map((ev) => (
+              <option key={ev.id} value={ev.id}>
+                {ev.name}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
       {bTimer && session?.type === "multiphase" && (
         <>
           <Divider />

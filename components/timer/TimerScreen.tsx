@@ -164,6 +164,7 @@ export function TimerScreen() {
   const lastSolve: Solve | null = savedSolve ?? pendingSolve;
   // CubeTime "Timer Mode: Typing" (not available in multiphase sessions, as in CubeTime).
   const bManual = settings.timerMode === "typing" && session?.type !== "multiphase";
+  const bTimerOnly = session?.type === "timeronly";
   /** CubeTime's "+" in the penalty bar: typing a time in timer mode (not in multiphase sessions). */
   const bCanAddTime = session !== null && !bManual && session.type !== "multiphase";
   const sEvent = session?.event ?? null;
@@ -227,8 +228,9 @@ export function TimerScreen() {
   }, [bZen]);
 
   useEffect(() => {
-    if (sEvent) queue.setEvent(sEvent);
-  }, [queue, sEvent]);
+    // Timer Only sessions have no scrambles: nothing is generated.
+    if (sEvent && !bTimerOnly) queue.setEvent(sEvent);
+  }, [queue, sEvent, bTimerOnly]);
 
   const saveSolve = useCallback(
     async (result: { nTimeMs: number; penalty: Penalty; phasesMs: number[] | null }) => {
@@ -253,7 +255,7 @@ export function TimerScreen() {
         saved = await getDataStore().addSolve({
           timeMs: result.nTimeMs,
           penalty: result.penalty,
-          scramble: slot.status === "ready" ? slot.scramble : "",
+          scramble: slot.status === "ready" && sessionRef.current?.type !== "timeronly" ? slot.scramble : "",
           ...(result.phasesMs ? { phasesMs: result.phasesMs } : {}),
         });
       } finally {
@@ -395,7 +397,8 @@ export function TimerScreen() {
     const canStart = () => {
       const phase = machineRef.current.phase;
       if (phase !== "idle" && phase !== "result") return true;
-      return sessionRef.current !== null && queue.getSnapshot().status !== "loading";
+      const session = sessionRef.current;
+      return session !== null && (session.type === "timeronly" || queue.getSnapshot().status !== "loading");
     };
 
     // Swipes are only recognised for a single finger pressed while the timer stands still.
@@ -672,7 +675,7 @@ export function TimerScreen() {
         ref={elRoot}
         className="timer-root page-pad fixed inset-0 overflow-hidden"
         data-phase="idle"
-        data-loading={scrambleSlot.status === "loading" ? "" : undefined}
+        data-loading={scrambleSlot.status === "loading" && !bTimerOnly ? "" : undefined}
         data-zen={bZen ? "" : undefined}
         data-testid="timer-root"
       >
@@ -696,7 +699,7 @@ export function TimerScreen() {
                   <LockIcon />
                 </button>
               ) : (
-                scrambleSlot.status === "loading" && (
+                scrambleSlot.status === "loading" && !bTimerOnly && (
                   <span role="status" aria-label="Generating scramble" className="flex h-[35px] w-[35px] items-center justify-center text-muted">
                     <SpinnerIcon />
                   </span>
@@ -708,14 +711,14 @@ export function TimerScreen() {
           {bManual ? (
             // Manual entry: nothing is timed here, so plain flow; scrolls instead of overlapping on small screens.
             <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-4 py-2">
-              <div className="hide-when-active">{scrambleElement}</div>
+              {!bTimerOnly && <div className="hide-when-active">{scrambleElement}</div>}
               {timeElement}
               {belowTime}
             </div>
           ) : (
             <div className="relative z-10 min-h-0 flex-1">
               <div className="hide-when-active absolute inset-x-0 top-0 bottom-[calc(50%+clamp(2rem,8vw,4.5rem))] flex items-center justify-center overflow-hidden">
-                {scrambleElement}
+                {!bTimerOnly && scrambleElement}
               </div>
               <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">{timeElement}</div>
               <div className="absolute inset-x-0 top-[calc(50%+clamp(2rem,8vw,4.5rem)+0.75rem)] flex flex-col items-center gap-3 px-4">
@@ -725,7 +728,7 @@ export function TimerScreen() {
           )}
 
           <footer className="hide-when-active relative z-10 flex h-[136px] items-end justify-between gap-3 px-4 pb-4">
-            {settings.bShowScrambleImage ? (
+            {settings.bShowScrambleImage && !bTimerOnly ? (
               <div className="flex h-[120px] w-[min(180px,calc((100vw-48px)/2))] items-center justify-center rounded-xl bg-surface p-2">
                 {scrambleSlot.status === "ready" && (
                   <ErrorBoundary name="Scramble image" bCompact>

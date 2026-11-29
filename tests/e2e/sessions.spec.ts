@@ -183,3 +183,53 @@ test("header pill: icon shows the session type, multiphase shows PHASES", async 
   await createSession(page, "Multi", "Multiphase", "3x3", 3);
   await expect(pill).toContainText("PHASES: 3");
 });
+
+test("sessions tab: pin with sections and solve count, customise, delete with confirmation and undo", async ({ page }) => {
+  await solveOnce(page);
+  await createSession(page, "Alpha", "Standard", "2x2");
+  await page.getByRole("link", { name: "Sessions" }).click();
+  const list = page.getByRole("list", { name: "Sessions" });
+  // Not pinned: sorted by name, no section headers.
+  await expect(list.getByRole("button")).toHaveText([/^Alpha/, /^Session 1/]);
+  await expect(list).not.toContainText("PINNED SESSIONS");
+
+  await list.getByRole("button", { name: /^Session 1,/ }).click({ button: "right" });
+  await page.getByTestId("session-menu").getByRole("button", { name: "Pin" }).click();
+  await expect(list.getByRole("button")).toHaveText([/^Session 1/, /^Alpha/]);
+  await expect(list).toContainText("PINNED SESSIONS");
+  await expect(list.getByRole("button", { name: /^Session 1,/ })).toContainText("1 Solves");
+
+  await list.getByRole("button", { name: /^Alpha,/ }).click({ button: "right" });
+  await page.getByTestId("session-menu").getByRole("button", { name: "Customise" }).click();
+  const form = page.getByRole("dialog", { name: "Customise Session" });
+  await form.getByLabel("Session Name").fill("Beta");
+  await form.getByRole("button", { name: "Done" }).click();
+  await expect(list.getByRole("button", { name: /^Beta,/ })).toBeVisible();
+
+  await list.getByRole("button", { name: /^Beta,/ }).click({ button: "right" });
+  await page.getByTestId("session-menu").getByRole("button", { name: "Delete Session" }).click();
+  await page.getByRole("dialog", { name: "Delete session?" }).getByRole("button", { name: "Confirm" }).click();
+  await expect(list.getByRole("button", { name: /^Beta,/ })).toHaveCount(0);
+  await expect(list.getByRole("button", { name: /^Session 1,/ })).toHaveAttribute("aria-current", "true");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(list.getByRole("button", { name: /^Beta,/ })).toBeVisible();
+});
+
+test("playground changes the puzzle on the timer; timer only times without scrambles", async ({ page }) => {
+  await createSession(page, "Play", "Playground");
+  const scramble = page.getByTestId("scramble");
+  const sBefore = (await scramble.textContent()) ?? "";
+  await page.getByTestId("session-pill").getByLabel("Puzzle").selectOption({ label: "Pyraminx" });
+  // Wait for the new scramble (the old one stays until the switch is applied); Pyraminx uses no F or D.
+  await expect(scramble).not.toHaveText(sBefore);
+  await expect(scramble).not.toHaveText(/Generating/, { timeout: 20_000 });
+  await expect(page.getByTestId("timer-root")).not.toHaveAttribute("data-loading", "");
+  await expect(scramble).not.toHaveText(/[FD]/);
+  await solveOnce(page);
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
+
+  await createSession(page, "Plain", "Timer Only");
+  await expect(page.getByTestId("scramble")).toHaveCount(0);
+  await solveOnce(page);
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
+});
