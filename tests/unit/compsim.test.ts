@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Solve } from "@/lib/db/schema";
-import { buildRounds, nextRoundId, roundFormat, roundSize } from "@/lib/stats/compsim";
+import { buildRounds, compsimStats, nextRoundId, roundFormat, roundSize } from "@/lib/stats/compsim";
 import { DNF } from "@/lib/stats/average";
 
 let nId = 0;
@@ -62,5 +62,43 @@ describe("comp sim", () => {
     expect(nextRoundId(newestFirst([solve(undefined, 1)]), "333", createId)).toBe("new");
     // Event changed mid-round: start a new round instead of mixing events.
     expect(nextRoundId(aFull.slice(0, 2), "222", createId)).toBe("new");
+  });
+});
+
+describe("compsimStats", () => {
+  const round = (sId: string, nTimeMs: number, penalty: Solve["penalty"] = "none") => [1, 2, 3, 4, 5].map(() => solve(sId, nTimeMs, "333", penalty));
+
+  it("counts completed rounds, finds current and best, target hits and mo10", () => {
+    const aSolves: Solve[] = [];
+    // 11 rounds with results 20, 19, ..., 10 s; then an incomplete one.
+    for (let i = 0; i < 11; i++) aSolves.push(...round(`r${i}`, 20000 - i * 1000));
+    aSolves.push(solve("open", 9000));
+    const stats = compsimStats(buildRounds(newestFirst(aSolves)), 15000);
+    expect(stats.nCount).toBe(11);
+    expect(stats.current?.nResultMs).toBe(10000);
+    expect(stats.best?.nResultMs).toBe(10000);
+    expect(stats.nReached).toBe(6);
+    // Last 10: 19 ... 10 -> 14.5; best of the two windows (20..11 = 15.5, 19..10 = 14.5).
+    expect(stats.nCurrentMo10).toBe(14500);
+    expect(stats.nBestMo10).toBe(14500);
+    expect(stats.aResults[0]).toBe(20000);
+  });
+
+  it("without rounds, target or 10 rounds; a DNF round makes the mo10 DNF", () => {
+    expect(compsimStats([], undefined)).toEqual({
+      aResults: [],
+      nCount: 0,
+      current: null,
+      best: null,
+      nReached: null,
+      nCurrentMo10: null,
+      nBestMo10: null,
+    });
+    const aSolves: Solve[] = [];
+    for (let i = 0; i < 10; i++) aSolves.push(...round(`d${i}`, 10000, i === 3 ? "dnf" : "none"));
+    const stats = compsimStats(buildRounds(newestFirst(aSolves)), undefined);
+    expect(stats.aResults[3]).toBe(DNF);
+    expect(stats.nCurrentMo10).toBe(DNF);
+    expect(stats.best?.nResultMs).toBe(10000);
   });
 });

@@ -10,9 +10,11 @@ import { getDataStore, useData } from "@/lib/data/client";
 import { getEvent } from "@/lib/scramble/events";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
 import { distribution, trend, windowEntries } from "@/lib/stats/charts";
+import { buildRounds, compsimStats, type Round } from "@/lib/stats/compsim";
 import { computeStats, phaseMeans, type AverageKey } from "@/lib/stats/summary";
 import { formatResult } from "@/lib/timer/time";
 import { DistributionChart } from "./DistributionChart";
+import { CompsimBlocks } from "./CompsimBlocks";
 import { BigValue, NotEnough, SmallValue, StatsBlock, S_GRADIENT } from "./StatsBlock";
 import { StatsDetail, type AverageRef } from "./StatsDetail";
 import { TrendChart } from "./TrendChart";
@@ -34,9 +36,14 @@ export function StatsScreen() {
   // Statistics are computed oldest first; the data store keeps newest first.
   const aOldestFirst = useMemo(() => [...data.solves].reverse(), [data.solves]);
   const stats = useMemo(() => computeStats(aOldestFirst), [aOldestFirst]);
-  const trendData = useMemo(() => trend(stats.values, settings.nTimeTrendShow), [stats, settings.nTimeTrendShow]);
-  const sheetTrend = useMemo(() => trend(stats.values, nTrendZoom), [stats, nTrendZoom]);
-  const dist = useMemo(() => distribution(stats.values), [stats]);
+  const bCompsim = session?.type === "compsim";
+  const nTargetMs = session?.settings.nTargetAo5Ms;
+  const compsim = useMemo(() => (bCompsim ? compsimStats(buildRounds(data.solves), nTargetMs) : null), [bCompsim, data.solves, nTargetMs]);
+  // Comp sim sessions chart their round results (as in CubeTime), the others their singles.
+  const aChartValues = compsim ? compsim.aResults : stats.values;
+  const trendData = useMemo(() => trend(aChartValues, settings.nTimeTrendShow), [aChartValues, settings.nTimeTrendShow]);
+  const sheetTrend = useMemo(() => trend(aChartValues, nTrendZoom), [aChartValues, nTrendZoom]);
+  const dist = useMemo(() => distribution(aChartValues), [aChartValues]);
   const nPhases = session?.type === "multiphase" ? (session.nPhases ?? 2) : 0;
   const aPhaseMeans = useMemo(() => (nPhases > 0 ? phaseMeans(aOldestFirst, nPhases) : []), [nPhases, aOldestFirst]);
   const detail = sDetailId ? (data.solves.find((s) => s.id === sDetailId) ?? null) : null;
@@ -51,6 +58,17 @@ export function StatsScreen() {
     setAverage({ sName: key.toUpperCase(), nValueMs: nValue, nEnd, nSize: M_SIZE[key], bMean: key === "mo3" });
   };
   const fmt = (n: number | null | undefined) => (n === null || n === undefined ? null : formatStat(n, nDp));
+  const openRound = (round: Round) => {
+    if (round.nResultMs === null) return;
+    setAverage({
+      sName: round.format.toUpperCase(),
+      nValueMs: round.nResultMs,
+      nEnd: 0,
+      nSize: round.solves.length,
+      bMean: round.format !== "ao5",
+      aSolveIds: round.solves.map((s) => s.id),
+    });
+  };
 
   const bestAo5 = stats.averages.ao5.best;
   const aBestAo5 = bestAo5 ? windowEntries(stats.values, bestAo5.nIndex, 5, false) : [];
@@ -64,6 +82,16 @@ export function StatsScreen() {
         <SessionPill />
 
         <ErrorBoundary name="Statistics">
+          {compsim ? (
+            <CompsimBlocks
+              stats={compsim}
+              bestSingle={bestSingle}
+              nTargetMs={nTargetMs}
+              nDp={nDp}
+              onOpenRound={openRound}
+              onOpenSolve={setDetailId}
+            />
+          ) : (
           <div className="grid grid-cols-2 gap-2.5">
             <StatsBlock sTitle="CURRENT STATS" nHeight={160} bTappable sTestId="current-stats">
               <div className="mt-1.5 flex flex-col gap-1">
@@ -108,6 +136,7 @@ export function StatsScreen() {
               </ul>
             </StatsBlock>
           </div>
+          )}
 
           {nPhases > 0 && (
             <StatsBlock sTitle="AVERAGE PHASES" sTestId="average-phases">

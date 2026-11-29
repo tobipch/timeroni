@@ -1,5 +1,5 @@
 import type { Solve } from "@/lib/db/schema";
-import { ao5, bo3, mo3 } from "./average";
+import { ao5, bo3, DNF, mo3 } from "./average";
 
 const A_THREE_SOLVE_EVENTS: readonly string[] = ["666", "777", "333bf", "444bf", "555bf", "333fm"];
 const A_BLD_EVENTS: readonly string[] = ["333bf", "444bf", "555bf"];
@@ -80,4 +80,42 @@ export function nextRoundId(aSolvesNewestFirst: readonly Solve[], sEvent: string
     if (nCount < roundSize(sEvent)) return sCurrentId;
   }
   return createId();
+}
+
+/** The Stats tab of a comp sim session (CubeTime): numbers over the completed rounds. */
+export interface CompsimStats {
+  /** Results of the completed rounds, oldest first (DNF = Infinity). */
+  aResults: number[];
+  nCount: number;
+  /** Newest completed round and the best one (lowest result; ties: the later round). */
+  current: Round | null;
+  best: Round | null;
+  /** Completed rounds at or below the target (null without a target). */
+  nReached: number | null;
+  /** Mean of the last 10 round results and the best such mean (DNF if one of them is DNF). */
+  nCurrentMo10: number | null;
+  nBestMo10: number | null;
+}
+
+export function compsimStats(aRoundsNewestFirst: readonly Round[], nTargetMs: number | undefined): CompsimStats {
+  const aComplete = aRoundsNewestFirst.filter((r) => r.nResultMs !== null).reverse();
+  const aResults = aComplete.map((r) => r.nResultMs as number);
+  let best: Round | null = null;
+  for (const round of aComplete) {
+    if (best === null || (round.nResultMs as number) <= (best.nResultMs as number)) best = round;
+  }
+  const aMo10: number[] = [];
+  for (let i = 9; i < aResults.length; i++) {
+    const aWindow = aResults.slice(i - 9, i + 1);
+    aMo10.push(aWindow.includes(DNF) ? DNF : aWindow.reduce((a, b) => a + b, 0) / 10);
+  }
+  return {
+    aResults,
+    nCount: aResults.length,
+    current: aComplete[aComplete.length - 1] ?? null,
+    best,
+    nReached: nTargetMs === undefined ? null : aResults.filter((n) => n <= nTargetMs).length,
+    nCurrentMo10: aMo10[aMo10.length - 1] ?? null,
+    nBestMo10: aMo10.length === 0 ? null : Math.min(...aMo10),
+  };
 }

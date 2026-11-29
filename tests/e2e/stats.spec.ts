@@ -147,3 +147,28 @@ test("stats page works with a single solve and with only DNFs", async ({ page })
   await expect(page.getByTestId("current-ao5")).toHaveText("-");
   // afterEach checks that no error reached the console.
 });
+
+test("comp sim stats: current and best round, target reached, round results in the trend", async ({ page }) => {
+  await createSession(page, "Comp", "Comp sim");
+  await setSetting(page, "Timer Mode", "Typing");
+  const target = page.getByTestId("session-pill").getByLabel("Target ao5");
+  await target.fill("11.50");
+  await target.press("Enter");
+  await enterTimes(page, ["1000", "1200", "1100", "1300", "900", "1200", "1200", "1200", "1200", "1200"]);
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByTestId("compsim-count")).toHaveText("2");
+  await expect(page.getByTestId("compsim-current")).toHaveText("12.000");
+  await expect(page.getByTestId("compsim-best")).toHaveText("11.000");
+  await expect(page.getByTestId("compsim-best-times").getByRole("listitem")).toHaveText(["10.000", "12.000", "11.000", "(13.000)", "(9.000)"]);
+  await expect(page.getByTestId("compsim-target")).toHaveText("11.50");
+  await expect(page.getByTestId("compsim-reached")).toHaveText("1/2");
+  await expect(page.getByTestId("compsim-current-mo10")).toHaveText("-");
+  await expect(page.getByTestId("best-single")).toHaveText("9.000");
+  await expect(page.getByTestId("time-trend").getByTestId("trend-chart")).toBeVisible();
+  await expect(page.getByTestId("time-distribution")).toContainText("not enough solves to");
+
+  await page.getByTestId("compsim-best-block").click();
+  const detail = page.getByRole("dialog", { name: "Stats Detail" });
+  await expect(detail.getByTestId("stats-detail-average")).toHaveText("11.000");
+  await expect(detail.getByTestId("stats-detail-times").getByRole("listitem")).toHaveCount(5);
+});

@@ -118,4 +118,5 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
   Show (with the stats redesign, package 5).
 - Package 5a/5b (stats, standard sessions + Stats Detail): done, incl. Time Trend Show, Graph Glow,
   Graph Animation. Time trend sheet: zoom over the last N solves (CubeTime's interactive chart with DNF
-  markers not rebuilt). Package 5c (comp sim stats) next.
+  markers not rebuilt).
+- Package 5c (comp sim stats): done. Package 5 complete.

@@ -16,6 +16,8 @@ export interface AverageRef {
   nEnd: number;
   nSize: number;
   bMean: boolean;
+  /** A comp sim round: these solves (oldest first) instead of the window ending at nEnd. */
+  aSolveIds?: readonly string[];
 }
 
 interface Props {
@@ -35,9 +37,13 @@ function formatDate(nMs: number): string {
 export function StatsDetail({ average, aSolvesOldestFirst, sEventName, onClose, onSelectSolve }: Props) {
   const nDp = usePrecision();
   const [sStatus, setStatus] = useState<string | null>(null);
+  const aSource = average?.aSolveIds
+    ? average.aSolveIds.map((sId) => aSolvesOldestFirst.find((s) => s.id === sId)).filter((s): s is Solve => s !== undefined)
+    : aSolvesOldestFirst;
+  const nEnd = average?.aSolveIds ? aSource.length - 1 : (average?.nEnd ?? -1);
   const aEntries = average
-    ? windowEntries(aSolvesOldestFirst.map(effectiveMs), average.nEnd, average.nSize, average.bMean)
-        .map((entry) => ({ ...entry, solve: aSolvesOldestFirst[entry.nIndex] }))
+    ? windowEntries(aSource.map(effectiveMs), nEnd, average.aSolveIds ? aSource.length : average.nSize, average.bMean)
+        .map((entry) => ({ ...entry, solve: aSource[entry.nIndex] }))
         .filter((entry): entry is { nIndex: number; bTrimmed: boolean; solve: Solve } => entry.solve !== undefined)
         .reverse()
     : [];
