@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AverageCalculator } from "@/components/stats/AverageCalculator";
+import { DisplayInfo } from "./DisplayInfo";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { ErrorLogEntry } from "@/lib/db/schema";
 import {
@@ -290,6 +291,7 @@ export function SettingsScreen() {
             <span>Solves in this session</span>
             <span className="text-muted">{data.solves.length}</span>
           </div>
+          <DisplayInfo />
           <div className="flex min-h-12 items-center justify-between py-1">
             <span>Unsaved changes</span>
             <span className={data.pending.length > 0 ? "text-holding" : "text-muted"}>{data.pending.length}</span>

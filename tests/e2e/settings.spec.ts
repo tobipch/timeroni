@@ -15,6 +15,8 @@ test("Settings has CubeTime's sections", async ({ page }) => {
     await expect(page.getByRole("heading", { name: sTitle, exact: true })).toBeVisible();
   }
   await expect(page.getByTestId("licenses")).toContainText("Recursive font: SIL OFL 1.1");
+  // Device values for diagnosing layout gaps (browser tab here, no safe areas).
+  await expect(page.getByTestId("display-info")).toContainText(/browser · \d+x\d+ of \d+ · safe 0\/0/);
   // Inspection options only appear with inspection on.
   await expect(page.getByLabel("Inspection Counts Down")).toHaveCount(0);
   await page.getByLabel("Use Inspection", { exact: true }).check();

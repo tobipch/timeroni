@@ -62,3 +62,6 @@ Last updated: Phase 4 (plus gestures and the new timer layout).
 - [ ] Installed iOS app in light mode: check the status bar (style "black" is fixed in the manifest
       metadata; if the black strip looks wrong in light mode, decide between "default" and "black").
 - [ ] Tab bar sits directly above the home indicator; selected tab shows the filled icon and capsule.
+- [ ] If there is a gap under the tab bar of the installed app: remove the app from the Home Screen and
+      add it again (iOS keeps the status bar style from the time of installation), then compare
+      Settings > Storage > Display ("installed", viewport height vs screen height, safe areas).
