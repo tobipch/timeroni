@@ -27,7 +27,10 @@ test("timer stats card: ao5 and mean", async ({ page }) => {
   await expect(page.getByTestId("stat-ao5")).toHaveText("12.000");
   await expect(page.getByTestId("stat-mean")).toHaveText("11.000");
   await expect(page.getByTestId("stat-ao12")).toHaveText("-");
-  // As in CubeTime, tapping AO5 opens the Stats Detail of the current average.
+  // As in CubeTime, tapping AO5 opens the Stats Detail of the current average. The iOS install hint
+  // (WebKit only) sits above the card until it is dismissed.
+  const hint = page.getByTestId("install-hint");
+  if (await hint.isVisible()) await hint.getByRole("button", { name: "Dismiss" }).click();
   await page.getByTestId("stat-ao5").click();
   await expect(page.getByRole("dialog", { name: "Stats Detail" }).getByTestId("stats-detail-average")).toHaveText("12.000");
 });
