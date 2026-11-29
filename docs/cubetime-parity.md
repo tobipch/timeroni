@@ -120,3 +120,5 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
   Graph Animation. Time trend sheet: zoom over the last N solves (CubeTime's interactive chart with DNF
   markers not rebuilt).
 - Package 5c (comp sim stats): done. Package 5 complete.
+- Package 4 (Times tab): done. Menus are small dialogs instead of iOS context menus; the trash stays
+  (sort menu > Trash); 3 columns always (no Dynamic Type sizes).

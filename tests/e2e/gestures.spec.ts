@@ -47,6 +47,7 @@ test("swipe left: asks, then deletes the shown solve (kept in the trash)", async
   await swipe(page, "left");
   await expect(dialog).toBeHidden();
   await page.getByRole("link", { name: "Times" }).click();
+  await page.getByRole("button", { name: "Sort and filter" }).click();
   await expect(page.getByRole("button", { name: "Trash (1)" })).toBeVisible();
 });
 

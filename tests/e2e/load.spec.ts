@@ -104,12 +104,13 @@ test("20'000 solves: smooth list, instant timer", async ({ page }) => {
 
   console.log(
     `load ${nLoadMs} ms, start handler ${nStartMs.toFixed(2)} ms, stop handler ${nStopMs.toFixed(2)} ms, ` +
-      `scroll p95 frame ${nP95.toFixed(1)} ms, rendered rows ${nRows}, stats page ${nStatsMs} ms`,
+      `scroll p95 frame ${nP95.toFixed(1)} ms, rendered cells ${nRows}, stats page ${nStatsMs} ms`,
   );
   expect(nStartMs).toBeLessThan(16);
   expect(nStopMs).toBeLessThan(16);
   expect(nP95).toBeLessThan(50);
   expect(nRows).toBeGreaterThan(0);
-  expect(nRows).toBeLessThan(60);
+  // Grid of 3 per row: only the visible rows (plus overscan) are rendered, never the 20'000 cells.
+  expect(nRows).toBeLessThan(3 * 60);
   expect(nStatsMs).toBeLessThan(3000);
 });

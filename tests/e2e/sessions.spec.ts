@@ -17,65 +17,104 @@ test.afterEach(async ({ page }) => {
   expect(consoleProblems(page)).toEqual([]);
 });
 
-test("times list: detail, penalty, comment, search, delete with undo", async ({ page }) => {
+test("times grid: Time Detail, search, filters, sort, long-press menu, delete with undo", async ({ page }) => {
   await solveOnce(page);
   await solveOnce(page);
   await page.getByRole("link", { name: "Times" }).click();
+  await expect(page.getByRole("heading", { name: "Times", exact: true })).toBeVisible();
   const list = page.getByRole("list", { name: "Solves" });
   await expect(list.getByRole("listitem")).toHaveCount(2);
 
   await list.getByRole("listitem").first().getByRole("button").click();
-  const detail = page.getByTestId("solve-detail");
+  const detail = page.getByRole("dialog", { name: "Time Detail" });
   await detail.getByRole("button", { name: "+2" }).click();
-  await expect(detail).toContainText("+");
+  await expect(detail.getByTestId("detail-time")).toHaveText(/\+$/);
   await detail.getByLabel("Comment").fill("nice pll skip");
   await detail.getByRole("button", { name: "Done" }).click();
-  await expect(list).toContainText("nice pll skip");
 
-  await page.getByLabel("Search comments").fill("pll");
+  // Search: the magnifier expands into a field (comments and times match).
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("searchbox", { name: "Search" }).fill("pll");
   await expect(list.getByRole("listitem")).toHaveCount(1);
-  await page.getByLabel("Search comments").fill("");
+  await page.getByRole("button", { name: "Close search" }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(2);
 
-  await list.getByRole("listitem").first().getByRole("button").click();
-  await detail.getByRole("button", { name: "Delete" }).click();
+  // Filters and sort.
+  await page.getByRole("button", { name: "Sort and filter" }).click();
+  const menu = page.getByRole("dialog", { name: "Sort and filter" });
+  await menu.getByLabel("Has Penalty").check();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await menu.getByLabel("Has Penalty").uncheck();
+  await menu.getByRole("button", { name: "Time", exact: true }).click();
+  await menu.getByRole("button", { name: "Descending" }).click();
+  await menu.getByRole("button", { name: "Done" }).click();
+  // Slowest first: the +2 solve.
+  await expect(list.getByRole("listitem").first()).toContainText("+");
+
+  // Long press (right click) menu: penalty and delete (with the prompt), then undo.
+  await list.getByRole("listitem").first().getByRole("button").click({ button: "right" });
+  const solveMenu = page.getByTestId("solve-menu");
+  await solveMenu.getByRole("button", { name: "No Penalty" }).click();
+  await solveMenu.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog", { name: "Confirm Delete" }).getByRole("button", { name: "Delete" }).click();
   await expect(page.getByTestId("times-count")).toHaveText("1 solve");
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByTestId("times-count")).toHaveText("2 solves");
+
+  // Delete from the Time Detail (asks first).
+  await list.getByRole("listitem").first().getByRole("button").click();
+  await detail.getByRole("button", { name: "Delete Solve" }).click();
+  await detail.getByRole("alertdialog").getByRole("button", { name: "Delete Solve" }).click();
+  await expect(page.getByTestId("times-count")).toHaveText("1 solve");
 });
 
-test("trash: delete via selection, restore and empty", async ({ page }) => {
+test("select mode: delete selected, trash restore and empty, clear session", async ({ page }) => {
   await solveOnce(page);
   await solveOnce(page);
   await page.getByRole("link", { name: "Times" }).click();
-  await page.getByRole("button", { name: "Select" }).click();
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Select Solves" })).toBeVisible();
   const items = page.getByRole("list", { name: "Solves" }).getByRole("listitem");
   await items.nth(0).getByRole("button").click();
   await items.nth(1).getByRole("button").click();
-  await page.getByTestId("selection-bar").getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Selection actions" }).click();
+  await page.getByTestId("selection-menu").getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog", { name: "Confirm Delete" }).getByRole("button", { name: "Delete" }).click();
   await expect(page.getByTestId("times-count")).toHaveText("0 solves");
 
+  await page.getByRole("button", { name: "Sort and filter" }).click();
   await page.getByRole("button", { name: "Trash (2)" }).click();
   await page.getByRole("list", { name: "Solves" }).getByText("Restore").first().click();
   await expect(page.getByTestId("times-count")).toHaveText("1 solve");
   await page.getByRole("button", { name: "Empty trash" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Empty trash" }).click();
-  await expect(page.getByRole("button", { name: "Trash (0)" })).toBeVisible();
+  await page.getByRole("dialog", { name: "Empty trash?" }).getByRole("button", { name: "Empty trash" }).click();
+  await expect(page.getByText("Trash is empty.")).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
   await page.reload();
   await expect(page.getByTestId("times-count")).toHaveText("1 solve");
+
+  // Clear Session (nothing selected) moves every solve to the trash.
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("button", { name: "Selection actions" }).click();
+  await page.getByRole("button", { name: "Clear Session" }).click();
+  await page.getByRole("dialog", { name: "Clear session?" }).getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByTestId("times-count")).toHaveText("0 solves");
 });
 
-test("sessions: create, switch and move solves between them", async ({ page }) => {
+test("sessions: create, switch and move solves between compatible sessions", async ({ page }) => {
   await solveOnce(page);
-  await createSession(page, "OH practice", "Standard", "OH");
+  await createSession(page, "Second", "Standard", "3x3");
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
   await solveOnce(page);
   await solveOnce(page);
 
   await page.getByRole("link", { name: "Times" }).click();
-  await page.getByRole("button", { name: "Select" }).click();
+  await page.getByRole("button", { name: "Select", exact: true }).click();
   await page.getByRole("list", { name: "Solves" }).getByRole("listitem").first().getByRole("button").click();
-  await page.getByLabel("Move to session").selectOption({ label: "Session 1" });
-  await page.getByRole("button", { name: "Move" }).click();
+  await page.getByRole("button", { name: "Selection actions" }).click();
+  const menu = page.getByTestId("selection-menu");
+  await expect(menu).toContainText("Only compatible sessions are shown");
+  await menu.getByRole("button", { name: "Session 1" }).click();
   await expect(page.getByTestId("times-count")).toHaveText("1 solve");
 
   await page.getByRole("link", { name: "Sessions" }).click();
@@ -98,9 +137,14 @@ test("multiphase: taps record splits", async ({ page }) => {
   await expectPhase(page, "result");
   await expect(page.getByTestId("phases")).toHaveText(/^P1 0\.\d{3} {2}P2 0\.\d{3}$/);
 
+  // Times: the sort menu's Phase picker shows one phase; the Time Detail lists the phases.
   await page.getByRole("link", { name: "Times" }).click();
-  await page.getByLabel("Phase").selectOption({ label: "Phase 2" });
+  await page.getByRole("button", { name: "Sort and filter" }).click();
+  await page.getByRole("button", { name: "Phase 2" }).click();
+  await page.getByRole("dialog", { name: "Sort and filter" }).getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("list", { name: "Solves" })).toContainText(/0\.\d{3}/);
+  await page.getByRole("list", { name: "Solves" }).getByRole("listitem").first().getByRole("button").click();
+  await expect(page.getByTestId("detail-phases")).toContainText("2: +");
 });
 
 test("manual entry and comp sim rounds", async ({ page }) => {
@@ -121,9 +165,13 @@ test("manual entry and comp sim rounds", async ({ page }) => {
   await expect(page.getByTestId("round-info")).toHaveText(/Round 2 . 1\/5/);
   await expect(page.getByTestId("time")).toHaveText("DNF");
 
+  // Times tab in comp sim: the current round as a grid, older rounds as bars (as in CubeTime).
   await page.getByRole("link", { name: "Times" }).click();
-  await page.getByRole("button", { name: "Rounds" }).click();
-  await expect(page.getByRole("list", { name: "Rounds" })).toContainText("Ao5 12.00");
+  await expect(page.getByRole("list", { name: "Current round" }).getByRole("listitem")).toHaveText(["DNF"]);
+  await expect(page.getByRole("list", { name: "Rounds" })).toContainText("12.000");
+  await expect(page.getByRole("list", { name: "Rounds" })).toContainText("(10.000)");
+  await page.getByRole("list", { name: "Rounds" }).getByRole("listitem").first().getByRole("button").click();
+  await expect(page.getByRole("dialog", { name: "Stats Detail" }).getByTestId("stats-detail-average")).toHaveText("12.000");
 });
 
 test("header pill: icon shows the session type, multiphase shows PHASES", async ({ page }) => {

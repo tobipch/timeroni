@@ -8,10 +8,12 @@ interface Props {
   getKey: (nIndex: number) => string;
   nOverscan?: number;
   sLabel: string;
+  /** "none" when a row holds several list items itself (grid rows). */
+  sRowRole?: "listitem" | "none";
 }
 
 /** Fixed-height virtualized list: only the visible rows (plus overscan) are in the DOM. */
-export function VirtualList({ nCount, nRowHeight, renderRow, getKey, nOverscan = 8, sLabel }: Props) {
+export function VirtualList({ nCount, nRowHeight, renderRow, getKey, nOverscan = 8, sLabel, sRowRole = "listitem" }: Props) {
   const elScroller = useRef<HTMLDivElement>(null);
   const [nScrollTop, setScrollTop] = useState(0);
   const [nHeight, setHeight] = useState(600);
@@ -29,7 +31,7 @@ export function VirtualList({ nCount, nRowHeight, renderRow, getKey, nOverscan =
   const aRows: ReactNode[] = [];
   for (let i = nFirst; i < nLast; i++) {
     aRows.push(
-      <div key={getKey(i)} role="listitem" className="absolute inset-x-0" style={{ top: i * nRowHeight, height: nRowHeight }}>
+      <div key={getKey(i)} role={sRowRole} className="absolute inset-x-0" style={{ top: i * nRowHeight, height: nRowHeight }}>
         {renderRow(i)}
       </div>,
     );
