@@ -25,6 +25,49 @@ export async function pointer(page: Page, type: "pointerdown" | "pointerup" | "p
   );
 }
 
+/** Dispatches a one-finger swipe on the timer surface (down, moves, up). */
+export async function swipe(page: Page, direction: "left" | "right" | "up" | "down"): Promise<void> {
+  await page.evaluate((sDirection) => {
+    const el = document.querySelector("[data-testid=timer-surface]");
+    if (!el) throw new Error("timer surface missing");
+    const nDx = sDirection === "left" ? -1 : sDirection === "right" ? 1 : 0;
+    const nDy = sDirection === "up" ? -1 : sDirection === "down" ? 1 : 0;
+    const nX0 = 200;
+    const nY0 = 400;
+    const fire = (type: string, nStep: number) =>
+      el.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 7,
+          pointerType: "touch",
+          isPrimary: true,
+          button: 0,
+          bubbles: true,
+          cancelable: true,
+          clientX: nX0 + nDx * nStep,
+          clientY: nY0 + nDy * nStep,
+        }),
+      );
+    fire("pointerdown", 0);
+    for (const nStep of [15, 35, 60, 90]) fire("pointermove", nStep);
+    fire("pointerup", 90);
+  }, direction);
+}
+
+/** Creates a session on the sessions page and returns to the timer. */
+export async function createSession(page: Page, sName: string, sType: string, sEvent = "3x3", nPhases?: number) {
+  await page.getByRole("link", { name: "Sessions" }).click();
+  await page.getByRole("button", { name: "New session" }).click();
+  await page.getByLabel("Name").fill(sName);
+  await page.getByLabel("Event").selectOption({ label: sEvent });
+  await page.getByLabel("Type").selectOption({ label: sType });
+  if (nPhases) await page.getByLabel("Phases").fill(String(nPhases));
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: new RegExp(`^${sName}`) })).toHaveAttribute("aria-current", "true");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await expect(page.getByTestId("session-picker")).toContainText(sName);
+  await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+}
+
 export async function expectPhase(page: Page, sPhase: string): Promise<void> {
   await expect(page.getByTestId("timer-root")).toHaveAttribute("data-phase", sPhase);
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consoleProblems, openTimer, setSessionToggle } from "./helpers";
+import { consoleProblems, createSession, openTimer, setSessionToggle } from "./helpers";
 
 async function enterTimes(page: Page, aTimes: string[]) {
   const input = page.getByLabel("Enter time");
@@ -18,28 +18,40 @@ test.afterEach(async ({ page }) => {
   expect(consoleProblems(page)).toEqual([]);
 });
 
-test("timer stats, BPA/WPA and target time", async ({ page }) => {
+test("timer stats card: ao5 and mean", async ({ page }) => {
   await enterTimes(page, ["1000", "1200", "1100", "1300"]);
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 4");
-  await expect(page.getByTestId("stat-bpa-wpa")).toHaveText("11.00 / 12.00");
   await expect(page.getByTestId("stat-ao5")).toHaveText("-");
-
   await enterTimes(page, ["900", "DNF"]);
   // ao5 of 12, 11, 13, 9, DNF -> 11, 12, 13 = 12.00; mean excludes the DNF.
   await expect(page.getByTestId("stat-ao5")).toHaveText("12.00");
   await expect(page.getByTestId("stat-mean")).toHaveText("11.00");
-  await expect(page.getByTestId("stat-bpa-wpa")).toHaveText("11.00 / DNF");
+  await expect(page.getByTestId("stat-ao12")).toHaveText("-");
+});
 
+test("comp sim card: BPA, WPA and target time", async ({ page }) => {
+  await createSession(page, "Comp", "Comp sim");
+  await setSessionToggle(page, "Manual time entry", true);
   await page.getByRole("link", { name: "Settings" }).click();
   await page.getByLabel("Target ao5").fill("11.50");
   await page.getByLabel("Target ao5").press("Enter");
   await expect(page.getByLabel("Target ao5")).toHaveValue("11.50");
   await page.getByRole("link", { name: "Timer" }).click();
-  // Last four: DNF, 9, 13, 11 -> (x + 11 + 13) / 3 must round to <= 11.50 -> x <= 10.51
-  await expect(page.getByTestId("stat-target")).toHaveText("next <= 10.51");
+
+  await enterTimes(page, ["1000", "1200", "1100", "1300"]);
+  await expect(page.getByTestId("stat-bpa")).toHaveText("11.00");
+  await expect(page.getByTestId("stat-wpa")).toHaveText("12.00");
+  // (x + 11 + 12) / 3 must round to <= 11.50 -> x <= 11.51
+  await expect(page.getByTestId("stat-target")).toHaveText("11.51");
+  await expect(page.getByTestId("stat-round")).toHaveText("5/5");
+
+  await enterTimes(page, ["900"]);
+  await expect(page.getByTestId("round-info")).toHaveText(/Round 1 . Ao5 11\.00/);
+  await expect(page.getByTestId("stat-round")).toHaveText("1/5");
+  await expect(page.getByTestId("stat-bpa")).toHaveText("-");
 });
 
-test("stats page: averages, session values, graph and calculator", async ({ page }) => {
+test("stats page: averages, session values, graph; calculator in settings", async ({ page }) => {
   await enterTimes(page, ["1000", "1200", "1100", "1300", "900", "DNF", "1150+"]);
   await page.getByRole("link", { name: "Stats" }).click();
   await expect(page.getByTestId("best-single")).toHaveText("9.00");
@@ -65,6 +77,8 @@ test("stats page: averages, session values, graph and calculator", async ({ page
   await expect(page.getByTestId("solve-detail")).toBeVisible();
   await page.getByTestId("solve-detail").getByRole("button", { name: "Done" }).click();
 
+  // The average calculator lives in Settings > Tools.
+  await page.getByRole("link", { name: "Settings" }).click();
   const calculator = page.getByTestId("average-calculator");
   for (const [i, sTime] of ["1000", "1200", "1100", "1300", "DNF"].entries()) {
     await calculator.getByLabel(`Time ${i + 1}`).fill(sTime);

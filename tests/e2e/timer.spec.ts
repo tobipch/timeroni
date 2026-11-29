@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { consoleProblems, expectPhase, format, openTimer, pointer, setSessionToggle, startSolve, truncate10 } from "./helpers";
+import { consoleProblems, expectPhase, format, openTimer, pointer, setSessionToggle, startSolve, truncate10, swipe } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await openTimer(page);
@@ -99,7 +99,10 @@ test("post-solve actions: +2, DNF, delete with undo", async ({ page }) => {
   const sTime = await page.getByTestId("time").textContent();
   expect(nStop).toBeGreaterThan(0);
 
+  // The action bar is hidden until the user swipes down (as in CubeTime).
   const actions = page.getByTestId("post-solve");
+  await expect(actions).toHaveCount(0);
+  await swipe(page, "down");
   await actions.getByRole("button", { name: "+2" }).click();
   await expect(page.getByTestId("time")).toHaveText(/\+$/);
   await actions.getByRole("button", { name: "DNF" }).click();
@@ -109,6 +112,7 @@ test("post-solve actions: +2, DNF, delete with undo", async ({ page }) => {
 
   await actions.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
+  await expect(actions).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
   await expect(page.getByTestId("time")).toHaveText(sTime ?? "");

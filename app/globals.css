@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #0b0d10;
-  --color-surface: #16191e;
-  --color-surface-2: #20242b;
-  --color-fg: #e8eaed;
-  --color-muted: #9aa0a8;
+  --color-bg: #000000;
+  --color-surface: #1c1c1e;
+  --color-surface-2: #2c2c2e;
+  --color-fg: #f2f2f7;
+  --color-muted: #8e8e93;
   --color-accent: #4f8cff;
   --color-holding: #f05252;
   --color-ready: #31c46b;
@@ -69,13 +69,6 @@ body {
   visibility: hidden;
 }
 
-/* Quick actions only right after a solve. */
-.post-solve {
-  visibility: hidden;
-}
-.timer-root[data-phase="result"] .post-solve {
-  visibility: visible;
-}
 
 .sr-only-live {
   position: absolute;

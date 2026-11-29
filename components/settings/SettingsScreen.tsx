@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { AverageCalculator } from "@/components/stats/AverageCalculator";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { ErrorLogEntry, SessionSettings } from "@/lib/db/schema";
 import { parseManualTime } from "@/lib/timer/manualEntry";
@@ -172,6 +173,13 @@ export function SettingsScreen() {
               Settings could not be saved on this device. They apply until you reload.
             </p>
           )}
+        </Section>
+
+        <Section sTitle="Tools">
+          <div className="py-3">
+            <h3 className="mb-2 text-sm">Average calculator</h3>
+            <AverageCalculator />
+          </div>
         </Section>
 
         <Section sTitle="Storage">

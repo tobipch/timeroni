@@ -44,7 +44,8 @@ test("Phase 1 settings are migrated into the first session", async ({ page }) =>
     }
   });
   await page.goto("/");
-  await expect(page.getByTestId("session-picker")).toHaveText(/Session 1 . 2x2/);
+  await expect(page.getByTestId("session-picker")).toContainText("Session 1");
+  await expect(page.getByTestId("session-picker")).toContainText("2x2");
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByLabel("WCA inspection (15 s)")).toBeChecked();
   await expect(page.getByText("Hold time: 500 ms")).toBeVisible();

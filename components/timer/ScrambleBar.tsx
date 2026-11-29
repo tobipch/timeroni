@@ -29,7 +29,7 @@ export function ScrambleBar({ slot, nFontSize, onRetry }: Props) {
         type="button"
         data-testid="scramble"
         aria-label="Show scramble fullscreen"
-        className="mx-auto block max-h-[30vh] w-full max-w-3xl overflow-hidden px-4 text-center font-mono leading-snug break-words"
+        className="mx-auto block max-h-[30vh] w-fit max-w-3xl overflow-hidden px-4 text-center font-mono leading-snug break-words"
         style={{ fontSize: `${nFontSize}px` }}
         onClick={() => setFullscreen(true)}
       >

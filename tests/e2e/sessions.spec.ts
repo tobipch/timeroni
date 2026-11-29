@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consoleProblems, expectPhase, openTimer, pointer, setSessionToggle, startSolve } from "./helpers";
+import { consoleProblems, createSession, expectPhase, openTimer, pointer, setSessionToggle, startSolve } from "./helpers";
 
 async function solveOnce(page: Page) {
   await startSolve(page);
@@ -7,18 +7,6 @@ async function solveOnce(page: Page) {
   await pointer(page, "pointerdown");
   await pointer(page, "pointerup");
   await expectPhase(page, "result");
-}
-
-async function createSession(page: Page, sName: string, sType: string, sEvent = "3x3", nPhases?: number) {
-  await page.getByTestId("session-picker").click();
-  await page.getByRole("button", { name: "New session" }).click();
-  await page.getByLabel("Name").fill(sName);
-  await page.getByLabel("Event").selectOption({ label: sEvent });
-  await page.getByLabel("Type").selectOption({ label: sType });
-  if (nPhases) await page.getByLabel("Phases").fill(String(nPhases));
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByTestId("session-picker")).toContainText(sName);
-  await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
 }
 
 test.beforeEach(async ({ page }) => {
@@ -90,8 +78,10 @@ test("sessions: create, switch and move solves between them", async ({ page }) =
   await page.getByRole("button", { name: "Move" }).click();
   await expect(page.getByTestId("times-count")).toHaveText("1 solve");
 
-  await page.getByTestId("session-picker").click();
+  await page.getByRole("link", { name: "Sessions" }).click();
   await page.getByRole("button", { name: /^Session 1/ }).click();
+  await expect(page.getByRole("button", { name: /^Session 1/ })).toHaveAttribute("aria-current", "true");
+  await page.getByRole("link", { name: "Times" }).click();
   await expect(page.getByTestId("times-count")).toHaveText("2 solves");
 });
 

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { SessionPicker } from "@/components/session/SessionPicker";
+import { SessionPill } from "@/components/session/SessionPill";
 import { CommentDialog } from "@/components/timer/CommentDialog";
 import { ManualEntry } from "@/components/timer/ManualEntry";
 import { PostSolveActions } from "@/components/timer/PostSolveActions";
@@ -31,6 +31,7 @@ import {
   type TimerState,
   type TimerPhase,
 } from "@/lib/timer/machine";
+import { classifySwipe, isSwipeStarted, type SwipeDirection } from "@/lib/timer/gesture";
 import { formatMs, formatResult, type Penalty } from "@/lib/timer/time";
 
 const S_SOLVING = "Solving...";
@@ -90,7 +91,8 @@ export function TimerScreen() {
   const scrambleSlot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
 
   const [sLastSolveId, setLastSolveId] = useState<string | null>(null);
-  const [bAccepted, setAccepted] = useState(false);
+  // Penalty / action bar: shown by swiping down (or after a manual entry), hidden by swiping up or a tap.
+  const [bActionsVisible, setActionsVisible] = useState(false);
   const [sDeletedId, setDeletedId] = useState<string | null>(null);
   const [bCommentOpen, setCommentOpen] = useState(false);
 
@@ -104,13 +106,20 @@ export function TimerScreen() {
   const sessionRef = useRef<Session | null>(session);
   const shownRef = useRef<Shown | null>(null);
   const bAwaitingSaveRef = useRef(false);
+  /** Actions for swipes and keyboard shortcuts; refreshed every render so handlers see current state. */
+  const commandsRef = useRef<{ swipe: (direction: SwipeDirection) => void; penalty: (p: Penalty) => void; hideActions: () => void }>({
+    swipe: () => undefined,
+    penalty: () => undefined,
+    hideActions: () => undefined,
+  });
 
   // A new session starts with a clean display (state adjusted during render, not in an effect).
   const [sShownSessionId, setShownSessionId] = useState<string | null>(null);
   if (session && session.id !== sShownSessionId) {
     setShownSessionId(session.id);
-    setLastSolveId(null);
-    setAccepted(false);
+    // Show the latest solve of the session, so swipes and penalties work after a reload too.
+    setLastSolveId(data.solves[0]?.id ?? null);
+    setActionsVisible(false);
   }
 
   const savedSolve = sLastSolveId ? (data.solves.find((s) => s.id === sLastSolveId) ?? null) : null;
@@ -177,7 +186,7 @@ export function TimerScreen() {
       const sText = formatResult(result.nTimeMs, result.penalty);
       setTimeText(sText);
       if (elLive.current) elLive.current.textContent = `Time: ${sText}`;
-      setAccepted(false);
+      setActionsVisible(false);
       queue.advance();
       queue.resume();
       getDataStore().resume();
@@ -302,17 +311,48 @@ export function TimerScreen() {
     // No attempt before the session is loaded: there would be nowhere to save it.
     const canStart = () => sessionRef.current !== null || machineRef.current.phase !== "idle";
 
+    // Swipes are only recognised for a single finger pressed while the timer stands still.
+    let swipe: { sId: string; nX0: number; nY0: number; bActive: boolean } | null = null;
+
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
       if (!canStart()) return;
       unlockAudio();
-      dispatch({ type: "press", t: eventTime(e), id: `p:${e.pointerId}` });
+      const sId = `p:${e.pointerId}`;
+      const prevPhase = machineRef.current.phase;
+      const bAtRest = prevPhase === "idle" || prevPhase === "result";
+      if (bAtRest) commandsRef.current.hideActions();
+      dispatch({ type: "press", t: eventTime(e), id: sId });
+      const next = machineRef.current;
+      swipe =
+        bAtRest && next.pointers.length === 1 && ["holding", "ready", "inspecting"].includes(next.phase)
+          ? { sId, nX0: e.clientX, nY0: e.clientY, bActive: false }
+          : null;
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!swipe || swipe.bActive || swipe.sId !== `p:${e.pointerId}`) return;
+      if (!isSwipeStarted(e.clientX - swipe.nX0, e.clientY - swipe.nY0)) return;
+      // The finger moves: this is a gesture, not a hold. Abort the hold (or the just-started inspection).
+      swipe.bActive = true;
+      if (machineRef.current.phase === "inspecting") dispatch({ type: "reset" });
+      else dispatch({ type: "cancel", id: swipe.sId });
     };
     const onPointerUp = (e: PointerEvent) => {
-      dispatch({ type: "release", t: eventTime(e), id: `p:${e.pointerId}` });
+      const sId = `p:${e.pointerId}`;
+      if (swipe?.sId === sId) {
+        const finished = swipe;
+        swipe = null;
+        if (finished.bActive) {
+          const direction = classifySwipe(e.clientX - finished.nX0, e.clientY - finished.nY0);
+          if (direction) commandsRef.current.swipe(direction);
+          return;
+        }
+      }
+      dispatch({ type: "release", t: eventTime(e), id: sId });
     };
     const onPointerCancel = (e: PointerEvent) => {
+      if (swipe?.sId === `p:${e.pointerId}`) swipe = null;
       dispatch({ type: "cancel", id: `p:${e.pointerId}` });
     };
 
@@ -322,6 +362,23 @@ export function TimerScreen() {
       if (e.code === "Escape") {
         dispatch({ type: "reset" });
         return;
+      }
+      if ((state.phase === "idle" || state.phase === "result") && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // Desktop equivalents of the gestures.
+        const shortcut: Record<string, () => void> = {
+          Backspace: () => commandsRef.current.swipe("right"),
+          Delete: () => commandsRef.current.swipe("right"),
+          "+": () => commandsRef.current.swipe("left"),
+          "1": () => commandsRef.current.penalty("none"),
+          "2": () => commandsRef.current.penalty("plus2"),
+          "3": () => commandsRef.current.penalty("dnf"),
+        };
+        const action = shortcut[e.key];
+        if (action) {
+          e.preventDefault();
+          action();
+          return;
+        }
       }
       const bSpace = e.code === "Space";
       if (!bSpace && state.phase !== "running") return;
@@ -351,6 +408,7 @@ export function TimerScreen() {
     const onContextMenu = (e: Event) => e.preventDefault();
 
     elSurfaceNode.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerCancel);
     window.addEventListener("keydown", onKeyDown);
@@ -374,6 +432,7 @@ export function TimerScreen() {
       elRootNode.dataset.phase = "idle";
       delete elHtml.dataset.solving;
       elSurfaceNode.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerCancel);
       window.removeEventListener("keydown", onKeyDown);
@@ -398,14 +457,43 @@ export function TimerScreen() {
   };
   const dismissToast = useCallback(() => setDeletedId(null), []);
 
+  useEffect(() => {
+    commandsRef.current = {
+      swipe: (direction) => {
+        if (direction === "left") {
+          // New scramble (only when one is ready, so a swipe never waits on the generator).
+          if (queue.getSnapshot().status !== "ready") return;
+          triggerHaptic("ready");
+          queue.advance();
+        } else if (direction === "right") {
+          if (!savedSolve) return;
+          triggerHaptic("stop");
+          void deleteLast();
+        } else if (direction === "down") {
+          if (savedSolve) setActionsVisible(true);
+        } else {
+          setActionsVisible(false);
+        }
+      },
+      penalty: (penalty) => setPenalty(penalty),
+      hideActions: () => setActionsVisible(false),
+    };
+  });
+
   const bCompsim = session?.type === "compsim";
   const currentRound = useMemo(() => (bCompsim ? (buildRounds(data.solves)[0] ?? null) : null), [bCompsim, data.solves]);
   const aPhaseMs = lastSolve?.phasesMs && lastSolve.phasesMs.length > 1 ? phaseDurations(lastSolve.phasesMs) : null;
   const event = getEvent(session?.event ?? "333");
 
   const timeElement = (
-    <div ref={elTime} data-testid="time" className="time-display text-[clamp(4rem,18vw,10rem)] leading-none font-semibold">
+    <div ref={elTime} data-testid="time" className="time-display text-[clamp(3.5rem,17vw,9rem)] leading-none font-bold">
       0.00
+    </div>
+  );
+
+  const scrambleElement = (
+    <div className="pointer-events-auto max-h-full">
+      <ScrambleBar slot={scrambleSlot} nFontSize={settings.nScrambleFontSize} onRetry={() => queue.retry()} />
     </div>
   );
 
@@ -428,18 +516,21 @@ export function TimerScreen() {
         <ManualEntry
           onSubmit={(parsed) => {
             setTimeText(formatResult(parsed.nTimeMs, parsed.penalty));
-            void saveSolve({ nTimeMs: parsed.nTimeMs, penalty: parsed.penalty, phasesMs: null });
+            // As after a manual entry in CubeTime, the penalty bar opens by itself.
+            void saveSolve({ nTimeMs: parsed.nTimeMs, penalty: parsed.penalty, phasesMs: null }).then(() => setActionsVisible(true));
           }}
         />
       )}
       <div className="pointer-events-auto">
-        {savedSolve && !bAccepted && (
+        {savedSolve && bActionsVisible && (
           <PostSolveActions
             penalty={savedSolve.penalty}
-            bAlwaysVisible={bManual}
-            onAccept={() => setAccepted(true)}
             onPenalty={setPenalty}
-            onDelete={() => void deleteLast()}
+            onClose={() => setActionsVisible(false)}
+            onDelete={() => {
+              setActionsVisible(false);
+              void deleteLast();
+            }}
             onComment={() => setCommentOpen(true)}
           />
         )}
@@ -458,53 +549,58 @@ export function TimerScreen() {
         {/* The full-screen touch surface sits below the controls (and below the hidden nav during a solve). */}
         {!bManual && <div ref={elSurface} className="absolute inset-0" data-testid="timer-surface" />}
 
-        {/* Content area (excludes the navigation): header, scramble, middle, footer in normal flow.
-            Header and footer have stable heights (stats always render the same rows), so the time,
-            anchored in the centre of the middle area, does not move when content appears. */}
+        {/* Content area (excludes the navigation). Header and the bottom cards have fixed heights, so
+            the time, anchored in the centre of the middle area, never moves. Everything that is not a
+            control lets touches through to the surface (hold and swipe work anywhere). */}
         <div className="pointer-events-none relative flex h-full w-full flex-col">
-          <div className="pointer-events-auto relative z-10">
-            <header className="hide-when-active flex items-center justify-between gap-2 px-4 pt-3">
-              <SessionPicker />
-              {session?.type === "multiphase" && <span className="text-xs text-muted">{session.nPhases ?? 2} phases</span>}
-            </header>
-            <div className="hide-when-active mt-4">
-              <ScrambleBar slot={scrambleSlot} nFontSize={settings.nScrambleFontSize} onRetry={() => queue.retry()} />
-            </div>
-          </div>
+          <header className="hide-when-active pointer-events-auto relative z-10 flex items-center justify-between gap-2 self-start px-4 pt-3">
+            <SessionPill />
+            {session?.type === "multiphase" && (
+              <span className="text-xs font-medium tracking-wide text-muted uppercase">Phases: {session.nPhases ?? 2}</span>
+            )}
+          </header>
 
           {bManual ? (
             // Manual entry: nothing is timed here, so plain flow; scrolls instead of overlapping on small screens.
-            <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-4 py-2">
+            <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-4 py-2">
+              <div className="hide-when-active">{scrambleElement}</div>
               {timeElement}
               {belowTime}
             </div>
           ) : (
             <div className="relative z-10 min-h-0 flex-1">
+              <div className="hide-when-active absolute inset-x-0 top-0 bottom-[calc(50%+clamp(2rem,8vw,4.5rem))] flex items-center justify-center overflow-hidden">
+                {scrambleElement}
+              </div>
               <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">{timeElement}</div>
-              <div className="absolute inset-x-0 top-[calc(50%+clamp(2rem,9vw,5rem)+0.75rem)] flex flex-col items-center gap-3 px-4">
+              <div className="absolute inset-x-0 top-[calc(50%+clamp(2rem,8vw,4.5rem)+0.75rem)] flex flex-col items-center gap-3 px-4">
                 {belowTime}
               </div>
             </div>
           )}
 
-          <footer className="hide-when-active relative z-10 flex items-end justify-between gap-4 px-4 pb-4">
-            <div className="flex flex-col gap-2">
-              {settings.bShowStatsOnTimer && (
+          <footer className="hide-when-active relative z-10 flex h-[136px] items-end justify-between gap-3 px-4 pb-4">
+            {settings.bShowScrambleImage ? (
+              <div className="flex h-[120px] w-[min(44vw,180px)] items-center justify-center rounded-2xl bg-surface p-2">
+                {scrambleSlot.status === "ready" && (
+                  <ErrorBoundary name="Scramble image" bCompact>
+                    <ScramblePreview puzzle={event.puzzle} scramble={scrambleSlot.scramble} />
+                  </ErrorBoundary>
+                )}
+              </div>
+            ) : (
+              <span />
+            )}
+            {settings.bShowStatsOnTimer && (
+              <div className="h-[120px] w-[min(48vw,200px)] rounded-2xl bg-surface">
                 <ErrorBoundary name="Statistics" bCompact>
                   <TimerStats session={session} solves={data.solves} />
                 </ErrorBoundary>
-              )}
-              <p className="text-sm text-muted" data-testid="solve-count">
-                Solves: {data.solves.length}
-              </p>
-            </div>
-            {settings.bShowScrambleImage && scrambleSlot.status === "ready" && (
-              <div className="pointer-events-auto">
-                <ErrorBoundary name="Scramble image" bCompact>
-                  <ScramblePreview puzzle={event.puzzle} scramble={scrambleSlot.scramble} />
-                </ErrorBoundary>
               </div>
             )}
+            <p className="sr-only-live" data-testid="solve-count">
+              Solves: {data.solves.length}
+            </p>
           </footer>
         </div>
 

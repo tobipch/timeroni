@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useMemo, useState } from "react";
 import { Modal } from "@/components/Modal";
-import { SessionPicker } from "@/components/session/SessionPicker";
+import { SessionPill } from "@/components/session/SessionPill";
 import { UndoToast } from "@/components/timer/UndoToast";
 import { VirtualList } from "@/components/VirtualList";
 import { getDataStore, useData } from "@/lib/data/client";
@@ -138,7 +138,7 @@ export function TimesScreen() {
     <main className="page-pad flex h-dvh flex-col">
       <div className="flex flex-col gap-3 border-b border-surface-2 p-4 pt-[calc(env(safe-area-inset-top)+12px)]">
         <div className="flex items-center justify-between gap-2">
-          <SessionPicker />
+          <SessionPill />
           <span className="text-sm text-muted" data-testid="times-count">
             {nTotal} {nTotal === 1 ? "solve" : "solves"}
           </span>

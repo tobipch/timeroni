@@ -4,7 +4,7 @@ Playwright cannot fully emulate iOS touch, service workers in WebKit or real aud
 list on a real iPhone (installed as PWA via Share > Add to Home Screen) and a real Android phone
 (Chrome, installed via the install prompt or menu > Install app). Mark each item per device.
 
-Last updated: Phase 4.
+Last updated: Phase 4 (plus gestures and the new timer layout).
 
 ## Install and start
 - [ ] Android: Chrome offers "Install app"; the installed app opens without browser UI.
@@ -24,6 +24,12 @@ Last updated: Phase 4.
 - [ ] Haptics on Android at ready/start/stop (iPhone has none, that is expected).
 - [ ] Screen stays on during a long solve (wake lock); also after switching apps and back.
 - [ ] Switching apps during a solve and coming back: the final time is correct.
+
+## Gestures (timer standing still)
+- [ ] Swipe left: a new scramble appears; the timer does not start.
+- [ ] Swipe right: the shown solve is deleted; "Undo" brings it back.
+- [ ] Swipe down: the bar OK / +2 / DNF / Delete / Comment appears; swipe up or a tap hides it.
+- [ ] A slightly shaky hold still starts normally (no accidental swipe); a real swipe never starts the timer.
 
 ## Inspection and sound
 - [ ] Inspection on: first tap starts 15 s inspection; warnings at 8 s and 12 s.

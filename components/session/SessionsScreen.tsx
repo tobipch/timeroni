@@ -33,10 +33,9 @@ function editorFor(session: Session | null): EditorState {
 
 const S_INPUT = "w-full rounded-lg bg-surface-2 px-3 py-2";
 
-/** Header button showing the active session; opens the session manager. */
-export function SessionPicker() {
+/** Sessions tab: switch, create, edit, reorder and delete sessions. */
+export function SessionsScreen() {
   const data = useData();
-  const [bOpen, setOpen] = useState(false);
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [sDeletedId, setDeletedId] = useState<string | null>(null);
   const dismissToast = useCallback(() => setDeletedId(null), [setDeletedId]);
@@ -57,7 +56,6 @@ export function SessionPicker() {
     if (created) {
       await getDataStore().setActiveSession(created.id);
       setEditor(null);
-      setOpen(false);
     }
   };
 
@@ -69,21 +67,44 @@ export function SessionPicker() {
   };
 
   return (
-    <>
-      <button
-        type="button"
-        data-testid="session-picker"
-        className="max-w-[60vw] truncate rounded-lg bg-surface-2 px-3 py-2 text-left text-sm"
-        onClick={() => setOpen(true)}
-      >
-        {active ? `${active.name} · ${getEvent(active.event).name}` : "Loading..."}
-      </button>
+    <main className="page-pad h-dvh overflow-y-auto">
+      <div className="mx-auto flex max-w-xl flex-col gap-4 p-4 pt-[calc(env(safe-area-inset-top)+16px)]">
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-semibold">Sessions</h1>
+          <button type="button" className="rounded-xl bg-accent px-4 py-2 font-semibold text-bg" onClick={() => setEditor(editorFor(null))}>
+            New session
+          </button>
+        </div>
+        <ul className="flex flex-col gap-2" aria-label="Sessions">
+          {data.sessions.map((session, nIndex) => (
+            <li key={session.id} className="flex items-center gap-1 rounded-2xl bg-surface p-1">
+              <button
+                type="button"
+                aria-current={session.id === active?.id ? "true" : undefined}
+                className="flex-1 rounded-xl px-3 py-3 text-left aria-[current=true]:bg-surface-2"
+                onClick={() => void getDataStore().setActiveSession(session.id)}
+              >
+                <span className="block font-medium">{session.name}</span>
+                <span className="block text-xs text-muted">
+                  {getEvent(session.event).name} &middot; {typeLabel(session)}
+                </span>
+              </button>
+              <button type="button" aria-label={`Move ${session.name} up`} disabled={nIndex === 0} className="px-2 py-2 text-muted disabled:opacity-30" onClick={() => void getDataStore().moveSession(session.id, -1)}>
+                &uarr;
+              </button>
+              <button type="button" aria-label={`Move ${session.name} down`} disabled={nIndex === data.sessions.length - 1} className="px-2 py-2 text-muted disabled:opacity-30" onClick={() => void getDataStore().moveSession(session.id, 1)}>
+                &darr;
+              </button>
+              <button type="button" aria-label={`Edit ${session.name}`} className="px-3 py-2 text-sm text-accent" onClick={() => setEditor(editorFor(session))}>
+                Edit
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
 
-      <Modal sTitle={editor ? (editor.sId ? "Edit session" : "New session") : "Sessions"} bOpen={bOpen} onClose={() => {
-        setOpen(false);
-        setEditor(null);
-      }}>
-        {editor ? (
+      <Modal sTitle={editor?.sId ? "Edit session" : "New session"} bOpen={editor !== null} onClose={() => setEditor(null)}>
+        {editor && (
           <SessionEditor
             state={editor}
             bCanDelete={editor.sId !== null && data.sessions.length > 1}
@@ -92,41 +113,6 @@ export function SessionPicker() {
             onCancel={() => setEditor(null)}
             onDelete={() => editor.sId && void remove(editor.sId)}
           />
-        ) : (
-          <div className="flex flex-col gap-2">
-            <ul className="flex max-h-[55vh] flex-col gap-1 overflow-y-auto">
-              {data.sessions.map((session, nIndex) => (
-                <li key={session.id} className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    aria-current={session.id === active?.id ? "true" : undefined}
-                    className="flex-1 rounded-lg px-3 py-2 text-left aria-[current=true]:bg-surface-2"
-                    onClick={() => {
-                      void getDataStore().setActiveSession(session.id);
-                      setOpen(false);
-                    }}
-                  >
-                    <span className="block font-medium">{session.name}</span>
-                    <span className="block text-xs text-muted">
-                      {getEvent(session.event).name} &middot; {typeLabel(session)}
-                    </span>
-                  </button>
-                  <button type="button" aria-label={`Move ${session.name} up`} disabled={nIndex === 0} className="px-2 py-2 text-muted disabled:opacity-30" onClick={() => void getDataStore().moveSession(session.id, -1)}>
-                    &uarr;
-                  </button>
-                  <button type="button" aria-label={`Move ${session.name} down`} disabled={nIndex === data.sessions.length - 1} className="px-2 py-2 text-muted disabled:opacity-30" onClick={() => void getDataStore().moveSession(session.id, 1)}>
-                    &darr;
-                  </button>
-                  <button type="button" aria-label={`Edit ${session.name}`} className="px-2 py-2 text-sm text-accent" onClick={() => setEditor(editorFor(session))}>
-                    Edit
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button type="button" className="rounded-lg bg-accent px-4 py-2 font-semibold text-bg" onClick={() => setEditor(editorFor(null))}>
-              New session
-            </button>
-          </div>
         )}
       </Modal>
 
@@ -141,7 +127,7 @@ export function SessionPicker() {
           onDismiss={dismissToast}
         />
       )}
-    </>
+    </main>
   );
 }
 

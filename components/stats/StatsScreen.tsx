@@ -2,7 +2,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { SessionPicker } from "@/components/session/SessionPicker";
+import { SessionPill } from "@/components/session/SessionPill";
 import { formatStat } from "@/components/timer/TimerStats";
 import { UndoToast } from "@/components/timer/UndoToast";
 import { SolveDetail } from "@/components/times/SolveDetail";
@@ -11,7 +11,6 @@ import { histogram } from "@/lib/stats/histogram";
 import { A_AVERAGES, bldStats, computeStats, phaseMeans } from "@/lib/stats/summary";
 import { trend } from "@/lib/stats/trend";
 import { formatMs } from "@/lib/timer/time";
-import { AverageCalculator } from "./AverageCalculator";
 import { HistogramChart } from "./HistogramChart";
 
 const TimeGraph = dynamic(() => import("./TimeGraph"), {
@@ -79,7 +78,7 @@ export function StatsScreen() {
     <main className="page-pad h-dvh overflow-y-auto">
       <div className="mx-auto flex max-w-3xl flex-col gap-4 p-4 pt-[calc(env(safe-area-inset-top)+12px)]">
         <div className="flex items-center justify-between gap-2">
-          <SessionPicker />
+          <SessionPill />
           <span className="text-sm text-muted">{stats.nCount} solves</span>
         </div>
 
@@ -180,9 +179,6 @@ export function StatsScreen() {
           </ErrorBoundary>
         )}
 
-        <Card sTitle="Average calculator">
-          <AverageCalculator />
-        </Card>
       </div>
 
       <SolveDetail solve={detail} onClose={() => setDetailId(null)} onDeleted={(sId) => setUndoId(sId)} />

@@ -24,18 +24,20 @@ Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update
 ## Structure
 
 ```
-app/                  layout (AppShell, metadata), / (timer), /times, /stats, /settings, manifest.ts,
+app/                  layout (AppShell, metadata), / (timer), /times, /stats, /sessions, /settings, manifest.ts,
                       sw.js/route.ts (service worker, generated at build time), globals.css
-components/           ErrorBoundary, Modal (native <dialog>), VirtualList (fixed row height)
+components/           ErrorBoundary, Modal (native <dialog>), VirtualList (fixed row height), Icons (own SVGs)
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
                       InstallHint (iOS), useServiceWorker
 components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PostSolveActions,
                       ManualEntry, UndoToast, CommentDialog
-components/session/   SessionPicker (switch, create, edit, reorder, delete)
+components/session/   SessionsScreen (sessions tab: switch, create, edit, reorder, delete), SessionPill (header)
 components/times/     TimesScreen (list, search, phase filter, selection, trash, rounds), SolveDetail
-components/settings/  SettingsScreen (session + global settings, target ao5, storage status, error log)
-components/stats/     StatsScreen, TimeGraph (uPlot, lazy), HistogramChart (SVG), AverageCalculator
-lib/timer/            machine.ts (pure state machine incl. multiphase), time.ts, inspection.ts, manualEntry.ts
+components/settings/  SettingsScreen (session + global settings, target ao5, tools: average calculator,
+                      storage status, error log)
+components/stats/     StatsScreen, TimeGraph (uPlot, lazy), HistogramChart (SVG), AverageCalculator (used in Settings)
+lib/timer/            machine.ts (pure state machine incl. multiphase), time.ts, inspection.ts, manualEntry.ts,
+                      gesture.ts (swipe recognition)
 lib/stats/            average.ts (aoN, mean, trimming, WCA rounding), rolling.ts (all windows, best),
                       summary.ts (session stats, quick stats, BLD, phases), prediction.ts (BPA/WPA, target),
                       trend.ts, histogram.ts, compsim.ts (rounds)
@@ -130,8 +132,21 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - **CSP** (production only, dev needs eval): static policy, no nonces so pages stay static and precachable.
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'` (Next bootstrap, cubing.js WASM), everything else
   `'self'`, `object-src 'none'`, `frame-ancestors 'none'`. Phase 6 must add WCA hosts (avatars: img-src).
-- **Layout**: the time is anchored in the centre of the content area (absolute), so scramble, actions and
-  stats never move it (CLS). "0.00" is rendered in the static HTML; the effect takes over that Text node.
+- **UI follows CubeTime's layout** (user request, own code and icons): pure black background, session pill
+  top left (links to the Sessions tab), scramble centred in the upper half, bold time in the centre,
+  two bottom cards (scramble image, stats 2x2). Icon-only tab bar: Timer, Times, Stats, Sessions, Settings.
+  The time is anchored in the centre of the middle area; header and bottom cards have fixed heights (CLS).
+  "0.00" is rendered in the static HTML; the effect takes over that Text node.
+- **Stats card**: standard sessions ao5 / ao12 / ao100 / mean; comp sim BPA / WPA / time needed for the
+  target / solve n of the round (BPA/WPA/target only in comp sim, as in CubeTime).
+- **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than 24 px turns a
+  press into a swipe (aborts the hold / just-started inspection, never starts the timer); at release the
+  dominant axis >= 48 px decides. Left = new scramble, right = delete the shown solve (undo toast, no
+  confirm dialog), down = show the bar OK / +2 / DNF / Delete / Comment, up = hide it (a tap also hides it).
+  Left/right are as the user specified; CubeTime has them the other way round. The bar is not shown
+  automatically after a timed solve (as CubeTime); after a manual entry it is.
+  Keyboard: Backspace/Delete = delete, "+" = new scramble, 1/2/3 = OK/+2/DNF.
+- The timer shows the latest solve of the session after a reload (so swipes/penalties apply to it).
 - Lighthouse PWA category no longer exists (removed in Lighthouse 12); installability is checked with
   Chrome's `Page.getInstallabilityErrors` in `tests/e2e/pwa.spec.ts`, offline start is tested there too.
 

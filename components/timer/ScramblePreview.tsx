@@ -51,5 +51,5 @@ export function ScramblePreview({ puzzle, scramble }: Props) {
   );
 
   if (sError) return <p className="text-xs text-muted">Scramble image unavailable.</p>;
-  return <div ref={elContainer} data-testid="scramble-preview" className="h-28 w-40" aria-hidden="true" />;
+  return <div ref={elContainer} data-testid="scramble-preview" className="h-full w-full" aria-hidden="true" />;
 }

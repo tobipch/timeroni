@@ -48,11 +48,13 @@ test("starts and works completely offline", async ({ page, context }) => {
   // Client-side navigation and direct loads of every page work offline.
   await page.getByRole("link", { name: "Times" }).click();
   await expect(page.getByTestId("times-count")).toHaveText("1 solve");
-  for (const sPath of ["/stats", "/settings", "/"]) {
+  for (const sPath of ["/stats", "/sessions", "/settings", "/"]) {
     await page.goto(sPath);
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   }
   await page.goto("/stats");
-  await expect(page.getByTestId("time-graph").locator("canvas")).toBeVisible();
+  // The graph code is a lazily loaded chunk: it must come from the cache, not fail.
+  await expect(page.getByText(/Graph failed/)).toHaveCount(0);
+  await expect(page.getByTestId("time-graph").locator("canvas")).toBeVisible({ timeout: 15_000 });
   await context.setOffline(false);
 });
