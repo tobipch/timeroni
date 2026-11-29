@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
 import { A_EVENT_IDS } from "@/lib/scramble/events";
+import { defaultSessionSettings } from "@/lib/db/schema";
 import { S_SETTINGS_KEY } from "./storageKey";
 
 /*
@@ -15,6 +16,8 @@ export const settingsSchema = z.object({
   bInstallHintDismissed: z.boolean().catch(false),
   bInspectionCountdown: z.boolean().catch(false),
   inspectionAlert: z.enum(["voice", "beep", "off"]).catch("voice"),
+  /** CubeTime "Show Cancel Inspection" (default on): a Cancel button under the inspection time. */
+  bShowCancelInspection: z.boolean().catch(true),
   bHideTimeWhileRunning: z.boolean().catch(false),
   bShowScrambleImage: z.boolean().catch(true),
   bShowStatsOnTimer: z.boolean().catch(true),
@@ -55,7 +58,7 @@ export function parseLegacySessionValues(raw: unknown): LegacySessionValues {
   const { eventId, nHoldMs, bInspection } = parsed.data;
   return {
     ...(eventId ? { event: eventId } : {}),
-    settings: { nHoldMs: nHoldMs ?? 300, bInspection: bInspection ?? false, bManualEntry: false },
+    settings: { nHoldMs: nHoldMs ?? defaultSessionSettings.nHoldMs, bInspection: bInspection ?? false, bManualEntry: false },
   };
 }
 

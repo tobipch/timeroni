@@ -112,6 +112,25 @@ body {
   transition: color 100ms linear;
 }
 
+/* CubeTime sizes: 56 / 70 pt idle / running on phones, 66 / 88 on tablets. */
+.timer-root .time-display {
+  font-size: 56px;
+}
+.timer-root[data-phase="running"] .time-display {
+  font-size: 70px;
+}
+@media (min-width: 48rem) {
+  .timer-root .time-display {
+    font-size: 66px;
+  }
+  .timer-root[data-phase="running"] .time-display {
+    font-size: 88px;
+  }
+}
+/* No scramble yet: grey, and the timer does not start (as CubeTime). */
+.timer-root[data-loading]:is([data-phase="idle"], [data-phase="result"]) .time-display {
+  color: var(--color-muted);
+}
 .timer-root[data-phase="holding"] .time-display {
   color: var(--color-holding);
 }
@@ -123,6 +142,16 @@ body {
 }
 .timer-root[data-warn="12"] .time-display {
   color: var(--color-warn-12);
+}
+.timer-root[data-warn="15"] .time-display {
+  color: var(--color-holding);
+}
+/* "Cancel" under the time: only while inspecting. */
+.show-when-inspecting {
+  visibility: hidden;
+}
+.timer-root[data-phase="inspecting"] .show-when-inspecting {
+  visibility: visible;
 }
 .timer-root[data-warn][data-phase="holding"] .time-display {
   color: var(--color-holding);

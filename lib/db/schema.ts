@@ -36,7 +36,7 @@ export const sessionSettingsSchema = z.object({
 
 export type SessionSettings = z.infer<typeof sessionSettingsSchema>;
 
-export const defaultSessionSettings: SessionSettings = { nHoldMs: 300, bInspection: false, bManualEntry: false };
+export const defaultSessionSettings: SessionSettings = { nHoldMs: 500, bInspection: false, bManualEntry: false };
 
 export const sessionTypeSchema = z.enum(["standard", "multiphase", "compsim"]);
 export type SessionType = z.infer<typeof sessionTypeSchema>;

@@ -9,6 +9,7 @@ describe("settings parsing", () => {
       bInstallHintDismissed: false,
       bInspectionCountdown: false,
       inspectionAlert: "voice",
+      bShowCancelInspection: true,
       bHideTimeWhileRunning: false,
       bShowScrambleImage: true,
       bShowStatsOnTimer: true,
@@ -38,9 +39,9 @@ describe("Phase 1 settings migration", () => {
   });
   it("falls back to defaults for invalid or missing values", () => {
     expect(parseLegacySessionValues({ eventId: "nope", nHoldMs: 5000 })).toEqual({
-      settings: { nHoldMs: 300, bInspection: false, bManualEntry: false },
+      settings: { nHoldMs: 500, bInspection: false, bManualEntry: false },
     });
-    expect(parseLegacySessionValues(null)).toEqual({ settings: { nHoldMs: 300, bInspection: false, bManualEntry: false } });
+    expect(parseLegacySessionValues(null)).toEqual({ settings: { nHoldMs: 500, bInspection: false, bManualEntry: false } });
   });
 });
 

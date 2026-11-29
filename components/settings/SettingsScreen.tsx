@@ -148,6 +148,9 @@ export function SettingsScreen() {
               <option value="off">Off</option>
             </select>
           </Row>
+          <Row sLabel="Show Cancel Inspection">
+            <Toggle bChecked={settings.bShowCancelInspection} onChange={(b) => save({ bShowCancelInspection: b })} />
+          </Row>
           <Row sLabel="Hide time while solving">
             <Toggle bChecked={settings.bHideTimeWhileRunning} onChange={(b) => save({ bHideTimeWhileRunning: b })} />
           </Row>

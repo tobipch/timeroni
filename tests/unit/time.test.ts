@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatAverageMs, formatMs, formatResult, roundToPrecision, truncateSingle } from "@/lib/timer/time";
-import { crossedWarning, formatInspection, inspectionPenalty } from "@/lib/timer/inspection";
+import { crossedWarning, formatInspection, inspectionPenalty, inspectionStage, inspectionSuffix } from "@/lib/timer/inspection";
 
 describe("truncateSingle (raw times are whole milliseconds)", () => {
   it.each([
@@ -67,14 +67,21 @@ describe("inspection", () => {
     expect(crossedWarning(7000, 13000)).toBe(12000);
     expect(crossedWarning(0, 100)).toBeNull();
   });
-  it("formatInspection", () => {
+  it("formatInspection counts up, or down to 0 and then '-'", () => {
     expect(formatInspection(0, false)).toBe("0");
     expect(formatInspection(7999, false)).toBe("7");
+    expect(formatInspection(16500, false)).toBe("16");
     expect(formatInspection(0, true)).toBe("15");
     expect(formatInspection(14999, true)).toBe("1");
     expect(formatInspection(15000, true)).toBe("0");
-    expect(formatInspection(15001, true)).toBe("+2");
-    expect(formatInspection(17001, false)).toBe("DNF");
+    expect(formatInspection(15999, true)).toBe("0");
+    expect(formatInspection(16000, true)).toBe("-");
     expect(formatInspection(-5, false)).toBe("0");
+  });
+  it("inspectionSuffix and inspectionStage", () => {
+    expect(inspectionSuffix(15000)).toBe("");
+    expect(inspectionSuffix(15001)).toBe("[+2]");
+    expect(inspectionSuffix(17001)).toBe("[DNF]");
+    expect([7999, 8000, 11999, 12000, 14999, 15000].map(inspectionStage)).toEqual([null, "8", "8", "12", "12", "15"]);
   });
 });

@@ -10,7 +10,7 @@ import { ScramblePreview } from "@/components/timer/ScramblePreview";
 import { TimerStats } from "@/components/timer/TimerStats";
 import { Modal } from "@/components/Modal";
 import { getDataStore, useData } from "@/lib/data/client";
-import type { Session, Solve } from "@/lib/db/schema";
+import { defaultSessionSettings, type Session, type Solve } from "@/lib/db/schema";
 import { playInspectionAlert, unlockAudio } from "@/lib/platform/audio";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { releaseWakeLock, requestWakeLock } from "@/lib/platform/wakeLock";
@@ -20,7 +20,7 @@ import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
 import { getServerSettings, getSettings, subscribeSettings, type Settings } from "@/lib/settings/settings";
 import { DNF } from "@/lib/stats/average";
 import { buildRounds } from "@/lib/stats/compsim";
-import { crossedWarning, formatInspection } from "@/lib/timer/inspection";
+import { crossedWarning, formatInspection, inspectionStage, inspectionSuffix } from "@/lib/timer/inspection";
 import {
   initialTimerState,
   inspectionStartOf,
@@ -60,7 +60,7 @@ function isAttemptOver(state: TimerState): state is Extract<TimerState, { phase:
 }
 
 function timerConfig(session: Session | null): TimerConfig {
-  if (!session) return { nHoldMs: 300, bInspection: false, nPhases: 1 };
+  if (!session) return { ...defaultSessionSettings, nPhases: 1 };
   return {
     nHoldMs: session.settings.nHoldMs,
     bInspection: session.settings.bInspection,
@@ -109,6 +109,9 @@ export function TimerScreen() {
   const elSurface = useRef<HTMLDivElement>(null);
   const elTime = useRef<HTMLDivElement>(null);
   const elLive = useRef<HTMLDivElement>(null);
+  const elSuffix = useRef<HTMLSpanElement>(null);
+  /** The engine's dispatch, for controls outside the touch surface (Cancel inspection). */
+  const dispatchRef = useRef<(event: TimerEvent) => void>(() => undefined);
   const textNodeRef = useRef<Text | null>(null);
   const machineRef = useRef<TimerState>(initialTimerState);
   const settingsRef = useRef<Settings>(settings);
@@ -232,6 +235,14 @@ export function TimerScreen() {
     let nRaf: number | null = null;
     let nPrevInspectionElapsed = 0;
 
+    /** Inspection colour stage and "[+2]" marker (set per frame while inspecting). */
+    const setInspectionMarks = (stage: string | null, sSuffix: string) => {
+      if (stage) elRootNode.dataset.warn = stage;
+      else delete elRootNode.dataset.warn;
+      const elSuffixNode = elSuffix.current;
+      if (elSuffixNode && elSuffixNode.textContent !== sSuffix) elSuffixNode.textContent = sSuffix;
+    };
+
     const clearHoldTimeout = () => {
       if (nHoldTimeout !== null) window.clearTimeout(nHoldTimeout);
       nHoldTimeout = null;
@@ -250,10 +261,10 @@ export function TimerScreen() {
         const nWarning = crossedWarning(nPrevInspectionElapsed, nElapsed);
         nPrevInspectionElapsed = nElapsed;
         if (nWarning !== null) {
-          elRootNode.dataset.warn = String(nWarning / 1000);
           playInspectionAlert(nWarning, settingsRef.current.inspectionAlert);
           triggerHaptic("warning");
         }
+        setInspectionMarks(inspectionStage(nElapsed), inspectionSuffix(nElapsed));
         setTimeText(formatInspection(nElapsed, settingsRef.current.bInspectionCountdown));
         dispatch({ type: "tick", t: nNow });
         if (inspectionStartOf(machineRef.current) === null && machineRef.current.phase !== "running") return;
@@ -287,7 +298,7 @@ export function TimerScreen() {
           // Nothing else may run on the main thread during the solve.
           queue.pause();
           getDataStore().pause();
-          delete elRootNode.dataset.warn;
+          setInspectionMarks(null, "");
           setTimeText(settingsRef.current.bHideTimeWhileRunning ? S_SOLVING : formatMs(0, settingsRef.current.nTimesDp));
           triggerHaptic("start");
           ensureFrameLoop();
@@ -295,12 +306,12 @@ export function TimerScreen() {
         case "inspecting":
           if (prev.phase === "idle" || prev.phase === "result") {
             nPrevInspectionElapsed = 0;
-            delete elRootNode.dataset.warn;
+            setInspectionMarks(null, "");
           }
           ensureFrameLoop();
           break;
         case "idle":
-          delete elRootNode.dataset.warn;
+          setInspectionMarks(null, "");
           setTimeText(idleText());
           break;
         case "stopped":
@@ -309,7 +320,7 @@ export function TimerScreen() {
       }
 
       if (isAttemptOver(next) && !isAttemptOver(prev)) {
-        delete elRootNode.dataset.warn;
+        setInspectionMarks(null, "");
         triggerHaptic("stop");
         const result: SolveResult = next.result;
         void saveSolve(result);
@@ -327,26 +338,38 @@ export function TimerScreen() {
       }
     }
 
-    // No attempt before the session is loaded: there would be nowhere to save it.
-    const canStart = () => sessionRef.current !== null || machineRef.current.phase !== "idle";
+    dispatchRef.current = dispatch;
+
+    // No attempt before the session is loaded (nowhere to save it) or, as in CubeTime, before the
+    // scramble is there. Presses during an attempt always count.
+    const canStart = () => {
+      const phase = machineRef.current.phase;
+      if (phase !== "idle" && phase !== "result") return true;
+      return sessionRef.current !== null && queue.getSnapshot().status !== "loading";
+    };
 
     // Swipes are only recognised for a single finger pressed while the timer stands still.
-    let swipe: { sId: string; nX0: number; nY0: number; bActive: boolean } | null = null;
+    // bPressed: the press also reached the timer (false while no scramble is there: swipe only).
+    let swipe: { sId: string; nX0: number; nY0: number; bActive: boolean; bPressed: boolean } | null = null;
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
-      if (!canStart()) return;
-      unlockAudio();
       const sId = `p:${e.pointerId}`;
       const prevPhase = machineRef.current.phase;
       const bAtRest = prevPhase === "idle" || prevPhase === "result";
+      if (bAtRest && sessionRef.current === null) return;
       if (bAtRest) commandsRef.current.hideActions();
+      if (!canStart()) {
+        swipe = machineRef.current.pointers.length === 0 ? { sId, nX0: e.clientX, nY0: e.clientY, bActive: false, bPressed: false } : null;
+        return;
+      }
+      unlockAudio();
       dispatch({ type: "press", t: eventTime(e), id: sId });
       const next = machineRef.current;
       swipe =
         bAtRest && next.pointers.length === 1 && ["holding", "ready", "inspecting"].includes(next.phase)
-          ? { sId, nX0: e.clientX, nY0: e.clientY, bActive: false }
+          ? { sId, nX0: e.clientX, nY0: e.clientY, bActive: false, bPressed: true }
           : null;
     };
     const onPointerMove = (e: PointerEvent) => {
@@ -354,6 +377,7 @@ export function TimerScreen() {
       if (!isSwipeStarted(e.clientX - swipe.nX0, e.clientY - swipe.nY0)) return;
       // The finger moves: this is a gesture, not a hold. Abort the hold (or the just-started inspection).
       swipe.bActive = true;
+      if (!swipe.bPressed) return;
       if (machineRef.current.phase === "inspecting") dispatch({ type: "reset" });
       else dispatch({ type: "cancel", id: swipe.sId });
     };
@@ -508,8 +532,12 @@ export function TimerScreen() {
   const event = getEvent(session?.event ?? "333");
 
   const timeElement = (
-    <div ref={elTime} data-testid="time" className="time-display text-[clamp(3.5rem,17vw,9rem)] leading-none">
-      0.000
+    <div className="relative">
+      <div ref={elTime} data-testid="time" className="time-display leading-none">
+        0.000
+      </div>
+      {/* "[+2]" / "[DNF]" next to the inspection time; positioned so the time never moves. */}
+      <span ref={elSuffix} data-testid="inspection-penalty" className="absolute bottom-1 left-full ml-2 font-mono text-2xl font-bold whitespace-nowrap text-holding" />
     </div>
   );
 
@@ -521,6 +549,15 @@ export function TimerScreen() {
 
   const belowTime = (
     <>
+      {settings.bShowCancelInspection && (
+        <button
+          type="button"
+          className="show-when-inspecting pointer-events-auto rounded-lg px-4 py-1 font-semibold text-muted"
+          onClick={() => dispatchRef.current({ type: "reset" })}
+        >
+          Cancel
+        </button>
+      )}
       {aPhaseMs && (
         <p className="hide-when-active font-mono text-sm text-muted" data-testid="phases">
           {aPhaseMs.map((n, i) => `P${i + 1} ${formatMs(n, settings.nTimesDp)}`).join("  ")}
@@ -566,6 +603,7 @@ export function TimerScreen() {
         ref={elRoot}
         className="timer-root page-pad fixed inset-0 overflow-hidden"
         data-phase="idle"
+        data-loading={scrambleSlot.status === "loading" ? "" : undefined}
         data-testid="timer-root"
       >
         {/* The full-screen touch surface sits below the controls (and below the hidden nav during a solve). */}

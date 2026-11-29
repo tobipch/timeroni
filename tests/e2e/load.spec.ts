@@ -53,6 +53,8 @@ test("20'000 solves: smooth list, instant timer", async ({ page }) => {
   await page.reload();
   await expect(page.getByTestId("solve-count")).toHaveText(`Solves: ${N_SOLVES}`, { timeout: 30_000 });
   const nLoadMs = Date.now() - nLoadStart;
+  // As in CubeTime, the timer starts only once the scramble is there.
+  await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
 
   // Timer handlers: synchronous processing time of start and stop.
   const measure = (type: "pointerdown" | "pointerup") =>

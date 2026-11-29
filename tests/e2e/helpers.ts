@@ -101,7 +101,7 @@ export function consoleProblems(page: Page): string[] {
   return (page as Page & { aProblems?: string[] }).aProblems ?? [];
 }
 
-/** Holds long enough for the default 300 ms hold time and starts the timer. */
+/** Holds until the timer is ready (session hold time) and starts it. */
 export async function startSolve(page: Page): Promise<number> {
   await pointer(page, "pointerdown");
   await expectPhase(page, "ready");
@@ -110,7 +110,6 @@ export async function startSolve(page: Page): Promise<number> {
   return nStart;
 }
 
-/** Truncation as the app does it (below 10 minutes). */
 /** Expected display of a raw duration under one minute: truncated to whole ms, 3 d.p. */
 export function format(nMs: number): string {
   const nWhole = Math.floor(nMs);

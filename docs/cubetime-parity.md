@@ -102,3 +102,6 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
 - Package 1 (design system): done. Palette light/dark + override, Recursive (wght + MONO axes), tab bar,
   filled tab icons, light-mode card shadows. Open: Casualness / Cursive / Font Weight settings (need the
   full font file), dynamic gradient (Appearance settings, package 3).
+- Package 2a (timer display): done. Sizes, colours incl. loading grey and start blocked without a scramble,
+  inspection colours / "[+2]" / countdown "-" / Cancel, hold time default 0.5 s. Swipe left keeps its
+  confirmation (user decision; CubeTime's "Show Solve Deletion Prompt" defaults to off).

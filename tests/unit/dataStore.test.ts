@@ -77,7 +77,7 @@ describe("DataStore init", () => {
     const { store } = await ready({
       readLegacySettings: () => ({ settings: { nHoldMs: 99999, bInspection: true, bManualEntry: false } }),
     });
-    expect(store.getSnapshot().activeSession?.settings.nHoldMs).toBe(300);
+    expect(store.getSnapshot().activeSession?.settings.nHoldMs).toBe(500);
     expect(store.getSnapshot().activeSession?.event).toBe("333");
   });
 
@@ -244,7 +244,7 @@ describe("sessions", () => {
     const { store } = await ready();
     const first = store.getSnapshot().activeSession;
     const bld = await store.createSession({ name: "BLD", event: "333bf", type: "multiphase", nPhases: 2 });
-    expect(bld).toMatchObject({ name: "BLD", nPhases: 2, settings: { nHoldMs: 300 } });
+    expect(bld).toMatchObject({ name: "BLD", nPhases: 2, settings: { nHoldMs: 500 } });
     await store.addSolve(input);
     await store.setActiveSession(bld?.id ?? "");
     expect(store.getSnapshot().activeSession?.id).toBe(bld?.id);
@@ -253,7 +253,7 @@ describe("sessions", () => {
     expect(solve).toMatchObject({ event: "333bf", phasesMs: [5000, 12340] });
 
     expect(await store.updateSession(bld?.id ?? "", { name: "3BLD", settings: { bInspection: true } })).toBe(true);
-    expect(store.getSnapshot().activeSession).toMatchObject({ name: "3BLD", settings: { bInspection: true, nHoldMs: 300 } });
+    expect(store.getSnapshot().activeSession).toMatchObject({ name: "3BLD", settings: { bInspection: true, nHoldMs: 500 } });
     expect(await store.updateSession(bld?.id ?? "", { name: "  " })).toBe(false);
     expect(store.getSnapshot().sWriteError).toBeTruthy();
 

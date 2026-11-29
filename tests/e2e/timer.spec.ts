@@ -130,3 +130,16 @@ test("inspection: tap starts inspection, hold-to-start follows", async ({ page }
   await expectPhase(page, "result");
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
 });
+
+test("inspection: Cancel under the time ends the inspection", async ({ page }) => {
+  await setSessionToggle(page, "WCA inspection (15 s)", true);
+  const cancel = page.getByRole("button", { name: "Cancel", exact: true });
+  await expect(cancel).toBeHidden();
+  await pointer(page, "pointerdown");
+  await pointer(page, "pointerup");
+  await expectPhase(page, "inspecting");
+  await cancel.click();
+  await expectPhase(page, "idle");
+  await expect(cancel).toBeHidden();
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
+});

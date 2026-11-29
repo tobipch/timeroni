@@ -22,11 +22,27 @@ export function crossedWarning(nPrevElapsedMs: number, nElapsedMs: number): Insp
   return warning;
 }
 
-/** Text shown during inspection (count up or count down, then "+2" / "DNF"). */
+/**
+ * Number shown during inspection: elapsed whole seconds, or (counting down) 15 ... 0 and "-" once
+ * the 15 s are over, as in CubeTime.
+ */
 export function formatInspection(nElapsedMs: number, bCountdown: boolean): string {
-  const penalty = inspectionPenalty(nElapsedMs);
-  if (penalty === "plus2") return "+2";
-  if (penalty === "dnf") return "DNF";
   const nSecondsUp = Math.floor(Math.max(0, nElapsedMs) / 1000);
-  return String(bCountdown ? 15 - nSecondsUp : nSecondsUp);
+  if (!bCountdown) return String(nSecondsUp);
+  const nLeft = 15 - nSecondsUp;
+  return nLeft < 0 ? "-" : String(nLeft);
+}
+
+/** Penalty marker shown next to the inspection time ("[+2]" / "[DNF]"), empty without penalty. */
+export function inspectionSuffix(nElapsedMs: number): string {
+  const penalty = inspectionPenalty(nElapsedMs);
+  return penalty === "plus2" ? "[+2]" : penalty === "dnf" ? "[DNF]" : "";
+}
+
+/** Colour stage of the inspection time: yellow from 8 s, orange from 12 s, red from 15 s. */
+export function inspectionStage(nElapsedMs: number): "8" | "12" | "15" | null {
+  if (nElapsedMs >= 15000) return "15";
+  if (nElapsedMs >= 12000) return "12";
+  if (nElapsedMs >= 8000) return "8";
+  return null;
 }
