@@ -30,6 +30,8 @@ export const sessionSettingsSchema = z.object({
   nHoldMs: z.number().int().min(0).max(1000),
   bInspection: z.boolean(),
   bManualEntry: z.boolean(),
+  /** Optional ao5 goal; added in Phase 3 (optional, so no schema version change). */
+  nTargetAo5Ms: z.number().int().min(10).max(N_MAX_TIME_MS).optional(),
 });
 
 export type SessionSettings = z.infer<typeof sessionSettingsSchema>;

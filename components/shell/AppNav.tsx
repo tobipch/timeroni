@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 const A_ITEMS = [
   { sHref: "/", sLabel: "Timer" },
   { sHref: "/times", sLabel: "Times" },
+  { sHref: "/stats", sLabel: "Stats" },
   { sHref: "/settings", sLabel: "Settings" },
 ] as const;
 

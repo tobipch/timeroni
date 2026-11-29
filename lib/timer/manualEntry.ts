@@ -38,7 +38,7 @@ export function parseManualTime(sInput: string): ManualTime | null {
     const match = /^(?:(\d{1,3}):)?(\d{1,5})(?:\.(\d{1,3}))?$/.exec(sText);
     if (match) {
       const nMinutes = match[1] ? Number(match[1]) : 0;
-      if (match[1] && (match[2] ?? "").length > 2) return null;
+      if (match[1] && (match[2] as string).length > 2) return null;
       const nFractionMs = match[3] ? Number(match[3].padEnd(3, "0")) : 0;
       nMs = fromParts(nMinutes, Number(match[2]), nFractionMs);
     }

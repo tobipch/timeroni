@@ -49,7 +49,7 @@ export function buildRounds(aSolvesNewestFirst: readonly Solve[]): Round[] {
   let nNumber = 0;
   for (const [roundId, solves] of mRounds) {
     nNumber++;
-    const sEvent = solves[0]?.event ?? "333";
+    const sEvent = (solves[0] as Solve).event; // rounds are never empty
     const format = roundFormat(sEvent);
     const nSize = roundSize(sEvent);
     const bComplete = solves.length === nSize;

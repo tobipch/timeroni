@@ -2,6 +2,8 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { ErrorLogEntry, SessionSettings } from "@/lib/db/schema";
+import { parseManualTime } from "@/lib/timer/manualEntry";
+import { formatMs } from "@/lib/timer/time";
 import { getServerSettings, getSettings, subscribeSettings, updateSettings, type Settings } from "@/lib/settings/settings";
 
 function Section({ sTitle, children }: { sTitle: string; children: ReactNode }) {
@@ -24,6 +26,44 @@ function Row({ sLabel, children }: { sLabel: string; children: ReactNode }) {
 
 function Toggle({ bChecked, onChange }: { bChecked: boolean; onChange: (b: boolean) => void }) {
   return <input type="checkbox" className="h-5 w-5 accent-accent" checked={bChecked} onChange={(e) => onChange(e.target.checked)} />;
+}
+
+/** Target ao5 in the manual entry format ("1000" = 10.00); empty clears it. Saved on blur / Enter. */
+function TargetRow({ nTargetMs, onSave }: { nTargetMs: number | undefined; onSave: (nMs: number | undefined) => void }) {
+  const [sDraft, setDraft] = useState(nTargetMs === undefined ? "" : formatMs(nTargetMs));
+  const [bInvalid, setInvalid] = useState(false);
+  const commit = () => {
+    if (sDraft.trim() === "") {
+      setInvalid(false);
+      if (nTargetMs !== undefined) onSave(undefined);
+      return;
+    }
+    const parsed = parseManualTime(sDraft);
+    if (!parsed || parsed.penalty !== "none") {
+      setInvalid(true);
+      return;
+    }
+    setInvalid(false);
+    if (parsed.nTimeMs !== nTargetMs) onSave(parsed.nTimeMs);
+  };
+  return (
+    <label className="flex min-h-12 items-center justify-between gap-4 py-1">
+      <span>Target ao5{bInvalid ? " (invalid)" : ""}</span>
+      <input
+        aria-label="Target ao5"
+        inputMode="decimal"
+        placeholder="e.g. 12.50"
+        className="w-28 rounded-md bg-surface-2 px-2 py-1 text-right font-mono aria-invalid:outline aria-invalid:outline-holding"
+        aria-invalid={bInvalid}
+        value={sDraft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit();
+        }}
+      />
+    </label>
+  );
 }
 
 function formatDate(nMs: number): string {
@@ -88,6 +128,7 @@ export function SettingsScreen() {
             <Row sLabel="Manual time entry">
               <Toggle bChecked={session.settings.bManualEntry} onChange={(b) => saveSession({ bManualEntry: b })} />
             </Row>
+            <TargetRow key={`${session.id}:${session.settings.nTargetAo5Ms ?? ""}`} nTargetMs={session.settings.nTargetAo5Ms} onSave={(nMs) => saveSession({ nTargetAo5Ms: nMs })} />
           </Section>
         )}
 
@@ -108,6 +149,9 @@ export function SettingsScreen() {
           </Row>
           <Row sLabel="Hide time while solving">
             <Toggle bChecked={settings.bHideTimeWhileRunning} onChange={(b) => save({ bHideTimeWhileRunning: b })} />
+          </Row>
+          <Row sLabel="Statistics on the timer screen">
+            <Toggle bChecked={settings.bShowStatsOnTimer} onChange={(b) => save({ bShowStatsOnTimer: b })} />
           </Row>
           <Row sLabel="Scramble image">
             <Toggle bChecked={settings.bShowScrambleImage} onChange={(b) => save({ bShowScrambleImage: b })} />

@@ -21,16 +21,19 @@ CI (`.github/workflows/ci.yml`): lint, typecheck, unit tests with coverage, buil
 ## Structure
 
 ```
-app/                  layout (AppShell), / (timer), /times, /settings, globals.css (theme, native-feel CSS)
+app/                  layout (AppShell), / (timer), /times, /stats, /settings, globals.css (theme, native-feel CSS)
 components/           ErrorBoundary, Modal (native <dialog>), VirtualList (fixed row height)
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors), InstallHint (iOS)
-components/timer/     TimerScreen (engine wiring), ScrambleBar, ScramblePreview, PostSolveActions,
+components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PostSolveActions,
                       ManualEntry, UndoToast, CommentDialog
 components/session/   SessionPicker (switch, create, edit, reorder, delete)
 components/times/     TimesScreen (list, search, phase filter, selection, trash, rounds), SolveDetail
-components/settings/  SettingsScreen (session + global settings, storage status, error log)
+components/settings/  SettingsScreen (session + global settings, target ao5, storage status, error log)
+components/stats/     StatsScreen, TimeGraph (uPlot, lazy), HistogramChart (SVG), AverageCalculator
 lib/timer/            machine.ts (pure state machine incl. multiphase), time.ts, inspection.ts, manualEntry.ts
-lib/stats/            average.ts (ao5/mo3/bo3, WCA rounding), compsim.ts (rounds) - extended in Phase 3
+lib/stats/            average.ts (aoN, mean, trimming, WCA rounding), rolling.ts (all windows, best),
+                      summary.ts (session stats, quick stats, BLD, phases), prediction.ts (BPA/WPA, target),
+                      trend.ts, histogram.ts, compsim.ts (rounds)
 lib/db/               schema.ts (Zod model), database.ts (Dexie schema versions), wal.ts (write-ahead log)
 lib/data/             dataStore.ts (local-first data layer), client.ts (singleton + useData hook)
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry)
@@ -92,9 +95,24 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   newest round (same event, not full); a round that loses a solve stays "incomplete", nothing shifts.
   Round size 5 (Ao5), 3 for 666/777/BLD/FMC (Mo3; BLD shows best of 3 plus mean).
 - Data store access (`getDataStore()`) only in handlers/effects, never during render (SSR prerender).
+- **Statistics** (`lib/stats/`, pure, integer ms, rounding only at the end):
+  - Trimming as in CubeTime (user decision, deviates from the original spec for ao50): 1 per end up to
+    12 solves, otherwise floor(N / 20) per end (ao50: 2, ao100: 5, ao1000: 50). More DNFs than trimmed
+    per end -> DNF. Averages/means are rounded per WCA 9f1/9f2 (half up to 1/100 s, from 10 min to 1 s).
+  - Mean excludes DNFs and includes +2 (as CubeTime). Standard deviation: sample (n - 1) over non-DNF.
+  - Best average: lowest over consecutive windows; a DNF window counts only if nothing else exists;
+    ties go to the later window (as CubeTime). Fewer solves than N -> no value ("-").
+  - BPA/WPA: 5th solve assumed best / DNF. Target: slowest next single so that the ao5 is at or below
+    the session's target (searched with the real average function). Standard sessions use the last 4
+    solves, comp sim the current round with 4 solves.
+  - Rolling averages keep a sorted window with running sums; 20k solves with all windows up to ao1000:
+    ~21 ms (Node). The timer screen only computes current values (~1 ms).
+  - No csTimer reference test (dropped by the user); hand-computed cases + fast-check properties instead.
+- **uPlot** (graph) is loaded only on /stats via next/dynamic; the histogram is plain SVG.
 - CSP header is not set yet (needs nonces with Next inline scripts); planned with the PWA phase.
 
 ## Status
 
 - Phase 1 (timer core): done.
 - Phase 2 (local storage and sessions): done. Export reminder (backup older than 30 days) moves to Phase 5.
+- Phase 3 (statistics): done.

@@ -7,6 +7,7 @@ import { ManualEntry } from "@/components/timer/ManualEntry";
 import { PostSolveActions } from "@/components/timer/PostSolveActions";
 import { ScrambleBar } from "@/components/timer/ScrambleBar";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
+import { TimerStats } from "@/components/timer/TimerStats";
 import { UndoToast } from "@/components/timer/UndoToast";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { Session, Solve } from "@/lib/db/schema";
@@ -458,9 +459,16 @@ export function TimerScreen() {
         </div>
 
         <footer className="hide-when-active relative z-10 flex items-end justify-between gap-4 px-4 pb-4">
-          <p className="text-sm text-muted" data-testid="solve-count">
-            Solves: {data.solves.length}
-          </p>
+          <div className="flex flex-col gap-2">
+            {settings.bShowStatsOnTimer && session && (
+              <ErrorBoundary name="Statistics" bCompact>
+                <TimerStats session={session} solves={data.solves} />
+              </ErrorBoundary>
+            )}
+            <p className="text-sm text-muted" data-testid="solve-count">
+              Solves: {data.solves.length}
+            </p>
+          </div>
           {settings.bShowScrambleImage && scrambleSlot.status === "ready" && (
             <ErrorBoundary name="Scramble image" bCompact>
               <ScramblePreview puzzle={event.puzzle} scramble={scrambleSlot.scramble} />

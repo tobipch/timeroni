@@ -10,6 +10,7 @@ describe("settings parsing", () => {
       inspectionAlert: "voice",
       bHideTimeWhileRunning: false,
       bShowScrambleImage: true,
+      bShowStatsOnTimer: true,
       nScrambleFontSize: 18,
     });
     expect(parseSettings(null)).toEqual(defaultSettings);

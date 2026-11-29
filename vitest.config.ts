@@ -9,7 +9,15 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["lib/timer/**/*.ts", "lib/stats/**/*.ts", "lib/db/**/*.ts", "lib/data/dataStore.ts", "lib/scramble/scrambleQueue.ts"],
-      thresholds: { lines: 95, functions: 95, branches: 95, statements: 95 },
+      thresholds: {
+        lines: 95,
+        functions: 95,
+        branches: 95,
+        statements: 95,
+        // Required per folder (not only overall) for the statistics and the timer.
+        "lib/stats/**": { lines: 95, functions: 95, branches: 95, statements: 95 },
+        "lib/timer/**": { lines: 95, functions: 95, branches: 95, statements: 95 },
+      },
     },
   },
 });

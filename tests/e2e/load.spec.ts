@@ -91,12 +91,22 @@ test("20'000 solves: smooth list, instant timer", async ({ page }) => {
   const nP95 = aSorted[Math.floor(aSorted.length * 0.95)] ?? 0;
   const nRows = await page.getByRole("list", { name: "Solves" }).getByRole("listitem").count();
 
+  // Statistics page with 20'000 solves: all rolling averages up to ao1000 plus the graph.
+  const nStatsStart = Date.now();
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByTestId("best-ao1000")).not.toHaveText("-");
+  await expect(page.getByTestId("time-graph").locator("canvas")).toBeVisible();
+  const nStatsMs = Date.now() - nStatsStart;
+
+
   console.log(
     `load ${nLoadMs} ms, start handler ${nStartMs.toFixed(2)} ms, stop handler ${nStopMs.toFixed(2)} ms, ` +
-      `scroll p95 frame ${nP95.toFixed(1)} ms, rendered rows ${nRows}`,
+      `scroll p95 frame ${nP95.toFixed(1)} ms, rendered rows ${nRows}, stats page ${nStatsMs} ms`,
   );
   expect(nStartMs).toBeLessThan(16);
   expect(nStopMs).toBeLessThan(16);
   expect(nP95).toBeLessThan(50);
+  expect(nRows).toBeGreaterThan(0);
   expect(nRows).toBeLessThan(60);
+  expect(nStatsMs).toBeLessThan(3000);
 });

@@ -15,6 +15,7 @@ export const settingsSchema = z.object({
   inspectionAlert: z.enum(["voice", "beep", "off"]).catch("voice"),
   bHideTimeWhileRunning: z.boolean().catch(false),
   bShowScrambleImage: z.boolean().catch(true),
+  bShowStatsOnTimer: z.boolean().catch(true),
   nScrambleFontSize: z.number().int().min(12).max(40).catch(18),
 });
 
