@@ -168,3 +168,21 @@ export function CirclePlusIcon(props: SVGProps<SVGSVGElement>) {
     </CircleIcon>
   );
 }
+
+export function LockIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="22" height="22" {...props}>
+      <rect x="5" y="10.5" width="14" height="10" rx="2" />
+      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+    </Icon>
+  );
+}
+
+/** Spinning loader (CSS animation; respects reduced motion via motion-safe). */
+export function SpinnerIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" className="motion-safe:animate-spin" {...props}>
+      <path d="M12 3a9 9 0 1 0 9 9" />
+    </Icon>
+  );
+}

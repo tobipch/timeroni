@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { LockIcon, SpinnerIcon } from "@/components/Icons";
 import { SessionPill } from "@/components/session/SessionPill";
 import { ManualEntry } from "@/components/timer/ManualEntry";
 import { PenaltyBar } from "@/components/timer/PenaltyBar";
@@ -102,6 +103,17 @@ export function TimerScreen() {
   // Penalty / action bar: shown by swiping down (or after a manual entry), hidden by swiping up or a tap.
   const [bActionsVisible, setActionsVisible] = useState(false);
   const [bConfirmDelete, setConfirmDelete] = useState(false);
+  const [bConfirmUnlock, setConfirmUnlock] = useState(false);
+  // CubeTime's scramble lock: solves keep the scramble; a swipe right asks to unlock first.
+  const [bLocked, setLockedState] = useState(false);
+  const bLockedRef = useRef(false);
+  const setLocked = useCallback((b: boolean) => {
+    bLockedRef.current = b;
+    setLockedState(b);
+  }, []);
+  useEffect(() => {
+    bLockedRef.current = bLocked;
+  }, [bLocked]);
 
   const elRoot = useRef<HTMLDivElement>(null);
   const elSurface = useRef<HTMLDivElement>(null);
@@ -136,6 +148,8 @@ export function TimerScreen() {
     // Show the latest solve of the session, so swipes and penalties work after a reload too.
     setLastSolveIdState(data.solves[0]?.id ?? null);
     setActionsVisible(false);
+    // A locked scramble belongs to the session it was locked in (the ref follows in an effect).
+    setLockedState(false);
   }
 
   const savedSolve = sLastSolveId ? (data.solves.find((s) => s.id === sLastSolveId) ?? null) : null;
@@ -209,7 +223,7 @@ export function TimerScreen() {
       setActionsVisible(false);
       // Until the new solve is committed, nothing (penalty, delete) may act on the previous one.
       setLastSolveId(null);
-      queue.advance();
+      if (!bLockedRef.current) queue.advance();
       queue.resume();
       getDataStore().resume();
       const saved = await getDataStore().addSolve({
@@ -506,6 +520,10 @@ export function TimerScreen() {
         if (direction === "right") {
           // New scramble (only when one is ready, so a swipe never waits on the generator).
           if (queue.getSnapshot().status !== "ready") return;
+          if (bLockedRef.current) {
+            setConfirmUnlock(true);
+            return;
+          }
           triggerHaptic("ready");
           queue.advance();
         } else if (direction === "left") {
@@ -544,7 +562,14 @@ export function TimerScreen() {
 
   const scrambleElement = (
     <div className="pointer-events-auto max-h-full">
-      <ScrambleBar slot={scrambleSlot} nFontSize={settings.nScrambleFontSize} onRetry={() => queue.retry()} />
+      <ScrambleBar
+        slot={scrambleSlot}
+        puzzle={event.puzzle}
+        nFontSize={settings.nScrambleFontSize}
+        bLocked={bLocked}
+        onLockChange={setLocked}
+        onRetry={() => queue.retry()}
+      />
     </div>
   );
 
@@ -613,8 +638,21 @@ export function TimerScreen() {
             the time, anchored in the centre of the middle area, never moves. Everything that is not a
             control lets touches through to the surface (hold and swipe work anywhere). */}
         <div className="pointer-events-none relative flex h-full w-full flex-col">
-          <header className="hide-when-active pointer-events-auto relative z-10 flex items-center justify-between gap-2 self-start px-4 pt-3">
+          <header className="hide-when-active relative z-10 flex w-full items-center justify-between gap-2 px-4 pt-3 *:pointer-events-auto">
             <SessionPill bTimer />
+            <div className="flex h-[35px] items-center gap-2">
+              {bLocked ? (
+                <button type="button" aria-label="Unlock scramble" className="flex h-[35px] w-[35px] items-center justify-center text-accent" onClick={() => setConfirmUnlock(true)}>
+                  <LockIcon />
+                </button>
+              ) : (
+                scrambleSlot.status === "loading" && (
+                  <span role="status" aria-label="Generating scramble" className="flex h-[35px] w-[35px] items-center justify-center text-muted">
+                    <SpinnerIcon />
+                  </span>
+                )
+              )}
+            </div>
           </header>
 
           {bManual ? (
@@ -664,6 +702,24 @@ export function TimerScreen() {
         <div ref={elLive} className="sr-only-live" aria-live="polite" role="status" />
       </div>
 
+      <Modal sTitle="Unlock scramble?" bOpen={bConfirmUnlock} onClose={() => setConfirmUnlock(false)}>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="rounded-xl px-4 py-2 font-semibold" onClick={() => setConfirmUnlock(false)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="rounded-xl bg-accent px-4 py-2 font-semibold text-white"
+            onClick={() => {
+              setConfirmUnlock(false);
+              setLocked(false);
+              queue.advance();
+            }}
+          >
+            Unlock!
+          </button>
+        </div>
+      </Modal>
       <Modal sTitle="Delete solve?" bOpen={bConfirmDelete} onClose={() => setConfirmDelete(false)}>
         <p className="mb-5 text-muted">Are you sure you want to delete this solve?</p>
         <div className="flex justify-end gap-2">

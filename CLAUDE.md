@@ -167,6 +167,11 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   (link to the Sessions tab, event in grey for standard sessions). On the timer: multiphase "PHASES: n";
   comp sim "SOLVE n" (n = solves in the current round + 1) and the target field (`TargetInput`, same
   value as in Settings).
+- **Scramble** (`ScrambleBar`, CubeTime): tap opens the "Scramble" sheet (text size -/+, drawing, Done);
+  long press (500 ms, 10 px slop) or right click opens "Copy Scramble" / "Lock Scramble" ("Unlock
+  Scramble"). A locked scramble is kept after solves; swipe right (or "+") asks "Unlock scramble?"
+  (Unlock! / Cancel; Unlock! also gives a new scramble). Top right: lock icon (tap = same dialog) or a
+  spinner while no scramble is there. The lock ends when the session changes.
 - **Stats card**: standard AO5 AO12 / AO100 MEAN; comp sim BPA WPA / TO REACH TARGET ("Guaranteed",
   "Not Possible" or the time; "..." until 4 solves of the round). Cards min(180 px, (width - 48) / 2) x 120.
 - **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than 24 px turns a
