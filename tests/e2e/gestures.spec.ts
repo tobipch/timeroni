@@ -24,7 +24,7 @@ test("swipe right: new scramble, never starts the timer", async ({ page }) => {
   await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
   await page.waitForTimeout(400);
   await expectPhase(page, "idle");
-  await expect(page.getByTestId("time")).toHaveText("0.00");
+  await expect(page.getByTestId("time")).toHaveText("0.000");
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
 });
 
@@ -42,7 +42,7 @@ test("swipe left: asks, then deletes the shown solve (kept in the trash)", async
   await swipe(page, "left");
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
-  await expect(page.getByTestId("time")).toHaveText("0.00");
+  await expect(page.getByTestId("time")).toHaveText("0.000");
   // Nothing shown any more: another swipe asks nothing.
   await swipe(page, "left");
   await expect(dialog).toBeHidden();

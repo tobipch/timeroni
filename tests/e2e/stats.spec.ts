@@ -24,9 +24,22 @@ test("timer stats card: ao5 and mean", async ({ page }) => {
   await expect(page.getByTestId("stat-ao5")).toHaveText("-");
   await enterTimes(page, ["900", "DNF"]);
   // ao5 of 12, 11, 13, 9, DNF -> 11, 12, 13 = 12.00; mean excludes the DNF.
-  await expect(page.getByTestId("stat-ao5")).toHaveText("12.00");
-  await expect(page.getByTestId("stat-mean")).toHaveText("11.00");
+  await expect(page.getByTestId("stat-ao5")).toHaveText("12.000");
+  await expect(page.getByTestId("stat-mean")).toHaveText("11.000");
   await expect(page.getByTestId("stat-ao12")).toHaveText("-");
+});
+
+test("Times Displayed To: 2 d.p. truncates singles and rounds averages", async ({ page }) => {
+  await enterTimes(page, ["10.005", "10.006", "10.007", "10.008", "10.009"]);
+  await expect(page.getByTestId("time")).toHaveText("10.009");
+  await expect(page.getByTestId("stat-ao5")).toHaveText("10.007");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByLabel("Times Displayed To").selectOption("2");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await expect(page.getByTestId("time")).toHaveText("10.00");
+  await expect(page.getByTestId("stat-ao5")).toHaveText("10.01");
+  await page.reload();
+  await expect(page.getByTestId("stat-ao5")).toHaveText("10.01");
 });
 
 test("comp sim card: BPA, WPA and target time", async ({ page }) => {
@@ -35,18 +48,18 @@ test("comp sim card: BPA, WPA and target time", async ({ page }) => {
   await page.getByRole("link", { name: "Settings" }).click();
   await page.getByLabel("Target ao5").fill("11.50");
   await page.getByLabel("Target ao5").press("Enter");
-  await expect(page.getByLabel("Target ao5")).toHaveValue("11.50");
+  await expect(page.getByLabel("Target ao5")).toHaveValue("11.500");
   await page.getByRole("link", { name: "Timer" }).click();
 
   await enterTimes(page, ["1000", "1200", "1100", "1300"]);
-  await expect(page.getByTestId("stat-bpa")).toHaveText("11.00");
-  await expect(page.getByTestId("stat-wpa")).toHaveText("12.00");
-  // (x + 11 + 12) / 3 must round to <= 11.50 -> x <= 11.51
-  await expect(page.getByTestId("stat-target")).toHaveText("11.51");
+  await expect(page.getByTestId("stat-bpa")).toHaveText("11.000");
+  await expect(page.getByTestId("stat-wpa")).toHaveText("12.000");
+  // (x + 11 + 12) / 3 <= 11.500 -> x <= 11.500
+  await expect(page.getByTestId("stat-target")).toHaveText("11.500");
   await expect(page.getByTestId("stat-round")).toHaveText("5/5");
 
   await enterTimes(page, ["900"]);
-  await expect(page.getByTestId("round-info")).toHaveText(/Round 1 . Ao5 11\.00/);
+  await expect(page.getByTestId("round-info")).toHaveText(/Round 1 . Ao5 11\.000/);
   await expect(page.getByTestId("stat-round")).toHaveText("1/5");
   await expect(page.getByTestId("stat-bpa")).toHaveText("-");
 });
@@ -54,21 +67,21 @@ test("comp sim card: BPA, WPA and target time", async ({ page }) => {
 test("stats page: averages, session values, graph; calculator in settings", async ({ page }) => {
   await enterTimes(page, ["1000", "1200", "1100", "1300", "900", "DNF", "1150+"]);
   await page.getByRole("link", { name: "Stats" }).click();
-  await expect(page.getByTestId("best-single")).toHaveText("9.00");
-  await expect(page.getByTestId("current-single")).toHaveText("13.50");
+  await expect(page.getByTestId("best-single")).toHaveText("9.000");
+  await expect(page.getByTestId("current-single")).toHaveText("13.500");
   // ao5 windows: [10,12,11,13,9] 11.00; [12,11,13,9,DNF] 12.00; [11,13,9,DNF,13.5] 12.50
-  await expect(page.getByTestId("best-ao5")).toHaveText("11.00");
-  await expect(page.getByTestId("current-ao5")).toHaveText("12.50");
+  await expect(page.getByTestId("best-ao5")).toHaveText("11.000");
+  await expect(page.getByTestId("current-ao5")).toHaveText("12.500");
   await expect(page.getByTestId("current-mo3")).toHaveText("DNF");
-  await expect(page.getByTestId("best-mo3")).toHaveText("11.00");
+  await expect(page.getByTestId("best-mo3")).toHaveText("11.000");
   await expect(page.getByTestId("current-ao12")).toHaveText("-");
-  // Mean of 10, 12, 11, 13, 9, 13.5 = 68.5 / 6 = 11.4166 -> 11.42
-  await expect(page.getByTestId("stats-mean")).toHaveText("11.42");
+  // Mean of 10, 12, 11, 13, 9, 13.5 = 68.5 / 6 = 11.41666 -> 11.417
+  await expect(page.getByTestId("stats-mean")).toHaveText("11.417");
   await expect(page.getByTestId("stats-dnf")).toHaveText("1 (14.3 %)");
   await expect(page.getByTestId("histogram")).toBeVisible();
 
   await page.getByTestId("best-single").click();
-  await expect(page.getByTestId("solve-detail")).toContainText("9.00");
+  await expect(page.getByTestId("solve-detail")).toContainText("9.000");
   await page.getByTestId("solve-detail").getByRole("button", { name: "Done" }).click();
 
   const over = page.getByTestId("time-graph").locator(".u-over");
@@ -83,13 +96,13 @@ test("stats page: averages, session values, graph; calculator in settings", asyn
   for (const [i, sTime] of ["1000", "1200", "1100", "1300", "DNF"].entries()) {
     await calculator.getByLabel(`Time ${i + 1}`).fill(sTime);
   }
-  await expect(page.getByTestId("calculator-result")).toHaveText("ao5 12.00 · mean DNF");
+  await expect(page.getByTestId("calculator-result")).toHaveText("ao5 12.000 · mean DNF");
 });
 
 test("stats page works with a single solve and with only DNFs", async ({ page }) => {
   await enterTimes(page, ["26"]);
   await page.getByRole("link", { name: "Stats" }).click();
-  await expect(page.getByTestId("best-single")).toHaveText("0.26");
+  await expect(page.getByTestId("best-single")).toHaveText("0.260");
   await expect(page.getByTestId("time-graph").locator("canvas")).toBeVisible();
   await expect(page.getByTestId("histogram")).toBeVisible();
 

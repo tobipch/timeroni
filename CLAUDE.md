@@ -70,7 +70,9 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - Variable prefixes: `el` DOM elements, `n` numbers/indices, `b` booleans (also for props/fields).
   Other types (strings may use `s`, arrays `a`, maps `M_`) have no mandatory prefix. Not lint-enforced.
 - `const` by default, `let` only when reassigned. Small functions, comments only for non-obvious things.
-- Times are integer milliseconds. Singles are truncated (`truncateSingle`); averages (Phase 3) are rounded.
+- Times are stored as integer milliseconds (`truncateSingle` floors raw durations). Display precision is the
+  global setting "Times Displayed To" (`nTimesDp`, 3 d.p. default as in CubeTime, or 2): singles are truncated
+  (`formatMs`), averages rounded half up (`formatAverageMs` / `roundToPrecision`). No 10-minute special case.
 - No `catch` without handling: show the error, log it, or explain in a comment why it is expected.
 - ASCII only in code and docs.
 
@@ -115,15 +117,15 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   newest round (same event, not full); a round that loses a solve stays "incomplete", nothing shifts.
   Round size 5 (Ao5), 3 for 666/777/BLD/FMC (Mo3; BLD shows best of 3 plus mean).
 - Data store access (`getDataStore()`) only in handlers/effects, never during render (SSR prerender).
-- **Statistics** (`lib/stats/`, pure, integer ms, rounding only at the end):
+- **Statistics** (`lib/stats/`, pure, integer ms in, exact values out, rounded only for display):
   - Trimming as in CubeTime (user decision, deviates from the original spec for ao50): 1 per end up to
     12 solves, otherwise floor(N / 20) per end (ao50: 2, ao100: 5, ao1000: 50). More DNFs than trimmed
-    per end -> DNF. Averages/means are rounded per WCA 9f1/9f2 (half up to 1/100 s, from 10 min to 1 s).
+    per end -> DNF. Averages/means are exact (`sum / count`); rounding happens only when they are displayed.
   - Mean excludes DNFs and includes +2 (as CubeTime). Standard deviation: sample (n - 1) over non-DNF.
   - Best average: lowest over consecutive windows; a DNF window counts only if nothing else exists;
     ties go to the later window (as CubeTime). Fewer solves than N -> no value ("-").
-  - BPA/WPA: 5th solve assumed best / DNF. Target: slowest next single so that the ao5 is at or below
-    the session's target (searched with the real average function). Standard sessions use the last 4
+  - BPA/WPA: 5th solve assumed best / DNF. Target: slowest next single (whole ms) so that the exact ao5 is at
+    or below the session's target (binary search with the real average function). Standard sessions use the last 4
     solves, comp sim the current round with 4 solves.
   - Rolling averages keep a sorted window with running sums; 20k solves with all windows up to ao1000:
     ~21 ms (Node). The timer screen only computes current values (~1 ms).
@@ -143,7 +145,7 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   top left (links to the Sessions tab), scramble centred in the upper half, bold time in the centre,
   two bottom cards (scramble image, stats 2x2). Icon-only tab bar: Timer, Times, Stats, Sessions, Settings.
   The time is anchored in the centre of the middle area; header and bottom cards have fixed heights (CLS).
-  "0.00" is rendered in the static HTML; the effect takes over that Text node.
+  "0.000" is rendered in the static HTML; the effect takes over that Text node.
 - **Stats card**: standard sessions ao5 / ao12 / ao100 / mean; comp sim BPA / WPA / time needed for the
   target / solve n of the round (BPA/WPA/target only in comp sim, as in CubeTime).
 - **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than 24 px turns a

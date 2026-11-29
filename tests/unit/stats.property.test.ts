@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { averageOfValues, DNF, roundAverageMs } from "@/lib/stats/average";
+import { averageOfValues, DNF } from "@/lib/stats/average";
 import { targetForNext } from "@/lib/stats/prediction";
 import { rollingAverage, rollingMean } from "@/lib/stats/rolling";
 
@@ -15,7 +15,7 @@ function naiveRolling(aValues: readonly number[], nSize: number, bMean: boolean)
     if (i < nSize - 1) return null;
     const aWindow = aValues.slice(i - nSize + 1, i + 1);
     if (!bMean) return averageOfValues(aWindow);
-    return aWindow.includes(DNF) ? DNF : roundAverageMs(aWindow.reduce((a, b) => a + b, 0) / nSize);
+    return aWindow.includes(DNF) ? DNF : aWindow.reduce((a, b) => a + b, 0) / nSize;
   });
 }
 

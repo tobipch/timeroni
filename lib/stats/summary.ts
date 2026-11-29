@@ -1,4 +1,4 @@
-import { DNF, effectiveMs, averageOfValues, meanOfValues, roundAverageMs, type TimedResult } from "./average";
+import { DNF, effectiveMs, averageOfValues, meanOfValues, type TimedResult } from "./average";
 import { bestOf, rollingAverage, rollingMean, type BestValue } from "./rolling";
 
 export interface StatInput extends TimedResult {
@@ -49,7 +49,7 @@ export function standardDeviation(aValues: readonly number[]): number | null {
   if (aFinite.length < 2) return null;
   const nMean = aFinite.reduce((a, b) => a + b, 0) / aFinite.length;
   const nVariance = aFinite.reduce((a, n) => a + (n - nMean) ** 2, 0) / (aFinite.length - 1);
-  return roundAverageMs(Math.sqrt(nVariance));
+  return Math.sqrt(nVariance);
 }
 
 /** Full statistics for a session. Input oldest first. */

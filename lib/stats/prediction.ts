@@ -22,7 +22,7 @@ const N_MAX_SEARCH_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Slowest next single that keeps the ao5 at or below the target ("reached" as in
- * CubeTime). Searched exactly with the real average function, in 10 ms steps.
+ * CubeTime). Searched exactly with the real average function, in whole milliseconds.
  */
 export function targetForNext(aFour: readonly TimedResult[], nTargetMs: number): TargetResult | null {
   const range = bpaWpa(aFour);
@@ -31,13 +31,13 @@ export function targetForNext(aFour: readonly TimedResult[], nTargetMs: number):
   if (range.nBpaMs > nTargetMs) return { kind: "impossible" };
   const aValues = aFour.map(effectiveMs);
   const fits = (nMs: number) => trimmedAverage([...aValues, nMs]) <= nTargetMs;
-  // fits(0) is true (BPA), fits(huge) is false (WPA); binary search on 10 ms steps.
+  // fits(0) is true (BPA), fits(huge) is false (WPA); binary search on whole milliseconds.
   let nLo = 0;
-  let nHi = N_MAX_SEARCH_MS / 10;
+  let nHi = N_MAX_SEARCH_MS;
   while (nLo < nHi) {
     const nMid = Math.ceil((nLo + nHi) / 2);
-    if (fits(nMid * 10)) nLo = nMid;
+    if (fits(nMid)) nLo = nMid;
     else nHi = nMid - 1;
   }
-  return { kind: "needed", nMaxMs: nLo * 10 };
+  return { kind: "needed", nMaxMs: nLo };
 }

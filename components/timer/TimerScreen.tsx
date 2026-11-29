@@ -32,7 +32,7 @@ import {
   type TimerPhase,
 } from "@/lib/timer/machine";
 import { classifySwipe, isSwipeStarted, type SwipeDirection } from "@/lib/timer/gesture";
-import { formatMs, formatResult, type Penalty } from "@/lib/timer/time";
+import { formatAverageMs, formatMs, formatResult, type Penalty, type Precision } from "@/lib/timer/time";
 
 const S_SOLVING = "Solving...";
 const A_ACTIVE_PHASES: readonly TimerPhase[] = ["inspecting", "holding", "ready", "running"];
@@ -73,9 +73,9 @@ interface Shown {
   penalty: Penalty;
 }
 
-function formatAverage(nMs: number | null): string {
+function formatAverage(nMs: number | null, nDp: Precision): string {
   if (nMs === null) return "-";
-  return nMs === DNF ? "DNF" : formatMs(nMs);
+  return nMs === DNF ? "DNF" : formatAverageMs(nMs, nDp);
 }
 
 /** Split times per phase (differences of the cumulative split points). */
@@ -152,7 +152,8 @@ export function TimerScreen() {
 
   const idleText = useCallback((): string => {
     const shown = shownRef.current;
-    return shown ? formatResult(shown.timeMs, shown.penalty) : "0.00";
+    const nDp = settingsRef.current.nTimesDp;
+    return shown ? formatResult(shown.timeMs, shown.penalty, nDp) : formatMs(0, nDp);
   }, []);
 
   const setTimeText = useCallback((sText: string) => {
@@ -161,7 +162,7 @@ export function TimerScreen() {
   }, []);
 
   // The time is a Text node written directly (no React render per frame). The node is the one
-  // rendered by React ("0.00", also in the static HTML for a fast first paint); React never
+  // rendered by React ("0.000", also in the static HTML for a fast first paint); React never
   // updates it because its rendered content never changes.
   useEffect(() => {
     const el = elTime.current;
@@ -186,7 +187,8 @@ export function TimerScreen() {
     shownRef.current = lastSolve ? { timeMs: lastSolve.timeMs, penalty: lastSolve.penalty } : null;
     const phase = machineRef.current.phase;
     if (phase === "idle" || phase === "result") setTimeText(idleText());
-  }, [lastSolve, idleText, setTimeText]);
+    // settings.nTimesDp: re-format when "Times Displayed To" changes.
+  }, [lastSolve, idleText, setTimeText, settings.nTimesDp]);
 
 
   useEffect(() => {
@@ -198,7 +200,7 @@ export function TimerScreen() {
       const slot = queue.getSnapshot();
       bAwaitingSaveRef.current = true;
       shownRef.current = { timeMs: result.nTimeMs, penalty: result.penalty };
-      const sText = formatResult(result.nTimeMs, result.penalty);
+      const sText = formatResult(result.nTimeMs, result.penalty, settingsRef.current.nTimesDp);
       setTimeText(sText);
       if (elLive.current) elLive.current.textContent = `Time: ${sText}`;
       setActionsVisible(false);
@@ -240,7 +242,7 @@ export function TimerScreen() {
       const state = machineRef.current;
       const nNow = performance.now();
       if (state.phase === "running") {
-        setTimeText(settingsRef.current.bHideTimeWhileRunning ? S_SOLVING : formatMs(nNow - state.nStart));
+        setTimeText(settingsRef.current.bHideTimeWhileRunning ? S_SOLVING : formatMs(nNow - state.nStart, settingsRef.current.nTimesDp));
       } else {
         const nInspectionStart = inspectionStartOf(state);
         if (nInspectionStart === null) return;
@@ -271,14 +273,14 @@ export function TimerScreen() {
 
       switch (next.phase) {
         case "holding":
-          if (inspectionStartOf(next) === null) setTimeText(formatMs(0));
+          if (inspectionStartOf(next) === null) setTimeText(formatMs(0, settingsRef.current.nTimesDp));
           nHoldTimeout = window.setTimeout(() => {
             nHoldTimeout = null;
             dispatch({ type: "tick", t: performance.now() });
           }, timerConfig(sessionRef.current).nHoldMs);
           break;
         case "ready":
-          if (inspectionStartOf(next) === null) setTimeText(formatMs(0));
+          if (inspectionStartOf(next) === null) setTimeText(formatMs(0, settingsRef.current.nTimesDp));
           triggerHaptic("ready");
           break;
         case "running":
@@ -286,7 +288,7 @@ export function TimerScreen() {
           queue.pause();
           getDataStore().pause();
           delete elRootNode.dataset.warn;
-          setTimeText(settingsRef.current.bHideTimeWhileRunning ? S_SOLVING : formatMs(0));
+          setTimeText(settingsRef.current.bHideTimeWhileRunning ? S_SOLVING : formatMs(0, settingsRef.current.nTimesDp));
           triggerHaptic("start");
           ensureFrameLoop();
           break;
@@ -507,7 +509,7 @@ export function TimerScreen() {
 
   const timeElement = (
     <div ref={elTime} data-testid="time" className="time-display text-[clamp(3.5rem,17vw,9rem)] leading-none font-bold">
-      0.00
+      0.000
     </div>
   );
 
@@ -521,7 +523,7 @@ export function TimerScreen() {
     <>
       {aPhaseMs && (
         <p className="hide-when-active font-mono text-sm text-muted" data-testid="phases">
-          {aPhaseMs.map((n, i) => `P${i + 1} ${formatMs(n)}`).join("  ")}
+          {aPhaseMs.map((n, i) => `P${i + 1} ${formatMs(n, settings.nTimesDp)}`).join("  ")}
         </p>
       )}
       {currentRound && (
@@ -529,13 +531,13 @@ export function TimerScreen() {
           Round {currentRound.nNumber} &middot;{" "}
           {currentRound.nResultMs === null
             ? `${currentRound.solves.length}/${currentRound.nSize}`
-            : `${currentRound.format === "bo3" ? "Best" : currentRound.format === "ao5" ? "Ao5" : "Mo3"} ${formatAverage(currentRound.nResultMs)}`}
+            : `${currentRound.format === "bo3" ? "Best" : currentRound.format === "ao5" ? "Ao5" : "Mo3"} ${formatAverage(currentRound.nResultMs, settings.nTimesDp)}`}
         </p>
       )}
       {bManual && session && (
         <ManualEntry
           onSubmit={(parsed) => {
-            setTimeText(formatResult(parsed.nTimeMs, parsed.penalty));
+            setTimeText(formatResult(parsed.nTimeMs, parsed.penalty, settings.nTimesDp));
             // As after a manual entry in CubeTime, the penalty bar opens by itself.
             void saveSolve({ nTimeMs: parsed.nTimeMs, penalty: parsed.penalty, phasesMs: null }).then(() => setActionsVisible(true));
           }}

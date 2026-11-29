@@ -46,16 +46,16 @@ describe("happy path without inspection", () => {
     expect(sResult.pointers).toEqual([]);
   });
 
-  it("result = stop timestamp minus start timestamp, truncated to 10 ms", () => {
+  it("result = stop timestamp minus start timestamp, truncated to whole ms", () => {
     const s = run([press(0), tick(300), release(1000.4), press(13345.99)]);
-    expect(s.phase === "stopped" && s.result.nTimeMs).toBe(12340);
+    expect(s.phase === "stopped" && s.result.nTimeMs).toBe(12345);
     const s2 = run([press(0), tick(300), release(500), press(500 + 9999)]);
-    expect(s2.phase === "stopped" && s2.result.nTimeMs).toBe(9990);
+    expect(s2.phase === "stopped" && s2.result.nTimeMs).toBe(9999);
   });
 
-  it("result truncates to whole seconds from 10 minutes", () => {
+  it("results from 10 minutes keep their milliseconds", () => {
     const s = run([press(0), tick(300), release(1000), press(1000 + 600_990)]);
-    expect(s.phase === "stopped" && s.result.nTimeMs).toBe(600_000);
+    expect(s.phase === "stopped" && s.result.nTimeMs).toBe(600_990);
   });
 
   it("a stop timestamp before the start yields 0, never negative", () => {
@@ -314,7 +314,7 @@ describe("multiphase", () => {
     expect(s).toEqual({
       phase: "stopped",
       pointers: ["b", "c"],
-      result: { nTimeMs: 12340, penalty: "none", nStartTs: 1000, nStopTs: 13345.9, phasesMs: [4000, 8000, 12340] },
+      result: { nTimeMs: 12345, penalty: "none", nStartTs: 1000, nStopTs: 13345.9, phasesMs: [4000, 8000, 12345] },
     });
   });
   it("two phases: one split, then stop", () => {

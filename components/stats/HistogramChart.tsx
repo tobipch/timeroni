@@ -17,18 +17,18 @@ export function HistogramChart({ histogram }: { histogram: Histogram }) {
           const nHeight = (nCount / nMax) * (N_HEIGHT - 4);
           return (
             <rect key={i} x={i * nBarWidth + 0.3} y={N_HEIGHT - nHeight} width={Math.max(0.4, nBarWidth - 0.6)} height={nHeight} className="fill-accent">
-              <title>{`${formatMs(nStartMs + i * nBinMs)} - ${formatMs(nStartMs + (i + 1) * nBinMs)}: ${nCount}`}</title>
+              <title>{`${formatMs(nStartMs + i * nBinMs, 2)} - ${formatMs(nStartMs + (i + 1) * nBinMs, 2)}: ${nCount}`}</title>
             </rect>
           );
         })}
       </svg>
       <figcaption className="flex justify-between text-xs text-muted">
-        <span>{formatMs(nStartMs)}</span>
+        <span>{formatMs(nStartMs, 2)}</span>
         <span>
-          bin {formatMs(nBinMs)}
+          bin {formatMs(nBinMs, 2)}
           {nDnf > 0 ? `, ${nDnf} DNF not shown` : ""}
         </span>
-        <span>{formatMs(nStartMs + aCounts.length * nBinMs)}</span>
+        <span>{formatMs(nStartMs + aCounts.length * nBinMs, 2)}</span>
       </figcaption>
     </figure>
   );

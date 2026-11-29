@@ -12,6 +12,7 @@ describe("settings parsing", () => {
       bShowScrambleImage: true,
       bShowStatsOnTimer: true,
       nScrambleFontSize: 18,
+      nTimesDp: 3,
     });
     expect(parseSettings(null)).toEqual(defaultSettings);
     expect(parseSettings("x")).toEqual(defaultSettings);

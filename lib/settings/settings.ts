@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { z } from "zod";
 import { A_EVENT_IDS } from "@/lib/scramble/events";
 
@@ -17,6 +18,8 @@ export const settingsSchema = z.object({
   bShowScrambleImage: z.boolean().catch(true),
   bShowStatsOnTimer: z.boolean().catch(true),
   nScrambleFontSize: z.number().int().min(12).max(40).catch(18),
+  /** "Times Displayed To" (CubeTime): decimal places for times; raw times are stored in ms. */
+  nTimesDp: z.union([z.literal(2), z.literal(3)]).catch(3),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
@@ -104,4 +107,9 @@ export function updateSettings(patch: Partial<Settings>): boolean {
     console.error("Could not save settings:", error);
     return false;
   }
+}
+
+/** Display precision for times, for components. */
+export function usePrecision(): 2 | 3 {
+  return useSyncExternalStore(subscribeSettings, getSettings, getServerSettings).nTimesDp;
 }

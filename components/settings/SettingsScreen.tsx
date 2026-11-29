@@ -151,6 +151,16 @@ export function SettingsScreen() {
           <Row sLabel="Hide time while solving">
             <Toggle bChecked={settings.bHideTimeWhileRunning} onChange={(b) => save({ bHideTimeWhileRunning: b })} />
           </Row>
+          <Row sLabel="Times Displayed To">
+            <select
+              className="rounded-md bg-surface-2 px-2 py-1"
+              value={settings.nTimesDp}
+              onChange={(e) => save({ nTimesDp: e.target.value === "2" ? 2 : 3 })}
+            >
+              <option value="2">2 d.p.</option>
+              <option value="3">3 d.p.</option>
+            </select>
+          </Row>
           <Row sLabel="Statistics on the timer screen">
             <Toggle bChecked={settings.bShowStatsOnTimer} onChange={(b) => save({ bShowStatsOnTimer: b })} />
           </Row>

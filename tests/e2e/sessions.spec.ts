@@ -96,11 +96,11 @@ test("multiphase: taps record splits", async ({ page }) => {
   await pointer(page, "pointerdown");
   await pointer(page, "pointerup");
   await expectPhase(page, "result");
-  await expect(page.getByTestId("phases")).toHaveText(/^P1 0\.\d\d {2}P2 0\.\d\d$/);
+  await expect(page.getByTestId("phases")).toHaveText(/^P1 0\.\d{3} {2}P2 0\.\d{3}$/);
 
   await page.getByRole("link", { name: "Times" }).click();
   await page.getByLabel("Phase").selectOption({ label: "Phase 2" });
-  await expect(page.getByRole("list", { name: "Solves" })).toContainText(/0\.\d\d/);
+  await expect(page.getByRole("list", { name: "Solves" })).toContainText(/0\.\d{3}/);
 });
 
 test("manual entry and comp sim rounds", async ({ page }) => {
@@ -115,7 +115,7 @@ test("manual entry and comp sim rounds", async ({ page }) => {
     await page.getByRole("button", { name: "Save time" }).click();
   }
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 5");
-  await expect(page.getByTestId("round-info")).toHaveText(/Round 1 . Ao5 12\.00/);
+  await expect(page.getByTestId("round-info")).toHaveText(/Round 1 . Ao5 12\.000/);
   await input.fill("DNF");
   await page.getByRole("button", { name: "Save time" }).click();
   await expect(page.getByTestId("round-info")).toHaveText(/Round 2 . 1\/5/);

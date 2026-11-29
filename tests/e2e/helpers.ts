@@ -111,12 +111,8 @@ export async function startSolve(page: Page): Promise<number> {
 }
 
 /** Truncation as the app does it (below 10 minutes). */
-export function truncate10(nMs: number): number {
-  return Math.floor(Math.floor(nMs) / 10) * 10;
-}
-
+/** Expected display of a raw duration under one minute: truncated to whole ms, 3 d.p. */
 export function format(nMs: number): string {
-  const nSeconds = Math.floor(nMs / 1000);
-  const nCentis = Math.floor((nMs % 1000) / 10);
-  return `${nSeconds}.${String(nCentis).padStart(2, "0")}`;
+  const nWhole = Math.floor(nMs);
+  return `${Math.floor(nWhole / 1000)}.${String(nWhole % 1000).padStart(3, "0")}`;
 }

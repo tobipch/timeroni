@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { consoleProblems, expectPhase, format, openTimer, pointer, setSessionToggle, startSolve, truncate10, swipe } from "./helpers";
+import { consoleProblems, expectPhase, format, openTimer, pointer, setSessionToggle, startSolve, swipe } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await openTimer(page);
@@ -17,18 +17,18 @@ test("hold too short does not start", async ({ page }) => {
   await expectPhase(page, "idle");
   await page.waitForTimeout(300);
   await expectPhase(page, "idle");
-  await expect(page.getByTestId("time")).toHaveText("0.00");
+  await expect(page.getByTestId("time")).toHaveText("0.000");
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
 });
 
 test("hold long enough starts, tap stops with the exact timestamp difference", async ({ page }) => {
   const sScramble = await page.getByTestId("scramble").textContent();
   const nStart = await startSolve(page);
-  await expect(page.getByTestId("time")).not.toHaveText("0.00");
+  await expect(page.getByTestId("time")).not.toHaveText("0.000");
   await page.waitForTimeout(500);
   const nStop = await pointer(page, "pointerdown");
   await expectPhase(page, "stopped");
-  const sExpected = format(truncate10(nStop - nStart));
+  const sExpected = format(nStop - nStart);
   await expect(page.getByTestId("time")).toHaveText(sExpected);
   await pointer(page, "pointerup");
   await expectPhase(page, "result");
@@ -88,7 +88,7 @@ test("time stays correct after the page goes to the background", async ({ page }
   await expectPhase(page, "running");
   const nStop = await pointer(page, "pointerdown");
   expect(nStop - nStart).toBeGreaterThan(1200);
-  await expect(page.getByTestId("time")).toHaveText(format(truncate10(nStop - nStart)));
+  await expect(page.getByTestId("time")).toHaveText(format(nStop - nStart));
   await pointer(page, "pointerup");
 });
 

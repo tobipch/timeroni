@@ -1,18 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { formatMs, formatResult, truncateSingle } from "@/lib/timer/time";
+import { formatAverageMs, formatMs, formatResult, roundToPrecision, truncateSingle } from "@/lib/timer/time";
 import { crossedWarning, formatInspection, inspectionPenalty } from "@/lib/timer/inspection";
 
-describe("truncateSingle", () => {
+describe("truncateSingle (raw times are whole milliseconds)", () => {
   it.each([
     [0, 0],
-    [9, 0],
-    [10, 10],
-    [12349.999, 12340],
-    [12345, 12340],
-    [599_999, 599_990],
-    [600_000, 600_000],
-    [600_999, 600_000],
-    [601_000, 601_000],
+    [9.9, 9],
+    [12345.999, 12345],
+    [600_999.5, 600_999],
     [-5, 0],
     [Number.NaN, 0],
     [Number.POSITIVE_INFINITY, 0],
@@ -21,22 +16,35 @@ describe("truncateSingle", () => {
   });
 });
 
-describe("formatMs", () => {
+describe("formatMs: 3 d.p. by default, 2 d.p. optional, always truncated", () => {
   it.each([
-    [0, "0.00"],
-    [5, "0.00"],
-    [9870, "9.87"],
-    [62_340, "1:02.34"],
-    [599_990, "9:59.99"],
-    [602_000, "10:02"],
-    [-100, "0.00"],
-  ])("%d -> %s", (nIn, sOut) => {
-    expect(formatMs(nIn)).toBe(sOut);
+    [0, 3, "0.000"],
+    [5, 3, "0.005"],
+    [9876, 3, "9.876"],
+    [9876, 2, "9.87"],
+    [62_345, 3, "1:02.345"],
+    [62_349, 2, "1:02.34"],
+    [602_000, 3, "10:02.000"],
+    [-100, 3, "0.000"],
+    [5, 2, "0.00"],
+  ] as const)("%d at %i d.p. -> %s", (nIn, nDp, sOut) => {
+    expect(formatMs(nIn, nDp)).toBe(sOut);
   });
   it("formatResult", () => {
-    expect(formatResult(12340, "none")).toBe("12.34");
-    expect(formatResult(12340, "plus2")).toBe("14.34+");
-    expect(formatResult(12340, "dnf")).toBe("DNF");
+    expect(formatResult(12345, "none")).toBe("12.345");
+    expect(formatResult(12345, "none", 2)).toBe("12.34");
+    expect(formatResult(12345, "plus2")).toBe("14.345+");
+    expect(formatResult(12345, "dnf")).toBe("DNF");
+  });
+  it("averages are rounded half up to the precision", () => {
+    expect(roundToPrecision(12344.4, 3)).toBe(12344);
+    expect(roundToPrecision(12344.5, 3)).toBe(12345);
+    expect(roundToPrecision(12344, 2)).toBe(12340);
+    expect(roundToPrecision(12345, 2)).toBe(12350);
+    expect(roundToPrecision(Number.POSITIVE_INFINITY, 2)).toBe(Number.POSITIVE_INFINITY);
+    expect(formatAverageMs(11666.67)).toBe("11.667");
+    expect(formatAverageMs(11666.67, 2)).toBe("11.67");
+    expect(formatAverageMs(10005, 2)).toBe("10.01");
   });
 });
 

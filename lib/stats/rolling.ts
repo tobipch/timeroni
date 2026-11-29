@@ -1,4 +1,4 @@
-import { DNF, roundAverageMs, trimEachEnd } from "./average";
+import { DNF, trimEachEnd } from "./average";
 
 // Index accesses below are always in range; "as number" spares unreachable fallbacks.
 
@@ -57,7 +57,7 @@ export function rollingAverage(aValues: readonly number[], nSize: number): (numb
     // Remove the lowest nTrim and the highest nTrim; DNFs are among the highest.
     const nLowSum = sumRange(aWindow, 0, nTrim);
     const nHighFiniteSum = sumRange(aWindow, nSize - nTrim, nSize - nDnf);
-    aOut[i] = roundAverageMs((nFiniteSum - nLowSum - nHighFiniteSum) / nCounted);
+    aOut[i] = (nFiniteSum - nLowSum - nHighFiniteSum) / nCounted;
   }
   return aOut;
 }
@@ -77,7 +77,7 @@ export function rollingMean(aValues: readonly number[], nSize: number): (number 
       if (nOut === DNF) nDnf--;
       else nFiniteSum -= nOut;
     }
-    if (i >= nSize - 1) aOut[i] = nDnf > 0 ? DNF : roundAverageMs(nFiniteSum / nSize);
+    if (i >= nSize - 1) aOut[i] = nDnf > 0 ? DNF : nFiniteSum / nSize;
   }
   return aOut;
 }

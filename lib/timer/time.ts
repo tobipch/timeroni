@@ -1,33 +1,50 @@
 export type Penalty = "none" | "plus2" | "dnf";
 
-const N_TEN_MINUTES_MS = 10 * 60 * 1000;
+/** Decimal places shown for times (setting "Times Displayed To", as in CubeTime). */
+export type Precision = 2 | 3;
+export const N_DEFAULT_PRECISION: Precision = 3;
 
-/** WCA: singles are truncated to 1/100 s, from 10 minutes on to whole seconds. */
+/** Raw times are stored in whole milliseconds (display precision is a separate setting). */
 export function truncateSingle(nMs: number): number {
   if (!Number.isFinite(nMs) || nMs <= 0) return 0;
-  const nWhole = Math.floor(nMs);
-  if (nWhole >= N_TEN_MINUTES_MS) return Math.floor(nWhole / 1000) * 1000;
-  return Math.floor(nWhole / 10) * 10;
+  return Math.floor(nMs);
 }
 
-function pad2(n: number): string {
-  return n < 10 ? `0${n}` : String(n);
+function unitOf(nDp: Precision): number {
+  return nDp === 3 ? 1 : 10;
 }
 
-/** Formats a non-negative millisecond value as e.g. "9.87", "1:02.34", "10:02". */
-export function formatMs(nMs: number): string {
-  const nSafe = Math.max(0, Math.floor(nMs));
+function pad(n: number, nWidth: number): string {
+  return String(n).padStart(nWidth, "0");
+}
+
+/** Formats milliseconds as "9.876" / "1:02.345" (3 d.p.) or "9.87" / "1:02.34" (2 d.p.), truncating. */
+export function formatMs(nMs: number, nDp: Precision = N_DEFAULT_PRECISION): string {
+  const nUnit = unitOf(nDp);
+  const nSafe = Math.floor(Math.max(0, nMs) / nUnit) * nUnit;
   const nMinutes = Math.floor(nSafe / 60000);
   const nSeconds = Math.floor((nSafe % 60000) / 1000);
-  const nCentis = Math.floor((nSafe % 1000) / 10);
-  if (nMinutes >= 10) return `${nMinutes}:${pad2(nSeconds)}`;
-  if (nMinutes > 0) return `${nMinutes}:${pad2(nSeconds)}.${pad2(nCentis)}`;
-  return `${nSeconds}.${pad2(nCentis)}`;
+  const nFraction = Math.floor((nSafe % 1000) / nUnit);
+  const sFraction = pad(nFraction, nDp);
+  if (nMinutes > 0) return `${nMinutes}:${pad(nSeconds, 2)}.${sFraction}`;
+  return `${nSeconds}.${sFraction}`;
 }
 
-/** Formats a solve result including its penalty ("DNF", "12.34+"). */
-export function formatResult(nTimeMs: number, penalty: Penalty): string {
+/** Formats a single including its penalty ("DNF", "12.345+"); singles are truncated. */
+export function formatResult(nTimeMs: number, penalty: Penalty, nDp: Precision = N_DEFAULT_PRECISION): string {
   if (penalty === "dnf") return "DNF";
-  if (penalty === "plus2") return `${formatMs(nTimeMs + 2000)}+`;
-  return formatMs(nTimeMs);
+  if (penalty === "plus2") return `${formatMs(nTimeMs + 2000, nDp)}+`;
+  return formatMs(nTimeMs, nDp);
+}
+
+/** Averages and means are rounded (half up) to the shown precision. */
+export function roundToPrecision(nMs: number, nDp: Precision = N_DEFAULT_PRECISION): number {
+  if (!Number.isFinite(nMs)) return nMs;
+  const nUnit = unitOf(nDp);
+  // The small epsilon keeps exact halves (e.g. 12345 / 10) from rounding down through float error.
+  return Math.round(nMs / nUnit + 1e-9) * nUnit;
+}
+
+export function formatAverageMs(nMs: number, nDp: Precision = N_DEFAULT_PRECISION): string {
+  return formatMs(roundToPrecision(nMs, nDp), nDp);
 }

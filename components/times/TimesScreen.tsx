@@ -8,7 +8,8 @@ import { getDataStore, useData } from "@/lib/data/client";
 import type { Solve } from "@/lib/db/schema";
 import { DNF } from "@/lib/stats/average";
 import { buildRounds, type Round } from "@/lib/stats/compsim";
-import { formatMs, formatResult } from "@/lib/timer/time";
+import { usePrecision } from "@/lib/settings/settings";
+import { formatAverageMs, formatMs, formatResult, type Precision } from "@/lib/timer/time";
 import { SolveDetail } from "./SolveDetail";
 
 type View = "solves" | "rounds" | "trash";
@@ -17,23 +18,24 @@ const N_ROW_HEIGHT = 56;
 const S_CHIP = "rounded-lg bg-surface-2 px-3 py-2 text-sm aria-pressed:bg-accent aria-pressed:text-bg";
 
 /** Value shown for a solve: the total result, or one phase split (multiphase filter). */
-function displayValue(solve: Solve, nPhase: number): string {
-  if (nPhase === 0) return formatResult(solve.timeMs, solve.penalty);
+function displayValue(solve: Solve, nPhase: number, nDp: Precision): string {
+  if (nPhase === 0) return formatResult(solve.timeMs, solve.penalty, nDp);
   const aPhases = solve.phasesMs;
   const nEnd = aPhases?.[nPhase - 1];
   if (nEnd === undefined) return "-";
-  return formatMs(nEnd - (aPhases?.[nPhase - 2] ?? 0));
+  return formatMs(nEnd - (aPhases?.[nPhase - 2] ?? 0), nDp);
 }
 
-function formatRoundResult(round: Round): string {
+function formatRoundResult(round: Round, nDp: Precision): string {
   if (round.nResultMs === null) return round.bCurrent ? `${round.solves.length}/${round.nSize} in progress` : "incomplete";
-  const sValue = round.nResultMs === DNF ? "DNF" : formatMs(round.nResultMs);
+  const sValue = round.nResultMs === DNF ? "DNF" : formatAverageMs(round.nResultMs, nDp);
   const sLabel = round.format === "bo3" ? "Best" : round.format === "ao5" ? "Ao5" : "Mo3";
   return `${sLabel} ${sValue}`;
 }
 
 export function TimesScreen() {
   const data = useData();
+  const nDp = usePrecision();
   const session = data.activeSession;
   const [view, setView] = useState<View>("solves");
   const [sQuery, setQuery] = useState("");
@@ -88,7 +90,7 @@ export function TimesScreen() {
     if (view === "trash") {
       return (
         <div className="flex h-full w-full items-center gap-3 border-b border-surface-2 px-4">
-          <span className="flex-1 font-mono text-lg tabular-nums">{displayValue(solve, nPhase)}</span>
+          <span className="flex-1 font-mono text-lg tabular-nums">{displayValue(solve, nPhase, nDp)}</span>
           {solve.comment && <span className="max-w-[35%] truncate text-xs text-muted">{solve.comment}</span>}
           <button type="button" className="rounded-md bg-surface-2 px-3 py-1 text-sm" onClick={() => void getDataStore().restoreSolves([solve.id])}>
             Restore
@@ -110,7 +112,7 @@ export function TimesScreen() {
           <span aria-hidden="true" className={`h-5 w-5 rounded border ${bSelected ? "border-accent bg-accent" : "border-muted"}`} />
         )}
         <span className="w-14 text-sm text-muted tabular-nums">{nNumber ?? ""}</span>
-        <span className="flex-1 font-mono text-lg tabular-nums">{displayValue(solve, nPhase)}</span>
+        <span className="flex-1 font-mono text-lg tabular-nums">{displayValue(solve, nPhase, nDp)}</span>
         {solve.comment && <span className="max-w-[35%] truncate text-xs text-muted">{solve.comment}</span>}
       </button>
     );
@@ -122,11 +124,11 @@ export function TimesScreen() {
     return (
       <div className="flex h-full items-center gap-3 border-b border-surface-2 px-4">
         <span className="w-20 text-sm text-muted">Round {round.nNumber}</span>
-        <span className="w-40 font-mono">{formatRoundResult(round)}</span>
+        <span className="w-40 font-mono">{formatRoundResult(round, nDp)}</span>
         <span className="flex flex-1 gap-2 overflow-x-auto font-mono text-sm text-muted">
           {round.solves.map((s) => (
             <button key={s.id} type="button" className="underline-offset-2 hover:underline" onClick={() => setDetailId(s.id)}>
-              {formatResult(s.timeMs, s.penalty)}
+              {formatResult(s.timeMs, s.penalty, nDp)}
             </button>
           ))}
         </span>

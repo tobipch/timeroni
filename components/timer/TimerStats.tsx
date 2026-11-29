@@ -5,11 +5,14 @@ import { DNF } from "@/lib/stats/average";
 import { buildRounds } from "@/lib/stats/compsim";
 import { bpaWpa, targetForNext } from "@/lib/stats/prediction";
 import { quickStats } from "@/lib/stats/summary";
-import { formatMs } from "@/lib/timer/time";
+import { usePrecision } from "@/lib/settings/settings";
+import { formatAverageMs, formatMs, type Precision } from "@/lib/timer/time";
 
-export function formatStat(nMs: number | null | undefined): string {
+/** Formats a statistic: averages/means are rounded, singles truncated, to the shown precision. */
+export function formatStat(nMs: number | null | undefined, nDp: Precision = 3, bSingle = false): string {
   if (nMs === null || nMs === undefined) return "-";
-  return nMs === DNF ? "DNF" : formatMs(nMs);
+  if (nMs === DNF) return "DNF";
+  return bSingle ? formatMs(nMs, nDp) : formatAverageMs(nMs, nDp);
 }
 
 interface Cell {
@@ -41,6 +44,7 @@ interface Props {
  * Re-renders only after a solve (never during one).
  */
 export function TimerStats({ session, solves }: Props) {
+  const nDp = usePrecision();
   const stats = useMemo(() => quickStats(solves), [solves]);
   const round = useMemo(() => (session?.type === "compsim" ? (buildRounds(solves)[0] ?? null) : null), [session, solves]);
 
@@ -51,20 +55,20 @@ export function TimerStats({ session, solves }: Props) {
     const nTarget = session.settings.nTargetAo5Ms;
     const target = aFour && nTarget !== undefined ? targetForNext(aFour, nTarget) : null;
     const sTarget =
-      target === null ? "-" : target.kind === "any" ? "any" : target.kind === "impossible" ? "none" : formatMs(target.nMaxMs);
+      target === null ? "-" : target.kind === "any" ? "any" : target.kind === "impossible" ? "none" : formatMs(target.nMaxMs, nDp);
     const nInRound = round && round.nResultMs === null ? round.solves.length : 0;
     aCells = [
-      { sLabel: "BPA", sValue: formatStat(range?.nBpaMs), sTestId: "stat-bpa" },
-      { sLabel: "WPA", sValue: formatStat(range?.nWpaMs), sTestId: "stat-wpa" },
-      { sLabel: nTarget === undefined ? "Target" : `Sub ${formatMs(nTarget)}`, sValue: sTarget, sTestId: "stat-target" },
+      { sLabel: "BPA", sValue: formatStat(range?.nBpaMs, nDp), sTestId: "stat-bpa" },
+      { sLabel: "WPA", sValue: formatStat(range?.nWpaMs, nDp), sTestId: "stat-wpa" },
+      { sLabel: nTarget === undefined ? "Target" : `Sub ${formatMs(nTarget, nDp)}`, sValue: sTarget, sTestId: "stat-target" },
       { sLabel: "Solve", sValue: `${nInRound + 1}/${round?.nSize ?? 5}`, sTestId: "stat-round" },
     ];
   } else {
     aCells = [
-      { sLabel: "ao5", sValue: formatStat(stats.nAo5), sTestId: "stat-ao5" },
-      { sLabel: "ao12", sValue: formatStat(stats.nAo12), sTestId: "stat-ao12" },
-      { sLabel: "ao100", sValue: formatStat(stats.nAo100), sTestId: "stat-ao100" },
-      { sLabel: "mean", sValue: formatStat(stats.nMeanMs), sTestId: "stat-mean" },
+      { sLabel: "ao5", sValue: formatStat(stats.nAo5, nDp), sTestId: "stat-ao5" },
+      { sLabel: "ao12", sValue: formatStat(stats.nAo12, nDp), sTestId: "stat-ao12" },
+      { sLabel: "ao100", sValue: formatStat(stats.nAo100, nDp), sTestId: "stat-ao100" },
+      { sLabel: "mean", sValue: formatStat(stats.nMeanMs, nDp), sTestId: "stat-mean" },
     ];
   }
 

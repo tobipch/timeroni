@@ -7,6 +7,7 @@ import { N_COMMENT_MAX } from "@/components/timer/CommentDialog";
 import { getDataStore } from "@/lib/data/client";
 import type { Solve } from "@/lib/db/schema";
 import { getEvent } from "@/lib/scramble/events";
+import { usePrecision } from "@/lib/settings/settings";
 import { formatMs, formatResult, type Penalty } from "@/lib/timer/time";
 
 interface Props {
@@ -37,6 +38,7 @@ interface BodyProps extends Omit<Props, "solve"> {
 }
 
 function DetailBody({ solve, commitRef, onClose, onDeleted }: BodyProps) {
+  const nDp = usePrecision();
   const [sComment, setComment] = useState(solve.comment ?? "");
   const [sCopyState, setCopyState] = useState<string | null>(null);
   const event = getEvent(solve.event);
@@ -53,7 +55,7 @@ function DetailBody({ solve, commitRef, onClose, onDeleted }: BodyProps) {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`${formatResult(solve.timeMs, solve.penalty)}   ${solve.scramble}`);
+      await navigator.clipboard.writeText(`${formatResult(solve.timeMs, solve.penalty, nDp)}   ${solve.scramble}`);
       setCopyState("Copied.");
     } catch (error: unknown) {
       setCopyState(`Copy failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -63,14 +65,14 @@ function DetailBody({ solve, commitRef, onClose, onDeleted }: BodyProps) {
   return (
     <div className="flex flex-col gap-3" data-testid="solve-detail">
       <div className="flex items-baseline justify-between">
-        <span className="font-mono text-4xl font-semibold tabular-nums">{formatResult(solve.timeMs, solve.penalty)}</span>
+        <span className="font-mono text-4xl font-semibold tabular-nums">{formatResult(solve.timeMs, solve.penalty, nDp)}</span>
         <span className="text-sm text-muted">
           {event.name} &middot; {new Date(solve.createdAt).toLocaleString()}
         </span>
       </div>
       {solve.phasesMs && solve.phasesMs.length > 1 && (
         <p className="font-mono text-sm text-muted">
-          {solve.phasesMs.map((n, i) => `P${i + 1} ${formatMs(n - (solve.phasesMs?.[i - 1] ?? 0))}`).join("  ")}
+          {solve.phasesMs.map((n, i) => `P${i + 1} ${formatMs(n - (solve.phasesMs?.[i - 1] ?? 0), nDp)}`).join("  ")}
         </p>
       )}
       <p className="font-mono text-sm break-words select-text">{solve.scramble || "(no scramble)"}</p>

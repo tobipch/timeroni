@@ -3,9 +3,11 @@ import { useState } from "react";
 import { averageOfValues, effectiveMs, meanOfValues } from "@/lib/stats/average";
 import { parseManualTime } from "@/lib/timer/manualEntry";
 import { formatStat } from "@/components/timer/TimerStats";
+import { usePrecision } from "@/lib/settings/settings";
 
 /** Five times in the manual entry format (1234 = 12.34, "+" suffix, DNF) -> ao5 and mean. */
 export function AverageCalculator() {
+  const nDp = usePrecision();
   const [aInputs, setInputs] = useState<string[]>(["", "", "", "", ""]);
   const aParsed = aInputs.map((s) => (s.trim() === "" ? null : parseManualTime(s)));
   const bComplete = aParsed.every((p) => p !== null);
@@ -30,7 +32,7 @@ export function AverageCalculator() {
         })}
       </div>
       <p className="font-mono text-sm" data-testid="calculator-result">
-        ao5 {bComplete ? formatStat(averageOfValues(aValues)) : "-"} &middot; mean {bComplete ? formatStat(meanOfValues(aValues)) : "-"}
+        ao5 {bComplete ? formatStat(averageOfValues(aValues), nDp) : "-"} &middot; mean {bComplete ? formatStat(meanOfValues(aValues), nDp) : "-"}
       </p>
     </div>
   );

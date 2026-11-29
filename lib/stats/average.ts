@@ -1,7 +1,8 @@
 import type { Penalty } from "@/lib/timer/time";
 
 /**
- * Averages on integer milliseconds; rounding only at the end (WCA 9f1/9f2).
+ * Averages on integer milliseconds. Results are exact (not rounded); rounding to the
+ * shown precision happens only when displaying (formatAverageMs).
  * Trimming follows CubeTime: 1 per end up to 12 solves, otherwise floor(N / 20)
  * per end (ao50: 2, ao100: 5, ao1000: 50). More DNFs than trimmed per end -> DNF.
  */
@@ -16,15 +17,6 @@ export const DNF = Number.POSITIVE_INFINITY;
 export function effectiveMs(result: TimedResult): number {
   if (result.penalty === "dnf") return DNF;
   return result.penalty === "plus2" ? result.timeMs + 2000 : result.timeMs;
-}
-
-const N_TEN_MINUTES_MS = 600_000;
-
-/** WCA 9f1/9f2: under 10 minutes round to 1/100 s (half up), from 10 minutes to whole seconds. */
-export function roundAverageMs(nMs: number): number {
-  if (!Number.isFinite(nMs)) return nMs;
-  if (nMs >= N_TEN_MINUTES_MS) return Math.round(nMs / 1000) * 1000;
-  return Math.round(nMs / 10) * 10;
 }
 
 export function trimEachEnd(nSize: number): number {
@@ -47,14 +39,14 @@ export function trimmedAverage(aValues: readonly number[]): number {
   const aSorted = [...aValues].sort((a, b) => a - b);
   const aCounted = aSorted.slice(nTrim, nSize - nTrim);
   if (aCounted.some((n) => n === DNF)) return DNF;
-  return roundAverageMs(sum(aCounted) / aCounted.length);
+  return sum(aCounted) / aCounted.length;
 }
 
 /** Plain mean; DNF if any value is DNF; null for no values. */
 export function meanOfValues(aValues: readonly number[]): number | null {
   if (aValues.length === 0) return null;
   if (aValues.some((n) => n === DNF)) return DNF;
-  return roundAverageMs(sum(aValues) / aValues.length);
+  return sum(aValues) / aValues.length;
 }
 
 /** Average of N results (ao5, ao12, ...). */

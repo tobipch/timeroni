@@ -1,4 +1,4 @@
-import { DNF, roundAverageMs } from "./average";
+import { DNF } from "./average";
 
 export interface Trend {
   nWindow: number;
@@ -12,7 +12,7 @@ export interface Trend {
 
 function meanFinite(aValues: readonly number[]): number | null {
   const aFinite = aValues.filter((n) => n !== DNF);
-  return aFinite.length === 0 ? null : roundAverageMs(aFinite.reduce((a, b) => a + b, 0) / aFinite.length);
+  return aFinite.length === 0 ? null : aFinite.reduce((a, b) => a + b, 0) / aFinite.length;
 }
 
 /** Trend over the last nWindow solves. Input: effective times oldest first. */

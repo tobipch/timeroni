@@ -10,7 +10,8 @@ import { getDataStore, useData } from "@/lib/data/client";
 import { histogram } from "@/lib/stats/histogram";
 import { A_AVERAGES, bldStats, computeStats, phaseMeans } from "@/lib/stats/summary";
 import { trend } from "@/lib/stats/trend";
-import { formatMs } from "@/lib/timer/time";
+import { usePrecision } from "@/lib/settings/settings";
+import { formatAverageMs, type Precision } from "@/lib/timer/time";
 import { HistogramChart } from "./HistogramChart";
 
 const TimeGraph = dynamic(() => import("./TimeGraph"), {
@@ -44,12 +45,13 @@ function percent(nRate: number | null): string {
   return nRate === null ? "-" : `${(nRate * 100).toFixed(1)} %`;
 }
 
-function signedMs(nMs: number): string {
-  return `${nMs > 0 ? "+" : nMs < 0 ? "-" : ""}${formatMs(Math.abs(nMs))}`;
+function signedMs(nMs: number, nDp: Precision): string {
+  return `${nMs > 0 ? "+" : nMs < 0 ? "-" : ""}${formatAverageMs(Math.abs(nMs), nDp)}`;
 }
 
 export function StatsScreen() {
   const data = useData();
+  const nDp = usePrecision();
   const session = data.activeSession;
   const [nTrendWindow, setTrendWindow] = useState<number>(100);
   const [sDetailId, setDetailId] = useState<string | null>(null);
@@ -98,11 +100,11 @@ export function StatsScreen() {
                 <tbody>
                   <tr>
                     <td className="py-1 text-muted">single</td>
-                    <td className="py-1 text-right" data-testid="current-single">{formatStat(stats.nCurrentSingle)}</td>
+                    <td className="py-1 text-right" data-testid="current-single">{formatStat(stats.nCurrentSingle, nDp, true)}</td>
                     <td className="py-1 text-right">
                       {stats.bestSingle ? (
                         <button type="button" className="underline-offset-2 hover:underline" data-testid="best-single" onClick={() => openIndex(stats.bestSingle?.nIndex ?? -1)}>
-                          {formatStat(stats.bestSingle.nValue)}
+                          {formatStat(stats.bestSingle.nValue, nDp, true)}
                         </button>
                       ) : (
                         "-"
@@ -112,8 +114,8 @@ export function StatsScreen() {
                   {A_AVERAGES.map(({ key }) => (
                     <tr key={key}>
                       <td className="py-1 text-muted">{key}</td>
-                      <td className="py-1 text-right" data-testid={`current-${key}`}>{formatStat(stats.averages[key].nCurrent)}</td>
-                      <td className="py-1 text-right" data-testid={`best-${key}`}>{formatStat(stats.averages[key].best?.nValue)}</td>
+                      <td className="py-1 text-right" data-testid={`current-${key}`}>{formatStat(stats.averages[key].nCurrent, nDp)}</td>
+                      <td className="py-1 text-right" data-testid={`best-${key}`}>{formatStat(stats.averages[key].best?.nValue, nDp)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -121,8 +123,8 @@ export function StatsScreen() {
             </Card>
 
             <Card sTitle="Session" sTestId="stats-session">
-              <Pair sLabel="Mean" sValue={formatStat(stats.nMeanMs)} sTestId="stats-mean" />
-              <Pair sLabel="Standard deviation" sValue={formatStat(stats.nStdDevMs)} sTestId="stats-sd" />
+              <Pair sLabel="Mean" sValue={formatStat(stats.nMeanMs, nDp)} sTestId="stats-mean" />
+              <Pair sLabel="Standard deviation" sValue={formatStat(stats.nStdDevMs, nDp)} sTestId="stats-sd" />
               <Pair sLabel="Solves" sValue={String(stats.nCount)} />
               <Pair sLabel="DNF" sValue={`${stats.nDnf} (${percent(stats.nDnfRate)})`} sTestId="stats-dnf" />
             </Card>
@@ -130,16 +132,16 @@ export function StatsScreen() {
             {bld && (
               <Card sTitle="Blindfolded" sTestId="stats-bld">
                 <Pair sLabel="Success rate" sValue={`${bld.nSuccesses}/${bld.nAttempts} (${percent(bld.nSuccessRate)})`} />
-                <Pair sLabel="Mean of successes" sValue={formatStat(bld.nSuccessMeanMs)} />
-                <Pair sLabel="Memo mean" sValue={formatStat(bld.nMemoMeanMs)} />
-                <Pair sLabel="Execution mean" sValue={formatStat(bld.nExecMeanMs)} />
+                <Pair sLabel="Mean of successes" sValue={formatStat(bld.nSuccessMeanMs, nDp)} />
+                <Pair sLabel="Memo mean" sValue={formatStat(bld.nMemoMeanMs, nDp)} />
+                <Pair sLabel="Execution mean" sValue={formatStat(bld.nExecMeanMs, nDp)} />
               </Card>
             )}
 
             {aPhaseMeans.length > 0 && (
               <Card sTitle="Phases" sTestId="stats-phases">
                 {aPhaseMeans.map((nMs, i) => (
-                  <Pair key={i} sLabel={`Phase ${i + 1} mean`} sValue={formatStat(nMs)} />
+                  <Pair key={i} sLabel={`Phase ${i + 1} mean`} sValue={formatStat(nMs, nDp)} />
                 ))}
               </Card>
             )}
@@ -158,12 +160,12 @@ export function StatsScreen() {
                   </button>
                 ))}
               </div>
-              <Pair sLabel={`Mean of last ${nTrendWindow}`} sValue={formatStat(trendResult.nRecentMeanMs)} />
-              <Pair sLabel={`Mean of the ${nTrendWindow} before`} sValue={formatStat(trendResult.nPreviousMeanMs)} />
-              <Pair sLabel="Change" sValue={nChange === null ? "-" : signedMs(nChange)} />
+              <Pair sLabel={`Mean of last ${nTrendWindow}`} sValue={formatStat(trendResult.nRecentMeanMs, nDp)} />
+              <Pair sLabel={`Mean of the ${nTrendWindow} before`} sValue={formatStat(trendResult.nPreviousMeanMs, nDp)} />
+              <Pair sLabel="Change" sValue={nChange === null ? "-" : signedMs(nChange, nDp)} />
               <Pair
                 sLabel="Per solve"
-                sValue={trendResult.nSlopeMsPerSolve === null ? "-" : `${signedMs(Math.round(trendResult.nSlopeMsPerSolve))}`}
+                sValue={trendResult.nSlopeMsPerSolve === null ? "-" : `${signedMs(trendResult.nSlopeMsPerSolve, nDp)}`}
               />
             </Card>
 
