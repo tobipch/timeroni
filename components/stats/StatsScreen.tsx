@@ -7,7 +7,6 @@ import { formatStat } from "@/lib/stats/format";
 import { UndoToast } from "@/components/timer/UndoToast";
 import { SolveDetail } from "@/components/times/SolveDetail";
 import { getDataStore, useData } from "@/lib/data/client";
-import { getEvent } from "@/lib/scramble/events";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
 import { distribution, trend, windowEntries } from "@/lib/stats/charts";
 import { buildRounds, compsimStats, type Round } from "@/lib/stats/compsim";
@@ -47,7 +46,6 @@ export function StatsScreen() {
   const nPhases = session?.type === "multiphase" ? (session.nPhases ?? 2) : 0;
   const aPhaseMeans = useMemo(() => (nPhases > 0 ? phaseMeans(aOldestFirst, nPhases) : []), [nPhases, aOldestFirst]);
   const detail = sDetailId ? (data.solves.find((s) => s.id === sDetailId) ?? null) : null;
-  const sEventName = getEvent(session?.event ?? "333").name;
 
   /** Opens the Stats Detail of an average: its best window or the current one. */
   const openAverage = (key: AverageKey, bBest: boolean) => {
@@ -190,7 +188,7 @@ export function StatsScreen() {
       <StatsDetail
         average={average}
         aSolvesOldestFirst={aOldestFirst}
-        sEventName={sEventName}
+        event={session?.event ?? "333"}
         onClose={() => setAverage(null)}
         onSelectSolve={(sId) => {
           setAverage(null);

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { GridIcon, TargetIcon } from "@/components/Icons";
+import { SessionIcon } from "@/components/PuzzleIcon";
 import { TargetInput } from "@/components/session/TargetInput";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { SessionType } from "@/lib/db/schema";
@@ -48,7 +49,7 @@ export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
         className="flex h-[35px] min-w-[35px] shrink-0 items-center justify-center gap-2 rounded-md bg-surface px-2"
         onClick={() => setShowType((b) => !b)}
       >
-        <GridIcon width="18" height="18" />
+        {session ? <SessionIcon session={session} nSize={20} /> : <GridIcon width="18" height="18" />}
         {bShowType && session && <span className="text-[15px] whitespace-nowrap">{M_TYPE_NAME[session.type]}</span>}
       </button>
       <Link

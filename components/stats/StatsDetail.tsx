@@ -6,6 +6,8 @@ import type { Solve } from "@/lib/db/schema";
 import { effectiveMs } from "@/lib/stats/average";
 import { windowEntries } from "@/lib/stats/charts";
 import { averageShareText } from "@/lib/stats/shareText";
+import { PuzzleIcon } from "@/components/PuzzleIcon";
+import { getEvent, type EventId } from "@/lib/scramble/events";
 import { usePrecision } from "@/lib/settings/settings";
 import { formatResult } from "@/lib/timer/time";
 
@@ -24,7 +26,7 @@ interface Props {
   average: AverageRef | null;
   /** The session's solves, oldest first (the indices of `average` refer to it). */
   aSolvesOldestFirst: readonly Solve[];
-  sEventName: string;
+  event: EventId;
   onClose: () => void;
   onSelectSolve: (sId: string) => void;
 }
@@ -34,7 +36,7 @@ function formatDate(nMs: number): string {
 }
 
 /** CubeTime's "Stats Detail" sheet: the average, Copy / Share Average and its times (newest first). */
-export function StatsDetail({ average, aSolvesOldestFirst, sEventName, onClose, onSelectSolve }: Props) {
+export function StatsDetail({ average, aSolvesOldestFirst, event, onClose, onSelectSolve }: Props) {
   const nDp = usePrecision();
   const [sStatus, setStatus] = useState<string | null>(null);
   const aSource = average?.aSolveIds
@@ -90,7 +92,8 @@ export function StatsDetail({ average, aSolvesOldestFirst, sEventName, onClose, 
           </p>
           <hr className="my-2 border-muted/30" />
           <p className="text-sm font-medium">
-            {sEventName} <span className="text-muted">|</span> {average?.sName.toLowerCase()}
+            <PuzzleIcon event={event} nSize={16} sClassName="mr-1 align-[-2px]" />
+            {getEvent(event).name} <span className="text-muted">|</span> {average?.sName.toLowerCase()}
           </p>
         </div>
         <p className="-mt-2 self-end font-mono text-[13px] text-muted/40">Timeroni</p>

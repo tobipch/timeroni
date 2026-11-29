@@ -2,7 +2,6 @@
 import { useMemo, useState } from "react";
 import { StatsDetail, type AverageRef } from "@/components/stats/StatsDetail";
 import { SolveDetail } from "@/components/times/SolveDetail";
-import { getEvent } from "@/lib/scramble/events";
 import type { Session, Solve } from "@/lib/db/schema";
 import { formatStat } from "@/lib/stats/format";
 import { buildRounds } from "@/lib/stats/compsim";
@@ -98,7 +97,7 @@ export function TimerStats({ session, solves }: Props) {
       <StatsDetail
         average={average}
         aSolvesOldestFirst={aOldestFirst}
-        sEventName={getEvent(session?.event ?? "333").name}
+        event={session?.event ?? "333"}
         onClose={() => setAverage(null)}
         onSelectSolve={(sId) => {
           setAverage(null);

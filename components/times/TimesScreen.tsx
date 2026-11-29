@@ -15,7 +15,6 @@ import { useLongPress } from "@/components/useLongPress";
 import { VirtualList } from "@/components/VirtualList";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { Solve } from "@/lib/db/schema";
-import { getEvent } from "@/lib/scramble/events";
 import {
   getServerSettings,
   getSettings,
@@ -893,7 +892,7 @@ export function TimesScreen() {
       <StatsDetail
         average={average}
         aSolvesOldestFirst={aOldestFirst}
-        sEventName={getEvent(session?.event ?? "333").name}
+        event={session?.event ?? "333"}
         onClose={() => setAverage(null)}
         onSelectSolve={(sId) => {
           setAverage(null);

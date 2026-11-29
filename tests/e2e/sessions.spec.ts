@@ -180,8 +180,11 @@ test("header pill: icon shows the session type, multiphase shows PHASES", async 
   await expect(pill).toContainText("Standard Session");
   await pill.getByRole("button", { name: "Show session type" }).click();
   await expect(pill).not.toContainText("Standard Session");
+  // Standard sessions show their puzzle, other types their type icon (as in CubeTime).
+  await expect(pill.locator(".cubing-icon.event-333")).toHaveCount(1);
   await createSession(page, "Multi", "Multiphase", "3x3", 3);
   await expect(pill).toContainText("PHASES: 3");
+  await expect(pill.locator(".cubing-icon")).toHaveCount(0);
 });
 
 test("sessions tab: pin with sections and solve count, customise, delete with confirmation and undo", async ({ page }) => {
@@ -191,6 +194,9 @@ test("sessions tab: pin with sections and solve count, customise, delete with co
   const list = page.getByRole("list", { name: "Sessions" });
   // Not pinned: sorted by name, no section headers.
   await expect(list.getByRole("button")).toHaveText([/^Alpha/, /^Session 1/]);
+  // Puzzle icons (bubble and corner) from the cubing/icons font, which is really loaded.
+  await expect(list.getByRole("button", { name: /^Alpha,/ }).locator(".cubing-icon.event-222")).toHaveCount(2);
+  expect(await page.evaluate(async () => (await document.fonts.ready, document.fonts.check("45px cubing-icons")))).toBe(true);
   await expect(list).not.toContainText("PINNED SESSIONS");
 
   await list.getByRole("button", { name: /^Session 1,/ }).click({ button: "right" });

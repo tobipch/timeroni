@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { CircleCheckIcon, CircleXIcon } from "@/components/Icons";
+import { PuzzleIcon } from "@/components/PuzzleIcon";
 import { Modal } from "@/components/Modal";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
 import { getDataStore, useData } from "@/lib/data/client";
@@ -112,6 +113,7 @@ function DetailBody({ solve, commitRef, onClose, onDeleted }: BodyProps) {
         </p>
         <hr className="my-2 border-muted/30" />
         <p className="text-sm font-medium">
+          <PuzzleIcon event={solve.event} nSize={16} sClassName="mr-1 align-[-2px]" />
           {event.name} <span className="text-muted">|</span> {formatWhen(solve.createdAt)}
         </p>
         <p className="mt-2 font-mono text-[17px] font-semibold break-words select-text">{solve.scramble || "Retrieving scramble failed."}</p>

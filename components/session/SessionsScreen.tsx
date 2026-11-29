@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { WrenchIcon } from "@/components/Icons";
+import { PuzzleIcon, SessionIcon, SessionTypeIcon } from "@/components/PuzzleIcon";
 import { Modal } from "@/components/Modal";
 import { UndoToast } from "@/components/timer/UndoToast";
 import { useLongPress } from "@/components/useLongPress";
@@ -38,7 +39,7 @@ const N_PHASES_MAX = 8;
 
 const S_INPUT = "w-full rounded-lg bg-surface-2 px-3 py-2";
 const S_MENU_ITEM = "w-full py-2.5 text-left disabled:opacity-40";
-const S_BUBBLE = "inline-flex h-6 items-center rounded-md bg-surface-2 px-2 text-xs font-medium";
+const S_BUBBLE = "inline-flex h-6 items-center gap-1 rounded-md bg-surface-2 px-2 text-xs font-medium";
 
 interface FormState {
   sId: string | null;
@@ -88,14 +89,29 @@ function SessionCard({ session, bActive, nSolves, onTap, onMenu }: { session: Se
       >
         {/* Active: a strip on the leading edge; others: the whole card in the card colour. */}
         <span aria-hidden="true" className={`absolute inset-y-0 left-0 bg-surface ${bActive ? "w-4" : "right-0"}`} />
-        <span className={`relative flex h-full flex-col justify-center gap-1.5 pr-3 ${bActive ? "pl-6" : "pl-2.5"}`}>
-          <span className="truncate text-[22px] leading-tight font-semibold">{session.name}</span>
-          <span className="flex flex-wrap gap-1.5">
-            <span className={S_BUBBLE}>{session.type === "standard" ? event.name : M_TYPES[session.type].sBubble}</span>
-            {(session.type === "multiphase" || session.type === "compsim") && <span className={S_BUBBLE}>{event.name}</span>}
-            {bPinned && nSolves !== undefined && <span className={S_BUBBLE}>{nSolves} Solves</span>}
+        <span
+          className={`relative flex h-full flex-col gap-1.5 ${bPinned ? "justify-between py-2.5" : "justify-center"} ${session.type === "timeronly" ? "pr-3" : "pr-16"} ${bActive ? "pl-6" : "pl-2.5"}`}
+        >
+          <span className="flex min-w-0 flex-col gap-1.5">
+            <span className="truncate text-[22px] leading-tight font-semibold">{session.name}</span>
+            <span className="flex flex-wrap gap-1.5">
+              <span className={S_BUBBLE}>
+                <SessionIcon session={session} nSize={14} />
+                {session.type === "standard" ? event.name : M_TYPES[session.type].sBubble}
+              </span>
+              {(session.type === "multiphase" || session.type === "compsim") && (
+                <span className={S_BUBBLE}>
+                  <PuzzleIcon event={session.event} nSize={14} />
+                  {event.name}
+                </span>
+              )}
+            </span>
           </span>
+          {/* Pinned cards: the solve count at the bottom, in the accent colour (as in CubeTime). */}
+          {bPinned && nSolves !== undefined && <span className={`${S_BUBBLE} self-start bg-accent/15 text-accent`}>{nSolves} Solves</span>}
         </span>
+        {/* CubeTime: the puzzle in the top right corner (not for Timer Only sessions). */}
+        {session.type !== "timeronly" && <PuzzleIcon event={session.event} nSize={45} sClassName="absolute top-2.5 right-2.5" />}
       </button>
     </li>
   );
@@ -183,12 +199,13 @@ export function SessionsScreen() {
                 <button
                   key={type}
                   type="button"
-                  className="rounded-lg bg-surface-2 px-3 py-2.5 text-left font-medium"
+                  className="flex items-center gap-3 rounded-lg bg-surface-2 px-3 py-2.5 text-left font-medium"
                   onClick={() => {
                     setTypePicker(false);
                     setForm(newForm(type));
                   }}
                 >
+                  <SessionTypeIcon type={type} nSize={22} />
                   {M_TYPES[type].sName}
                 </button>
               ))}
@@ -348,6 +365,8 @@ function SessionForm({ state, onChange, onDone }: { state: FormState; onChange: 
       )}
       {bEvent && (
         <div className="flex flex-col gap-2">
+          {/* CubeTime's header image: the chosen puzzle, large. */}
+          <PuzzleIcon event={state.event} nSize={100} sClassName="self-center py-2 drop-shadow-lg" />
           <label className="flex items-center justify-between gap-3">
             Session Event
             <select aria-label="Session Event" className="rounded-lg bg-surface-2 px-3 py-2" value={state.event} onChange={(e) => onChange({ ...state, event: e.target.value as EventId })}>
@@ -363,11 +382,13 @@ function SessionForm({ state, onChange, onDone }: { state: FormState; onChange: 
               <button
                 key={ev.id}
                 type="button"
+                aria-label={ev.name}
+                title={ev.name}
                 aria-pressed={state.event === ev.id}
-                className="h-12 rounded-lg bg-surface-2 text-xs font-semibold aria-pressed:bg-accent aria-pressed:text-white"
+                className="flex aspect-square items-center justify-center rounded-lg bg-surface-2 aria-pressed:bg-accent/20 aria-pressed:text-accent"
                 onClick={() => onChange({ ...state, event: ev.id })}
               >
-                {ev.name}
+                <PuzzleIcon event={ev.id} nSize={32} />
               </button>
             ))}
           </div>

@@ -33,7 +33,8 @@ Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update
 ```
 app/                  layout (AppShell, metadata, theme script), fonts.ts (Recursive), / (timer), /times, /stats, /sessions, /settings, /tools, manifest.ts,
                       sw.js/route.ts (service worker, generated at build time), globals.css
-components/           ErrorBoundary, Modal (native <dialog>), VirtualList (fixed row height), Icons (own SVGs)
+components/           ErrorBoundary, Modal (native <dialog>), VirtualList (fixed row height), Icons (own SVGs),
+                      PuzzleIcon (puzzle / session type icons)
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
                       InstallHint (iOS), useServiceWorker, useAppearance, useSessionValuesMigration
 components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PenaltyBar,
@@ -227,7 +228,9 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   description, phases 2-8, compsim target required, Session Event select + puzzle grid, "Pin Session?",
   Create). Types: `playground` changes its event from the timer pill (each solve keeps its event);
   `timeronly` generates no scrambles (no scramble text or image; the timer starts without waiting).
-  Deviation: the event of standard sessions stays editable (earlier user decision); no puzzle icons yet.
+  Deviation: the event of standard sessions stays editable (earlier user decision).
+  Puzzle icons: `components/PuzzleIcon.tsx` (`PuzzleIcon` = cubing/icons font, MIT, imported in
+  globals.css; `SessionTypeIcon` own SVGs; `SessionIcon` = puzzle for standard, else type icon).
 - **Tools** (package 6c, CubeTime's ToolsList): "Tools" bubble top right in Sessions -> /tools (Sessions tab
   stays selected). Each tool covers the screen (`html[data-tool]` hides the tab bar): Timer Only (same
   machine, global hold / inspection, nothing saved), Scramble Only, Scramble Generator (<= 5000,

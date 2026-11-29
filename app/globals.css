@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Puzzle icons (cubing/icons, MIT): a 9.5 KB icon font with one glyph per event. */
+@import "@cubing/icons/css";
 
 /*
  * CubeTime's palette (dark values here, light values below). Utilities reference the variables, so the

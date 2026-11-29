@@ -17,8 +17,8 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
 - Tab bar: icons only (Timer, Times, Stats, Sessions, Settings), filled icon when selected, 32x2.25
   capsule under the selected icon (gradient on Timer, text colour elsewhere), bar 50 high, radius 12,
   16 side padding; base colour on Timer, overlay0 elsewhere; hidden during a solve.
-- Icons: SF Symbols are not allowed on the web; closest free equivalents. Puzzle icons: cubing icons
-  (license to be checked before use).
+- Icons: SF Symbols are not allowed on the web; closest free equivalents (own SVGs). Puzzle icons:
+  cubing/icons (MIT, `@cubing/icons` icon font, 9.5 KB), as CubeTime's puzzle images.
 
 ## Timer
 - Header pill (overlay1, h35, r6): icon square (overlay0 35x35) with session icon + session name 17 medium;
@@ -106,7 +106,7 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
   inspection colours / "[+2]" / countdown "-" / Cancel, hold time default 0.5 s. Swipe left keeps its
   confirmation (user decision; CubeTime's "Show Solve Deletion Prompt" defaults to off).
 - Package 2b (header, stats card): done. Deviation: the pill's name links to the Sessions tab and shows
-  the event name for standard sessions (no puzzle icons yet).
+  the event name for standard sessions. The icon square shows the puzzle (standard) or the type icon.
 - Package 2c (penalty bar): done ("+2", DNF, OK, divider, "+" with an inline field and Done).
 - Package 2d (scramble): done (sheet, long-press menu with copy and lock, unlock dialog, lock icon /
   spinner). The menu is a small dialog instead of an iOS context menu.
@@ -129,4 +129,8 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
   N, per-time menu +2 / DNF / OK / delete / edit, trimmed in parentheses, Start Over). Deviations: the
   generator runs one scramble after another (cubing.js worker), not one thread per core; the old
   average calculator in Settings is gone (CubeTime has it only in Tools).
+- Package 6d (icons): done. Puzzle icons on session cards (45 px top right, not Timer Only), in the
+  bubbles (with type icons), the New Session puzzle grid and header image (100 px), the timer pill,
+  Time Detail and Stats Detail. Own SVG type icons for Standard, Multiphase, Playground, Compsim,
+  Timer Only. Pinned cards show "N Solves" at the bottom in the accent colour.
   Next: Export (with phase 5).
