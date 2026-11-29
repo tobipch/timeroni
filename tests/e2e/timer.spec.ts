@@ -92,7 +92,7 @@ test("time stays correct after the page goes to the background", async ({ page }
   await pointer(page, "pointerup");
 });
 
-test("post-solve actions: +2, DNF, delete with undo", async ({ page }) => {
+test("post-solve actions: +2, DNF, delete after confirmation", async ({ page }) => {
   await startSolve(page);
   const nStop = await pointer(page, "pointerdown");
   await pointer(page, "pointerup");
@@ -111,11 +111,9 @@ test("post-solve actions: +2, DNF, delete with undo", async ({ page }) => {
   await expect(page.getByTestId("time")).toHaveText(sTime ?? "");
 
   await actions.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog", { name: "Delete solve?" }).getByRole("button", { name: "Delete" }).click();
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
   await expect(actions).toHaveCount(0);
-  await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
-  await expect(page.getByTestId("time")).toHaveText(sTime ?? "");
 });
 
 test("inspection: tap starts inspection, hold-to-start follows", async ({ page }) => {

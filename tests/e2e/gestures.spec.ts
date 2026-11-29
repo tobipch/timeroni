@@ -28,18 +28,26 @@ test("swipe right: new scramble, never starts the timer", async ({ page }) => {
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
 });
 
-test("swipe left: deletes the last solve with undo", async ({ page }) => {
+test("swipe left: asks, then deletes the shown solve (kept in the trash)", async ({ page }) => {
   await solve(page);
   const sTime = await page.getByTestId("time").textContent();
+  const dialog = page.getByRole("dialog", { name: "Delete solve?" });
+
   await swipe(page, "left");
-  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
-  await expect(page.getByTestId("time")).toHaveText("0.00");
-  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(dialog).toContainText("Are you sure you want to delete this solve?");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
   await expect(page.getByTestId("time")).toHaveText(sTime ?? "");
-  // Nothing to delete: a second swipe without a shown solve does nothing harmful.
+
   await swipe(page, "left");
+  await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
+  await expect(page.getByTestId("time")).toHaveText("0.00");
+  // Nothing shown any more: another swipe asks nothing.
+  await swipe(page, "left");
+  await expect(dialog).toBeHidden();
+  await page.getByRole("link", { name: "Times" }).click();
+  await expect(page.getByRole("button", { name: "Trash (1)" })).toBeVisible();
 });
 
 test("swipe down shows the penalty bar, swipe up and a tap hide it", async ({ page }) => {
@@ -62,10 +70,11 @@ test("the last solve stays shown after a reload and can be swiped away", async (
   await page.reload();
   await expect(page.getByTestId("time")).toHaveText(sTime ?? "");
   await swipe(page, "left");
+  await page.getByRole("dialog", { name: "Delete solve?" }).getByRole("button", { name: "Delete" }).click();
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
 });
 
-test("keyboard shortcuts: + new scramble, 2 = +2, Backspace deletes", async ({ page, isMobile }) => {
+test("keyboard shortcuts: + new scramble, 2 = +2, Backspace deletes without asking", async ({ page, isMobile }) => {
   test.skip(isMobile, "keyboard shortcuts are a desktop feature");
   await solve(page);
   const sScramble = await page.getByTestId("scramble").textContent();

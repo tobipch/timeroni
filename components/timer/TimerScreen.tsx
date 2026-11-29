@@ -8,7 +8,7 @@ import { PostSolveActions } from "@/components/timer/PostSolveActions";
 import { ScrambleBar } from "@/components/timer/ScrambleBar";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
 import { TimerStats } from "@/components/timer/TimerStats";
-import { UndoToast } from "@/components/timer/UndoToast";
+import { Modal } from "@/components/Modal";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { Session, Solve } from "@/lib/db/schema";
 import { playInspectionAlert, unlockAudio } from "@/lib/platform/audio";
@@ -93,7 +93,7 @@ export function TimerScreen() {
   const [sLastSolveId, setLastSolveId] = useState<string | null>(null);
   // Penalty / action bar: shown by swiping down (or after a manual entry), hidden by swiping up or a tap.
   const [bActionsVisible, setActionsVisible] = useState(false);
-  const [sDeletedId, setDeletedId] = useState<string | null>(null);
+  const [bConfirmDelete, setConfirmDelete] = useState(false);
   const [bCommentOpen, setCommentOpen] = useState(false);
 
   const elRoot = useRef<HTMLDivElement>(null);
@@ -107,8 +107,14 @@ export function TimerScreen() {
   const shownRef = useRef<Shown | null>(null);
   const bAwaitingSaveRef = useRef(false);
   /** Actions for swipes and keyboard shortcuts; refreshed every render so handlers see current state. */
-  const commandsRef = useRef<{ swipe: (direction: SwipeDirection) => void; penalty: (p: Penalty) => void; hideActions: () => void }>({
+  const commandsRef = useRef<{
+    swipe: (direction: SwipeDirection) => void;
+    penalty: (p: Penalty) => void;
+    hideActions: () => void;
+    deleteNow: () => void;
+  }>({
     swipe: () => undefined,
+    deleteNow: () => undefined,
     penalty: () => undefined,
     hideActions: () => undefined,
   });
@@ -368,8 +374,9 @@ export function TimerScreen() {
       if ((state.phase === "idle" || state.phase === "result") && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
         // Desktop equivalents of the gestures.
         const shortcut: Record<string, () => void> = {
-          Backspace: () => commandsRef.current.swipe("left"),
-          Delete: () => commandsRef.current.swipe("left"),
+          // As in CubeTime: the keyboard deletes without asking, the swipe asks first.
+          Backspace: () => commandsRef.current.deleteNow(),
+          Delete: () => commandsRef.current.deleteNow(),
           "+": () => commandsRef.current.swipe("right"),
           "1": () => commandsRef.current.penalty("none"),
           "2": () => commandsRef.current.penalty("plus2"),
@@ -449,15 +456,11 @@ export function TimerScreen() {
   const setPenalty = (penalty: Penalty) => {
     if (savedSolve) void getDataStore().setPenalty(savedSolve.id, penalty);
   };
+  // Soft delete as everywhere (the solve stays in the trash); no undo toast, as in CubeTime.
   const deleteLast = async () => {
     if (!savedSolve) return;
-    if (await getDataStore().deleteSolves([savedSolve.id])) setDeletedId(savedSolve.id);
+    await getDataStore().deleteSolves([savedSolve.id]);
   };
-  const undoDelete = () => {
-    if (sDeletedId) void getDataStore().restoreSolves([sDeletedId]);
-    setDeletedId(null);
-  };
-  const dismissToast = useCallback(() => setDeletedId(null), []);
 
   useEffect(() => {
     commandsRef.current = {
@@ -471,7 +474,7 @@ export function TimerScreen() {
         } else if (direction === "left") {
           if (!savedSolve) return;
           triggerHaptic("stop");
-          void deleteLast();
+          setConfirmDelete(true);
         } else if (direction === "down") {
           // Also right after a stop: the bar appears as soon as the solve is committed.
           if (savedSolve || bAwaitingSaveRef.current) setActionsVisible(true);
@@ -480,6 +483,7 @@ export function TimerScreen() {
         }
       },
       penalty: (penalty) => setPenalty(penalty),
+      deleteNow: () => void deleteLast(),
       hideActions: () => setActionsVisible(false),
     };
   });
@@ -533,7 +537,7 @@ export function TimerScreen() {
             onClose={() => setActionsVisible(false)}
             onDelete={() => {
               setActionsVisible(false);
-              void deleteLast();
+              setConfirmDelete(true);
             }}
             onComment={() => setCommentOpen(true)}
           />
@@ -611,7 +615,24 @@ export function TimerScreen() {
         <div ref={elLive} className="sr-only-live" aria-live="polite" role="status" />
       </div>
 
-      {sDeletedId && <UndoToast key={sDeletedId} sMessage="Solve deleted." onUndo={undoDelete} onDismiss={dismissToast} />}
+      <Modal sTitle="Delete solve?" bOpen={bConfirmDelete} onClose={() => setConfirmDelete(false)}>
+        <p className="mb-5 text-muted">Are you sure you want to delete this solve?</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="rounded-xl px-4 py-2 font-semibold" onClick={() => setConfirmDelete(false)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="rounded-xl bg-holding px-4 py-2 font-semibold text-white"
+            onClick={() => {
+              setConfirmDelete(false);
+              void deleteLast();
+            }}
+          >
+            Delete
+          </button>
+        </div>
+      </Modal>
       <CommentDialog
         bOpen={bCommentOpen}
         sInitial={savedSolve?.comment ?? ""}
