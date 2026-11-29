@@ -112,3 +112,7 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
   spinner). The menu is a small dialog instead of an iOS context menu.
 - Package 2e (zen mode, confetti): done. Package 2 complete. Not done here: "Show Previous Time" (iPad-only
   panel in CubeTime's code, nothing on iPhone), average detail on tapping AO5/AO12/AO100 (package 5).
+- Package 3 (settings): done. Global settings with CubeTime's names, defaults and ranges, reset buttons,
+  switches, Help & About Us with licenses. Not done: haptic intensity/type (the web has only vibrate),
+  Font Casualness / Cursive (needs the full font), Gradient / Graph Glow / Graph Animation / Time Trend
+  Show (with the stats redesign, package 5).

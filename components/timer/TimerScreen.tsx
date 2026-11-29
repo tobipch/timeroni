@@ -10,7 +10,7 @@ import { ScramblePreview } from "@/components/timer/ScramblePreview";
 import { TimerStats } from "@/components/timer/TimerStats";
 import { Modal } from "@/components/Modal";
 import { getDataStore, useData } from "@/lib/data/client";
-import { defaultSessionSettings, type Session, type Solve } from "@/lib/db/schema";
+import type { Session, Solve } from "@/lib/db/schema";
 import { playInspectionAlert, unlockAudio } from "@/lib/platform/audio";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { triggerHaptic } from "@/lib/platform/haptics";
@@ -34,9 +34,8 @@ import {
   type TimerPhase,
 } from "@/lib/timer/machine";
 import { classifySwipe, isSwipeStarted, type SwipeDirection } from "@/lib/timer/gesture";
-import { formatAverageMs, formatMs, formatResult, type Penalty, type Precision } from "@/lib/timer/time";
+import { formatAverageMs, formatMs, formatResult, formatRunning, type Penalty, type Precision } from "@/lib/timer/time";
 
-const S_SOLVING = "Solving...";
 const A_ACTIVE_PHASES: readonly TimerPhase[] = ["inspecting", "holding", "ready", "running"];
 
 /**
@@ -61,12 +60,12 @@ function isAttemptOver(state: TimerState): state is Extract<TimerState, { phase:
   return state.phase === "stopped" || state.phase === "result";
 }
 
-function timerConfig(session: Session | null): TimerConfig {
-  if (!session) return { ...defaultSessionSettings, nPhases: 1 };
+/** Hold time and inspection are global settings (as in CubeTime); the phases come from the session. */
+function timerConfig(session: Session | null, settings: Settings): TimerConfig {
   return {
-    nHoldMs: session.settings.nHoldMs,
-    bInspection: session.settings.bInspection,
-    nPhases: session.type === "multiphase" ? (session.nPhases ?? 2) : 1,
+    nHoldMs: settings.nHoldMs,
+    bInspection: settings.bInspection,
+    nPhases: session?.type === "multiphase" ? (session.nPhases ?? 2) : 1,
   };
 }
 
@@ -134,6 +133,8 @@ export function TimerScreen() {
   const sessionRef = useRef<Session | null>(session);
   const shownRef = useRef<Shown | null>(null);
   const bAwaitingSaveRef = useRef(false);
+  /** Resolves when the latest solve's save has finished (a delete without prompt waits for it). */
+  const savingRef = useRef<Promise<void>>(Promise.resolve());
   /** Actions for swipes and keyboard shortcuts; refreshed every render so handlers see current state. */
   const commandsRef = useRef<{
     swipe: (direction: SwipeDirection) => void;
@@ -161,7 +162,8 @@ export function TimerScreen() {
   const savedSolve = sLastSolveId ? (data.solves.find((s) => s.id === sLastSolveId) ?? null) : null;
   const pendingSolve = sLastSolveId ? (data.pending.find((s) => s.id === sLastSolveId) ?? null) : null;
   const lastSolve: Solve | null = savedSolve ?? pendingSolve;
-  const bManual = session?.settings.bManualEntry ?? false;
+  // CubeTime "Timer Mode: Typing" (not available in multiphase sessions, as in CubeTime).
+  const bManual = settings.timerMode === "typing" && session?.type !== "multiphase";
   /** CubeTime's "+" in the penalty bar: typing a time in timer mode (not in multiphase sessions). */
   const bCanAddTime = session !== null && !bManual && session.type !== "multiphase";
   const sEvent = session?.event ?? null;
@@ -232,6 +234,10 @@ export function TimerScreen() {
     async (result: { nTimeMs: number; penalty: Penalty; phasesMs: number[] | null }) => {
       const slot = queue.getSnapshot();
       bAwaitingSaveRef.current = true;
+      let resolveSaved = () => undefined as void;
+      savingRef.current = new Promise<void>((resolve) => {
+        resolveSaved = resolve;
+      });
       shownRef.current = { timeMs: result.nTimeMs, penalty: result.penalty };
       const sText = formatResult(result.nTimeMs, result.penalty, settingsRef.current.nTimesDp);
       setTimeText(sText);
@@ -242,12 +248,14 @@ export function TimerScreen() {
       if (!bLockedRef.current) queue.advance();
       queue.resume();
       getDataStore().resume();
-      const saved = await getDataStore().addSolve({
-        timeMs: result.nTimeMs,
-        penalty: result.penalty,
-        scramble: slot.status === "ready" ? slot.scramble : "",
-        ...(result.phasesMs ? { phasesMs: result.phasesMs } : {}),
-      });
+      const saved = await getDataStore()
+        .addSolve({
+          timeMs: result.nTimeMs,
+          penalty: result.penalty,
+          scramble: slot.status === "ready" ? slot.scramble : "",
+          ...(result.phasesMs ? { phasesMs: result.phasesMs } : {}),
+        })
+        .finally(resolveSaved);
       bAwaitingSaveRef.current = false;
       setLastSolveId(saved ? saved.solve.id : null);
       if (saved && settingsRef.current.bShowConfetti && isBestSingle([saved.solve, ...getDataStore().getSnapshot().solves], saved.solve)) {
@@ -291,7 +299,7 @@ export function TimerScreen() {
       const state = machineRef.current;
       const nNow = performance.now();
       if (state.phase === "running") {
-        setTimeText(settingsRef.current.bHideTimeWhileRunning ? S_SOLVING : formatMs(nNow - state.nStart, settingsRef.current.nTimesDp));
+        setTimeText(formatRunning(nNow - state.nStart, settingsRef.current.nTimerUpdate));
       } else {
         const nInspectionStart = inspectionStartOf(state);
         if (nInspectionStart === null) return;
@@ -326,7 +334,7 @@ export function TimerScreen() {
           nHoldTimeout = window.setTimeout(() => {
             nHoldTimeout = null;
             dispatch({ type: "tick", t: performance.now() });
-          }, timerConfig(sessionRef.current).nHoldMs);
+          }, timerConfig(sessionRef.current, settingsRef.current).nHoldMs);
           break;
         case "ready":
           if (inspectionStartOf(next) === null) setTimeText(formatMs(0, settingsRef.current.nTimesDp));
@@ -337,7 +345,7 @@ export function TimerScreen() {
           queue.pause();
           getDataStore().pause();
           setInspectionMarks(null, "");
-          setTimeText(settingsRef.current.bHideTimeWhileRunning ? S_SOLVING : formatMs(0, settingsRef.current.nTimesDp));
+          setTimeText(formatRunning(0, settingsRef.current.nTimerUpdate));
           triggerHaptic("start");
           ensureFrameLoop();
           break;
@@ -367,7 +375,7 @@ export function TimerScreen() {
 
     function dispatch(event: TimerEvent) {
       const prev = machineRef.current;
-      const next = transition(prev, event, timerConfig(sessionRef.current));
+      const next = transition(prev, event, timerConfig(sessionRef.current, settingsRef.current));
       if (next === prev) return;
       machineRef.current = next;
       if (next.phase !== prev.phase) onPhaseChange(prev, next);
@@ -413,7 +421,7 @@ export function TimerScreen() {
     };
     const onPointerMove = (e: PointerEvent) => {
       if (!swipe || swipe.bActive || swipe.sId !== `p:${e.pointerId}`) return;
-      if (!isSwipeStarted(e.clientX - swipe.nX0, e.clientY - swipe.nY0)) return;
+      if (!isSwipeStarted(e.clientX - swipe.nX0, e.clientY - swipe.nY0, settingsRef.current.nGestureDistance)) return;
       // The finger moves: this is a gesture, not a hold. Abort the hold (or the just-started inspection).
       swipe.bActive = true;
       if (!swipe.bPressed) return;
@@ -426,7 +434,7 @@ export function TimerScreen() {
         const finished = swipe;
         swipe = null;
         if (finished.bActive) {
-          const direction = classifySwipe(e.clientX - finished.nX0, e.clientY - finished.nY0);
+          const direction = classifySwipe(e.clientX - finished.nX0, e.clientY - finished.nY0, settingsRef.current.nGestureDistance);
           if (direction) commandsRef.current.swipe(direction);
           return;
         }
@@ -537,6 +545,11 @@ export function TimerScreen() {
     if (!sId || bAwaitingSaveRef.current) return;
     if (await getDataStore().deleteSolves([sId])) setLastSolveId(null);
   };
+  /** Deletes without asking (keyboard, or with the prompt off); right after a stop it waits for the save. */
+  const deleteNow = async () => {
+    await savingRef.current;
+    await deleteLast();
+  };
 
   useEffect(() => {
     commandsRef.current = {
@@ -555,7 +568,9 @@ export function TimerScreen() {
           // Also right after a stop (save in flight): the dialog's Delete waits for the commit.
           if (!lastSolveIdRef.current && !bAwaitingSaveRef.current) return;
           triggerHaptic("stop");
-          setConfirmDelete(true);
+          // "Show Solve Deletion Prompt" (on by default here, user decision).
+          if (settingsRef.current.bPromptDelete) setConfirmDelete(true);
+          else void deleteNow();
         } else if (direction === "down") {
           // Also right after a stop (the penalty buttons appear once the solve is committed) and,
           // where "+" is offered, without any solve.
@@ -565,7 +580,7 @@ export function TimerScreen() {
         }
       },
       penalty: (penalty) => setPenalty(penalty),
-      deleteNow: () => void deleteLast(),
+      deleteNow: () => void deleteNow(),
       hideActions: () => setActionsVisible(false),
     };
   });

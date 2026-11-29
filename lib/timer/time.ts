@@ -10,24 +10,35 @@ export function truncateSingle(nMs: number): number {
   return Math.floor(nMs);
 }
 
-function unitOf(nDp: Precision): number {
-  return nDp === 3 ? 1 : 10;
+/** Decimal places the running timer shows ("Timer Update" in CubeTime); -1 = no live time ("..."). */
+export type TimerUpdate = -1 | 0 | 1 | 2 | 3;
+
+function unitOf(nDp: 0 | 1 | 2 | 3): number {
+  return 10 ** (3 - nDp);
 }
 
 function pad(n: number, nWidth: number): string {
   return String(n).padStart(nWidth, "0");
 }
 
-/** Formats milliseconds as "9.876" / "1:02.345" (3 d.p.) or "9.87" / "1:02.34" (2 d.p.), truncating. */
-export function formatMs(nMs: number, nDp: Precision = N_DEFAULT_PRECISION): string {
+function formatTruncated(nMs: number, nDp: 0 | 1 | 2 | 3): string {
   const nUnit = unitOf(nDp);
   const nSafe = Math.floor(Math.max(0, nMs) / nUnit) * nUnit;
   const nMinutes = Math.floor(nSafe / 60000);
   const nSeconds = Math.floor((nSafe % 60000) / 1000);
-  const nFraction = Math.floor((nSafe % 1000) / nUnit);
-  const sFraction = pad(nFraction, nDp);
-  if (nMinutes > 0) return `${nMinutes}:${pad(nSeconds, 2)}.${sFraction}`;
-  return `${nSeconds}.${sFraction}`;
+  const sFraction = nDp === 0 ? "" : `.${pad(Math.floor((nSafe % 1000) / nUnit), nDp)}`;
+  if (nMinutes > 0) return `${nMinutes}:${pad(nSeconds, 2)}${sFraction}`;
+  return `${nSeconds}${sFraction}`;
+}
+
+/** Formats milliseconds as "9.876" / "1:02.345" (3 d.p.) or "9.87" / "1:02.34" (2 d.p.), truncating. */
+export function formatMs(nMs: number, nDp: Precision = N_DEFAULT_PRECISION): string {
+  return formatTruncated(nMs, nDp);
+}
+
+/** Live time while running: "Timer Update" decimals (truncated), or "..." for none (as in CubeTime). */
+export function formatRunning(nMs: number, nUpdate: TimerUpdate): string {
+  return nUpdate === -1 ? "..." : formatTruncated(nMs, nUpdate);
 }
 
 /** Formats a single including its penalty ("DNF", "12.345+"); singles are truncated. */

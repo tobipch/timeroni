@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consoleProblems, createSession, expectPhase, openTimer, pointer, setSessionToggle, startSolve } from "./helpers";
+import { consoleProblems, createSession, expectPhase, openTimer, pointer, setSetting, startSolve } from "./helpers";
 
 async function solveOnce(page: Page) {
   await startSolve(page);
@@ -105,7 +105,7 @@ test("multiphase: taps record splits", async ({ page }) => {
 
 test("manual entry and comp sim rounds", async ({ page }) => {
   await createSession(page, "Comp", "Comp sim");
-  await setSessionToggle(page, "Manual time entry", true);
+  await setSetting(page, "Timer Mode", "Typing");
   const input = page.getByLabel("Enter time");
   await input.fill("12a");
   await page.getByRole("button", { name: "Save time" }).click();

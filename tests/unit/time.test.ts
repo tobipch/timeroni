@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAverageMs, formatMs, formatResult, roundToPrecision, truncateSingle } from "@/lib/timer/time";
+import { formatAverageMs, formatMs, formatResult, formatRunning, roundToPrecision, truncateSingle } from "@/lib/timer/time";
 import { crossedWarning, formatInspection, inspectionPenalty, inspectionStage, inspectionSuffix } from "@/lib/timer/inspection";
 
 describe("truncateSingle (raw times are whole milliseconds)", () => {
@@ -45,6 +45,20 @@ describe("formatMs: 3 d.p. by default, 2 d.p. optional, always truncated", () =>
     expect(formatAverageMs(11666.67)).toBe("11.667");
     expect(formatAverageMs(11666.67, 2)).toBe("11.67");
     expect(formatAverageMs(10005, 2)).toBe("10.01");
+  });
+});
+
+describe("formatRunning (Timer Update)", () => {
+  it.each([
+    [12345, 3, "12.345"],
+    [12345, 2, "12.34"],
+    [12345, 1, "12.3"],
+    [12345, 0, "12"],
+    [62349, 1, "1:02.3"],
+    [62349, 0, "1:02"],
+    [12345, -1, "..."],
+  ] as const)("%d at %i -> %s", (nMs, nUpdate, sOut) => {
+    expect(formatRunning(nMs, nUpdate)).toBe(sOut);
   });
 });
 

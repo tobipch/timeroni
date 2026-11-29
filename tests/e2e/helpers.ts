@@ -86,13 +86,12 @@ export async function openTimer(page: Page): Promise<void> {
 }
 
 /** Changes a setting of the active session on the settings page and returns to the timer. */
-export async function setSessionToggle(page: Page, sLabel: string, bValue: boolean): Promise<void> {
+/** Changes a global setting (checkbox or select option label) in Settings and returns to the timer. */
+export async function setSetting(page: Page, sLabel: string, value: boolean | string): Promise<void> {
   await page.getByRole("link", { name: "Settings" }).click();
-  const elToggle = page.getByLabel(sLabel);
-  // The checkbox reflects the stored value, so it flips only after the DB commit.
-  if ((await elToggle.isChecked()) !== bValue) await elToggle.click();
-  if (bValue) await expect(elToggle).toBeChecked();
-  else await expect(elToggle).not.toBeChecked();
+  const el = page.getByLabel(sLabel, { exact: true });
+  if (typeof value === "boolean") await el.setChecked(value);
+  else await el.selectOption({ label: value });
   await page.getByRole("link", { name: "Timer" }).click();
   await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
 }

@@ -22,3 +22,14 @@ describe("swipe gestures", () => {
     expect(classifySwipe(-60, 55)).toBeNull();
   });
 });
+
+describe("gesture activation distance", () => {
+  it("scales start and minimum distance with the setting", () => {
+    expect(N_SWIPE_START_PX).toBe(25);
+    expect(isSwipeStarted(0, 49, 100)).toBe(false);
+    expect(isSwipeStarted(0, 50, 100)).toBe(true);
+    expect(classifySwipe(99, 0, 100)).toBeNull();
+    expect(classifySwipe(-100, 0, 100)).toBe("left");
+    expect(classifySwipe(0, 20, 20)).toBe("down");
+  });
+});

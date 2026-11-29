@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consoleProblems, createSession, openTimer, setSessionToggle } from "./helpers";
+import { consoleProblems, createSession, openTimer, setSetting } from "./helpers";
 
 async function enterTimes(page: Page, aTimes: string[]) {
   const input = page.getByLabel("Enter time");
@@ -11,7 +11,7 @@ async function enterTimes(page: Page, aTimes: string[]) {
 
 test.beforeEach(async ({ page }) => {
   await openTimer(page);
-  await setSessionToggle(page, "Manual time entry", true);
+  await setSetting(page, "Timer Mode", "Typing");
 });
 
 test.afterEach(async ({ page }) => {
@@ -44,7 +44,7 @@ test("Times Displayed To: 2 d.p. truncates singles and rounds averages", async (
 
 test("comp sim: SOLVE n and target in the header; card shows BPA, WPA and the time to reach the target", async ({ page }) => {
   await createSession(page, "Comp", "Comp sim");
-  await setSessionToggle(page, "Manual time entry", true);
+  await setSetting(page, "Timer Mode", "Typing");
   const pill = page.getByTestId("session-pill");
   const target = pill.getByLabel("Target ao5");
   await target.fill("11.50");
@@ -65,10 +65,6 @@ test("comp sim: SOLVE n and target in the header; card shows BPA, WPA and the ti
   await target.fill("10.50");
   await target.press("Enter");
   await expect(page.getByTestId("stat-target")).toHaveText("Not Possible");
-  // The same target is shown in Settings.
-  await page.getByRole("link", { name: "Settings" }).click();
-  await expect(page.getByLabel("Target ao5")).toHaveValue("10.500");
-  await page.getByRole("link", { name: "Timer" }).click();
 
   await enterTimes(page, ["900"]);
   await expect(page.getByTestId("round-info")).toHaveText(/Round 1 . Ao5 11\.000/);

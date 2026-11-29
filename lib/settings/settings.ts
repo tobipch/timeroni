@@ -5,23 +5,41 @@ import { defaultSessionSettings } from "@/lib/db/schema";
 import { S_SETTINGS_KEY } from "./storageKey";
 
 /*
- * Global (device) settings in localStorage. Per-session settings (hold time,
- * inspection, manual entry) live in the session record in IndexedDB.
- * Data from storage is validated with Zod; invalid fields fall back to their
- * defaults instead of breaking the app.
+ * Global (device) settings in localStorage, as in CubeTime (inspection, hold time and timer mode are
+ * global there too; until package 3 they were per session and are copied once, see
+ * `sessionValuesToGlobal`). Data from storage is validated with Zod; invalid fields fall back to
+ * their defaults instead of breaking the app.
  */
+
+const clamp = (nMin: number, nMax: number) => (n: number) => Math.min(nMax, Math.max(nMin, n));
 
 export const settingsSchema = z.object({
   activeSessionId: z.string().max(64).nullable().catch(null),
   bInstallHintDismissed: z.boolean().catch(false),
+  /** True once the per-session timer values were copied into these global settings. */
+  bSessionValuesMigrated: z.boolean().catch(false),
+  // General (CubeTime defaults).
+  bInspection: z.boolean().catch(false),
   bInspectionCountdown: z.boolean().catch(false),
-  inspectionAlert: z.enum(["voice", "beep", "off"]).catch("voice"),
   /** CubeTime "Show Cancel Inspection" (default on): a Cancel button under the inspection time. */
   bShowCancelInspection: z.boolean().catch(true),
-  bHideTimeWhileRunning: z.boolean().catch(false),
+  inspectionAlert: z.enum(["voice", "beep", "off"]).catch("voice"),
+  nHoldMs: z.number().int().transform(clamp(0, 1000)).catch(500),
+  timerMode: z.enum(["timer", "typing"]).catch("timer"),
+  /** "Timer Update": decimals while running, -1 = none ("..."). */
+  nTimerUpdate: z.union([z.literal(-1), z.literal(0), z.literal(1), z.literal(2), z.literal(3)]).catch(3),
   bShowScrambleImage: z.boolean().catch(true),
   bShowStatsOnTimer: z.boolean().catch(true),
-  nScrambleFontSize: z.number().int().min(12).max(40).catch(18),
+  /**
+   * "Show Solve Deletion Prompt". CubeTime defaults to off; on here because the user asked for the
+   * confirmation on swipe left (user decision).
+   */
+  bPromptDelete: z.boolean().catch(true),
+  bHaptics: z.boolean().catch(true),
+  nGestureDistance: z.number().int().transform(clamp(20, 300)).catch(50),
+  // Appearance.
+  nScrambleFontSize: z.number().int().transform(clamp(15, 36)).catch(18),
+  nFontWeight: z.number().int().transform(clamp(300, 800)).catch(516),
   /** "Times Displayed To" (CubeTime): decimal places for times; raw times are stored in ms. */
   nTimesDp: z.union([z.literal(2), z.literal(3)]).catch(3),
   /** CubeTime "Show zen mode button" (default off) and "Show Confetti" (default on). */
@@ -39,8 +57,50 @@ export const defaultSettings: Settings = settingsSchema.parse({});
 export { S_SETTINGS_KEY } from "./storageKey";
 
 export function parseSettings(raw: unknown): Settings {
-  const input = typeof raw === "object" && raw !== null ? raw : {};
+  const input: Record<string, unknown> = typeof raw === "object" && raw !== null ? { ...raw } : {};
+  // Before package 3: "Hide time while solving" became "Timer Update: None".
+  if (input.bHideTimeWhileRunning === true && input.nTimerUpdate === undefined) input.nTimerUpdate = -1;
   return settingsSchema.parse(input);
+}
+
+/** Settings reset by "Reset General Settings" and "Reset Appearance Settings" (CubeTime). */
+export const A_GENERAL_KEYS = [
+  "bInspection",
+  "bInspectionCountdown",
+  "bShowCancelInspection",
+  "inspectionAlert",
+  "nHoldMs",
+  "timerMode",
+  "nTimerUpdate",
+  "bShowScrambleImage",
+  "bShowStatsOnTimer",
+  "bShowZenMode",
+  "bPromptDelete",
+  "bHaptics",
+  "nGestureDistance",
+  "nTimesDp",
+] as const satisfies readonly (keyof Settings)[];
+export const A_APPEARANCE_KEYS = [
+  "bShowConfetti",
+  "bOverrideAppearance",
+  "bDarkMode",
+  "nScrambleFontSize",
+  "nFontWeight",
+] as const satisfies readonly (keyof Settings)[];
+
+/** The default values of the given settings, as a patch for `updateSettings`. */
+export function defaultsFor(aKeys: readonly (keyof Settings)[]): Partial<Settings> {
+  return Object.fromEntries(aKeys.map((sKey) => [sKey, defaultSettings[sKey]])) as Partial<Settings>;
+}
+
+/** The timer values a session had before they became global (copied once). */
+export function sessionValuesToGlobal(sessionSettings: { nHoldMs: number; bInspection: boolean; bManualEntry: boolean }): Partial<Settings> {
+  return {
+    nHoldMs: sessionSettings.nHoldMs,
+    bInspection: sessionSettings.bInspection,
+    timerMode: sessionSettings.bManualEntry ? "typing" : "timer",
+    bSessionValuesMigrated: true,
+  };
 }
 
 const legacySchema = z.object({

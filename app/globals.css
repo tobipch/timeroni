@@ -99,10 +99,10 @@ body {
   .font-mono,
   .time-display {
     font-variation-settings: "MONO" 1, "CASL" 0;
-    font-weight: 516;
+    font-weight: var(--font-weight-recursive, 516);
   }
   .time-display {
-    font-weight: 716;
+    font-weight: calc(var(--font-weight-recursive, 516) + 200);
   }
 }
 

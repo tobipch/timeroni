@@ -35,14 +35,14 @@ app/                  layout (AppShell, metadata, theme script), fonts.ts (Recur
                       sw.js/route.ts (service worker, generated at build time), globals.css
 components/           ErrorBoundary, Modal (native <dialog>), VirtualList (fixed row height), Icons (own SVGs)
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
-                      InstallHint (iOS), useServiceWorker
+                      InstallHint (iOS), useServiceWorker, useAppearance, useSessionValuesMigration
 components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PenaltyBar,
                       ManualEntry, UndoToast
 components/session/   SessionsScreen (sessions tab: switch, create, edit, reorder, delete), SessionPill (header),
                       TargetInput
 components/times/     TimesScreen (list, search, phase filter, selection, trash, rounds), SolveDetail
-components/settings/  SettingsScreen (session + global settings, target ao5, tools: average calculator,
-                      storage status, error log)
+components/settings/  SettingsScreen (CubeTime cards General / Appearance / Help & About Us, then tools:
+                      average calculator, storage status, error log)
 components/stats/     StatsScreen, TimeGraph (uPlot, lazy), HistogramChart (SVG), AverageCalculator (used in Settings)
 lib/timer/            machine.ts (pure state machine incl. multiphase), time.ts, inspection.ts, manualEntry.ts,
                       gesture.ts (swipe recognition)
@@ -54,7 +54,7 @@ lib/data/             dataStore.ts (local-first data layer), client.ts (singleto
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry)
 lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts
 lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow)
-lib/settings/         settings.ts (global device settings in localStorage + Zod; Phase 1 migration),
+lib/settings/         settings.ts (global settings in localStorage + Zod, reset groups, migrations),
                       storageKey.ts, themeScript.ts (pre-paint appearance override)
 scripts/              build-cubing.mjs + cubing entry files
 tests/unit/           Vitest (fake-indexeddb for the data layer)
@@ -116,9 +116,16 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   - Error log: last 100 entries in IndexedDB (memory fallback), no personal data.
 - **Schema versions**: `defineSchema()` in `lib/db/database.ts`. New versions need an `upgrade()` that never
   drops data and a test in `tests/unit/dbMigration.test.ts` migrating sample data of the previous version.
-- **Settings split**: per session (Session.settings): hold time, inspection, manual entry. Global
-  (localStorage): display/alert options, active session id, install hint. Phase 1 values (event, hold,
-  inspection) are copied into the first session once.
+- **Settings** (package 3, as in CubeTime): all timer settings are global (localStorage, Zod, clamped):
+  General (Use Inspection + counts down / cancel / alert + type, Hold Down Time 0.5 s, Timer Mode Timer /
+  Typing, Timer Update None / 0-3 d.p., draw scramble, stats, zen button, Show Solve Deletion Prompt,
+  Haptic Feedback, Gesture Activation Distance 20-300 (default 50; swipe starts at half of it), Times
+  Displayed To) and Appearance (confetti, appearance override, Scramble Size 15-36, Font Weight 300-800
+  via `--font-weight-recursive`). Reset buttons per card. Deviation: the deletion prompt defaults to on
+  (user decision). Session.settings keep only the comp sim target (edited in the timer header); the old
+  per-session hold / inspection / manual entry values were copied to the global ones once
+  (`useSessionValuesMigration`); Phase 1 values still go into the first session and from there here.
+  "Hide time while solving" became Timer Update: None ("..." while running).
 - **Multiphase**: `phasesMs` are cumulative split points (truncated), the last equals `timeMs`.
 - **Comp sim**: rounds are fixed by `Solve.roundId` (extension of the spec model). New solves only fill the
   newest round (same event, not full); a round that loses a solve stays "incomplete", nothing shifts.
@@ -144,7 +151,9 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   four pages, and embeds them with a content hash as version. App-shell model: everything precached on
   install (all or nothing), pages and assets served cache-first, other requests untouched. A new version
   waits; the update banner (hidden during a solve) activates it and reloads only on click. Failed
-  installs are written to the error log. No service worker in dev (old ones are unregistered).
+  installs are written to the error log. No service worker in dev (old ones are unregistered). The banner
+  needs a real update (the worker is `registration.waiting` next to an older active one): WebKit reports
+  a first install as "installed" after clients.claim() and would otherwise show it.
 - **CSP** (production only, dev needs eval): static policy, no nonces so pages stay static and precachable.
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'` (Next bootstrap, cubing.js WASM), everything else
   `'self'`, `object-src 'none'`, `frame-ancestors 'none'`. Phase 6 must add WCA hosts (avatars: img-src).

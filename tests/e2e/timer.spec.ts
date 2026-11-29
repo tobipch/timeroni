@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { consoleProblems, expectPhase, format, openTimer, pointer, setSessionToggle, startSolve, swipe } from "./helpers";
+import { consoleProblems, expectPhase, format, openTimer, pointer, setSetting, startSolve, swipe } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await openTimer(page);
@@ -135,7 +135,7 @@ test('penalty bar "+": type a time in timer mode', async ({ page }) => {
 });
 
 test("inspection: tap starts inspection, hold-to-start follows", async ({ page }) => {
-  await setSessionToggle(page, "WCA inspection (15 s)", true);
+  await setSetting(page, "Use Inspection", true);
 
   await pointer(page, "pointerdown");
   await expectPhase(page, "inspecting");
@@ -150,7 +150,7 @@ test("inspection: tap starts inspection, hold-to-start follows", async ({ page }
 });
 
 test("inspection: Cancel under the time ends the inspection", async ({ page }) => {
-  await setSessionToggle(page, "WCA inspection (15 s)", true);
+  await setSetting(page, "Use Inspection", true);
   const cancel = page.getByRole("button", { name: "Cancel", exact: true });
   await expect(cancel).toBeHidden();
   await pointer(page, "pointerdown");

@@ -26,20 +26,25 @@ test("a solve survives closing the tab right after the stop", async ({ page, con
   await expect(page2.getByTestId("solve-count")).toHaveText("Solves: 1");
 });
 
-test("the inspection setting is stored per session", async ({ page }) => {
+test("timer settings are global (as in CubeTime) and survive a reload", async ({ page }) => {
   await openTimer(page);
   await page.getByRole("link", { name: "Settings" }).click();
-  await page.getByLabel("WCA inspection (15 s)").click();
-  await expect(page.getByLabel("WCA inspection (15 s)")).toBeChecked();
+  await page.getByLabel("Use Inspection", { exact: true }).check();
+  await page.getByLabel("Timer Mode", { exact: true }).selectOption({ label: "Typing" });
   await page.reload();
-  await expect(page.getByLabel("WCA inspection (15 s)")).toBeChecked();
+  await expect(page.getByLabel("Use Inspection", { exact: true })).toBeChecked();
+  await expect(page.getByLabel("Timer Mode", { exact: true })).toHaveValue("typing");
+  // Reset General Settings restores CubeTime's defaults.
+  await page.getByRole("button", { name: "Reset General Settings" }).click();
+  await expect(page.getByLabel("Use Inspection", { exact: true })).not.toBeChecked();
+  await expect(page.getByText("Hold Down Time: 0.50 s")).toBeVisible();
   await expect(page.getByTestId("persist-status")).toContainText(/yes|no|unknown/);
 });
 
-test("Phase 1 settings are migrated into the first session", async ({ page }) => {
+test("Phase 1 settings keep their event, hold time and inspection", async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("seeded")) {
-      localStorage.setItem("timeroni.settings.v1", JSON.stringify({ eventId: "222", nHoldMs: 500, bInspection: true }));
+      localStorage.setItem("timeroni.settings.v1", JSON.stringify({ eventId: "222", nHoldMs: 300, bInspection: true }));
       sessionStorage.setItem("seeded", "1");
     }
   });
@@ -47,6 +52,6 @@ test("Phase 1 settings are migrated into the first session", async ({ page }) =>
   await expect(page.getByTestId("session-picker")).toContainText("Session 1");
   await expect(page.getByTestId("session-picker")).toContainText("2x2");
   await page.getByRole("link", { name: "Settings" }).click();
-  await expect(page.getByLabel("WCA inspection (15 s)")).toBeChecked();
-  await expect(page.getByText("Hold time: 500 ms")).toBeVisible();
+  await expect(page.getByLabel("Use Inspection", { exact: true })).toBeChecked();
+  await expect(page.getByText("Hold Down Time: 0.30 s")).toBeVisible();
 });

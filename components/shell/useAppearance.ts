@@ -8,6 +8,11 @@ const M_THEME_COLOR = { light: "#f0f2fa", dark: "#000000" } as const;
 export function useAppearance() {
   const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
   const theme = themeOf(settings);
+  const nFontWeight = settings.nFontWeight;
+  useEffect(() => {
+    // CubeTime "Font Weight" for Recursive texts (the timer adds 200, see globals.css).
+    document.documentElement.style.setProperty("--font-weight-recursive", String(nFontWeight));
+  }, [nFontWeight]);
   useEffect(() => {
     const elRoot = document.documentElement;
     if (theme) elRoot.dataset.theme = theme;
