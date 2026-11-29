@@ -188,9 +188,10 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   with reduced motion) and a success haptic.
 - **Stats card**: standard AO5 AO12 / AO100 MEAN; comp sim BPA WPA / TO REACH TARGET ("Guaranteed",
   "Not Possible" or the time; "..." until 4 solves of the round). Cards min(180 px, (width - 48) / 2) x 120.
-- **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than 24 px turns a
-  press into a swipe (aborts the hold / just-started inspection, never starts the timer); at release the
-  dominant axis >= 48 px decides. As in CubeTime (user decision): left = delete the shown solve after
+- **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than half the
+  "Gesture Activation Distance" (default 50 px) turns a press into a swipe (aborts the hold / just-started
+  inspection, never starts the timer); at release the dominant axis >= the distance decides. Without the
+  deletion prompt a swipe left deletes at once (right after a stop it waits for the save). As in CubeTime (user decision): left = delete the shown solve after
   the confirmation "Are you sure you want to delete this solve?" (no undo toast; the solve stays in the
   trash), right = new scramble, down = show the penalty bar (`PenaltyBar`: "+2", DNF, OK, divider, "+"
   to type a time; penalties set, not toggled, no highlight; "+" not in multiphase or typing mode), up =
