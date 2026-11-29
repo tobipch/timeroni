@@ -78,3 +78,20 @@ test("keyboard shortcuts: + new scramble, 2 = +2, Backspace deletes", async ({ p
   await page.keyboard.press("Backspace");
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
 });
+
+test("penalty right after the stop goes to the new solve, not the previous one", async ({ page }) => {
+  await solve(page);
+  const sFirst = await page.getByTestId("time").textContent();
+  await startSolve(page);
+  await pointer(page, "pointerdown");
+  await pointer(page, "pointerup");
+  // Swipe down immediately (the save may still be in flight), then +2.
+  await swipe(page, "down");
+  await page.getByTestId("post-solve").getByRole("button", { name: "+2" }).click();
+  await expect(page.getByTestId("time")).toHaveText(/\+$/);
+  await page.getByRole("link", { name: "Times" }).click();
+  const items = page.getByRole("list", { name: "Solves" }).getByRole("listitem");
+  await expect(items.nth(0)).toContainText("+");
+  await expect(items.nth(1)).toContainText(sFirst ?? "");
+  await expect(items.nth(1)).not.toContainText("+");
+});

@@ -187,6 +187,8 @@ export function TimerScreen() {
       setTimeText(sText);
       if (elLive.current) elLive.current.textContent = `Time: ${sText}`;
       setActionsVisible(false);
+      // Until the new solve is committed, nothing (penalty, delete) may act on the previous one.
+      setLastSolveId(null);
       queue.advance();
       queue.resume();
       getDataStore().resume();
@@ -470,7 +472,8 @@ export function TimerScreen() {
           triggerHaptic("stop");
           void deleteLast();
         } else if (direction === "down") {
-          if (savedSolve) setActionsVisible(true);
+          // Also right after a stop: the bar appears as soon as the solve is committed.
+          if (savedSolve || bAwaitingSaveRef.current) setActionsVisible(true);
         } else {
           setActionsVisible(false);
         }
