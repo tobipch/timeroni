@@ -22,16 +22,17 @@ function runningFour(session: Session, aSolves: readonly Solve[]): Solve[] | nul
 }
 
 interface Props {
-  session: Session;
+  /** Null while loading: the same rows render with "-" so the layout never shifts. */
+  session: Session | null;
   solves: readonly Solve[];
 }
 
 /** Compact statistics below the timer. Re-renders only after a solve (never during one). */
 export function TimerStats({ session, solves }: Props) {
   const stats = useMemo(() => quickStats(solves), [solves]);
-  const aFour = useMemo(() => runningFour(session, solves), [session, solves]);
+  const aFour = useMemo(() => (session ? runningFour(session, solves) : null), [session, solves]);
   const range = aFour ? bpaWpa(aFour) : null;
-  const nTarget = session.settings.nTargetAo5Ms;
+  const nTarget = session?.settings.nTargetAo5Ms;
   const target = aFour && nTarget !== undefined ? targetForNext(aFour, nTarget) : null;
 
   return (
@@ -44,14 +45,10 @@ export function TimerStats({ session, solves }: Props) {
       <span className="text-fg">{formatStat(stats.nAo100)}</span>
       <span>mean</span>
       <span className="text-fg" data-testid="stat-mean">{formatStat(stats.nMeanMs)}</span>
-      {range && (
-        <>
-          <span>BPA / WPA</span>
-          <span className="text-fg" data-testid="stat-bpa-wpa">
-            {formatStat(range.nBpaMs)} / {formatStat(range.nWpaMs)}
-          </span>
-        </>
-      )}
+      <span>BPA / WPA</span>
+      <span className="text-fg" data-testid="stat-bpa-wpa">
+        {range ? `${formatStat(range.nBpaMs)} / ${formatStat(range.nWpaMs)}` : "-"}
+      </span>
       {target && nTarget !== undefined && (
         <>
           <span>sub {formatMs(nTarget)}</span>

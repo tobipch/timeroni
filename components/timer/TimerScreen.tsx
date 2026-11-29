@@ -153,7 +153,8 @@ export function TimerScreen() {
     return () => {
       textNodeRef.current = null;
     };
-  }, [idleText]);
+    // bManual: the time element is rendered in a different container in manual mode (new node).
+  }, [idleText, bManual]);
 
   // Keep the shown result in sync with penalty edits, deletes and undo.
   useEffect(() => {
@@ -402,6 +403,50 @@ export function TimerScreen() {
   const aPhaseMs = lastSolve?.phasesMs && lastSolve.phasesMs.length > 1 ? phaseDurations(lastSolve.phasesMs) : null;
   const event = getEvent(session?.event ?? "333");
 
+  const timeElement = (
+    <div ref={elTime} data-testid="time" className="time-display text-[clamp(4rem,18vw,10rem)] leading-none font-semibold">
+      0.00
+    </div>
+  );
+
+  const belowTime = (
+    <>
+      {aPhaseMs && (
+        <p className="hide-when-active font-mono text-sm text-muted" data-testid="phases">
+          {aPhaseMs.map((n, i) => `P${i + 1} ${formatMs(n)}`).join("  ")}
+        </p>
+      )}
+      {currentRound && (
+        <p className="hide-when-active text-sm text-muted" data-testid="round-info">
+          Round {currentRound.nNumber} &middot;{" "}
+          {currentRound.nResultMs === null
+            ? `${currentRound.solves.length}/${currentRound.nSize}`
+            : `${currentRound.format === "bo3" ? "Best" : currentRound.format === "ao5" ? "Ao5" : "Mo3"} ${formatAverage(currentRound.nResultMs)}`}
+        </p>
+      )}
+      {bManual && session && (
+        <ManualEntry
+          onSubmit={(parsed) => {
+            setTimeText(formatResult(parsed.nTimeMs, parsed.penalty));
+            void saveSolve({ nTimeMs: parsed.nTimeMs, penalty: parsed.penalty, phasesMs: null });
+          }}
+        />
+      )}
+      <div className="pointer-events-auto">
+        {savedSolve && !bAccepted && (
+          <PostSolveActions
+            penalty={savedSolve.penalty}
+            bAlwaysVisible={bManual}
+            onAccept={() => setAccepted(true)}
+            onPenalty={setPenalty}
+            onDelete={() => void deleteLast()}
+            onComment={() => setCommentOpen(true)}
+          />
+        )}
+      </div>
+    </>
+  );
+
   return (
     <>
       <div
@@ -413,86 +458,54 @@ export function TimerScreen() {
         {/* The full-screen touch surface sits below the controls (and below the hidden nav during a solve). */}
         {!bManual && <div ref={elSurface} className="absolute inset-0" data-testid="timer-surface" />}
 
-        {/* Content area (excludes the navigation). The time is anchored in its centre so nothing
-            appearing around it (scramble, actions, stats) ever moves it. */}
-        <div className="pointer-events-none relative h-full w-full">
-        <div className="pointer-events-auto relative z-10">
-
-        <header className="hide-when-active relative z-10 flex items-center justify-between gap-2 px-4 pt-3">
-          <SessionPicker />
-          {session?.type === "multiphase" && <span className="text-xs text-muted">{session.nPhases ?? 2} phases</span>}
-        </header>
-
-        <div className="hide-when-active relative z-10 mt-4">
-          <ScrambleBar slot={scrambleSlot} nFontSize={settings.nScrambleFontSize} onRetry={() => queue.retry()} />
-        </div>
-        </div>
-
-        <div className="absolute inset-x-0 top-1/2 z-10 flex -translate-y-1/2 justify-center">
-          <div
-            ref={elTime}
-            data-testid="time"
-            className="time-display text-[clamp(4rem,18vw,10rem)] leading-none font-semibold"
-          >
-            0.00
+        {/* Content area (excludes the navigation): header, scramble, middle, footer in normal flow.
+            Header and footer have stable heights (stats always render the same rows), so the time,
+            anchored in the centre of the middle area, does not move when content appears. */}
+        <div className="pointer-events-none relative flex h-full w-full flex-col">
+          <div className="pointer-events-auto relative z-10">
+            <header className="hide-when-active flex items-center justify-between gap-2 px-4 pt-3">
+              <SessionPicker />
+              {session?.type === "multiphase" && <span className="text-xs text-muted">{session.nPhases ?? 2} phases</span>}
+            </header>
+            <div className="hide-when-active mt-4">
+              <ScrambleBar slot={scrambleSlot} nFontSize={settings.nScrambleFontSize} onRetry={() => queue.retry()} />
+            </div>
           </div>
-        </div>
 
-        <div className="absolute inset-x-0 top-[calc(50%+clamp(2rem,9vw,5rem)+1rem)] z-10 flex flex-col items-center gap-3 px-4">
-          {aPhaseMs && (
-            <p className="hide-when-active font-mono text-sm text-muted" data-testid="phases">
-              {aPhaseMs.map((n, i) => `P${i + 1} ${formatMs(n)}`).join("  ")}
-            </p>
-          )}
-          {currentRound && (
-            <p className="hide-when-active text-sm text-muted" data-testid="round-info">
-              Round {currentRound.nNumber} &middot;{" "}
-              {currentRound.nResultMs === null
-                ? `${currentRound.solves.length}/${currentRound.nSize}`
-                : `${currentRound.format === "bo3" ? "Best" : currentRound.format === "ao5" ? "Ao5" : "Mo3"} ${formatAverage(currentRound.nResultMs)}`}
-            </p>
-          )}
-          {bManual && session && (
-            <div className="pointer-events-auto">
-              <ManualEntry
-                onSubmit={(parsed) => {
-                  setTimeText(formatResult(parsed.nTimeMs, parsed.penalty));
-                  void saveSolve({ nTimeMs: parsed.nTimeMs, penalty: parsed.penalty, phasesMs: null });
-                }}
-              />
+          {bManual ? (
+            // Manual entry: nothing is timed here, so plain flow; scrolls instead of overlapping on small screens.
+            <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-4 py-2">
+              {timeElement}
+              {belowTime}
+            </div>
+          ) : (
+            <div className="relative z-10 min-h-0 flex-1">
+              <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">{timeElement}</div>
+              <div className="absolute inset-x-0 top-[calc(50%+clamp(2rem,9vw,5rem)+0.75rem)] flex flex-col items-center gap-3 px-4">
+                {belowTime}
+              </div>
             </div>
           )}
-          <div className="pointer-events-auto">
-            {savedSolve && !bAccepted && (
-              <PostSolveActions
-                penalty={savedSolve.penalty}
-                bAlwaysVisible={bManual}
-                onAccept={() => setAccepted(true)}
-                onPenalty={setPenalty}
-                onDelete={() => void deleteLast()}
-                onComment={() => setCommentOpen(true)}
-              />
-            )}
-          </div>
-        </div>
 
-        <footer className="hide-when-active pointer-events-auto absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-4 px-4 pb-4">
-          <div className="flex flex-col gap-2">
-            {settings.bShowStatsOnTimer && session && (
-              <ErrorBoundary name="Statistics" bCompact>
-                <TimerStats session={session} solves={data.solves} />
-              </ErrorBoundary>
+          <footer className="hide-when-active relative z-10 flex items-end justify-between gap-4 px-4 pb-4">
+            <div className="flex flex-col gap-2">
+              {settings.bShowStatsOnTimer && (
+                <ErrorBoundary name="Statistics" bCompact>
+                  <TimerStats session={session} solves={data.solves} />
+                </ErrorBoundary>
+              )}
+              <p className="text-sm text-muted" data-testid="solve-count">
+                Solves: {data.solves.length}
+              </p>
+            </div>
+            {settings.bShowScrambleImage && scrambleSlot.status === "ready" && (
+              <div className="pointer-events-auto">
+                <ErrorBoundary name="Scramble image" bCompact>
+                  <ScramblePreview puzzle={event.puzzle} scramble={scrambleSlot.scramble} />
+                </ErrorBoundary>
+              </div>
             )}
-            <p className="text-sm text-muted" data-testid="solve-count">
-              Solves: {data.solves.length}
-            </p>
-          </div>
-          {settings.bShowScrambleImage && scrambleSlot.status === "ready" && (
-            <ErrorBoundary name="Scramble image" bCompact>
-              <ScramblePreview puzzle={event.puzzle} scramble={scrambleSlot.scramble} />
-            </ErrorBoundary>
-          )}
-        </footer>
+          </footer>
         </div>
 
         <div ref={elLive} className="sr-only-live" aria-live="polite" role="status" />

@@ -29,7 +29,7 @@ export function ManualEntry({ onSubmit }: Props) {
         aria-label="Enter time"
         inputMode="decimal"
         autoComplete="off"
-        placeholder="e.g. 1234 = 12.34"
+        placeholder="1234 = 12.34"
         className="w-56 rounded-lg bg-surface-2 px-4 py-3 text-center font-mono text-xl select-text aria-invalid:outline aria-invalid:outline-holding"
         aria-invalid={bInvalid}
         value={sValue}
