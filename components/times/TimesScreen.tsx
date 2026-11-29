@@ -15,7 +15,7 @@ import { SolveDetail } from "./SolveDetail";
 type View = "solves" | "rounds" | "trash";
 
 const N_ROW_HEIGHT = 56;
-const S_CHIP = "rounded-lg bg-surface-2 px-3 py-2 text-sm aria-pressed:bg-accent aria-pressed:text-bg";
+const S_CHIP = "rounded-lg bg-surface-2 px-3 py-2 text-sm aria-pressed:bg-accent aria-pressed:text-white";
 
 /** Value shown for a solve: the total result, or one phase split (multiphase filter). */
 function displayValue(solve: Solve, nPhase: number, nDp: Precision): string {

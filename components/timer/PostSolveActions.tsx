@@ -18,7 +18,7 @@ export function PostSolveActions({ penalty, onPenalty, onClose, onDelete, onComm
       <button
         type="button"
         aria-pressed={penalty === "none"}
-        className={`${S_BUTTON} text-ready aria-pressed:bg-ready aria-pressed:text-bg`}
+        className={`${S_BUTTON} text-ready aria-pressed:bg-ready aria-pressed:text-white`}
         onClick={() => {
           onPenalty("none");
           onClose();
@@ -29,7 +29,7 @@ export function PostSolveActions({ penalty, onPenalty, onClose, onDelete, onComm
       <button
         type="button"
         aria-pressed={penalty === "plus2"}
-        className={`${S_BUTTON} text-warn-12 aria-pressed:bg-warn-12 aria-pressed:text-bg`}
+        className={`${S_BUTTON} text-warn-12 aria-pressed:bg-warn-12 aria-pressed:text-white`}
         onClick={() => onPenalty(penalty === "plus2" ? "none" : "plus2")}
       >
         +2
@@ -37,7 +37,7 @@ export function PostSolveActions({ penalty, onPenalty, onClose, onDelete, onComm
       <button
         type="button"
         aria-pressed={penalty === "dnf"}
-        className={`${S_BUTTON} text-holding aria-pressed:bg-holding aria-pressed:text-bg`}
+        className={`${S_BUTTON} text-holding aria-pressed:bg-holding aria-pressed:text-white`}
         onClick={() => onPenalty(penalty === "dnf" ? "none" : "dnf")}
       >
         DNF

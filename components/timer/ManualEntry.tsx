@@ -43,7 +43,7 @@ export function ManualEntry({ onSubmit }: Props) {
           Not a valid time. Use 1234, 12.34, 1:23.45, 12.34+ or DNF.
         </p>
       )}
-      <button type="submit" className="rounded-lg bg-accent px-4 py-2 font-semibold text-bg">
+      <button type="submit" className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">
         Save time
       </button>
     </form>

@@ -508,7 +508,7 @@ export function TimerScreen() {
   const event = getEvent(session?.event ?? "333");
 
   const timeElement = (
-    <div ref={elTime} data-testid="time" className="time-display text-[clamp(3.5rem,17vw,9rem)] leading-none font-bold">
+    <div ref={elTime} data-testid="time" className="time-display text-[clamp(3.5rem,17vw,9rem)] leading-none">
       0.000
     </div>
   );

@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { AppShell } from "@/components/shell/AppShell";
+import { S_THEME_SCRIPT } from "@/lib/settings/themeScript";
+import { recursive } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -24,12 +26,20 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: "#000000",
+  // Follows the system appearance; AppShell rewrites these when the appearance is overridden.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f0f2fa" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    // data-theme is set by the inline script before hydration.
+    <html lang="en" className={recursive.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: S_THEME_SCRIPT }} />
+      </head>
       <body>
         <AppShell>{children}</AppShell>
       </body>

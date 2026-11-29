@@ -1,5 +1,7 @@
-/** Own minimal line icons (24x24, currentColor). */
-import type { ReactNode, SVGProps } from "react";
+/** Own minimal icons (24x24, currentColor). Tab icons have an outline and a filled (selected) form. */
+import { useId, type ReactNode, type SVGProps } from "react";
+
+export type TabIconProps = SVGProps<SVGSVGElement> & { bFilled?: boolean };
 
 function Icon({ children, ...props }: SVGProps<SVGSVGElement> & { children: ReactNode }) {
   return (
@@ -20,46 +22,95 @@ function Icon({ children, ...props }: SVGProps<SVGSVGElement> & { children: Reac
   );
 }
 
-export function TimerIcon(props: SVGProps<SVGSVGElement>) {
+/** Filled shape with the detail lines cut out (so they show the background, whatever its colour). */
+function Cutout({ shape, cuts }: { shape: ReactNode; cuts: ReactNode }) {
+  const sId = useId();
+  return (
+    <>
+      <mask id={sId}>
+        <rect width="24" height="24" fill="white" stroke="none" />
+        <g stroke="black">{cuts}</g>
+      </mask>
+      <g mask={`url(#${sId})`} fill="currentColor">
+        {shape}
+      </g>
+    </>
+  );
+}
+
+export function TimerIcon({ bFilled, ...props }: TabIconProps) {
+  const sHand = "M12 13.5V9.5";
   return (
     <Icon {...props}>
-      <circle cx="12" cy="13.5" r="7.5" />
-      <path d="M12 13.5V9.5M10 3h4M12 3v3M18.5 6.5l1.5-1.5" />
+      {bFilled ? (
+        <Cutout shape={<circle cx="12" cy="13.5" r="8" />} cuts={<path d={sHand} />} />
+      ) : (
+        <>
+          <circle cx="12" cy="13.5" r="7.5" />
+          <path d={sHand} />
+        </>
+      )}
+      <path d="M10 3h4M12 3v3M18.5 6.5l1.5-1.5" />
     </Icon>
   );
 }
 
-export function HourglassIcon(props: SVGProps<SVGSVGElement>) {
+const S_HOURGLASS = "M6.5 3h11v1.5c0 3-3 5.5-4.5 7.5 1.5 2 4.5 4.5 4.5 7.5V21h-11v-1.5c0-3 3-5.5 4.5-7.5C9.5 10 6.5 7.5 6.5 4.5z";
+
+export function HourglassIcon({ bFilled, ...props }: TabIconProps) {
   return (
     <Icon {...props}>
-      <path d="M6.5 3h11M6.5 21h11M7.5 3c0 5 9 6 9 9s-9 4-9 9M16.5 3c0 5-9 6-9 9s9 4 9 9" />
+      <path d={S_HOURGLASS} fill={bFilled ? "currentColor" : "none"} />
     </Icon>
   );
 }
 
-export function ChartIcon(props: SVGProps<SVGSVGElement>) {
+export function ChartIcon({ bFilled, ...props }: TabIconProps) {
+  const sSlices = "M12 3.5V12l6 6";
   return (
     <Icon {...props}>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 3.5V12l6 6" />
+      {bFilled ? (
+        <Cutout shape={<circle cx="12" cy="12" r="9" />} cuts={<path d={sSlices} />} />
+      ) : (
+        <>
+          <circle cx="12" cy="12" r="8.5" />
+          <path d={sSlices} />
+        </>
+      )}
     </Icon>
   );
 }
 
-export function ListIcon(props: SVGProps<SVGSVGElement>) {
+export function ListIcon({ bFilled, ...props }: TabIconProps) {
+  const sLines = "M8 9h8M8 12h8M8 15h8";
   return (
     <Icon {...props}>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M8 9h8M8 12h8M8 15h8" />
+      {bFilled ? (
+        <Cutout shape={<circle cx="12" cy="12" r="9" />} cuts={<path d={sLines} />} />
+      ) : (
+        <>
+          <circle cx="12" cy="12" r="8.5" />
+          <path d={sLines} />
+        </>
+      )}
     </Icon>
   );
 }
 
-export function GearIcon(props: SVGProps<SVGSVGElement>) {
+const S_GEAR =
+  "M21.32 9.72 L21.32 14.28 L18.84 14.81 L18.83 14.85 L20.21 16.98 L16.98 20.21 L14.85 18.83 L14.81 18.84 L14.28 21.32 L9.72 21.32 L9.19 18.84 L9.15 18.83 L7.02 20.21 L3.79 16.98 L5.17 14.85 L5.16 14.81 L2.68 14.28 L2.68 9.72 L5.16 9.19 L5.17 9.15 L3.79 7.02 L7.02 3.79 L9.15 5.17 L9.19 5.16 L9.72 2.68 L14.28 2.68 L14.81 5.16 L14.85 5.17 L16.98 3.79 L20.21 7.02 L18.83 9.15 L18.84 9.19 Z";
+
+export function GearIcon({ bFilled, ...props }: TabIconProps) {
   return (
     <Icon {...props}>
-      <path d="M21.32 9.72 L21.32 14.28 L18.84 14.81 L18.83 14.85 L20.21 16.98 L16.98 20.21 L14.85 18.83 L14.81 18.84 L14.28 21.32 L9.72 21.32 L9.19 18.84 L9.15 18.83 L7.02 20.21 L3.79 16.98 L5.17 14.85 L5.16 14.81 L2.68 14.28 L2.68 9.72 L5.16 9.19 L5.17 9.15 L3.79 7.02 L7.02 3.79 L9.15 5.17 L9.19 5.16 L9.72 2.68 L14.28 2.68 L14.81 5.16 L14.85 5.17 L16.98 3.79 L20.21 7.02 L18.83 9.15 L18.84 9.19 Z" />
-      <circle cx="12" cy="12" r="3.2" />
+      {bFilled ? (
+        <Cutout shape={<path d={S_GEAR} stroke="currentColor" />} cuts={<circle cx="12" cy="12" r="3.2" fill="black" />} />
+      ) : (
+        <>
+          <path d={S_GEAR} />
+          <circle cx="12" cy="12" r="3.2" />
+        </>
+      )}
     </Icon>
   );
 }

@@ -153,7 +153,7 @@ export function StatsScreen() {
                     key={n}
                     type="button"
                     aria-pressed={nTrendWindow === n}
-                    className="rounded-md bg-surface-2 px-2 py-1 text-xs aria-pressed:bg-accent aria-pressed:text-bg"
+                    className="rounded-md bg-surface-2 px-2 py-1 text-xs aria-pressed:bg-accent aria-pressed:text-white"
                     onClick={() => setTrendWindow(n)}
                   >
                     {n}

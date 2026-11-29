@@ -16,7 +16,7 @@ interface Props {
   onDeleted: (sId: string) => void;
 }
 
-const S_BUTTON = "rounded-lg bg-surface-2 px-3 py-2 text-sm aria-pressed:bg-accent aria-pressed:text-bg";
+const S_BUTTON = "rounded-lg bg-surface-2 px-3 py-2 text-sm aria-pressed:bg-accent aria-pressed:text-white";
 
 export function SolveDetail({ solve, onClose, onDeleted }: Props) {
   // Pending comment edit; saved however the dialog is closed (button, Escape, backdrop).
@@ -120,7 +120,7 @@ function DetailBody({ solve, commitRef, onClose, onDeleted }: BodyProps) {
         />
       </label>
       <div className="flex justify-end">
-        <button type="button" className="rounded-lg bg-accent px-4 py-2 font-semibold text-bg" onClick={onClose}>
+        <button type="button" className="rounded-lg bg-accent px-4 py-2 font-semibold text-white" onClick={onClose}>
           Done
         </button>
       </div>

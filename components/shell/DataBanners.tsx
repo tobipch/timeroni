@@ -19,7 +19,7 @@ export function DataBanners() {
           Timeroni could not open its database ({data.sFatalError}). Solves cannot be saved. Private browsing or
           blocked site data can cause this.
         </p>
-        <button type="button" className="rounded-lg bg-accent px-4 py-2 font-semibold text-bg" onClick={() => window.location.reload()}>
+        <button type="button" className="rounded-lg bg-accent px-4 py-2 font-semibold text-white" onClick={() => window.location.reload()}>
           Reload
         </button>
       </div>
@@ -36,7 +36,7 @@ export function DataBanners() {
       {bUpdateReady && (
         <div role="status" className={`${S_BANNER} bg-surface-2`} data-testid="update-banner">
           <span className="flex-1">A new version of Timeroni is available.</span>
-          <button type="button" className="rounded-md bg-accent px-3 py-1 font-semibold text-bg" onClick={applyUpdate}>
+          <button type="button" className="rounded-md bg-accent px-3 py-1 font-semibold text-white" onClick={applyUpdate}>
             Reload
           </button>
         </div>

@@ -185,6 +185,17 @@ export function SettingsScreen() {
           )}
         </Section>
 
+        <Section sTitle="Appearance">
+          <Row sLabel="Override System Appearance">
+            <Toggle bChecked={settings.bOverrideAppearance} onChange={(b) => save({ bOverrideAppearance: b })} />
+          </Row>
+          {settings.bOverrideAppearance && (
+            <Row sLabel="Dark Mode">
+              <Toggle bChecked={settings.bDarkMode} onChange={(b) => save({ bDarkMode: b })} />
+            </Row>
+          )}
+        </Section>
+
         <Section sTitle="Tools">
           <div className="py-3">
             <h3 className="mb-2 text-sm">Average calculator</h3>

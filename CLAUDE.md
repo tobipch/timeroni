@@ -31,7 +31,7 @@ Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update
 ## Structure
 
 ```
-app/                  layout (AppShell, metadata), / (timer), /times, /stats, /sessions, /settings, manifest.ts,
+app/                  layout (AppShell, metadata, theme script), fonts.ts (Recursive), / (timer), /times, /stats, /sessions, /settings, manifest.ts,
                       sw.js/route.ts (service worker, generated at build time), globals.css
 components/           ErrorBoundary, Modal (native <dialog>), VirtualList (fixed row height), Icons (own SVGs)
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
@@ -53,7 +53,8 @@ lib/data/             dataStore.ts (local-first data layer), client.ts (singleto
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry)
 lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep)
 lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow)
-lib/settings/         settings.ts (global device settings in localStorage + Zod; Phase 1 migration)
+lib/settings/         settings.ts (global device settings in localStorage + Zod; Phase 1 migration),
+                      storageKey.ts, themeScript.ts (pre-paint appearance override)
 scripts/              build-cubing.mjs + cubing entry files
 tests/unit/           Vitest (fake-indexeddb for the data layer)
 tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents; load.spec = 20k solves)
@@ -141,7 +142,17 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - **CSP** (production only, dev needs eval): static policy, no nonces so pages stay static and precachable.
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'` (Next bootstrap, cubing.js WASM), everything else
   `'self'`, `object-src 'none'`, `frame-ancestors 'none'`. Phase 6 must add WCA hosts (avatars: img-src).
-- **UI follows CubeTime's layout** (user request, own code and icons): pure black background, session pill
+- **Design system** (CubeTime palette, `app/globals.css`): Tailwind colours are CSS variables redefined per
+  theme (bg = base, surface = overlay0 cards, surface-2 = overlay1 groups, muted = grey; red/green/orange/
+  yellow and the gradient #91B0FF -> #365DEB). Light/dark follow the system; "Override System Appearance" +
+  "Dark Mode" set `html[data-theme]`, applied before the first paint by the inline script
+  `lib/settings/themeScript.ts` and kept in sync (incl. theme-color metas) by `useAppearance`. Cards get a
+  shadow in light mode only. Font: Recursive (OFL, `@fontsource-variable/recursive`, Latin subset with
+  wght + MONO axes, ~70 KB) via next/font/local (`app/fonts.ts`); `.font-mono` / `.time-display` use the MONO
+  axis, weight 516 (timer 716). Casualness/cursive settings would need the full font (~300 KB).
+  Tab bar: 50 px rounded bar 16 px from the sides, base colour on the timer, overlay0 elsewhere; selected
+  tab = filled icon + 32 x 2.25 capsule (gradient on the timer).
+- **UI follows CubeTime's layout** (user request, own code and icons): black (dark) background, session pill
   top left (links to the Sessions tab), scramble centred in the upper half, bold time in the centre,
   two bottom cards (scramble image, stats 2x2). Icon-only tab bar: Timer, Times, Stats, Sessions, Settings.
   The time is anchored in the centre of the middle area; header and bottom cards have fixed heights (CLS).

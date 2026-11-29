@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
 import { A_EVENT_IDS } from "@/lib/scramble/events";
+import { S_SETTINGS_KEY } from "./storageKey";
 
 /*
  * Global (device) settings in localStorage. Per-session settings (hold time,
@@ -20,13 +21,16 @@ export const settingsSchema = z.object({
   nScrambleFontSize: z.number().int().min(12).max(40).catch(18),
   /** "Times Displayed To" (CubeTime): decimal places for times; raw times are stored in ms. */
   nTimesDp: z.union([z.literal(2), z.literal(3)]).catch(3),
+  /** CubeTime "Override System Appearance" + "Dark Mode". */
+  bOverrideAppearance: z.boolean().catch(false),
+  bDarkMode: z.boolean().catch(true),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
 
 export const defaultSettings: Settings = settingsSchema.parse({});
 
-const S_KEY = "timeroni.settings.v1";
+export { S_SETTINGS_KEY } from "./storageKey";
 
 export function parseSettings(raw: unknown): Settings {
   const input = typeof raw === "object" && raw !== null ? raw : {};
@@ -57,7 +61,7 @@ export function parseLegacySessionValues(raw: unknown): LegacySessionValues {
 
 export function readLegacySessionValues(): LegacySessionValues {
   try {
-    const sRaw = window.localStorage.getItem(S_KEY);
+    const sRaw = window.localStorage.getItem(S_SETTINGS_KEY);
     return sRaw ? parseLegacySessionValues(JSON.parse(sRaw)) : {};
   } catch (error: unknown) {
     console.error("Could not read Phase 1 settings:", error);
@@ -71,7 +75,7 @@ const listeners = new Set<() => void>();
 
 function readStorage(): Settings {
   try {
-    const sRaw = window.localStorage.getItem(S_KEY);
+    const sRaw = window.localStorage.getItem(S_SETTINGS_KEY);
     return sRaw ? parseSettings(JSON.parse(sRaw)) : defaultSettings;
   } catch (error: unknown) {
     console.error("Could not read settings, using defaults:", error);
@@ -101,7 +105,7 @@ export function updateSettings(patch: Partial<Settings>): boolean {
   current = parseSettings({ ...getSettings(), ...patch });
   for (const listener of listeners) listener();
   try {
-    window.localStorage.setItem(S_KEY, JSON.stringify(current));
+    window.localStorage.setItem(S_SETTINGS_KEY, JSON.stringify(current));
     return true;
   } catch (error: unknown) {
     console.error("Could not save settings:", error);
@@ -112,4 +116,10 @@ export function updateSettings(patch: Partial<Settings>): boolean {
 /** Display precision for times, for components. */
 export function usePrecision(): 2 | 3 {
   return useSyncExternalStore(subscribeSettings, getSettings, getServerSettings).nTimesDp;
+}
+
+/** Value for html[data-theme]: null follows the system appearance. */
+export function themeOf(settings: Pick<Settings, "bOverrideAppearance" | "bDarkMode">): "light" | "dark" | null {
+  if (!settings.bOverrideAppearance) return null;
+  return settings.bDarkMode ? "dark" : "light";
 }

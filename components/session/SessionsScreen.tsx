@@ -71,7 +71,7 @@ export function SessionsScreen() {
       <div className="mx-auto flex max-w-xl flex-col gap-4 p-4 pt-[calc(env(safe-area-inset-top)+16px)]">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-semibold">Sessions</h1>
-          <button type="button" className="rounded-xl bg-accent px-4 py-2 font-semibold text-bg" onClick={() => setEditor(editorFor(null))}>
+          <button type="button" className="rounded-xl bg-accent px-4 py-2 font-semibold text-white" onClick={() => setEditor(editorFor(null))}>
             New session
           </button>
         </div>
@@ -202,7 +202,7 @@ function SessionEditor({ state, bCanDelete, onChange, onSave, onCancel, onDelete
         <button type="button" className="rounded-lg px-4 py-2" onClick={onCancel}>
           Cancel
         </button>
-        <button type="submit" className="rounded-lg bg-accent px-4 py-2 font-semibold text-bg">
+        <button type="submit" className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">
           Save
         </button>
       </div>

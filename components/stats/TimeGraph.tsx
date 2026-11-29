@@ -123,7 +123,7 @@ export default function TimeGraph({ aSingles, aAo5, aAo12, onSelect }: Props) {
             key={n ?? "all"}
             type="button"
             aria-pressed={nRange === n}
-            className="rounded-md bg-surface-2 px-2 py-1 text-xs aria-pressed:bg-accent aria-pressed:text-bg"
+            className="rounded-md bg-surface-2 px-2 py-1 text-xs aria-pressed:bg-accent aria-pressed:text-white"
             onClick={() => setRange(n)}
           >
             {n === null ? "All" : `Last ${n}`}

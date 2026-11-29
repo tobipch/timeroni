@@ -55,3 +55,10 @@ Last updated: Phase 4 (plus gestures and the new timer layout).
 ## Data safety
 - [ ] Settings > Storage shows "Persistent storage: yes" on the installed app (Android usually yes;
       iOS may report no - that is why installing matters there).
+
+## Appearance
+- [ ] Light and dark mode follow the system; Settings > Appearance override switches instantly and
+      survives a restart without a flash of the other theme.
+- [ ] Installed iOS app in light mode: check the status bar (style "black" is fixed in the manifest
+      metadata; if the black strip looks wrong in light mode, decide between "default" and "black").
+- [ ] Tab bar sits directly above the home indicator; selected tab shows the filled icon and capsule.
