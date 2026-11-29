@@ -7,6 +7,9 @@ const N_MAX_TIME_MS = 24 * 60 * 60 * 1000;
 
 export const penaltySchema = z.enum(["none", "plus2", "dnf"]);
 
+/** Maximum comment length (characters). */
+export const N_COMMENT_MAX = 500;
+
 export const solveSchema = z.object({
   id: z.uuid(),
   sessionId: z.uuid(),
@@ -16,7 +19,7 @@ export const solveSchema = z.object({
   event: z.enum(A_EVENT_IDS),
   /** Cumulative split points (ms from start), last one equals timeMs. */
   phasesMs: z.array(z.number().int().min(0).max(N_MAX_TIME_MS)).min(1).max(10).optional(),
-  comment: z.string().max(500).optional(),
+  comment: z.string().max(N_COMMENT_MAX).optional(),
   /** Comp sim: the round this solve belongs to. */
   roundId: z.uuid().optional(),
   createdAt: z.number().int().min(0),

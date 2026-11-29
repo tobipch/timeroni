@@ -134,3 +134,37 @@ export function TargetIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+/** Circled glyphs of the penalty bar (DNF, OK, add time). */
+function CircleIcon({ children, ...props }: SVGProps<SVGSVGElement> & { children: ReactNode }) {
+  return (
+    <Icon width="22" height="22" strokeWidth="1.8" {...props}>
+      <circle cx="12" cy="12" r="9" />
+      {children}
+    </Icon>
+  );
+}
+
+export function CircleXIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <CircleIcon {...props}>
+      <path d="M9 9l6 6M15 9l-6 6" />
+    </CircleIcon>
+  );
+}
+
+export function CircleCheckIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <CircleIcon {...props}>
+      <path d="M8 12.5l2.7 2.7L16 9.5" />
+    </CircleIcon>
+  );
+}
+
+export function CirclePlusIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <CircleIcon {...props}>
+      <path d="M12 8v8M8 12h8" />
+    </CircleIcon>
+  );
+}

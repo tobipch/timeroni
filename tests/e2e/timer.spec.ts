@@ -92,28 +92,46 @@ test("time stays correct after the page goes to the background", async ({ page }
   await pointer(page, "pointerup");
 });
 
-test("post-solve actions: +2, DNF, delete after confirmation", async ({ page }) => {
+test("penalty bar: +2, DNF, OK (as in CubeTime, no delete or comment in the bar)", async ({ page }) => {
   await startSolve(page);
   const nStop = await pointer(page, "pointerdown");
   await pointer(page, "pointerup");
   const sTime = await page.getByTestId("time").textContent();
   expect(nStop).toBeGreaterThan(0);
 
-  // The action bar is hidden until the user swipes down (as in CubeTime).
-  const actions = page.getByTestId("post-solve");
-  await expect(actions).toHaveCount(0);
+  // The bar is hidden until the user swipes down (as in CubeTime).
+  const bar = page.getByTestId("post-solve");
+  await expect(bar).toHaveCount(0);
   await swipe(page, "down");
-  await actions.getByRole("button", { name: "+2" }).click();
+  await bar.getByRole("button", { name: "+2" }).click();
   await expect(page.getByTestId("time")).toHaveText(/\+$/);
-  await actions.getByRole("button", { name: "DNF" }).click();
+  await bar.getByRole("button", { name: "DNF" }).click();
   await expect(page.getByTestId("time")).toHaveText("DNF");
-  await actions.getByRole("button", { name: "DNF" }).click();
+  await bar.getByRole("button", { name: "OK" }).click();
   await expect(page.getByTestId("time")).toHaveText(sTime ?? "");
+  await expect(bar.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await expect(bar.getByRole("button", { name: "Comment" })).toHaveCount(0);
+});
 
-  await actions.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("dialog", { name: "Delete solve?" }).getByRole("button", { name: "Delete" }).click();
-  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
-  await expect(actions).toHaveCount(0);
+test('penalty bar "+": type a time in timer mode', async ({ page }) => {
+  // Without any solve the bar offers only "+".
+  await swipe(page, "down");
+  const bar = page.getByTestId("post-solve");
+  await expect(bar.getByRole("button", { name: "+2" })).toHaveCount(0);
+  await bar.getByRole("button", { name: "Add time" }).click();
+  const input = bar.getByLabel("Add time");
+  await expect(input).toBeFocused();
+  await expect(bar.getByRole("button", { name: "Done" })).toBeDisabled();
+  await input.fill("12a");
+  await bar.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Not a valid time" })).toBeVisible();
+  await input.fill("12.345");
+  await bar.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
+  await expect(page.getByTestId("time")).toHaveText("12.345");
+  // The bar stays open with the penalties for the typed solve.
+  await bar.getByRole("button", { name: "+2" }).click();
+  await expect(page.getByTestId("time")).toHaveText("14.345+");
 });
 
 test("inspection: tap starts inspection, hold-to-start follows", async ({ page }) => {

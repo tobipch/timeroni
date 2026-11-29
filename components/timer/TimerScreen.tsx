@@ -2,9 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { SessionPill } from "@/components/session/SessionPill";
-import { CommentDialog } from "@/components/timer/CommentDialog";
 import { ManualEntry } from "@/components/timer/ManualEntry";
-import { PostSolveActions } from "@/components/timer/PostSolveActions";
+import { PenaltyBar } from "@/components/timer/PenaltyBar";
 import { ScrambleBar } from "@/components/timer/ScrambleBar";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
 import { TimerStats } from "@/components/timer/TimerStats";
@@ -103,7 +102,6 @@ export function TimerScreen() {
   // Penalty / action bar: shown by swiping down (or after a manual entry), hidden by swiping up or a tap.
   const [bActionsVisible, setActionsVisible] = useState(false);
   const [bConfirmDelete, setConfirmDelete] = useState(false);
-  const [bCommentOpen, setCommentOpen] = useState(false);
 
   const elRoot = useRef<HTMLDivElement>(null);
   const elSurface = useRef<HTMLDivElement>(null);
@@ -144,6 +142,8 @@ export function TimerScreen() {
   const pendingSolve = sLastSolveId ? (data.pending.find((s) => s.id === sLastSolveId) ?? null) : null;
   const lastSolve: Solve | null = savedSolve ?? pendingSolve;
   const bManual = session?.settings.bManualEntry ?? false;
+  /** CubeTime's "+" in the penalty bar: typing a time in timer mode (not in multiphase sessions). */
+  const bCanAddTime = session !== null && !bManual && session.type !== "multiphase";
   const sEvent = session?.event ?? null;
 
   useEffect(() => {
@@ -514,8 +514,9 @@ export function TimerScreen() {
           triggerHaptic("stop");
           setConfirmDelete(true);
         } else if (direction === "down") {
-          // Also right after a stop: the bar appears as soon as the solve is committed.
-          if (lastSolveIdRef.current || bAwaitingSaveRef.current) setActionsVisible(true);
+          // Also right after a stop (the penalty buttons appear once the solve is committed) and,
+          // where "+" is offered, without any solve.
+          if (lastSolveIdRef.current || bAwaitingSaveRef.current || bCanAddTime) setActionsVisible(true);
         } else {
           setActionsVisible(false);
         }
@@ -581,16 +582,15 @@ export function TimerScreen() {
         />
       )}
       <div className="pointer-events-auto">
-        {savedSolve && bActionsVisible && (
-          <PostSolveActions
-            penalty={savedSolve.penalty}
+        {bActionsVisible && (savedSolve || bCanAddTime) && (
+          <PenaltyBar
+            penalty={savedSolve?.penalty ?? null}
+            bShowAdd={bCanAddTime}
             onPenalty={setPenalty}
-            onClose={() => setActionsVisible(false)}
-            onDelete={() => {
-              setActionsVisible(false);
-              setConfirmDelete(true);
+            onAddTime={(parsed) => {
+              setTimeText(formatResult(parsed.nTimeMs, parsed.penalty, settings.nTimesDp));
+              void saveSolve({ nTimeMs: parsed.nTimeMs, penalty: parsed.penalty, phasesMs: null }).then(() => setActionsVisible(true));
             }}
-            onComment={() => setCommentOpen(true)}
           />
         )}
       </div>
@@ -682,14 +682,6 @@ export function TimerScreen() {
           </button>
         </div>
       </Modal>
-      <CommentDialog
-        bOpen={bCommentOpen}
-        sInitial={savedSolve?.comment ?? ""}
-        onSave={(sComment) => {
-          if (savedSolve) void getDataStore().setComment(savedSolve.id, sComment);
-        }}
-        onClose={() => setCommentOpen(false)}
-      />
     </>
   );
 }

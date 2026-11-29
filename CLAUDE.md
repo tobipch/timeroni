@@ -36,9 +36,10 @@ app/                  layout (AppShell, metadata, theme script), fonts.ts (Recur
 components/           ErrorBoundary, Modal (native <dialog>), VirtualList (fixed row height), Icons (own SVGs)
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
                       InstallHint (iOS), useServiceWorker
-components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PostSolveActions,
-                      ManualEntry, UndoToast, CommentDialog
-components/session/   SessionsScreen (sessions tab: switch, create, edit, reorder, delete), SessionPill (header)
+components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PenaltyBar,
+                      ManualEntry, UndoToast
+components/session/   SessionsScreen (sessions tab: switch, create, edit, reorder, delete), SessionPill (header),
+                      TargetInput
 components/times/     TimesScreen (list, search, phase filter, selection, trash, rounds), SolveDetail
 components/settings/  SettingsScreen (session + global settings, target ao5, tools: average calculator,
                       storage status, error log)
@@ -172,9 +173,10 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   press into a swipe (aborts the hold / just-started inspection, never starts the timer); at release the
   dominant axis >= 48 px decides. As in CubeTime (user decision): left = delete the shown solve after
   the confirmation "Are you sure you want to delete this solve?" (no undo toast; the solve stays in the
-  trash), right = new scramble, down = show the bar OK / +2 / DNF /
-  Delete / Comment, up = hide it (a tap also hides it). The bar is not shown
-  automatically after a timed solve (as CubeTime); after a manual entry it is.
+  trash), right = new scramble, down = show the penalty bar (`PenaltyBar`: "+2", DNF, OK, divider, "+"
+  to type a time; penalties set, not toggled, no highlight; "+" not in multiphase or typing mode), up =
+  hide it (a tap also hides it). The bar is not shown automatically after a timed solve (as CubeTime);
+  after a typed time it is. Comments are edited in the solve detail (Times), not on the timer.
   Keyboard: Backspace/Delete = delete without confirmation (as CubeTime), "+" = new scramble, 1/2/3 = OK/+2/DNF.
 - The timer shows the latest solve of the session after a reload (so swipes/penalties apply to it).
 - iOS status bar style is "black", not "black-translucent": with translucent, installed iOS apps

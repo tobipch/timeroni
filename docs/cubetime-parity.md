@@ -107,3 +107,4 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
   confirmation (user decision; CubeTime's "Show Solve Deletion Prompt" defaults to off).
 - Package 2b (header, stats card): done. Deviation: the pill's name links to the Sessions tab and shows
   the event name for standard sessions (no puzzle icons yet).
+- Package 2c (penalty bar): done ("+2", DNF, OK, divider, "+" with an inline field and Done).
