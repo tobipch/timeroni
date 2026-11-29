@@ -24,7 +24,11 @@ export function Modal({ sTitle, bOpen, onClose, children }: Props) {
       ref={elDialog}
       aria-label={sTitle}
       className="m-auto w-[min(92vw,28rem)] rounded-2xl bg-surface p-0 text-fg"
-      onClose={onClose}
+      onClose={() => {
+        // close() queues the event; if the dialog was reopened meanwhile (e.g. Cancel, then an
+        // immediate swipe), this stale event must not close it again.
+        if (!elDialog.current?.open) onClose();
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

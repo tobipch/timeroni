@@ -50,6 +50,33 @@ test("swipe left: asks, then deletes the shown solve (kept in the trash)", async
   await expect(page.getByRole("button", { name: "Trash (1)" })).toBeVisible();
 });
 
+test("swipe left right after Cancel opens the dialog again (stale close event)", async ({ page }) => {
+  await solve(page);
+  const dialog = page.getByRole("dialog", { name: "Delete solve?" });
+  await swipe(page, "left");
+  await expect(dialog).toBeVisible();
+  // Cancel and swipe again within one task, before the queued "close" event is dispatched.
+  await page.evaluate(async () => {
+    const elCancel = [...document.querySelectorAll("dialog button")].find((el) => el.textContent === "Cancel");
+    const elSurface = document.querySelector("[data-testid=timer-surface]");
+    if (!(elCancel instanceof HTMLElement) || !elSurface) throw new Error("Cancel or surface missing");
+    elCancel.click();
+    // Let React commit and close the dialog (microtasks), but not the queued "close" event (a task).
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    const fire = (type: string, nX: number) =>
+      elSurface.dispatchEvent(
+        new PointerEvent(type, { pointerId: 8, pointerType: "touch", isPrimary: true, bubbles: true, cancelable: true, clientX: nX, clientY: 400 }),
+      );
+    fire("pointerdown", 200);
+    for (const nX of [185, 165, 140, 110]) fire("pointermove", nX);
+    fire("pointerup", 110);
+  });
+  await page.waitForTimeout(300);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+});
+
 test("swipe down shows the penalty bar, swipe up and a tap hide it", async ({ page }) => {
   await solve(page);
   const bar = page.getByTestId("post-solve");
