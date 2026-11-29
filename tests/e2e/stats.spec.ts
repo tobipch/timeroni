@@ -124,13 +124,6 @@ test("stats page in CubeTime's layout: blocks, Stats Detail, trend, distribution
   await expect(page.getByTestId("distribution-bar")).toHaveCount(8);
   await expect(page.getByTestId("distribution-median")).toHaveText("11.500");
 
-  // The average calculator lives in Settings > Tools.
-  await page.getByRole("link", { name: "Settings" }).click();
-  const calculator = page.getByTestId("average-calculator");
-  for (const [i, sTime] of ["1000", "1200", "1100", "1300", "DNF"].entries()) {
-    await calculator.getByLabel(`Time ${i + 1}`).fill(sTime);
-  }
-  await expect(page.getByTestId("calculator-result")).toHaveText("ao5 12.000 · mean DNF");
 });
 
 test("stats page works with a single solve and with only DNFs", async ({ page }) => {

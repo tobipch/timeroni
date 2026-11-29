@@ -203,3 +203,76 @@ export function CloseIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+/** Tools: Scramble Only (an isometric cube). */
+export function CubeIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" {...props}>
+      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
+      <path d="M4 7.5l8 4.5 8-4.5M12 12v9" />
+    </Icon>
+  );
+}
+
+/** Tools: Scramble Generator (a rack of stacked units). */
+export function StackIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" {...props}>
+      <rect x="4" y="3.5" width="16" height="5" rx="1.2" />
+      <rect x="4" y="9.5" width="16" height="5" rx="1.2" />
+      <rect x="4" y="15.5" width="16" height="5" rx="1.2" />
+      <path d="M7 6h.01M7 12h.01M7 18h.01" strokeWidth="2.6" />
+    </Icon>
+  );
+}
+
+/** Tools: Calculator (an italic f). */
+export function FunctionIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" {...props}>
+      <path d="M15.5 4.5c-2.5-1-4 .2-4.5 2.5L9 17c-.5 2.3-2 3.5-4.5 2.5M7.5 10h7" />
+      <path d="M15 13l4 5M19 13l-4 5" />
+    </Icon>
+  );
+}
+
+export function WrenchIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="16" height="16" strokeWidth="2.2" {...props}>
+      <path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 1-2-2z" />
+    </Icon>
+  );
+}
+
+export function ChevronLeftIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" strokeWidth="2.4" {...props}>
+      <path d="M15 5l-7 7 7 7" />
+    </Icon>
+  );
+}
+
+export function PencilIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="18" height="18" {...props}>
+      <path d="M4 20l1-4L16 5l3 3L8 19z" />
+      <path d="M14 7l3 3" />
+    </Icon>
+  );
+}
+
+export function TrashIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="18" height="18" {...props}>
+      <path d="M4.5 6.5h15M9.5 6.5V4h5v2.5M6.5 6.5l1 13.5h9l1-13.5M10 10v6.5M14 10v6.5" />
+    </Icon>
+  );
+}
+
+export function RestartIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="18" height="18" strokeWidth="2.2" {...props}>
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4h-4" />
+    </Icon>
+  );
+}

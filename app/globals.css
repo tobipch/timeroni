@@ -193,7 +193,8 @@ html[data-solving] :is(.app-nav, .app-banners) {
 /* Zen mode: everything but the time (and its close button) is hidden; the close button also hides
    during an attempt. */
 .timer-root[data-zen] .hide-when-active,
-html[data-zen] .app-nav {
+html[data-zen] .app-nav,
+html[data-tool] :is(.app-nav, .app-banners) {
   visibility: hidden;
 }
 .timer-root:is([data-phase="inspecting"], [data-phase="holding"], [data-phase="ready"], [data-phase="running"]) .zen-close {

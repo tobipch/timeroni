@@ -123,4 +123,10 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
 - Package 4 (Times tab): done. Menus are small dialogs instead of iOS context menus; the trash stays
   (sort menu > Trash); 3 columns always (no Dynamic Type sizes).
 - Package 6a/6b (sessions list, cards, menu, new session flow, Playground and Timer Only types): done.
-  Next: Tools (Timer Only, Scramble Generator, Calculator) and Export (with phase 5).
+- Package 6c (Tools): done. "Tools" bubble in the Sessions header opens /tools with Timer Only (global
+  hold / inspection settings, nothing saved), Scramble Only (tap = next), Scramble Generator (up to 5000,
+  progress, "Success!", Share; copies when the browser has no share sheet) and Calculator (Average / Mean of
+  N, per-time menu +2 / DNF / OK / delete / edit, trimmed in parentheses, Start Over). Deviations: the
+  generator runs one scramble after another (cubing.js worker), not one thread per core; the old
+  average calculator in Settings is gone (CubeTime has it only in Tools).
+  Next: Export (with phase 5).

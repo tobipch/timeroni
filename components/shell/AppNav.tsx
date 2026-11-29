@@ -27,7 +27,8 @@ export function AppNav() {
       className="app-nav fixed inset-x-4 bottom-[env(safe-area-inset-bottom)] z-30 flex h-[50px] rounded-xl bg-surface data-timer:bg-bg md:inset-x-auto md:top-4 md:bottom-4 md:left-4 md:h-auto md:w-[50px] md:flex-col md:justify-center"
     >
       {A_ITEMS.map(({ sHref, sLabel, Icon }) => {
-        const bActive = sHref === "/" ? bTimer : sPath.startsWith(sHref);
+        // Tools is opened from the Sessions tab and belongs to it.
+        const bActive = sHref === "/" ? bTimer : sPath.startsWith(sHref) || (sHref === "/sessions" && sPath.startsWith("/tools"));
         return (
           <Link
             key={sHref}

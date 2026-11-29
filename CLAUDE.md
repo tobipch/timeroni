@@ -31,7 +31,7 @@ Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update
 ## Structure
 
 ```
-app/                  layout (AppShell, metadata, theme script), fonts.ts (Recursive), / (timer), /times, /stats, /sessions, /settings, manifest.ts,
+app/                  layout (AppShell, metadata, theme script), fonts.ts (Recursive), / (timer), /times, /stats, /sessions, /settings, /tools, manifest.ts,
                       sw.js/route.ts (service worker, generated at build time), globals.css
 components/           ErrorBoundary, Modal (native <dialog>), VirtualList (fixed row height), Icons (own SVGs)
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
@@ -42,19 +42,21 @@ components/session/   SessionsScreen (CubeTime list, cards, long-press menu, New
                       SessionPill (header, playground puzzle picker), TargetInput
 components/times/     TimesScreen (CubeTime grid, search, sort/filter menu, select mode, long-press menu,
                       comp sim rounds, trash), SolveDetail ("Time Detail" sheet)
-components/settings/  SettingsScreen (CubeTime cards General / Appearance / Help & About Us, then tools:
-                      average calculator, storage status, error log)
+components/settings/  SettingsScreen (CubeTime cards General / Appearance / Help & About Us, then storage
+                      status and error log)
 components/stats/     StatsScreen (CubeTime blocks), CompsimBlocks, StatsBlock, TrendChart + DistributionChart (SVG/CSS),
-                      StatsDetail (average sheet), AverageCalculator (used in Settings)
+                      StatsDetail (average sheet)
+components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, TimerOnlyTool, ScrambleOnlyTool,
+                      ScrambleGeneratorTool, CalculatorTool
 lib/timer/            machine.ts (pure state machine incl. multiphase), time.ts, inspection.ts, manualEntry.ts,
                       gesture.ts (swipe recognition)
 lib/stats/            average.ts (aoN, mean, trimming), rolling.ts (all windows, best), format.ts (formatStat),
                       summary.ts (session stats, quick stats, BLD, phases, isBestSingle), prediction.ts
                       (BPA/WPA, target), charts.ts (window trimming, distribution, trend, smooth path),
-                      shareText.ts (Copy Average text), compsim.ts (rounds, compsimStats)
+                      shareText.ts (Copy Average text), compsim.ts (rounds, compsimStats), calculator.ts (Tools)
 lib/db/               schema.ts (Zod model), database.ts (Dexie schema versions), wal.ts (write-ahead log)
 lib/data/             dataStore.ts (local-first data layer), client.ts (singleton + useData hook)
-lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry)
+lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator)
 lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts
 lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow)
 lib/settings/         settings.ts (global settings in localStorage + Zod, reset groups, migrations),
@@ -164,7 +166,7 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - **PWA / offline**: own small service worker instead of Serwist (Serwist's Turbopack integration pulls
   @swc/core + esbuild-wasm, ~60 MB, to produce the same thing). `app/sw.js/route.ts` is a static route
   that runs at build time, lists `.next/static`, `public/vendor`, `public/icons`, the manifest and the
-  four pages, and embeds them with a content hash as version. App-shell model: everything precached on
+  app pages (`A_APP_PAGES`), and embeds them with a content hash as version. App-shell model: everything precached on
   install (all or nothing), pages and assets served cache-first, other requests untouched. A new version
   waits; the update banner (hidden during a solve) activates it and reloads only on click. Failed
   installs are written to the error log. No service worker in dev (old ones are unregistered). The banner
@@ -226,6 +228,10 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   Create). Types: `playground` changes its event from the timer pill (each solve keeps its event);
   `timeronly` generates no scrambles (no scramble text or image; the timer starts without waiting).
   Deviation: the event of standard sessions stays editable (earlier user decision); no puzzle icons yet.
+- **Tools** (package 6c, CubeTime's ToolsList): "Tools" bubble top right in Sessions -> /tools (Sessions tab
+  stays selected). Each tool covers the screen (`html[data-tool]` hides the tab bar): Timer Only (same
+  machine, global hold / inspection, nothing saved), Scramble Only, Scramble Generator (<= 5000,
+  `lib/scramble/batch.ts`, list shown only when done), Calculator (`lib/stats/calculator.ts`).
 - **Stats card**: standard AO5 AO12 / AO100 MEAN; comp sim BPA WPA / TO REACH TARGET ("Guaranteed",
   "Not Possible" or the time; "..." until 4 solves of the round). Cards min(180 px, (width - 48) / 2) x 120.
 - **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than half the

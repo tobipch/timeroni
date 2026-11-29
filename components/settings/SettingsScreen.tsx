@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { AverageCalculator } from "@/components/stats/AverageCalculator";
 import { DisplayInfo } from "./DisplayInfo";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { ErrorLogEntry } from "@/lib/db/schema";
@@ -272,13 +271,6 @@ export function SettingsScreen() {
                 </li>
               ))}
             </ul>
-          </div>
-        </Section>
-
-        <Section sTitle="Tools">
-          <div className="py-3">
-            <h3 className="mb-2 text-sm">Average calculator</h3>
-            <AverageCalculator />
           </div>
         </Section>
 

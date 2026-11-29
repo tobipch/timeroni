@@ -1,5 +1,7 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { WrenchIcon } from "@/components/Icons";
 import { Modal } from "@/components/Modal";
 import { UndoToast } from "@/components/timer/UndoToast";
 import { useLongPress } from "@/components/useLongPress";
@@ -132,7 +134,14 @@ export function SessionsScreen() {
   return (
     <main className="page-pad h-dvh overflow-y-auto">
       <div className="mx-auto flex max-w-xl flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-24">
-        <h1 className="pt-6 pb-1 text-[34px] font-bold">Sessions</h1>
+        {/* CubeTime's toolbar bubble above the large title. */}
+        <div className="flex h-[30px] justify-end">
+          <Link href="/tools" className="flex h-[30px] items-center gap-1.5 rounded-full bg-surface px-3 text-[15px] font-medium text-accent shadow-sm">
+            <WrenchIcon />
+            Tools
+          </Link>
+        </div>
+        <h1 className="pb-1 text-[34px] font-bold">Sessions</h1>
         <ul className="flex flex-col gap-2.5" aria-label="Sessions">
           {aSorted.map((session, i) => (
             <SessionHeaderAndCard
