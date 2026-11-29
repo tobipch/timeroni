@@ -24,6 +24,9 @@ export const settingsSchema = z.object({
   nScrambleFontSize: z.number().int().min(12).max(40).catch(18),
   /** "Times Displayed To" (CubeTime): decimal places for times; raw times are stored in ms. */
   nTimesDp: z.union([z.literal(2), z.literal(3)]).catch(3),
+  /** CubeTime "Show zen mode button" (default off) and "Show Confetti" (default on). */
+  bShowZenMode: z.boolean().catch(false),
+  bShowConfetti: z.boolean().catch(true),
   /** CubeTime "Override System Appearance" + "Dark Mode". */
   bOverrideAppearance: z.boolean().catch(false),
   bDarkMode: z.boolean().catch(true),

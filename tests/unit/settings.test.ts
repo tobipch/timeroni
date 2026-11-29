@@ -15,6 +15,8 @@ describe("settings parsing", () => {
       bShowStatsOnTimer: true,
       nScrambleFontSize: 18,
       nTimesDp: 3,
+      bShowZenMode: false,
+      bShowConfetti: true,
       bOverrideAppearance: false,
       bDarkMode: true,
     });

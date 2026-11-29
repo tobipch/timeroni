@@ -142,6 +142,9 @@ export function SettingsScreen() {
               <option value="3">3 d.p.</option>
             </select>
           </Row>
+          <Row sLabel="Show zen mode button">
+            <Toggle bChecked={settings.bShowZenMode} onChange={(b) => save({ bShowZenMode: b })} />
+          </Row>
           <Row sLabel="Statistics on the timer screen">
             <Toggle bChecked={settings.bShowStatsOnTimer} onChange={(b) => save({ bShowStatsOnTimer: b })} />
           </Row>
@@ -167,6 +170,9 @@ export function SettingsScreen() {
         </Section>
 
         <Section sTitle="Appearance">
+          <Row sLabel="Show Confetti">
+            <Toggle bChecked={settings.bShowConfetti} onChange={(b) => save({ bShowConfetti: b })} />
+          </Row>
           <Row sLabel="Override System Appearance">
             <Toggle bChecked={settings.bOverrideAppearance} onChange={(b) => save({ bOverrideAppearance: b })} />
           </Row>

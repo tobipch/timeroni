@@ -1,11 +1,12 @@
 /** Haptic feedback behind one function so a native bridge (Capacitor) can replace it. */
-export type HapticType = "ready" | "start" | "stop" | "warning";
+export type HapticType = "ready" | "start" | "stop" | "warning" | "success";
 
 const M_PATTERNS: Record<HapticType, number | number[]> = {
   ready: 15,
   start: 10,
   stop: 25,
   warning: [30, 60, 30],
+  success: [10, 50, 10],
 };
 
 export function triggerHaptic(type: HapticType): void {

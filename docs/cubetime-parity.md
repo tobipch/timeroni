@@ -110,3 +110,5 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
 - Package 2c (penalty bar): done ("+2", DNF, OK, divider, "+" with an inline field and Done).
 - Package 2d (scramble): done (sheet, long-press menu with copy and lock, unlock dialog, lock icon /
   spinner). The menu is a small dialog instead of an iOS context menu.
+- Package 2e (zen mode, confetti): done. Package 2 complete. Not done here: "Show Previous Time" (iPad-only
+  panel in CubeTime's code, nothing on iPhone), average detail on tapping AO5/AO12/AO100 (package 5).

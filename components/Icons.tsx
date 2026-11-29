@@ -186,3 +186,20 @@ export function SpinnerIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+export function MoonStarsIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="22" height="22" {...props}>
+      <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+      <path d="M16 3.5v3M14.5 5h3M19.5 8.5v2M18.5 9.5h2" />
+    </Icon>
+  );
+}
+
+export function CloseIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="16" height="16" strokeWidth="2.4" {...props}>
+      <path d="M7 7l10 10M17 7L7 17" />
+    </Icon>
+  );
+}

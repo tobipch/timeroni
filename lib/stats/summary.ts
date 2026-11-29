@@ -137,3 +137,13 @@ export function phaseMeans(aSolves: readonly StatInput[], nPhases: number): (num
   }
   return aDurations.map((a) => meanOfValues(a));
 }
+
+/**
+ * CubeTime's confetti rule: the solve (incl. penalty) equals the session's best single, ties included.
+ * DNFs never count. `aSolves` must contain the solve itself.
+ */
+export function isBestSingle(aSolves: readonly TimedResult[], solve: TimedResult): boolean {
+  const nValue = effectiveMs(solve);
+  if (nValue === DNF) return false;
+  return aSolves.every((other) => effectiveMs(other) >= nValue);
+}

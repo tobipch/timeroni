@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { LockIcon, SpinnerIcon } from "@/components/Icons";
+import { CloseIcon, LockIcon, MoonStarsIcon, SpinnerIcon } from "@/components/Icons";
 import { SessionPill } from "@/components/session/SessionPill";
 import { ManualEntry } from "@/components/timer/ManualEntry";
 import { PenaltyBar } from "@/components/timer/PenaltyBar";
@@ -12,6 +12,7 @@ import { Modal } from "@/components/Modal";
 import { getDataStore, useData } from "@/lib/data/client";
 import { defaultSessionSettings, type Session, type Solve } from "@/lib/db/schema";
 import { playInspectionAlert, unlockAudio } from "@/lib/platform/audio";
+import { launchConfetti } from "@/lib/platform/confetti";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { releaseWakeLock, requestWakeLock } from "@/lib/platform/wakeLock";
 import { generateScramble } from "@/lib/scramble/cubing";
@@ -20,6 +21,7 @@ import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
 import { getServerSettings, getSettings, subscribeSettings, type Settings } from "@/lib/settings/settings";
 import { DNF } from "@/lib/stats/average";
 import { buildRounds } from "@/lib/stats/compsim";
+import { isBestSingle } from "@/lib/stats/summary";
 import { crossedWarning, formatInspection, inspectionStage, inspectionSuffix } from "@/lib/timer/inspection";
 import {
   initialTimerState,
@@ -104,6 +106,10 @@ export function TimerScreen() {
   const [bActionsVisible, setActionsVisible] = useState(false);
   const [bConfirmDelete, setConfirmDelete] = useState(false);
   const [bConfirmUnlock, setConfirmUnlock] = useState(false);
+  // CubeTime's zen mode: only the time stays; a close button ends it.
+  const [bZen, setZen] = useState(false);
+  /** Where the stopping finger was (confetti origin); null for keyboard stops. */
+  const stopPointRef = useRef<{ nX: number; nY: number } | null>(null);
   // CubeTime's scramble lock: solves keep the scramble; a swipe right asks to unlock first.
   const [bLocked, setLockedState] = useState(false);
   const bLockedRef = useRef(false);
@@ -208,6 +214,16 @@ export function TimerScreen() {
   }, [lastSolve, idleText, setTimeText, settings.nTimesDp]);
 
 
+  // Zen mode also hides the tab bar (outside this component).
+  useEffect(() => {
+    const elHtml = document.documentElement;
+    if (bZen) elHtml.dataset.zen = "";
+    else delete elHtml.dataset.zen;
+    return () => {
+      delete elHtml.dataset.zen;
+    };
+  }, [bZen]);
+
   useEffect(() => {
     if (sEvent) queue.setEvent(sEvent);
   }, [queue, sEvent]);
@@ -234,6 +250,14 @@ export function TimerScreen() {
       });
       bAwaitingSaveRef.current = false;
       setLastSolveId(saved ? saved.solve.id : null);
+      if (saved && settingsRef.current.bShowConfetti && isBestSingle([saved.solve, ...getDataStore().getSnapshot().solves], saved.solve)) {
+        const elTimeNode = elTime.current;
+        const rect = elTimeNode?.getBoundingClientRect();
+        const point = stopPointRef.current ?? (rect ? { nX: rect.left + rect.width / 2, nY: rect.top + rect.height / 2 } : null);
+        if (point) launchConfetti(point.nX, point.nY);
+        triggerHaptic("success");
+      }
+      stopPointRef.current = null;
     },
     [queue, setLastSolveId, setTimeText],
   );
@@ -373,6 +397,7 @@ export function TimerScreen() {
       const prevPhase = machineRef.current.phase;
       const bAtRest = prevPhase === "idle" || prevPhase === "result";
       if (bAtRest && sessionRef.current === null) return;
+      if (prevPhase === "running") stopPointRef.current = { nX: e.clientX, nY: e.clientY };
       if (bAtRest) commandsRef.current.hideActions();
       if (!canStart()) {
         swipe = machineRef.current.pointers.length === 0 ? { sId, nX0: e.clientX, nY0: e.clientY, bActive: false, bPressed: false } : null;
@@ -629,6 +654,7 @@ export function TimerScreen() {
         className="timer-root page-pad fixed inset-0 overflow-hidden"
         data-phase="idle"
         data-loading={scrambleSlot.status === "loading" ? "" : undefined}
+        data-zen={bZen ? "" : undefined}
         data-testid="timer-root"
       >
         {/* The full-screen touch surface sits below the controls (and below the hidden nav during a solve). */}
@@ -641,6 +667,11 @@ export function TimerScreen() {
           <header className="hide-when-active relative z-10 flex w-full items-center justify-between gap-2 px-4 pt-3 *:pointer-events-auto">
             <SessionPill bTimer />
             <div className="flex h-[35px] items-center gap-2">
+              {settings.bShowZenMode && (
+                <button type="button" aria-label="Zen Mode" className="flex h-[35px] w-[35px] items-center justify-center text-accent" onClick={() => setZen(true)}>
+                  <MoonStarsIcon />
+                </button>
+              )}
               {bLocked ? (
                 <button type="button" aria-label="Unlock scramble" className="flex h-[35px] w-[35px] items-center justify-center text-accent" onClick={() => setConfirmUnlock(true)}>
                   <LockIcon />
@@ -698,6 +729,17 @@ export function TimerScreen() {
             </p>
           </footer>
         </div>
+
+        {bZen && (
+          <button
+            type="button"
+            aria-label="Exit zen mode"
+            className="zen-close absolute top-[calc(env(safe-area-inset-top)+12px)] right-4 z-20 flex h-[35px] w-[35px] items-center justify-center rounded-full bg-surface-2 text-muted"
+            onClick={() => setZen(false)}
+          >
+            <CloseIcon />
+          </button>
+        )}
 
         <div ref={elLive} className="sr-only-live" aria-live="polite" role="status" />
       </div>

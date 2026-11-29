@@ -10,7 +10,7 @@ import {
 import { histogram } from "@/lib/stats/histogram";
 import { bpaWpa, targetForNext } from "@/lib/stats/prediction";
 import { bestOf, rollingAverage, rollingMean } from "@/lib/stats/rolling";
-import { bldStats, computeStats, phaseMeans, quickStats, sessionMean, standardDeviation } from "@/lib/stats/summary";
+import { bldStats, computeStats, isBestSingle, phaseMeans, quickStats, sessionMean, standardDeviation } from "@/lib/stats/summary";
 import { trend } from "@/lib/stats/trend";
 
 const ok = (timeMs: number): TimedResult => ({ timeMs, penalty: "none" });
@@ -187,5 +187,18 @@ describe("trend and histogram", () => {
     expect(result).toEqual({ nStartMs: 9000, nBinMs: 500, aCounts: [1, 1, 2, 0, 0, 0, 0, 1], nDnf: 1 });
     expect(histogram([DNF])).toEqual({ nStartMs: 0, nBinMs: 1000, aCounts: [], nDnf: 1 });
     expect(histogram([0, 100_000_000], 3).aCounts.length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("isBestSingle (confetti)", () => {
+  it("is true for the best single incl. ties and penalties, never for DNF", () => {
+    // +2 on 7.000 counts as 9.000.
+    const aSolves = [ok(10000), p2(7000), ok(9500)];
+    expect(isBestSingle([...aSolves, ok(8999)], ok(8999))).toBe(true);
+    expect(isBestSingle([...aSolves, ok(9000)], ok(9000))).toBe(true); // tie
+    expect(isBestSingle(aSolves, p2(7000))).toBe(true);
+    expect(isBestSingle(aSolves, ok(9500))).toBe(false);
+    expect(isBestSingle([...aSolves, dnf()], dnf())).toBe(false);
+    expect(isBestSingle([dnf(), ok(12000)], ok(12000))).toBe(true);
   });
 });

@@ -52,7 +52,7 @@ lib/stats/            average.ts (aoN, mean, trimming, WCA rounding), rolling.ts
 lib/db/               schema.ts (Zod model), database.ts (Dexie schema versions), wal.ts (write-ahead log)
 lib/data/             dataStore.ts (local-first data layer), client.ts (singleton + useData hook)
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry)
-lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep)
+lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts
 lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow)
 lib/settings/         settings.ts (global device settings in localStorage + Zod; Phase 1 migration),
                       storageKey.ts, themeScript.ts (pre-paint appearance override)
@@ -172,6 +172,11 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   Scramble"). A locked scramble is kept after solves; swipe right (or "+") asks "Unlock scramble?"
   (Unlock! / Cancel; Unlock! also gives a new scramble). Top right: lock icon (tap = same dialog) or a
   spinner while no scramble is there. The lock ends when the session changes.
+- **Zen mode / confetti** (CubeTime): "Show zen mode button" (default off) adds a moon button top right;
+  zen hides everything but the time (also the tab bar via `html[data-zen]`), a close button ends it.
+  "Show Confetti" (default on): after a solve is committed, `isBestSingle` (incl. penalty, ties count,
+  never DNF) triggers `lib/platform/confetti.ts` (canvas, 80 pieces from the stopping finger, skipped
+  with reduced motion) and a success haptic.
 - **Stats card**: standard AO5 AO12 / AO100 MEAN; comp sim BPA WPA / TO REACH TARGET ("Guaranteed",
   "Not Possible" or the time; "..." until 4 solves of the round). Cards min(180 px, (width - 48) / 2) x 120.
 - **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than 24 px turns a
