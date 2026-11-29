@@ -116,3 +116,6 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
   switches, Help & About Us with licenses. Not done: haptic intensity/type (the web has only vibrate),
   Font Casualness / Cursive (needs the full font), Gradient / Graph Glow / Graph Animation / Time Trend
   Show (with the stats redesign, package 5).
+- Package 5a/5b (stats, standard sessions + Stats Detail): done, incl. Time Trend Show, Graph Glow,
+  Graph Animation. Time trend sheet: zoom over the last N solves (CubeTime's interactive chart with DNF
+  markers not rebuilt). Package 5c (comp sim stats) next.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ao5, bo3, DNF, effectiveMs, mo3 } from "@/lib/stats/average";
 import type { Penalty } from "@/lib/timer/time";
+import { formatStat } from "@/lib/stats/format";
 
 const r = (timeMs: number, penalty: Penalty = "none") => ({ timeMs, penalty });
 
@@ -27,5 +28,16 @@ describe("averages", () => {
     expect(bo3([r(30000, "dnf"), r(40000, "plus2"), r(41000)])).toBe(41000);
     expect(bo3([r(1, "dnf"), r(2, "dnf"), r(3, "dnf")])).toBe(DNF);
     expect(bo3([])).toBeNull();
+  });
+});
+
+describe("formatStat", () => {
+  it("formats missing, DNF, averages (rounded) and singles (truncated)", () => {
+    expect(formatStat(null)).toBe("-");
+    expect(formatStat(undefined, 2)).toBe("-");
+    expect(formatStat(DNF)).toBe("DNF");
+    expect(formatStat(12345.6)).toBe("12.346");
+    expect(formatStat(12345.6, 2)).toBe("12.35");
+    expect(formatStat(12345, 2, true)).toBe("12.34");
   });
 });

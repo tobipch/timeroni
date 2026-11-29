@@ -30,8 +30,11 @@ describe("settings parsing", () => {
       bPromptDelete: true,
       bHaptics: true,
       nGestureDistance: 50,
+      nTimeTrendShow: 80,
       nScrambleFontSize: 18,
       nFontWeight: 516,
+      bGraphGlow: true,
+      bGraphAnimation: true,
       nTimesDp: 3,
       bShowZenMode: false,
       bShowConfetti: true,
@@ -56,7 +59,15 @@ describe("settings parsing", () => {
     expect(parseSettings({ bHideTimeWhileRunning: false }).nTimerUpdate).toBe(3);
   });
   it("reset groups and session values", () => {
-    expect(defaultsFor(A_APPEARANCE_KEYS)).toEqual({ bShowConfetti: true, bOverrideAppearance: false, bDarkMode: true, nScrambleFontSize: 18, nFontWeight: 516 });
+    expect(defaultsFor(A_APPEARANCE_KEYS)).toEqual({
+      bShowConfetti: true,
+      bOverrideAppearance: false,
+      bDarkMode: true,
+      nScrambleFontSize: 18,
+      nFontWeight: 516,
+      bGraphGlow: true,
+      bGraphAnimation: true,
+    });
     expect(Object.keys(defaultsFor(A_GENERAL_KEYS))).toHaveLength(A_GENERAL_KEYS.length);
     expect(sessionValuesToGlobal({ nHoldMs: 300, bInspection: true, bManualEntry: true })).toEqual({
       nHoldMs: 300,

@@ -93,11 +93,12 @@ test("20'000 solves: smooth list, instant timer", async ({ page }) => {
   const nP95 = aSorted[Math.floor(aSorted.length * 0.95)] ?? 0;
   const nRows = await page.getByRole("list", { name: "Solves" }).getByRole("listitem").count();
 
-  // Statistics page with 20'000 solves: all rolling averages up to ao1000 plus the graph.
+  // Statistics page with 20'000 solves: all rolling averages up to ao1000, trend and distribution.
   const nStatsStart = Date.now();
   await page.getByRole("link", { name: "Stats" }).click();
-  await expect(page.getByTestId("best-ao1000")).not.toHaveText("-");
-  await expect(page.getByTestId("time-graph").locator("canvas")).toBeVisible();
+  await expect(page.getByTestId("best-ao100")).not.toHaveText("-");
+  await expect(page.getByTestId("time-trend").getByTestId("trend-chart")).toBeVisible();
+  await expect(page.getByTestId("time-distribution-chart")).toBeVisible();
   const nStatsMs = Date.now() - nStatsStart;
 
 

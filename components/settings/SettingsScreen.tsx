@@ -200,6 +200,23 @@ export function SettingsScreen() {
               <option value="3">3 d.p.</option>
             </select>
           </Row>
+          <Row sLabel="Time Trend Show">
+            <select
+              aria-label="Time Trend Show"
+              className={S_SELECT}
+              value={settings.nTimeTrendShow}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                save({ nTimeTrendShow: n === 25 || n === 50 || n === 100 || n === 200 ? n : 80 });
+              }}
+            >
+              {[25, 50, 80, 100, 200].map((n) => (
+                <option key={n} value={n}>
+                  {n} solves
+                </option>
+              ))}
+            </select>
+          </Row>
           <button type="button" className={S_RESET} onClick={() => save(defaultsFor(A_GENERAL_KEYS))}>
             Reset General Settings
           </button>
@@ -211,6 +228,12 @@ export function SettingsScreen() {
         </Section>
 
         <Section sTitle="Appearance">
+          <Row sLabel="Graph Glow">
+            <Toggle bChecked={settings.bGraphGlow} onChange={(b) => save({ bGraphGlow: b })} />
+          </Row>
+          <Row sLabel="Graph Animation">
+            <Toggle bChecked={settings.bGraphAnimation} onChange={(b) => save({ bGraphAnimation: b })} />
+          </Row>
           <Row sLabel="Show Confetti">
             <Toggle bChecked={settings.bShowConfetti} onChange={(b) => save({ bShowConfetti: b })} />
           </Row>

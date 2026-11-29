@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { averageOfValues, effectiveMs, meanOfValues } from "@/lib/stats/average";
 import { parseManualTime } from "@/lib/timer/manualEntry";
-import { formatStat } from "@/components/timer/TimerStats";
+import { formatStat } from "@/lib/stats/format";
 import { usePrecision } from "@/lib/settings/settings";
 
 /** Five times in the manual entry format (1234 = 12.34, "+" suffix, DNF) -> ao5 and mean. */

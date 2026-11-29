@@ -37,9 +37,13 @@ export const settingsSchema = z.object({
   bPromptDelete: z.boolean().catch(true),
   bHaptics: z.boolean().catch(true),
   nGestureDistance: z.number().int().transform(clamp(20, 300)).catch(50),
+  /** "Time Trend Show": number of solves in the stats time trend. */
+  nTimeTrendShow: z.union([z.literal(25), z.literal(50), z.literal(80), z.literal(100), z.literal(200)]).catch(80),
   // Appearance.
   nScrambleFontSize: z.number().int().transform(clamp(15, 36)).catch(18),
   nFontWeight: z.number().int().transform(clamp(300, 800)).catch(516),
+  bGraphGlow: z.boolean().catch(true),
+  bGraphAnimation: z.boolean().catch(true),
   /** "Times Displayed To" (CubeTime): decimal places for times; raw times are stored in ms. */
   nTimesDp: z.union([z.literal(2), z.literal(3)]).catch(3),
   /** CubeTime "Show zen mode button" (default off) and "Show Confetti" (default on). */
@@ -79,6 +83,7 @@ export const A_GENERAL_KEYS = [
   "bHaptics",
   "nGestureDistance",
   "nTimesDp",
+  "nTimeTrendShow",
 ] as const satisfies readonly (keyof Settings)[];
 export const A_APPEARANCE_KEYS = [
   "bShowConfetti",
@@ -86,6 +91,8 @@ export const A_APPEARANCE_KEYS = [
   "bDarkMode",
   "nScrambleFontSize",
   "nFontWeight",
+  "bGraphGlow",
+  "bGraphAnimation",
 ] as const satisfies readonly (keyof Settings)[];
 
 /** The default values of the given settings, as a patch for `updateSettings`. */

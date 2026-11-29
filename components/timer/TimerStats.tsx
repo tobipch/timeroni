@@ -1,19 +1,15 @@
 "use client";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { StatsDetail, type AverageRef } from "@/components/stats/StatsDetail";
+import { SolveDetail } from "@/components/times/SolveDetail";
+import { getEvent } from "@/lib/scramble/events";
 import type { Session, Solve } from "@/lib/db/schema";
-import { DNF } from "@/lib/stats/average";
+import { formatStat } from "@/lib/stats/format";
 import { buildRounds } from "@/lib/stats/compsim";
 import { bpaWpa, targetForNext } from "@/lib/stats/prediction";
 import { quickStats } from "@/lib/stats/summary";
 import { usePrecision } from "@/lib/settings/settings";
-import { formatAverageMs, formatMs, type Precision } from "@/lib/timer/time";
-
-/** Formats a statistic: averages/means are rounded, singles truncated, to the shown precision. */
-export function formatStat(nMs: number | null | undefined, nDp: Precision = 3, bSingle = false): string {
-  if (nMs === null || nMs === undefined) return "-";
-  if (nMs === DNF) return "DNF";
-  return bSingle ? formatMs(nMs, nDp) : formatAverageMs(nMs, nDp);
-}
+import { formatMs } from "@/lib/timer/time";
 
 interface Cell {
   sLabel: string;
@@ -22,10 +18,14 @@ interface Cell {
 }
 
 /** Label 13 medium, value mono 22 bold; placeholders ("-", "...") grey, as in CubeTime. */
-function StatCell({ cell, bWide = false }: { cell: Cell; bWide?: boolean }) {
+function StatCell({ cell, bWide = false, onClick }: { cell: Cell; bWide?: boolean; onClick?: () => void }) {
   const bPlaceholder = cell.sValue === "-" || cell.sValue === "...";
+  const Tag = onClick && !bPlaceholder ? "button" : "div";
   return (
-    <div className={`flex min-w-0 flex-col items-center justify-center ${bWide ? "col-span-2" : ""}`}>
+    <Tag
+      {...(Tag === "button" ? { type: "button" as const, onClick } : {})}
+      className={`flex min-w-0 flex-col items-center justify-center ${bWide ? "col-span-2" : ""} ${Tag === "button" ? "pointer-events-auto" : ""}`}
+    >
       <span className="text-[13px] font-medium whitespace-nowrap text-muted">{cell.sLabel}</span>
       <span
         className={`font-mono text-[22px] leading-tight font-bold whitespace-nowrap tabular-nums ${bPlaceholder ? "text-muted" : ""} ${
@@ -35,7 +35,7 @@ function StatCell({ cell, bWide = false }: { cell: Cell; bWide?: boolean }) {
       >
         {cell.sValue}
       </span>
-    </div>
+    </Tag>
   );
 }
 
@@ -53,6 +53,9 @@ interface Props {
 export function TimerStats({ session, solves }: Props) {
   const nDp = usePrecision();
   const stats = useMemo(() => quickStats(solves), [solves]);
+  const aOldestFirst = useMemo(() => [...solves].reverse(), [solves]);
+  const [average, setAverage] = useState<AverageRef | null>(null);
+  const [sDetailId, setDetailId] = useState<string | null>(null);
   const round = useMemo(() => (session?.type === "compsim" ? (buildRounds(solves)[0] ?? null) : null), [session, solves]);
 
   if (session?.type === "compsim") {
@@ -79,13 +82,30 @@ export function TimerStats({ session, solves }: Props) {
     { sLabel: "AO100", sValue: formatStat(stats.nAo100, nDp), sTestId: "stat-ao100" },
     { sLabel: "MEAN", sValue: formatStat(stats.nMeanMs, nDp), sTestId: "stat-mean" },
   ];
+  // As in CubeTime, tapping AO5 / AO12 / AO100 opens the Stats Detail of the current average.
+  const open = (sName: string, nSize: number, nValue: number | null) => () => {
+    if (nValue !== null) setAverage({ sName, nValueMs: nValue, nEnd: solves.length - 1, nSize, bMean: false });
+  };
   return (
-    <div className="grid h-full grid-cols-2 grid-rows-[1fr_auto_1fr] gap-x-2 px-3 py-2" data-testid="timer-stats">
-      <StatCell cell={aCells[0] as Cell} />
-      <StatCell cell={aCells[1] as Cell} />
-      <div className="col-span-2 mx-2 h-px bg-surface-2" />
-      <StatCell cell={aCells[2] as Cell} />
-      <StatCell cell={aCells[3] as Cell} />
-    </div>
+    <>
+      <div className="grid h-full grid-cols-2 grid-rows-[1fr_auto_1fr] gap-x-2 px-3 py-2" data-testid="timer-stats">
+        <StatCell cell={aCells[0] as Cell} onClick={open("AO5", 5, stats.nAo5)} />
+        <StatCell cell={aCells[1] as Cell} onClick={open("AO12", 12, stats.nAo12)} />
+        <div className="col-span-2 mx-2 h-px bg-surface-2" />
+        <StatCell cell={aCells[2] as Cell} onClick={open("AO100", 100, stats.nAo100)} />
+        <StatCell cell={aCells[3] as Cell} />
+      </div>
+      <StatsDetail
+        average={average}
+        aSolvesOldestFirst={aOldestFirst}
+        sEventName={getEvent(session?.event ?? "333").name}
+        onClose={() => setAverage(null)}
+        onSelectSolve={(sId) => {
+          setAverage(null);
+          setDetailId(sId);
+        }}
+      />
+      <SolveDetail solve={solves.find((s) => s.id === sDetailId) ?? null} onClose={() => setDetailId(null)} onDeleted={() => setDetailId(null)} />
+    </>
   );
 }

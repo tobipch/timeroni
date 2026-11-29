@@ -7,11 +7,9 @@ import {
   trimEachEnd,
   type TimedResult,
 } from "@/lib/stats/average";
-import { histogram } from "@/lib/stats/histogram";
 import { bpaWpa, targetForNext } from "@/lib/stats/prediction";
 import { bestOf, rollingAverage, rollingMean } from "@/lib/stats/rolling";
 import { bldStats, computeStats, isBestSingle, phaseMeans, quickStats, sessionMean, standardDeviation } from "@/lib/stats/summary";
-import { trend } from "@/lib/stats/trend";
 
 const ok = (timeMs: number): TimedResult => ({ timeMs, penalty: "none" });
 const p2 = (timeMs: number): TimedResult => ({ timeMs, penalty: "plus2" });
@@ -167,26 +165,6 @@ describe("prediction", () => {
     expect(targetForNext(aFour, 11400)).toEqual({ kind: "needed", nMaxMs: 11200 });
     expect(targetForNext(aFour, 11401)).toEqual({ kind: "needed", nMaxMs: 11203 });
     expect(targetForNext(aFour.slice(1), 11400)).toBeNull();
-  });
-});
-
-describe("trend and histogram", () => {
-  it("trend compares the last window with the one before", () => {
-    const aValues = [12000, 12000, 11000, 11000, 10000, DNF, 9000];
-    const result = trend(aValues, 3);
-    expect(result.nRecentMeanMs).toBe(9500);
-    expect(result.nPreviousMeanMs).toBeCloseTo(11333.333, 3);
-    expect(result.nSlopeMsPerSolve).toBe(-500);
-    expect(trend([10000], 5)).toEqual({ nWindow: 5, nRecentMeanMs: 10000, nPreviousMeanMs: null, nSlopeMsPerSolve: null });
-    expect(trend([DNF, DNF], 1).nRecentMeanMs).toBeNull();
-  });
-
-  it("histogram with nice bins", () => {
-    // At most 10 bins: 200 ms would need 20, 250 ms 16, 500 ms needs 8.
-    const result = histogram([9100, 9900, 10000, 10400, 12999, DNF], 10);
-    expect(result).toEqual({ nStartMs: 9000, nBinMs: 500, aCounts: [1, 1, 2, 0, 0, 0, 0, 1], nDnf: 1 });
-    expect(histogram([DNF])).toEqual({ nStartMs: 0, nBinMs: 1000, aCounts: [], nDnf: 1 });
-    expect(histogram([0, 100_000_000], 3).aCounts.length).toBeLessThanOrEqual(3);
   });
 });
 
