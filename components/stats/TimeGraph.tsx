@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
+import { getDataStore } from "@/lib/data/client";
 import { DNF } from "@/lib/stats/average";
 import { formatMs } from "@/lib/timer/time";
 
@@ -48,7 +49,8 @@ export default function TimeGraph({ aSingles, aAo5, aAo12, onSelect }: Props) {
     const opts: uPlot.Options = {
       width: el.clientWidth,
       height: N_HEIGHT,
-      scales: { x: { time: false } },
+      // A single solve gives a zero-width x range, on which uPlot fails ("Invalid array length").
+      scales: { x: { time: false, range: (_u, nMin, nMax) => (nMin === nMax ? [nMin - 1, nMax + 1] : [nMin, nMax]) } },
       legend: { show: true },
       cursor: { drag: { x: true, y: false }, points: { size: 6 } },
       axes: [
@@ -69,7 +71,17 @@ export default function TimeGraph({ aSingles, aAo5, aAo12, onSelect }: Props) {
       ],
     };
     const aX = aSingles.map((_, i) => i + 1);
-    const plot = new uPlot(opts, [aX, toSeries(aSingles), toSeries(aAo5), toSeries(aAo12)], el);
+    let plot: uPlot;
+    try {
+      plot = new uPlot(opts, [aX, toSeries(aSingles), toSeries(aAo5), toSeries(aAo12)], el);
+    } catch (error: unknown) {
+      const sMessage = error instanceof Error ? error.message : String(error);
+      getDataStore().logError("stats", `Time graph failed: ${sMessage}`);
+      // Visible, but the rest of the stats page keeps working.
+      el.textContent = "Graph unavailable.";
+      el.setAttribute("role", "alert");
+      return;
+    }
     plotRef.current = plot;
 
     // A click (or tap) without dragging opens the solve under the cursor.
@@ -98,7 +110,7 @@ export default function TimeGraph({ aSingles, aAo5, aAo12, onSelect }: Props) {
 
   useEffect(() => {
     const plot = plotRef.current;
-    if (!plot || nCount === 0) return;
+    if (!plot || nCount < 2) return;
     const nMin = nRange === null ? 1 : Math.max(1, nCount - nRange + 1);
     plot.setScale("x", { min: nMin, max: nCount });
   }, [nRange, nCount]);

@@ -1,5 +1,6 @@
 "use client";
 import { Component, type ReactNode } from "react";
+import { getDataStore } from "@/lib/data/client";
 
 interface Props {
   name: string;
@@ -21,7 +22,8 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   override componentDidCatch(error: Error): void {
-    console.error(`[${this.props.name}]`, error);
+    // Into the local error log (Settings), so failures are visible after the fact too.
+    getDataStore().logError("ui", `${this.props.name} failed: ${error.message}`);
   }
 
   override render(): ReactNode {

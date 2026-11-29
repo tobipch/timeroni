@@ -85,3 +85,18 @@ test("stats page: averages, session values, graph; calculator in settings", asyn
   }
   await expect(page.getByTestId("calculator-result")).toHaveText("ao5 12.00 · mean DNF");
 });
+
+test("stats page works with a single solve and with only DNFs", async ({ page }) => {
+  await enterTimes(page, ["26"]);
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByTestId("best-single")).toHaveText("0.26");
+  await expect(page.getByTestId("time-graph").locator("canvas")).toBeVisible();
+  await expect(page.getByTestId("histogram")).toBeVisible();
+
+  await page.getByRole("link", { name: "Timer" }).click();
+  await enterTimes(page, ["DNF"]);
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByTestId("stats-dnf")).toHaveText("1 (50.0 %)");
+  await expect(page.getByTestId("time-graph").locator("canvas")).toBeVisible();
+  // afterEach checks that no error reached the console.
+});
