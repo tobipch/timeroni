@@ -162,8 +162,12 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   two bottom cards (scramble image, stats 2x2). Icon-only tab bar: Timer, Times, Stats, Sessions, Settings.
   The time is anchored in the centre of the middle area; header and bottom cards have fixed heights (CLS).
   "0.000" is rendered in the static HTML; the effect takes over that Text node.
-- **Stats card**: standard sessions ao5 / ao12 / ao100 / mean; comp sim BPA / WPA / time needed for the
-  target / solve n of the round (BPA/WPA/target only in comp sim, as in CubeTime).
+- **Header pill** (`SessionPill`, CubeTime): icon square (tap shows the session type name), session name
+  (link to the Sessions tab, event in grey for standard sessions). On the timer: multiphase "PHASES: n";
+  comp sim "SOLVE n" (n = solves in the current round + 1) and the target field (`TargetInput`, same
+  value as in Settings).
+- **Stats card**: standard AO5 AO12 / AO100 MEAN; comp sim BPA WPA / TO REACH TARGET ("Guaranteed",
+  "Not Possible" or the time; "..." until 4 solves of the round). Cards min(180 px, (width - 48) / 2) x 120.
 - **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than 24 px turns a
   press into a swipe (aborts the hold / just-started inspection, never starts the timer); at release the
   dominant axis >= 48 px decides. As in CubeTime (user decision): left = delete the shown solve after

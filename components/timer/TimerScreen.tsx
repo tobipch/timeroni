@@ -614,10 +614,7 @@ export function TimerScreen() {
             control lets touches through to the surface (hold and swipe work anywhere). */}
         <div className="pointer-events-none relative flex h-full w-full flex-col">
           <header className="hide-when-active pointer-events-auto relative z-10 flex items-center justify-between gap-2 self-start px-4 pt-3">
-            <SessionPill />
-            {session?.type === "multiphase" && (
-              <span className="text-xs font-medium tracking-wide text-muted uppercase">Phases: {session.nPhases ?? 2}</span>
-            )}
+            <SessionPill bTimer />
           </header>
 
           {bManual ? (
@@ -641,7 +638,7 @@ export function TimerScreen() {
 
           <footer className="hide-when-active relative z-10 flex h-[136px] items-end justify-between gap-3 px-4 pb-4">
             {settings.bShowScrambleImage ? (
-              <div className="flex h-[120px] w-[min(44vw,180px)] items-center justify-center rounded-2xl bg-surface p-2">
+              <div className="flex h-[120px] w-[min(180px,calc((100vw-48px)/2))] items-center justify-center rounded-xl bg-surface p-2">
                 {scrambleSlot.status === "ready" && (
                   <ErrorBoundary name="Scramble image" bCompact>
                     <ScramblePreview puzzle={event.puzzle} scramble={scrambleSlot.scramble} />
@@ -652,7 +649,7 @@ export function TimerScreen() {
               <span />
             )}
             {settings.bShowStatsOnTimer && (
-              <div className="h-[120px] w-[min(48vw,200px)] rounded-2xl bg-surface">
+              <div className="h-[120px] w-[min(180px,calc((100vw-48px)/2))] rounded-xl bg-surface">
                 <ErrorBoundary name="Statistics" bCompact>
                   <TimerStats session={session} solves={data.solves} />
                 </ErrorBoundary>

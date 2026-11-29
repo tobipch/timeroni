@@ -1,29 +1,89 @@
 "use client";
 import Link from "next/link";
-import { GridIcon } from "@/components/Icons";
-import { useData } from "@/lib/data/client";
+import { useMemo, useState } from "react";
+import { GridIcon, TargetIcon } from "@/components/Icons";
+import { TargetInput } from "@/components/session/TargetInput";
+import { getDataStore, useData } from "@/lib/data/client";
+import type { SessionType } from "@/lib/db/schema";
 import { getEvent } from "@/lib/scramble/events";
+import { buildRounds } from "@/lib/stats/compsim";
 
-/** Header pill with the active session; opens the sessions page. */
-export function SessionPill() {
-  const session = useData().activeSession;
-  const sLabel = session ? session.name : "Loading...";
+const M_TYPE_NAME: Record<SessionType, string> = {
+  standard: "Standard Session",
+  multiphase: "Multiphase Session",
+  compsim: "Comp Sim Session",
+};
+
+function Divider() {
+  return <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-muted/40" />;
+}
+
+/**
+ * Header pill as in CubeTime: icon square (tap shows the session type), session name (opens the
+ * sessions tab). On the timer it adds "PHASES: n" (multiphase) or "SOLVE n" and the target (comp sim).
+ */
+export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
+  const data = useData();
+  const session = data.activeSession;
+  const [bShowType, setShowType] = useState(false);
+  const bCompsim = bTimer && session?.type === "compsim";
+  const nSolveInRound = useMemo(() => {
+    if (!bCompsim) return 1;
+    const round = buildRounds(data.solves)[0];
+    return round && round.bCurrent && round.nResultMs === null ? round.solves.length + 1 : 1;
+  }, [bCompsim, data.solves]);
+
+  const event = session ? getEvent(session.event) : null;
   return (
-    <Link
-      href="/sessions"
-      data-testid="session-picker"
-      aria-label={session ? `Session ${session.name}, ${getEvent(session.event).name}. Change session` : "Loading"}
-      className="inline-flex max-w-[70vw] items-center overflow-hidden rounded-xl bg-surface text-[15px]"
+    <div
+      data-testid="session-pill"
+      className="inline-flex h-[35px] max-w-[calc(100vw-5rem)] items-center overflow-hidden rounded-md bg-surface-2 text-[17px] font-medium"
     >
-      <span className="flex h-10 w-11 items-center justify-center bg-surface-2">
-        <GridIcon />
-      </span>
-      <span className="truncate px-3">
-        {sLabel}
-        {session && session.name !== getEvent(session.event).name && (
-          <span className="ml-2 text-muted">{getEvent(session.event).name}</span>
+      <button
+        type="button"
+        aria-label="Show session type"
+        aria-pressed={bShowType}
+        className="flex h-[35px] min-w-[35px] shrink-0 items-center justify-center gap-2 rounded-md bg-surface px-2"
+        onClick={() => setShowType((b) => !b)}
+      >
+        <GridIcon width="18" height="18" />
+        {bShowType && session && <span className="text-[15px] whitespace-nowrap">{M_TYPE_NAME[session.type]}</span>}
+      </button>
+      <Link
+        href="/sessions"
+        data-testid="session-picker"
+        aria-label={session && event ? `Session ${session.name}, ${event.name}. Change session` : "Loading"}
+        className="truncate px-2.5"
+      >
+        {session ? session.name : "Loading..."}
+        {/* The event name is left out where the timer header needs the space (multiphase, comp sim). */}
+        {session && event && session.name !== event.name && !(bTimer && session.type !== "standard") && (
+          <span className="ml-2 text-muted">{event.name}</span>
         )}
-      </span>
-    </Link>
+      </Link>
+      {bTimer && session?.type === "multiphase" && (
+        <>
+          <Divider />
+          <span className="shrink-0 pr-2.5 text-[15px]">PHASES: {session.nPhases ?? 2}</span>
+        </>
+      )}
+      {bCompsim && session && (
+        <>
+          <Divider />
+          <span className="shrink-0 px-1.5 text-[15px] whitespace-nowrap" data-testid="compsim-solve">
+            SOLVE {nSolveInRound}
+          </span>
+          <Divider />
+          <TargetIcon className="ml-1 shrink-0 text-accent" />
+          <TargetInput
+            key={`${session.id}:${session.settings.nTargetAo5Ms ?? ""}`}
+            nTargetMs={session.settings.nTargetAo5Ms}
+            onSave={(nMs) => void getDataStore().updateSession(session.id, { settings: { nTargetAo5Ms: nMs } })}
+            sPlaceholder="0.00"
+            sClassName="w-[4.5rem] shrink-0 bg-transparent px-1.5 font-mono text-[15px]"
+          />
+        </>
+      )}
+    </div>
   );
 }

@@ -125,3 +125,13 @@ test("manual entry and comp sim rounds", async ({ page }) => {
   await page.getByRole("button", { name: "Rounds" }).click();
   await expect(page.getByRole("list", { name: "Rounds" })).toContainText("Ao5 12.00");
 });
+
+test("header pill: icon shows the session type, multiphase shows PHASES", async ({ page }) => {
+  const pill = page.getByTestId("session-pill");
+  await pill.getByRole("button", { name: "Show session type" }).click();
+  await expect(pill).toContainText("Standard Session");
+  await pill.getByRole("button", { name: "Show session type" }).click();
+  await expect(pill).not.toContainText("Standard Session");
+  await createSession(page, "Multi", "Multiphase", "3x3", 3);
+  await expect(pill).toContainText("PHASES: 3");
+});

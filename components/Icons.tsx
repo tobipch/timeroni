@@ -124,3 +124,13 @@ export function GridIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+export function TargetIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="18" height="18" {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+    </Icon>
+  );
+}

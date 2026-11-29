@@ -21,11 +21,18 @@ interface Cell {
   sTestId: string;
 }
 
-function StatCell({ cell }: { cell: Cell }) {
+/** Label 13 medium, value mono 22 bold; placeholders ("-", "...") grey, as in CubeTime. */
+function StatCell({ cell, bWide = false }: { cell: Cell; bWide?: boolean }) {
+  const bPlaceholder = cell.sValue === "-" || cell.sValue === "...";
   return (
-    <div className="flex flex-col items-center justify-center">
-      <span className="text-[11px] font-medium tracking-wide text-muted uppercase">{cell.sLabel}</span>
-      <span className="font-mono text-[21px] leading-tight font-bold tabular-nums" data-testid={cell.sTestId}>
+    <div className={`flex min-w-0 flex-col items-center justify-center ${bWide ? "col-span-2" : ""}`}>
+      <span className="text-[13px] font-medium whitespace-nowrap text-muted">{cell.sLabel}</span>
+      <span
+        className={`font-mono text-[22px] leading-tight font-bold whitespace-nowrap tabular-nums ${bPlaceholder ? "text-muted" : ""} ${
+          bWide && !bPlaceholder && /[a-z]/i.test(cell.sValue) && cell.sValue !== "DNF" ? "text-[17px]" : ""
+        }`}
+        data-testid={cell.sTestId}
+      >
         {cell.sValue}
       </span>
     </div>
@@ -33,14 +40,14 @@ function StatCell({ cell }: { cell: Cell }) {
 }
 
 interface Props {
-  /** Null while loading: the same cells render with "-" so the layout never shifts. */
+  /** Null while loading: the same cells render with placeholders so the layout never shifts. */
   session: Session | null;
   solves: readonly Solve[];
 }
 
 /**
- * Stats card on the timer (2 x 2). Standard sessions: ao5, ao12, ao100, mean.
- * Comp sim: BPA, WPA, the time needed for the target and the round progress.
+ * Stats card on the timer. Standard sessions: AO5 AO12 / AO100 MEAN. Comp sim: BPA WPA / TO REACH
+ * TARGET ("Guaranteed", "Not Possible" or the slowest single that still reaches the target).
  * Re-renders only after a solve (never during one).
  */
 export function TimerStats({ session, solves }: Props) {
@@ -48,30 +55,30 @@ export function TimerStats({ session, solves }: Props) {
   const stats = useMemo(() => quickStats(solves), [solves]);
   const round = useMemo(() => (session?.type === "compsim" ? (buildRounds(solves)[0] ?? null) : null), [session, solves]);
 
-  let aCells: Cell[];
   if (session?.type === "compsim") {
-    const aFour = round && round.format === "ao5" && round.solves.length === 4 ? round.solves : null;
+    const aFour = round && round.bCurrent && round.format === "ao5" && round.solves.length === 4 ? round.solves : null;
     const range = aFour ? bpaWpa(aFour) : null;
     const nTarget = session.settings.nTargetAo5Ms;
     const target = aFour && nTarget !== undefined ? targetForNext(aFour, nTarget) : null;
     const sTarget =
-      target === null ? "-" : target.kind === "any" ? "any" : target.kind === "impossible" ? "none" : formatMs(target.nMaxMs, nDp);
-    const nInRound = round && round.nResultMs === null ? round.solves.length : 0;
-    aCells = [
-      { sLabel: "BPA", sValue: formatStat(range?.nBpaMs, nDp), sTestId: "stat-bpa" },
-      { sLabel: "WPA", sValue: formatStat(range?.nWpaMs, nDp), sTestId: "stat-wpa" },
-      { sLabel: nTarget === undefined ? "Target" : `Sub ${formatMs(nTarget, nDp)}`, sValue: sTarget, sTestId: "stat-target" },
-      { sLabel: "Solve", sValue: `${nInRound + 1}/${round?.nSize ?? 5}`, sTestId: "stat-round" },
-    ];
-  } else {
-    aCells = [
-      { sLabel: "ao5", sValue: formatStat(stats.nAo5, nDp), sTestId: "stat-ao5" },
-      { sLabel: "ao12", sValue: formatStat(stats.nAo12, nDp), sTestId: "stat-ao12" },
-      { sLabel: "ao100", sValue: formatStat(stats.nAo100, nDp), sTestId: "stat-ao100" },
-      { sLabel: "mean", sValue: formatStat(stats.nMeanMs, nDp), sTestId: "stat-mean" },
-    ];
+      target === null ? "..." : target.kind === "any" ? "Guaranteed" : target.kind === "impossible" ? "Not Possible" : formatMs(target.nMaxMs, nDp);
+    const placeholder = (nMs: number | undefined) => (nMs === undefined ? "..." : formatStat(nMs, nDp));
+    return (
+      <div className="grid h-full grid-cols-2 grid-rows-[1fr_auto_1fr] gap-x-2 px-3 py-2" data-testid="timer-stats">
+        <StatCell cell={{ sLabel: "BPA", sValue: placeholder(range?.nBpaMs), sTestId: "stat-bpa" }} />
+        <StatCell cell={{ sLabel: "WPA", sValue: placeholder(range?.nWpaMs), sTestId: "stat-wpa" }} />
+        <div className="col-span-2 mx-2 h-px bg-surface-2" />
+        <StatCell bWide cell={{ sLabel: "TO REACH TARGET", sValue: sTarget, sTestId: "stat-target" }} />
+      </div>
+    );
   }
 
+  const aCells: Cell[] = [
+    { sLabel: "AO5", sValue: formatStat(stats.nAo5, nDp), sTestId: "stat-ao5" },
+    { sLabel: "AO12", sValue: formatStat(stats.nAo12, nDp), sTestId: "stat-ao12" },
+    { sLabel: "AO100", sValue: formatStat(stats.nAo100, nDp), sTestId: "stat-ao100" },
+    { sLabel: "MEAN", sValue: formatStat(stats.nMeanMs, nDp), sTestId: "stat-mean" },
+  ];
   return (
     <div className="grid h-full grid-cols-2 grid-rows-[1fr_auto_1fr] gap-x-2 px-3 py-2" data-testid="timer-stats">
       <StatCell cell={aCells[0] as Cell} />

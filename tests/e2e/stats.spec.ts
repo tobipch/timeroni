@@ -42,26 +42,38 @@ test("Times Displayed To: 2 d.p. truncates singles and rounds averages", async (
   await expect(page.getByTestId("stat-ao5")).toHaveText("10.01");
 });
 
-test("comp sim card: BPA, WPA and target time", async ({ page }) => {
+test("comp sim: SOLVE n and target in the header; card shows BPA, WPA and the time to reach the target", async ({ page }) => {
   await createSession(page, "Comp", "Comp sim");
   await setSessionToggle(page, "Manual time entry", true);
-  await page.getByRole("link", { name: "Settings" }).click();
-  await page.getByLabel("Target ao5").fill("11.50");
-  await page.getByLabel("Target ao5").press("Enter");
-  await expect(page.getByLabel("Target ao5")).toHaveValue("11.500");
-  await page.getByRole("link", { name: "Timer" }).click();
+  const pill = page.getByTestId("session-pill");
+  const target = pill.getByLabel("Target ao5");
+  await target.fill("11.50");
+  await target.press("Enter");
+  await expect(target).toHaveValue("11.500");
+  await expect(pill.getByTestId("compsim-solve")).toHaveText("SOLVE 1");
+  await expect(page.getByTestId("stat-target")).toHaveText("...");
 
   await enterTimes(page, ["1000", "1200", "1100", "1300"]);
   await expect(page.getByTestId("stat-bpa")).toHaveText("11.000");
   await expect(page.getByTestId("stat-wpa")).toHaveText("12.000");
   // (x + 11 + 12) / 3 <= 11.500 -> x <= 11.500
   await expect(page.getByTestId("stat-target")).toHaveText("11.500");
-  await expect(page.getByTestId("stat-round")).toHaveText("5/5");
+  await expect(pill.getByTestId("compsim-solve")).toHaveText("SOLVE 5");
+  await target.fill("12.50");
+  await target.press("Enter");
+  await expect(page.getByTestId("stat-target")).toHaveText("Guaranteed");
+  await target.fill("10.50");
+  await target.press("Enter");
+  await expect(page.getByTestId("stat-target")).toHaveText("Not Possible");
+  // The same target is shown in Settings.
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByLabel("Target ao5")).toHaveValue("10.500");
+  await page.getByRole("link", { name: "Timer" }).click();
 
   await enterTimes(page, ["900"]);
   await expect(page.getByTestId("round-info")).toHaveText(/Round 1 . Ao5 11\.000/);
-  await expect(page.getByTestId("stat-round")).toHaveText("1/5");
-  await expect(page.getByTestId("stat-bpa")).toHaveText("-");
+  await expect(pill.getByTestId("compsim-solve")).toHaveText("SOLVE 1");
+  await expect(page.getByTestId("stat-bpa")).toHaveText("...");
 });
 
 test("stats page: averages, session values, graph; calculator in settings", async ({ page }) => {

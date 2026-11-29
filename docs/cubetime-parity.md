@@ -105,3 +105,5 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
 - Package 2a (timer display): done. Sizes, colours incl. loading grey and start blocked without a scramble,
   inspection colours / "[+2]" / countdown "-" / Cancel, hold time default 0.5 s. Swipe left keeps its
   confirmation (user decision; CubeTime's "Show Solve Deletion Prompt" defaults to off).
+- Package 2b (header, stats card): done. Deviation: the pill's name links to the Sessions tab and shows
+  the event name for standard sessions (no puzzle icons yet).
