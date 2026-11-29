@@ -135,6 +135,16 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - Lighthouse PWA category no longer exists (removed in Lighthouse 12); installability is checked with
   Chrome's `Page.getInstallabilityErrors` in `tests/e2e/pwa.spec.ts`, offline start is tested there too.
 
+## Deployment
+
+- Vercel project `timeroni` (Hobby, team `pixelwizard23-8437s-projects`), linked to `tobipch/timeroni`.
+  Production URL: https://timeroni.vercel.app. Production branch: `main` (every push to `main` deploys;
+  other branches get protected preview URLs). No environment variables needed yet (Phase 6 adds them).
+- The first production deployment was created from the work branch via the Vercel API, because `main`
+  only had the initial commit; once PR #1 is merged, `main` is the source of production.
+- On Vercel, Next.js serves built assets under `/_next/static/immutable/...` (locally `/_next/static/...`);
+  the precache list is built from the real build output, so both work.
+
 ## Status
 
 - Phase 1 (timer core): done.
