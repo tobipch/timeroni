@@ -90,7 +90,16 @@ export function TimerScreen() {
   const [queue] = useState(() => new ScrambleQueue(generateScramble, "333"));
   const scrambleSlot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
 
-  const [sLastSolveId, setLastSolveId] = useState<string | null>(null);
+  const [sLastSolveId, setLastSolveIdState] = useState<string | null>(null);
+  /** Mirror of sLastSolveId that is current immediately (gestures must not wait for a render). */
+  const lastSolveIdRef = useRef<string | null>(null);
+  const setLastSolveId = useCallback((sId: string | null) => {
+    lastSolveIdRef.current = sId;
+    setLastSolveIdState(sId);
+  }, []);
+  useEffect(() => {
+    lastSolveIdRef.current = sLastSolveId;
+  }, [sLastSolveId]);
   // Penalty / action bar: shown by swiping down (or after a manual entry), hidden by swiping up or a tap.
   const [bActionsVisible, setActionsVisible] = useState(false);
   const [bConfirmDelete, setConfirmDelete] = useState(false);
@@ -124,7 +133,7 @@ export function TimerScreen() {
   if (session && session.id !== sShownSessionId) {
     setShownSessionId(session.id);
     // Show the latest solve of the session, so swipes and penalties work after a reload too.
-    setLastSolveId(data.solves[0]?.id ?? null);
+    setLastSolveIdState(data.solves[0]?.id ?? null);
     setActionsVisible(false);
   }
 
@@ -207,7 +216,7 @@ export function TimerScreen() {
       bAwaitingSaveRef.current = false;
       setLastSolveId(saved ? saved.solve.id : null);
     },
-    [queue, setTimeText],
+    [queue, setLastSolveId, setTimeText],
   );
 
   // The timer engine: native listeners, no React state during an attempt.
@@ -454,12 +463,14 @@ export function TimerScreen() {
   }, [bManual, idleText, queue, saveSolve, setTimeText]);
 
   const setPenalty = (penalty: Penalty) => {
-    if (savedSolve) void getDataStore().setPenalty(savedSolve.id, penalty);
+    const sId = lastSolveIdRef.current;
+    if (sId && !bAwaitingSaveRef.current) void getDataStore().setPenalty(sId, penalty);
   };
   // Soft delete as everywhere (the solve stays in the trash); no undo toast, as in CubeTime.
   const deleteLast = async () => {
-    if (!savedSolve) return;
-    await getDataStore().deleteSolves([savedSolve.id]);
+    const sId = lastSolveIdRef.current;
+    if (!sId || bAwaitingSaveRef.current) return;
+    if (await getDataStore().deleteSolves([sId])) setLastSolveId(null);
   };
 
   useEffect(() => {
@@ -472,12 +483,13 @@ export function TimerScreen() {
           triggerHaptic("ready");
           queue.advance();
         } else if (direction === "left") {
-          if (!savedSolve) return;
+          // Also right after a stop (save in flight): the dialog's Delete waits for the commit.
+          if (!lastSolveIdRef.current && !bAwaitingSaveRef.current) return;
           triggerHaptic("stop");
           setConfirmDelete(true);
         } else if (direction === "down") {
           // Also right after a stop: the bar appears as soon as the solve is committed.
-          if (savedSolve || bAwaitingSaveRef.current) setActionsVisible(true);
+          if (lastSolveIdRef.current || bAwaitingSaveRef.current) setActionsVisible(true);
         } else {
           setActionsVisible(false);
         }
