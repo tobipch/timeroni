@@ -143,6 +143,14 @@ describe("ScrambleQueue", () => {
     expect(queue.getSnapshot()).toEqual({ status: "ready", eventId: "333", scramble: "C" });
   });
 
+  it("setEvent starts a queue that was never started", () => {
+    const { queue, generate } = setup();
+    queue.setEvent("333");
+    expect(generate).toHaveBeenCalledWith("333");
+    queue.setEvent("333");
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
   it("unsubscribe stops notifications", () => {
     const { queue } = setup();
     const listener = vi.fn();

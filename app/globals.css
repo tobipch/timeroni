@@ -94,3 +94,19 @@ body {
 dialog::backdrop {
   background: rgb(0 0 0 / 0.6);
 }
+
+/* Navigation and banners disappear during an attempt; touches then reach the timer surface. */
+html[data-solving] :is(.app-nav, .app-banners) {
+  visibility: hidden;
+}
+
+/* Space for the navigation on scrolling pages. */
+.page-pad {
+  padding-bottom: calc(56px + env(safe-area-inset-bottom));
+}
+@media (min-width: 48rem) {
+  .page-pad {
+    padding-bottom: 0;
+    padding-left: 5rem;
+  }
+}

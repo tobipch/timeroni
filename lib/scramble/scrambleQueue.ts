@@ -48,8 +48,9 @@ export class ScrambleQueue {
     this.load(null);
   }
 
+  /** Switches the event; also starts the queue if it has not loaded anything yet. */
   setEvent(eventId: string): void {
-    if (eventId === this.eventId && this.current.status !== "error") return;
+    if (eventId === this.eventId && this.nToken > 0 && this.current.status !== "error") return;
     this.eventId = eventId;
     this.prefetch = null;
     this.load(null);

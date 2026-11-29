@@ -36,9 +36,22 @@ export async function openTimer(page: Page): Promise<void> {
   });
   page.on("pageerror", (error) => aProblems.push(error.message));
   await page.goto("/");
+  await expect(page.getByTestId("session-picker")).not.toHaveText("Loading...");
   await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
   await expectPhase(page, "idle");
   (page as Page & { aProblems?: string[] }).aProblems = aProblems;
+}
+
+/** Changes a setting of the active session on the settings page and returns to the timer. */
+export async function setSessionToggle(page: Page, sLabel: string, bValue: boolean): Promise<void> {
+  await page.getByRole("link", { name: "Settings" }).click();
+  const elToggle = page.getByLabel(sLabel);
+  // The checkbox reflects the stored value, so it flips only after the DB commit.
+  if ((await elToggle.isChecked()) !== bValue) await elToggle.click();
+  if (bValue) await expect(elToggle).toBeChecked();
+  else await expect(elToggle).not.toBeChecked();
+  await page.getByRole("link", { name: "Timer" }).click();
+  await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
 }
 
 export function consoleProblems(page: Page): string[] {

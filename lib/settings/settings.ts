@@ -2,15 +2,15 @@ import { z } from "zod";
 import { A_EVENT_IDS } from "@/lib/scramble/events";
 
 /*
- * Phase 1: settings live in localStorage. Phase 2 moves the per-session part
- * into the session record. Data from storage is validated with Zod; invalid
- * fields fall back to their defaults instead of breaking the app.
+ * Global (device) settings in localStorage. Per-session settings (hold time,
+ * inspection, manual entry) live in the session record in IndexedDB.
+ * Data from storage is validated with Zod; invalid fields fall back to their
+ * defaults instead of breaking the app.
  */
 
 export const settingsSchema = z.object({
-  eventId: z.enum(A_EVENT_IDS).catch("333"),
-  nHoldMs: z.number().int().min(0).max(1000).catch(300),
-  bInspection: z.boolean().catch(false),
+  activeSessionId: z.string().max(64).nullable().catch(null),
+  bInstallHintDismissed: z.boolean().catch(false),
   bInspectionCountdown: z.boolean().catch(false),
   inspectionAlert: z.enum(["voice", "beep", "off"]).catch("voice"),
   bHideTimeWhileRunning: z.boolean().catch(false),
@@ -27,6 +27,38 @@ const S_KEY = "timeroni.settings.v1";
 export function parseSettings(raw: unknown): Settings {
   const input = typeof raw === "object" && raw !== null ? raw : {};
   return settingsSchema.parse(input);
+}
+
+const legacySchema = z.object({
+  eventId: z.enum(A_EVENT_IDS).optional().catch(undefined),
+  nHoldMs: z.number().int().min(0).max(1000).optional().catch(undefined),
+  bInspection: z.boolean().optional().catch(undefined),
+});
+
+export interface LegacySessionValues {
+  event?: (typeof A_EVENT_IDS)[number];
+  settings?: { nHoldMs: number; bInspection: boolean; bManualEntry: boolean };
+}
+
+/** Phase 1 stored event, hold time and inspection globally; used once for the first session. */
+export function parseLegacySessionValues(raw: unknown): LegacySessionValues {
+  const parsed = legacySchema.safeParse(typeof raw === "object" && raw !== null ? raw : {});
+  if (!parsed.success) return {};
+  const { eventId, nHoldMs, bInspection } = parsed.data;
+  return {
+    ...(eventId ? { event: eventId } : {}),
+    settings: { nHoldMs: nHoldMs ?? 300, bInspection: bInspection ?? false, bManualEntry: false },
+  };
+}
+
+export function readLegacySessionValues(): LegacySessionValues {
+  try {
+    const sRaw = window.localStorage.getItem(S_KEY);
+    return sRaw ? parseLegacySessionValues(JSON.parse(sRaw)) : {};
+  } catch (error: unknown) {
+    console.error("Could not read Phase 1 settings:", error);
+    return {};
+  }
 }
 
 let current: Settings = defaultSettings;

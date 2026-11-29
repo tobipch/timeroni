@@ -3,6 +3,8 @@ import type { Penalty } from "@/lib/timer/time";
 
 interface Props {
   penalty: Penalty;
+  /** Manual entry has no timer phases, so the actions are not tied to the "result" phase. */
+  bAlwaysVisible?: boolean;
   onAccept: () => void;
   onPenalty: (penalty: Penalty) => void;
   onDelete: () => void;
@@ -11,9 +13,9 @@ interface Props {
 
 const S_BUTTON = "min-w-16 rounded-lg bg-surface-2 px-3 py-2 text-sm font-medium aria-pressed:bg-accent aria-pressed:text-bg";
 
-export function PostSolveActions({ penalty, onAccept, onPenalty, onDelete, onComment }: Props) {
+export function PostSolveActions({ penalty, bAlwaysVisible, onAccept, onPenalty, onDelete, onComment }: Props) {
   return (
-    <div className="post-solve flex flex-wrap justify-center gap-2" data-testid="post-solve">
+    <div className={`${bAlwaysVisible ? "" : "post-solve "}flex flex-wrap justify-center gap-2`} data-testid="post-solve">
       <button type="button" className={S_BUTTON} onClick={onAccept}>
         OK
       </button>

@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { defaultSettings, parseSettings } from "@/lib/settings/settings";
+import { defaultSettings, parseLegacySessionValues, parseSettings } from "@/lib/settings/settings";
 
 describe("settings parsing", () => {
   it("defaults", () => {
     expect(defaultSettings).toEqual({
-      eventId: "333",
-      nHoldMs: 300,
-      bInspection: false,
+      activeSessionId: null,
+      bInstallHintDismissed: false,
       bInspectionCountdown: false,
       inspectionAlert: "voice",
       bHideTimeWhileRunning: false,
@@ -17,16 +16,25 @@ describe("settings parsing", () => {
     expect(parseSettings("x")).toEqual(defaultSettings);
   });
   it("keeps valid fields and replaces invalid ones", () => {
-    const s = parseSettings({ nHoldMs: 5000, bInspection: true, eventId: "nope", nScrambleFontSize: 20, extra: 1 });
-    expect(s.nHoldMs).toBe(300);
-    expect(s.bInspection).toBe(true);
-    expect(s.eventId).toBe("333");
-    expect(s.nScrambleFontSize).toBe(20);
+    const s = parseSettings({ nScrambleFontSize: 99, bHideTimeWhileRunning: true, inspectionAlert: "loud", extra: 1 });
+    expect(s.nScrambleFontSize).toBe(18);
+    expect(s.bHideTimeWhileRunning).toBe(true);
+    expect(s.inspectionAlert).toBe("voice");
     expect(s).not.toHaveProperty("extra");
   });
-  it("accepts boundary hold times", () => {
-    expect(parseSettings({ nHoldMs: 0 }).nHoldMs).toBe(0);
-    expect(parseSettings({ nHoldMs: 1000 }).nHoldMs).toBe(1000);
-    expect(parseSettings({ nHoldMs: 12.5 }).nHoldMs).toBe(300);
+});
+
+describe("Phase 1 settings migration", () => {
+  it("extracts event, hold time and inspection", () => {
+    expect(parseLegacySessionValues({ eventId: "222", nHoldMs: 500, bInspection: true, bHideTimeWhileRunning: true })).toEqual({
+      event: "222",
+      settings: { nHoldMs: 500, bInspection: true, bManualEntry: false },
+    });
+  });
+  it("falls back to defaults for invalid or missing values", () => {
+    expect(parseLegacySessionValues({ eventId: "nope", nHoldMs: 5000 })).toEqual({
+      settings: { nHoldMs: 300, bInspection: false, bManualEntry: false },
+    });
+    expect(parseLegacySessionValues(null)).toEqual({ settings: { nHoldMs: 300, bInspection: false, bManualEntry: false } });
   });
 });

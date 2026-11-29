@@ -9,8 +9,8 @@ import {
   type TimerState,
 } from "@/lib/timer/machine";
 
-const cfg: TimerConfig = { nHoldMs: 300, bInspection: false };
-const cfgInsp: TimerConfig = { nHoldMs: 300, bInspection: true };
+const cfg: TimerConfig = { nHoldMs: 300, bInspection: false, nPhases: 1 };
+const cfgInsp: TimerConfig = { nHoldMs: 300, bInspection: true, nPhases: 1 };
 
 const press = (t: number, id = "a"): TimerEvent => ({ type: "press", t, id });
 const release = (t: number, id = "a"): TimerEvent => ({ type: "release", t, id });
@@ -36,11 +36,11 @@ describe("happy path without inspection", () => {
   it("idle -> holding -> ready -> running -> stopped -> result", () => {
     expect(sHolding).toEqual({ phase: "holding", pointers: ["a"], nHoldStart: 1000, nInspectionStart: null });
     expect(sReady).toEqual({ phase: "ready", pointers: ["a"], nInspectionStart: null });
-    expect(sRunning).toEqual({ phase: "running", pointers: [], nStart: 1400, inspectionPenalty: "none" });
+    expect(sRunning).toEqual({ phase: "running", pointers: [], nStart: 1400, inspectionPenalty: "none", splits: [] });
     expect(sStopped).toEqual({
       phase: "stopped",
       pointers: ["a"],
-      result: { nTimeMs: 10000, penalty: "none", nStartTs: 1400, nStopTs: 11400 },
+      result: { nTimeMs: 10000, penalty: "none", nStartTs: 1400, nStopTs: 11400, phasesMs: null },
     });
     expect(sResult.phase).toBe("result");
     expect(sResult.pointers).toEqual([]);
@@ -71,7 +71,7 @@ describe("happy path without inspection", () => {
 
 describe("idle", () => {
   it("press with hold time 0 goes straight to ready", () => {
-    expect(transition(sIdle, press(5), { nHoldMs: 0, bInspection: false })).toEqual({
+    expect(transition(sIdle, press(5), { nHoldMs: 0, bInspection: false, nPhases: 1 })).toEqual({
       phase: "ready",
       pointers: ["a"],
       nInspectionStart: null,
@@ -110,6 +110,7 @@ describe("holding", () => {
       pointers: [],
       nStart: 1300,
       inspectionPenalty: "none",
+      splits: [],
     });
   });
   it("second finger aborts the hold and arms the guard", () => {
@@ -133,7 +134,7 @@ describe("holding", () => {
     expect(transition(sHolding, cancel("x"), cfg)).toBe(sHolding);
   });
   it("holds with hold time 1000 ms", () => {
-    const c = { nHoldMs: 1000, bInspection: false };
+    const c = { nHoldMs: 1000, bInspection: false, nPhases: 1 };
     const s = transition(initialTimerState, press(0), c);
     expect(transition(s, tick(999), c).phase).toBe("holding");
     expect(transition(s, tick(1000), c).phase).toBe("ready");
@@ -148,6 +149,7 @@ describe("ready", () => {
       pointers: [],
       nStart: 1500.5,
       inspectionPenalty: "none",
+      splits: [],
     });
   });
   it("second finger aborts", () => {
@@ -177,7 +179,7 @@ describe("running", () => {
     }
   });
   it("tracks and drops pointers that were down at the start", () => {
-    const sWithPointer: TimerState = { phase: "running", pointers: ["z"], nStart: 0, inspectionPenalty: "none" };
+    const sWithPointer: TimerState = { phase: "running", pointers: ["z"], nStart: 0, inspectionPenalty: "none", splits: [] };
     expect(transition(sWithPointer, release(5, "z"), cfg)).toEqual({ ...sWithPointer, pointers: [] });
     expect(transition(sWithPointer, cancel("z"), cfg)).toEqual({ ...sWithPointer, pointers: [] });
     expect(transition(sWithPointer, blur, cfg)).toEqual({ ...sWithPointer, pointers: [] });
@@ -267,13 +269,14 @@ describe("inspection", () => {
       penalty,
       nStartTs: nElapsed,
       nStopTs: nElapsed + 9000,
+      phasesMs: null,
     });
   });
   it("start after 17.01 s of inspection is a DNF", () => {
     expect(startAfter(17010)).toEqual({
       phase: "result",
       pointers: [],
-      result: { nTimeMs: 0, penalty: "dnf", nStartTs: 0, nStopTs: 0 },
+      result: { nTimeMs: 0, penalty: "dnf", nStartTs: 0, nStopTs: 0, phasesMs: null },
     });
   });
   it("tick beyond 17 s ends the attempt as DNF in every inspection state", () => {
@@ -290,8 +293,34 @@ describe("inspection", () => {
     expect(transition(sInspecting, press(17001), cfgInsp)).toEqual({
       phase: "stopped",
       pointers: ["a"],
-      result: { nTimeMs: 0, penalty: "dnf", nStartTs: 0, nStopTs: 0 },
+      result: { nTimeMs: 0, penalty: "dnf", nStartTs: 0, nStopTs: 0, phasesMs: null },
     });
+  });
+});
+
+describe("multiphase", () => {
+  const cfg3: TimerConfig = { nHoldMs: 300, bInspection: false, nPhases: 3 };
+  const sRun3 = run([press(0), tick(300), release(1000)], cfg3);
+
+  it("each press before the last phase records a split and keeps running", () => {
+    const s1 = transition(sRun3, press(5000.7, "a"), cfg3);
+    expect(s1).toEqual({ phase: "running", pointers: ["a"], nStart: 1000, inspectionPenalty: "none", splits: [5000.7] });
+    const s2 = run([release(5100, "a"), press(9000, "a")], cfg3, s1);
+    expect(s2.phase).toBe("running");
+    expect(s2.phase === "running" && s2.splits).toEqual([5000.7, 9000]);
+  });
+  it("the last press stops with cumulative truncated phases", () => {
+    const s = run([press(5000.7, "a"), release(5100, "a"), press(9000.4, "b"), press(13345.9, "c")], cfg3, sRun3);
+    expect(s).toEqual({
+      phase: "stopped",
+      pointers: ["b", "c"],
+      result: { nTimeMs: 12340, penalty: "none", nStartTs: 1000, nStopTs: 13345.9, phasesMs: [4000, 8000, 12340] },
+    });
+  });
+  it("two phases: one split, then stop", () => {
+    const cfg2: TimerConfig = { ...cfg3, nPhases: 2 };
+    const s = run([press(0), tick(300), release(1000), press(3000), release(3100), press(6000)], cfg2);
+    expect(s.phase === "stopped" && s.result.phasesMs).toEqual([2000, 5000]);
   });
 });
 

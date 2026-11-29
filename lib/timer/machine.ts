@@ -12,6 +12,8 @@ import { truncateSingle, type Penalty } from "./time";
 export interface TimerConfig {
   nHoldMs: number;
   bInspection: boolean;
+  /** Multiphase: number of phases; every press while running ends one phase. 1 = standard. */
+  nPhases: number;
 }
 
 export interface SolveResult {
@@ -20,6 +22,8 @@ export interface SolveResult {
   /** Start/stop timestamps; both 0 when the attempt ended as DNF in inspection. */
   nStartTs: number;
   nStopTs: number;
+  /** Multiphase: cumulative split times (truncated), last equals nTimeMs. Null for single-phase. */
+  phasesMs: number[] | null;
 }
 
 type Pointers = readonly string[];
@@ -29,7 +33,7 @@ export type TimerState =
   | { phase: "inspecting"; pointers: Pointers; nInspectionStart: number }
   | { phase: "holding"; pointers: Pointers; nHoldStart: number; nInspectionStart: number | null }
   | { phase: "ready"; pointers: Pointers; nInspectionStart: number | null }
-  | { phase: "running"; pointers: Pointers; nStart: number; inspectionPenalty: Penalty }
+  | { phase: "running"; pointers: Pointers; nStart: number; inspectionPenalty: Penalty; splits: readonly number[] }
   | { phase: "stopped"; pointers: Pointers; result: SolveResult }
   | { phase: "result"; pointers: Pointers; result: SolveResult };
 
@@ -62,7 +66,7 @@ function restState(nInspectionStart: number | null, pointers: Pointers): TimerSt
 }
 
 function inspectionDnf(pointers: Pointers): TimerState {
-  const result: SolveResult = { nTimeMs: 0, penalty: "dnf", nStartTs: 0, nStopTs: 0 };
+  const result: SolveResult = { nTimeMs: 0, penalty: "dnf", nStartTs: 0, nStopTs: 0, phasesMs: null };
   return pointers.length > 0 ? { phase: "stopped", pointers, result } : { phase: "result", pointers, result };
 }
 
@@ -78,7 +82,7 @@ function beginHold(t: number, id: string, nInspectionStart: number | null, confi
 function startRunning(t: number, nInspectionStart: number | null): TimerState {
   if (isInspectionOver(nInspectionStart, t)) return inspectionDnf([]);
   const penalty = nInspectionStart === null ? "none" : inspectionPenalty(t - nInspectionStart);
-  return { phase: "running", pointers: [], nStart: t, inspectionPenalty: penalty };
+  return { phase: "running", pointers: [], nStart: t, inspectionPenalty: penalty, splits: [] };
 }
 
 /** Idle and result behave the same: a press with no finger down starts a new attempt. */
@@ -169,14 +173,21 @@ export function transition(state: TimerState, event: TimerEvent, config: TimerCo
     case "running":
       switch (event.type) {
         case "press": {
+          const pointers = withPointer(state.pointers, event.id);
+          if (state.splits.length + 1 < config.nPhases) {
+            return { ...state, pointers, splits: [...state.splits, event.t] };
+          }
           // Stop on the press itself; the finger must lift before anything else happens.
+          const nStart = state.nStart;
+          const phasesMs = config.nPhases > 1 ? [...state.splits, event.t].map((t) => truncateSingle(t - nStart)) : null;
           const result: SolveResult = {
-            nTimeMs: truncateSingle(event.t - state.nStart),
+            nTimeMs: truncateSingle(event.t - nStart),
             penalty: state.inspectionPenalty,
-            nStartTs: state.nStart,
+            nStartTs: nStart,
             nStopTs: event.t,
+            phasesMs,
           };
-          return { phase: "stopped", pointers: withPointer(state.pointers, event.id), result };
+          return { phase: "stopped", pointers, result };
         }
         case "release":
         case "cancel":

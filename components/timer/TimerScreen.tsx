@@ -1,32 +1,39 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { SessionPicker } from "@/components/session/SessionPicker";
 import { CommentDialog } from "@/components/timer/CommentDialog";
+import { ManualEntry } from "@/components/timer/ManualEntry";
 import { PostSolveActions } from "@/components/timer/PostSolveActions";
 import { ScrambleBar } from "@/components/timer/ScrambleBar";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
-import { SettingsDialog } from "@/components/timer/SettingsDialog";
 import { UndoToast } from "@/components/timer/UndoToast";
+import { getDataStore, useData } from "@/lib/data/client";
+import type { Session, Solve } from "@/lib/db/schema";
 import { playInspectionAlert, unlockAudio } from "@/lib/platform/audio";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { releaseWakeLock, requestWakeLock } from "@/lib/platform/wakeLock";
 import { generateScramble } from "@/lib/scramble/cubing";
-import { A_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
+import { getEvent } from "@/lib/scramble/events";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
-import { getServerSettings, getSettings, subscribeSettings, updateSettings, type Settings } from "@/lib/settings/settings";
-import { SolveStore, type Solve } from "@/lib/solves/solveStore";
+import { getServerSettings, getSettings, subscribeSettings, type Settings } from "@/lib/settings/settings";
+import { DNF } from "@/lib/stats/average";
+import { buildRounds } from "@/lib/stats/compsim";
 import { crossedWarning, formatInspection } from "@/lib/timer/inspection";
 import {
   initialTimerState,
   inspectionStartOf,
   transition,
   type SolveResult,
+  type TimerConfig,
   type TimerEvent,
   type TimerState,
+  type TimerPhase,
 } from "@/lib/timer/machine";
 import { formatMs, formatResult, type Penalty } from "@/lib/timer/time";
 
 const S_SOLVING = "Solving...";
+const A_ACTIVE_PHASES: readonly TimerPhase[] = ["inspecting", "holding", "ready", "running"];
 
 /**
  * Pointer/key events carry event.timeStamp on the performance.now() time base.
@@ -50,18 +57,41 @@ function isAttemptOver(state: TimerState): state is Extract<TimerState, { phase:
   return state.phase === "stopped" || state.phase === "result";
 }
 
+function timerConfig(session: Session | null): TimerConfig {
+  if (!session) return { nHoldMs: 300, bInspection: false, nPhases: 1 };
+  return {
+    nHoldMs: session.settings.nHoldMs,
+    bInspection: session.settings.bInspection,
+    nPhases: session.type === "multiphase" ? (session.nPhases ?? 2) : 1,
+  };
+}
+
+interface Shown {
+  timeMs: number;
+  penalty: Penalty;
+}
+
+function formatAverage(nMs: number | null): string {
+  if (nMs === null) return "-";
+  return nMs === DNF ? "DNF" : formatMs(nMs);
+}
+
+/** Split times per phase (differences of the cumulative split points). */
+function phaseDurations(aCumulative: readonly number[]): number[] {
+  return aCumulative.map((n, i) => n - (aCumulative[i - 1] ?? 0));
+}
+
 export function TimerScreen() {
   const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
-  const [store] = useState(() => new SolveStore());
-  const [queue] = useState(() => new ScrambleQueue(generateScramble, getServerSettings().eventId));
-  const solves = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+  const data = useData();
+  const session = data.activeSession;
+  const [queue] = useState(() => new ScrambleQueue(generateScramble, "333"));
   const scrambleSlot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
 
   const [sLastSolveId, setLastSolveId] = useState<string | null>(null);
   const [bAccepted, setAccepted] = useState(false);
   const [sDeletedId, setDeletedId] = useState<string | null>(null);
   const [bCommentOpen, setCommentOpen] = useState(false);
-  const [bSettingsOpen, setSettingsOpen] = useState(false);
 
   const elRoot = useRef<HTMLDivElement>(null);
   const elSurface = useRef<HTMLDivElement>(null);
@@ -70,18 +100,34 @@ export function TimerScreen() {
   const textNodeRef = useRef<Text | null>(null);
   const machineRef = useRef<TimerState>(initialTimerState);
   const settingsRef = useRef<Settings>(settings);
-  const lastSolveRef = useRef<Solve | null>(null);
+  const sessionRef = useRef<Session | null>(session);
+  const shownRef = useRef<Shown | null>(null);
+  const bAwaitingSaveRef = useRef(false);
 
-  const lastSolve = solves.find((s) => s.id === sLastSolveId) ?? null;
+  // A new session starts with a clean display (state adjusted during render, not in an effect).
+  const [sShownSessionId, setShownSessionId] = useState<string | null>(null);
+  if (session && session.id !== sShownSessionId) {
+    setShownSessionId(session.id);
+    setLastSolveId(null);
+    setAccepted(false);
+  }
+
+  const savedSolve = sLastSolveId ? (data.solves.find((s) => s.id === sLastSolveId) ?? null) : null;
+  const pendingSolve = sLastSolveId ? (data.pending.find((s) => s.id === sLastSolveId) ?? null) : null;
+  const lastSolve: Solve | null = savedSolve ?? pendingSolve;
+  const bManual = session?.settings.bManualEntry ?? false;
+  const sEvent = session?.event ?? null;
 
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
 
-  // Text shown when no attempt is in progress.
   const idleText = useCallback((): string => {
-    const solve = lastSolveRef.current;
-    return solve ? formatResult(solve.timeMs, solve.penalty) : "0.00";
+    const shown = shownRef.current;
+    return shown ? formatResult(shown.timeMs, shown.penalty) : "0.00";
   }, []);
 
   const setTimeText = useCallback((sText: string) => {
@@ -89,31 +135,61 @@ export function TimerScreen() {
     if (node && node.data !== sText) node.data = sText;
   }, []);
 
-  // Keep the idle text in sync with penalty edits, deletes and undo.
+  // The time is a Text node written directly (no React render per frame).
   useEffect(() => {
-    lastSolveRef.current = lastSolve;
+    const el = elTime.current;
+    if (!el) return;
+    const node = document.createTextNode(idleText());
+    el.replaceChildren(node);
+    textNodeRef.current = node;
+    return () => {
+      textNodeRef.current = null;
+    };
+  }, [idleText]);
+
+  // Keep the shown result in sync with penalty edits, deletes and undo.
+  useEffect(() => {
+    if (bAwaitingSaveRef.current) return;
+    shownRef.current = lastSolve ? { timeMs: lastSolve.timeMs, penalty: lastSolve.penalty } : null;
     const phase = machineRef.current.phase;
     if (phase === "idle" || phase === "result") setTimeText(idleText());
   }, [lastSolve, idleText, setTimeText]);
 
-  // Scramble queue lifecycle and event changes.
+
   useEffect(() => {
-    queue.start();
-  }, [queue]);
-  useEffect(() => {
-    queue.setEvent(settings.eventId);
-  }, [queue, settings.eventId]);
+    if (sEvent) queue.setEvent(sEvent);
+  }, [queue, sEvent]);
+
+  const saveSolve = useCallback(
+    async (result: { nTimeMs: number; penalty: Penalty; phasesMs: number[] | null }) => {
+      const slot = queue.getSnapshot();
+      bAwaitingSaveRef.current = true;
+      shownRef.current = { timeMs: result.nTimeMs, penalty: result.penalty };
+      const sText = formatResult(result.nTimeMs, result.penalty);
+      setTimeText(sText);
+      if (elLive.current) elLive.current.textContent = `Time: ${sText}`;
+      setAccepted(false);
+      queue.advance();
+      queue.resume();
+      getDataStore().resume();
+      const saved = await getDataStore().addSolve({
+        timeMs: result.nTimeMs,
+        penalty: result.penalty,
+        scramble: slot.status === "ready" ? slot.scramble : "",
+        ...(result.phasesMs ? { phasesMs: result.phasesMs } : {}),
+      });
+      bAwaitingSaveRef.current = false;
+      setLastSolveId(saved ? saved.solve.id : null);
+    },
+    [queue, setTimeText],
+  );
 
   // The timer engine: native listeners, no React state during an attempt.
   useEffect(() => {
     const elRootNode = elRoot.current;
     const elSurfaceNode = elSurface.current;
-    const elTimeNode = elTime.current;
-    if (!elRootNode || !elSurfaceNode || !elTimeNode) return;
-
-    const textNode = document.createTextNode(idleText());
-    elTimeNode.replaceChildren(textNode);
-    textNodeRef.current = textNode;
+    if (!elRootNode || !elSurfaceNode) return;
+    const elHtml = document.documentElement;
 
     let nHoldTimeout: number | null = null;
     let nRaf: number | null = null;
@@ -152,27 +228,10 @@ export function TimerScreen() {
       if (nRaf === null) nRaf = requestAnimationFrame(frame);
     };
 
-    const recordAttempt = (result: SolveResult) => {
-      const slot = queue.getSnapshot();
-      const solve = store.add({
-        timeMs: result.nTimeMs,
-        penalty: result.penalty,
-        scramble: slot.status === "ready" ? slot.scramble : "",
-        event: settingsRef.current.eventId,
-      });
-      lastSolveRef.current = solve;
-      const sText = formatResult(solve.timeMs, solve.penalty);
-      setTimeText(sText);
-      if (elLive.current) elLive.current.textContent = `Time: ${sText}`;
-      // Deferred work runs only after the stop: React update, next scramble.
-      setLastSolveId(solve.id);
-      setAccepted(false);
-      queue.advance();
-      queue.resume();
-    };
-
     const onPhaseChange = (prev: TimerState, next: TimerState) => {
       elRootNode.dataset.phase = next.phase;
+      if (A_ACTIVE_PHASES.includes(next.phase)) elHtml.dataset.solving = "";
+      else delete elHtml.dataset.solving;
       if (prev.phase === "holding") clearHoldTimeout();
 
       switch (next.phase) {
@@ -181,14 +240,16 @@ export function TimerScreen() {
           nHoldTimeout = window.setTimeout(() => {
             nHoldTimeout = null;
             dispatch({ type: "tick", t: performance.now() });
-          }, settingsRef.current.nHoldMs);
+          }, timerConfig(sessionRef.current).nHoldMs);
           break;
         case "ready":
           if (inspectionStartOf(next) === null) setTimeText(formatMs(0));
           triggerHaptic("ready");
           break;
         case "running":
+          // Nothing else may run on the main thread during the solve.
           queue.pause();
+          getDataStore().pause();
           delete elRootNode.dataset.warn;
           setTimeText(settingsRef.current.bHideTimeWhileRunning ? S_SOLVING : formatMs(0));
           triggerHaptic("start");
@@ -213,22 +274,29 @@ export function TimerScreen() {
       if (isAttemptOver(next) && !isAttemptOver(prev)) {
         delete elRootNode.dataset.warn;
         triggerHaptic("stop");
-        recordAttempt(next.result);
+        const result: SolveResult = next.result;
+        void saveSolve(result);
       }
     };
 
     function dispatch(event: TimerEvent) {
       const prev = machineRef.current;
-      const s = settingsRef.current;
-      const next = transition(prev, event, { nHoldMs: s.nHoldMs, bInspection: s.bInspection });
+      const next = transition(prev, event, timerConfig(sessionRef.current));
       if (next === prev) return;
       machineRef.current = next;
       if (next.phase !== prev.phase) onPhaseChange(prev, next);
+      else if (next.phase === "running" && prev.phase === "running" && next.splits.length > prev.splits.length) {
+        triggerHaptic("start");
+      }
     }
+
+    // No attempt before the session is loaded: there would be nowhere to save it.
+    const canStart = () => sessionRef.current !== null || machineRef.current.phase !== "idle";
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
+      if (!canStart()) return;
       unlockAudio();
       dispatch({ type: "press", t: eventTime(e), id: `p:${e.pointerId}` });
     };
@@ -249,7 +317,7 @@ export function TimerScreen() {
       const bSpace = e.code === "Space";
       if (!bSpace && state.phase !== "running") return;
       e.preventDefault();
-      if (e.repeat) return;
+      if (e.repeat || !canStart()) return;
       unlockAudio();
       dispatch({ type: "press", t: eventTime(e), id: `k:${e.code}` });
     };
@@ -287,6 +355,15 @@ export function TimerScreen() {
     return () => {
       clearHoldTimeout();
       if (nRaf !== null) cancelAnimationFrame(nRaf);
+      // Leaving mid-attempt (e.g. switching to manual entry) must not leave anything paused.
+      const state = machineRef.current;
+      if (state.phase === "running") {
+        queue.resume();
+        getDataStore().resume();
+      }
+      machineRef.current = initialTimerState;
+      elRootNode.dataset.phase = "idle";
+      delete elHtml.dataset.solving;
       elSurfaceNode.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerCancel);
@@ -297,77 +374,83 @@ export function TimerScreen() {
       elRootNode.removeEventListener("contextmenu", onContextMenu);
       void releaseWakeLock();
     };
-  }, [idleText, queue, setTimeText, store]);
+  }, [bManual, idleText, queue, saveSolve, setTimeText]);
 
   const setPenalty = (penalty: Penalty) => {
-    if (lastSolve) store.setPenalty(lastSolve.id, penalty);
+    if (savedSolve) void getDataStore().setPenalty(savedSolve.id, penalty);
   };
-  const deleteLast = () => {
-    if (!lastSolve) return;
-    store.remove(lastSolve.id);
-    setDeletedId(lastSolve.id);
+  const deleteLast = async () => {
+    if (!savedSolve) return;
+    if (await getDataStore().deleteSolves([savedSolve.id])) setDeletedId(savedSolve.id);
   };
   const undoDelete = () => {
-    if (sDeletedId) store.restore(sDeletedId);
+    if (sDeletedId) void getDataStore().restoreSolves([sDeletedId]);
     setDeletedId(null);
   };
   const dismissToast = useCallback(() => setDeletedId(null), []);
 
-  const event = getEvent(settings.eventId);
+  const bCompsim = session?.type === "compsim";
+  const currentRound = useMemo(() => (bCompsim ? (buildRounds(data.solves)[0] ?? null) : null), [bCompsim, data.solves]);
+  const aPhaseMs = lastSolve?.phasesMs && lastSolve.phasesMs.length > 1 ? phaseDurations(lastSolve.phasesMs) : null;
+  const event = getEvent(session?.event ?? "333");
 
   return (
     <>
       <div
         ref={elRoot}
-        className="timer-root fixed inset-0 flex flex-col overflow-hidden"
+        className="timer-root page-pad fixed inset-0 flex flex-col overflow-hidden"
         data-phase="idle"
         data-testid="timer-root"
       >
         {/* The full-screen touch surface sits below the controls. */}
-        <div ref={elSurface} className="absolute inset-0" data-testid="timer-surface" />
+        {!bManual && <div ref={elSurface} className="absolute inset-0" data-testid="timer-surface" />}
 
         <header className="hide-when-active relative z-10 flex items-center justify-between gap-2 px-4 pt-3">
-          <select
-            aria-label="Event"
-            className="rounded-lg bg-surface-2 px-3 py-2 text-sm"
-            value={settings.eventId}
-            onChange={(e) => {
-              updateSettings({ eventId: e.target.value as EventId });
-              e.target.blur();
-            }}
-          >
-            {A_EVENTS.map((ev) => (
-              <option key={ev.id} value={ev.id}>
-                {ev.name}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="rounded-lg bg-surface-2 px-3 py-2 text-sm"
-            onClick={() => setSettingsOpen(true)}
-          >
-            Settings
-          </button>
+          <SessionPicker />
+          {session?.type === "multiphase" && <span className="text-xs text-muted">{session.nPhases ?? 2} phases</span>}
         </header>
 
         <div className="hide-when-active relative z-10 mt-4">
           <ScrambleBar slot={scrambleSlot} nFontSize={settings.nScrambleFontSize} onRetry={() => queue.retry()} />
         </div>
 
-        <div className="pointer-events-none relative z-10 flex flex-1 flex-col items-center justify-center gap-6">
+        <div className="pointer-events-none relative z-10 flex flex-1 flex-col items-center justify-center gap-4">
           <div
             ref={elTime}
             data-testid="time"
             className="time-display text-[clamp(4rem,18vw,10rem)] leading-none font-semibold"
           />
+          {aPhaseMs && (
+            <p className="hide-when-active font-mono text-sm text-muted" data-testid="phases">
+              {aPhaseMs.map((n, i) => `P${i + 1} ${formatMs(n)}`).join("  ")}
+            </p>
+          )}
+          {currentRound && (
+            <p className="hide-when-active text-sm text-muted" data-testid="round-info">
+              Round {currentRound.nNumber} &middot;{" "}
+              {currentRound.nResultMs === null
+                ? `${currentRound.solves.length}/${currentRound.nSize}`
+                : `${currentRound.format === "bo3" ? "Best" : currentRound.format === "ao5" ? "Ao5" : "Mo3"} ${formatAverage(currentRound.nResultMs)}`}
+            </p>
+          )}
+          {bManual && session && (
+            <div className="pointer-events-auto">
+              <ManualEntry
+                onSubmit={(parsed) => {
+                  setTimeText(formatResult(parsed.nTimeMs, parsed.penalty));
+                  void saveSolve({ nTimeMs: parsed.nTimeMs, penalty: parsed.penalty, phasesMs: null });
+                }}
+              />
+            </div>
+          )}
           <div className="pointer-events-auto min-h-10">
-            {lastSolve && !bAccepted && (
+            {savedSolve && !bAccepted && (
               <PostSolveActions
-                penalty={lastSolve.penalty}
+                penalty={savedSolve.penalty}
+                bAlwaysVisible={bManual}
                 onAccept={() => setAccepted(true)}
                 onPenalty={setPenalty}
-                onDelete={deleteLast}
+                onDelete={() => void deleteLast()}
                 onComment={() => setCommentOpen(true)}
               />
             )}
@@ -376,7 +459,7 @@ export function TimerScreen() {
 
         <footer className="hide-when-active relative z-10 flex items-end justify-between gap-4 px-4 pb-4">
           <p className="text-sm text-muted" data-testid="solve-count">
-            Solves: {solves.length}
+            Solves: {data.solves.length}
           </p>
           {settings.bShowScrambleImage && scrambleSlot.status === "ready" && (
             <ErrorBoundary name="Scramble image" bCompact>
@@ -391,15 +474,12 @@ export function TimerScreen() {
       {sDeletedId && <UndoToast key={sDeletedId} sMessage="Solve deleted." onUndo={undoDelete} onDismiss={dismissToast} />}
       <CommentDialog
         bOpen={bCommentOpen}
-        sInitial={lastSolve?.comment ?? ""}
+        sInitial={savedSolve?.comment ?? ""}
         onSave={(sComment) => {
-          if (lastSolve) store.setComment(lastSolve.id, sComment);
+          if (savedSolve) void getDataStore().setComment(savedSolve.id, sComment);
         }}
         onClose={() => setCommentOpen(false)}
       />
-      <ErrorBoundary name="Settings">
-        <SettingsDialog bOpen={bSettingsOpen} settings={settings} onClose={() => setSettingsOpen(false)} />
-      </ErrorBoundary>
     </>
   );
 }

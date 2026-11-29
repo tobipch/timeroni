@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { consoleProblems, expectPhase, format, openTimer, pointer, startSolve, truncate10 } from "./helpers";
+import { consoleProblems, expectPhase, format, openTimer, pointer, setSessionToggle, startSolve, truncate10 } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await openTimer(page);
@@ -115,9 +115,7 @@ test("post-solve actions: +2, DNF, delete with undo", async ({ page }) => {
 });
 
 test("inspection: tap starts inspection, hold-to-start follows", async ({ page }) => {
-  await page.getByRole("button", { name: "Settings" }).click();
-  await page.getByLabel("WCA inspection (15 s)").check();
-  await page.getByRole("button", { name: "Done" }).click();
+  await setSessionToggle(page, "WCA inspection (15 s)", true);
 
   await pointer(page, "pointerdown");
   await expectPhase(page, "inspecting");

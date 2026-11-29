@@ -21,18 +21,24 @@ CI (`.github/workflows/ci.yml`): lint, typecheck, unit tests with coverage, buil
 ## Structure
 
 ```
-app/                  layout (viewport/meta), page, globals.css (theme tokens, native-feel CSS)
-components/           ErrorBoundary, Modal (native <dialog>)
+app/                  layout (AppShell), / (timer), /times, /settings, globals.css (theme, native-feel CSS)
+components/           ErrorBoundary, Modal (native <dialog>), VirtualList (fixed row height)
+components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors), InstallHint (iOS)
 components/timer/     TimerScreen (engine wiring), ScrambleBar, ScramblePreview, PostSolveActions,
-                      UndoToast, CommentDialog, SettingsDialog
-lib/timer/            machine.ts (pure state machine), time.ts (truncate/format), inspection.ts
+                      ManualEntry, UndoToast, CommentDialog
+components/session/   SessionPicker (switch, create, edit, reorder, delete)
+components/times/     TimesScreen (list, search, phase filter, selection, trash, rounds), SolveDetail
+components/settings/  SettingsScreen (session + global settings, storage status, error log)
+lib/timer/            machine.ts (pure state machine incl. multiphase), time.ts, inspection.ts, manualEntry.ts
+lib/stats/            average.ts (ao5/mo3/bo3, WCA rounding), compsim.ts (rounds) - extended in Phase 3
+lib/db/               schema.ts (Zod model), database.ts (Dexie schema versions), wal.ts (write-ahead log)
+lib/data/             dataStore.ts (local-first data layer), client.ts (singleton + useData hook)
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry)
 lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep)
-lib/settings/         settings.ts (localStorage + Zod, useSyncExternalStore store)
-lib/solves/           solveStore.ts (Phase 1: in memory; Phase 2: Dexie behind same interface)
+lib/settings/         settings.ts (global device settings in localStorage + Zod; Phase 1 migration)
 scripts/              build-cubing.mjs + cubing entry files
-tests/unit/           Vitest
-tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents)
+tests/unit/           Vitest (fake-indexeddb for the data layer)
+tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents; load.spec = 20k solves)
 ```
 
 ## Conventions
@@ -63,8 +69,32 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents)
 - **Next.js 16** (latest stable at project start), TypeScript 6.0 (typescript-eslint does not support 7 yet),
   ESLint 9 (eslint-plugin-react does not support 10 yet). `agentRules: false` stops `next dev` from writing AGENTS.md.
 - Playwright is pinned to 1.63.0 to match the browsers preinstalled in the cloud sandbox.
+- **Data layer** (`lib/data/dataStore.ts`): IndexedDB via Dexie is the source of truth. The active
+  session's solves are cached in memory (validated once on load) and patched after each commit;
+  `liveQuery` is not used because it would re-read 20k solves after every solve.
+  - Every solve write: record into the localStorage write-ahead log (synchronously, inside the stop
+    handler), then one Dexie transaction, then WAL entry removed and cache updated. The UI shows a
+    solve as saved only after the commit. Failed writes stay in a pending queue (red banner, retry
+    1 s / 3 s / 10 s / 30 s, "Retry now"); the WAL is replayed on the next start (newer updatedAt wins).
+  - Other writes (sessions, trash) are applied only on success; failures show a dismissable banner.
+  - Deletes are soft (`deleted: true`) with undo; "Empty trash" is the only hard delete.
+  - Invalid stored records are skipped, listed as quarantine (banner) and logged; never deleted.
+  - Other tabs are notified via BroadcastChannel and reload; reloads are deferred while a solve runs
+    (`pause()` / `resume()`).
+  - Error log: last 100 entries in IndexedDB (memory fallback), no personal data.
+- **Schema versions**: `defineSchema()` in `lib/db/database.ts`. New versions need an `upgrade()` that never
+  drops data and a test in `tests/unit/dbMigration.test.ts` migrating sample data of the previous version.
+- **Settings split**: per session (Session.settings): hold time, inspection, manual entry. Global
+  (localStorage): display/alert options, active session id, install hint. Phase 1 values (event, hold,
+  inspection) are copied into the first session once.
+- **Multiphase**: `phasesMs` are cumulative split points (truncated), the last equals `timeMs`.
+- **Comp sim**: rounds are fixed by `Solve.roundId` (extension of the spec model). New solves only fill the
+  newest round (same event, not full); a round that loses a solve stays "incomplete", nothing shifts.
+  Round size 5 (Ao5), 3 for 666/777/BLD/FMC (Mo3; BLD shows best of 3 plus mean).
+- Data store access (`getDataStore()`) only in handlers/effects, never during render (SSR prerender).
 - CSP header is not set yet (needs nonces with Next inline scripts); planned with the PWA phase.
 
 ## Status
 
-- Phase 1 (timer core): done. Solves are in memory only until Phase 2 (Dexie).
+- Phase 1 (timer core): done.
+- Phase 2 (local storage and sessions): done. Export reminder (backup older than 30 days) moves to Phase 5.
