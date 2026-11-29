@@ -281,6 +281,20 @@ describe("sessions", () => {
     expect(await db.solves.get(solve.id)).toBeUndefined();
   });
 
+  it("counts solves per session and pins sessions", async () => {
+    const { store } = await ready();
+    const other = await store.createSession({ name: "Other", event: "333", type: "standard" });
+    const first = (await store.addSolve(input))?.solve as Solve;
+    await store.addSolve(input);
+    const sActive = store.getSnapshot().activeSession?.id ?? "";
+    await store.moveSolves([first.id], other?.id ?? "");
+    const deleted = (await store.addSolve(input))?.solve as Solve;
+    await store.deleteSolves([deleted.id]);
+    expect(await store.getSolveCounts()).toEqual({ [sActive]: 1, [other?.id ?? ""]: 1 });
+    expect(await store.updateSession(other?.id ?? "", { bPinned: true })).toBe(true);
+    expect(store.getSnapshot().sessions.find((s) => s.id === other?.id)?.bPinned).toBe(true);
+  });
+
   it("moves solves to another session", async () => {
     const { store, db } = await ready();
     const target = await store.createSession({ name: "T", event: "333", type: "standard" });

@@ -55,6 +55,8 @@ export const sessionSchema = z.object({
   nPhases: z.number().int().min(N_MIN_PHASES).max(N_MAX_PHASES).optional(),
   settings: sessionSettingsSchema,
   sortOrder: z.number().finite(),
+  /** Pinned sessions are listed first in the Sessions tab (CubeTime "Pin"). */
+  bPinned: z.boolean().optional(),
   createdAt: z.number().int().min(0),
   updatedAt: z.number().int().min(0),
   deleted: z.boolean(),

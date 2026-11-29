@@ -306,7 +306,7 @@ export class DataStore {
 
   async updateSession(
     sId: string,
-    patch: Partial<Pick<Session, "name" | "event" | "nPhases">> & { settings?: Partial<SessionSettings> },
+    patch: Partial<Pick<Session, "name" | "event" | "nPhases" | "bPinned">> & { settings?: Partial<SessionSettings> },
   ): Promise<boolean> {
     const existing = this.mSessions.get(sId);
     if (!existing) return false;
@@ -317,6 +317,23 @@ export class DataStore {
       return false;
     }
     return this.putSessions([parsed.data], "Updating the session");
+  }
+
+  /** Number of non-deleted solves per session (Sessions tab cards); the active one comes from memory. */
+  async getSolveCounts(): Promise<Record<string, number>> {
+    const mCounts: Record<string, number> = {};
+    for (const session of this.mSessions.values()) {
+      if (session.deleted) continue;
+      mCounts[session.id] =
+        session.id === this.sActiveId
+          ? this.snapshot.solves.length
+          : await this.deps.db.solves
+              .where("[sessionId+createdAt]")
+              .between([session.id, Dexie.minKey], [session.id, Dexie.maxKey])
+              .filter((row: { deleted?: unknown }) => row.deleted !== true)
+              .count();
+    }
+    return mCounts;
   }
 
   /** Soft delete; the last remaining session cannot be deleted. */
