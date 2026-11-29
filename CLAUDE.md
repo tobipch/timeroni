@@ -1,7 +1,14 @@
 # Timeroni
 
-Speedcubing timer as a PWA (Next.js). Own implementation inspired by CubeTime; no
-CubeTime code is copied or translated. UI language: English only.
+Speedcubing timer as a PWA (Next.js). UI language: English only.
+
+**CubeTime parity (user decision):** Timeroni reproduces CubeTime's behaviour and look as exactly as
+the web allows. Where the original project spec and CubeTime disagree, CubeTime wins. Data safety
+(WAL, soft delete/trash), offline support and timing accuracy stay. Implementation is our own code
+("variant 2"): CubeTime's source (GPL-3.0) may be read to understand behaviour, but its code is never
+copied or translated line by line, so Timeroni stays free to choose its license (App Store via
+Capacitor). Assets only under their own licenses: SF Symbols are not allowed (Apple license) -> use
+the closest free icons; the Recursive font (SIL OFL) is allowed.
 
 ## Commands
 
