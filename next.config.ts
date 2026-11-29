@@ -1,5 +1,29 @@
 import type { NextConfig } from "next";
 
+const bProduction = process.env.NODE_ENV === "production";
+
+/*
+ * Static CSP (no nonces, so pages stay statically prerendered and precachable).
+ * Inline scripts are needed for the Next.js bootstrap; everything else is locked
+ * to this origin. 'wasm-unsafe-eval' is needed by the cubing.js scramble search.
+ * Only in production: the dev server needs eval for hot reloading.
+ */
+const S_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+  "media-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -17,6 +41,15 @@ const nextConfig: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), screen-wake-lock=(self)",
           },
+          ...(bProduction ? [{ key: "Content-Security-Policy", value: S_CSP }] : []),
+        ],
+      },
+      {
+        // The browser must always check for a new service worker.
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Service-Worker-Allowed", value: "/" },
         ],
       },
     ];

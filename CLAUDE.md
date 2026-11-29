@@ -15,15 +15,20 @@ CubeTime code is copied or translated. UI language: English only.
 | `npm test` / `npm run test:coverage` | Vitest unit tests / with coverage thresholds (95 %) |
 | `npm run e2e` | Playwright, all 3 projects (builds and starts the app itself) |
 | `npm run e2e:local` | Playwright without WebKit (WebKit cannot be downloaded in the cloud sandbox; CI runs it) |
+| `npm run lighthouse -- <url>` | Lighthouse mobile performance, median of 3 must be >= 0.9 (needs a running prod server) |
+| `node scripts/generate-icons.mjs` | Re-render the PNG icons from `scripts/icon.svg` |
 
-CI (`.github/workflows/ci.yml`): lint, typecheck, unit tests with coverage, build, E2E (Chromium + WebKit) on every push.
+CI (`.github/workflows/ci.yml`): lint, typecheck, unit tests with coverage, build, E2E (Chromium + WebKit) and
+Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update after phases 4 and 7).
 
 ## Structure
 
 ```
-app/                  layout (AppShell), / (timer), /times, /stats, /settings, globals.css (theme, native-feel CSS)
+app/                  layout (AppShell, metadata), / (timer), /times, /stats, /settings, manifest.ts,
+                      sw.js/route.ts (service worker, generated at build time), globals.css
 components/           ErrorBoundary, Modal (native <dialog>), VirtualList (fixed row height)
-components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors), InstallHint (iOS)
+components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
+                      InstallHint (iOS), useServiceWorker
 components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PostSolveActions,
                       ManualEntry, UndoToast, CommentDialog
 components/session/   SessionPicker (switch, create, edit, reorder, delete)
@@ -38,11 +43,17 @@ lib/db/               schema.ts (Zod model), database.ts (Dexie schema versions)
 lib/data/             dataStore.ts (local-first data layer), client.ts (singleton + useData hook)
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry)
 lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep)
+lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow)
 lib/settings/         settings.ts (global device settings in localStorage + Zod; Phase 1 migration)
 scripts/              build-cubing.mjs + cubing entry files
 tests/unit/           Vitest (fake-indexeddb for the data layer)
 tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents; load.spec = 20k solves)
 ```
+
+## Working style
+
+- Ask the user only for genuine decisions or blockers. When a sensible default exists, take it,
+  state it in the summary and continue (user instruction).
 
 ## Conventions
 
@@ -109,10 +120,24 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
     ~21 ms (Node). The timer screen only computes current values (~1 ms).
   - No csTimer reference test (dropped by the user); hand-computed cases + fast-check properties instead.
 - **uPlot** (graph) is loaded only on /stats via next/dynamic; the histogram is plain SVG.
-- CSP header is not set yet (needs nonces with Next inline scripts); planned with the PWA phase.
+- **PWA / offline**: own small service worker instead of Serwist (Serwist's Turbopack integration pulls
+  @swc/core + esbuild-wasm, ~60 MB, to produce the same thing). `app/sw.js/route.ts` is a static route
+  that runs at build time, lists `.next/static`, `public/vendor`, `public/icons`, the manifest and the
+  four pages, and embeds them with a content hash as version. App-shell model: everything precached on
+  install (all or nothing), pages and assets served cache-first, other requests untouched. A new version
+  waits; the update banner (hidden during a solve) activates it and reloads only on click. Failed
+  installs are written to the error log. No service worker in dev (old ones are unregistered).
+- **CSP** (production only, dev needs eval): static policy, no nonces so pages stay static and precachable.
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'` (Next bootstrap, cubing.js WASM), everything else
+  `'self'`, `object-src 'none'`, `frame-ancestors 'none'`. Phase 6 must add WCA hosts (avatars: img-src).
+- **Layout**: the time is anchored in the centre of the content area (absolute), so scramble, actions and
+  stats never move it (CLS). "0.00" is rendered in the static HTML; the effect takes over that Text node.
+- Lighthouse PWA category no longer exists (removed in Lighthouse 12); installability is checked with
+  Chrome's `Page.getInstallabilityErrors` in `tests/e2e/pwa.spec.ts`, offline start is tested there too.
 
 ## Status
 
 - Phase 1 (timer core): done.
 - Phase 2 (local storage and sessions): done. Export reminder (backup older than 30 days) moves to Phase 5.
 - Phase 3 (statistics): done.
+- Phase 4 (PWA and offline): done.

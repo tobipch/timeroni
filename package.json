@@ -19,6 +19,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "e2e:local": "playwright test --project=desktop-chromium --project=mobile-chrome",
+    "lighthouse": "node scripts/lighthouse.mjs",
     "e2e": "playwright test"
   },
   "dependencies": {

@@ -1,12 +1,14 @@
 "use client";
 import { useState } from "react";
 import { getDataStore, useData } from "@/lib/data/client";
+import { useServiceWorker } from "./useServiceWorker";
 
 const S_BANNER = "pointer-events-auto mx-auto flex w-full max-w-xl items-center gap-3 rounded-xl px-4 py-3 text-sm shadow-lg";
 
 /** Storage problems are always visible (but hidden during a solve). */
 export function DataBanners() {
   const data = useData();
+  const { bUpdateReady, applyUpdate } = useServiceWorker();
   const [nDismissedQuarantine, setDismissedQuarantine] = useState(0);
 
   if (data.status === "failed") {
@@ -27,10 +29,18 @@ export function DataBanners() {
   const nPending = data.pending.length;
   // The quarantine notice can be dismissed; it returns if more invalid records show up.
   const nQuarantine = data.quarantine.length > nDismissedQuarantine ? data.quarantine.length : 0;
-  if (nPending === 0 && !data.sWriteError && nQuarantine === 0) return null;
+  if (nPending === 0 && !data.sWriteError && nQuarantine === 0 && !bUpdateReady) return null;
 
   return (
     <div className="app-banners pointer-events-none fixed inset-x-0 top-0 z-40 flex flex-col gap-2 px-3 pt-[calc(env(safe-area-inset-top)+8px)]">
+      {bUpdateReady && (
+        <div role="status" className={`${S_BANNER} bg-surface-2`} data-testid="update-banner">
+          <span className="flex-1">A new version of Timeroni is available.</span>
+          <button type="button" className="rounded-md bg-accent px-3 py-1 font-semibold text-bg" onClick={applyUpdate}>
+            Reload
+          </button>
+        </div>
+      )}
       {nPending > 0 && (
         <div role="alert" className={`${S_BANNER} bg-holding text-white`} data-testid="pending-banner">
           <span className="flex-1">

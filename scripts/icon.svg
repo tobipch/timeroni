@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Timeroni icon: a stopwatch over a 3x3 grid. Full-bleed background so it also works as maskable. -->
+  <rect width="512" height="512" fill="#0b0d10"/>
+  <g fill="#4f8cff">
+    <rect x="166" y="196" width="52" height="52" rx="10"/>
+    <rect x="230" y="196" width="52" height="52" rx="10"/>
+    <rect x="294" y="196" width="52" height="52" rx="10"/>
+    <rect x="166" y="260" width="52" height="52" rx="10"/>
+    <rect x="230" y="260" width="52" height="52" rx="10" fill="#e8eaed"/>
+    <rect x="294" y="260" width="52" height="52" rx="10"/>
+    <rect x="166" y="324" width="52" height="52" rx="10"/>
+    <rect x="230" y="324" width="52" height="52" rx="10"/>
+    <rect x="294" y="324" width="52" height="52" rx="10"/>
+  </g>
+  <circle cx="256" cy="286" r="138" fill="none" stroke="#e8eaed" stroke-width="20"/>
+  <rect x="226" y="104" width="60" height="30" rx="8" fill="#e8eaed"/>
+  <rect x="246" y="128" width="20" height="24" fill="#e8eaed"/>
+</svg>

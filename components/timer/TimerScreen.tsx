@@ -136,13 +136,20 @@ export function TimerScreen() {
     if (node && node.data !== sText) node.data = sText;
   }, []);
 
-  // The time is a Text node written directly (no React render per frame).
+  // The time is a Text node written directly (no React render per frame). The node is the one
+  // rendered by React ("0.00", also in the static HTML for a fast first paint); React never
+  // updates it because its rendered content never changes.
   useEffect(() => {
     const el = elTime.current;
     if (!el) return;
-    const node = document.createTextNode(idleText());
-    el.replaceChildren(node);
-    textNodeRef.current = node;
+    let node = el.firstChild;
+    if (!(node instanceof Text)) {
+      node = document.createTextNode("");
+      el.replaceChildren(node);
+    }
+    const textNode = node as Text;
+    textNode.data = idleText();
+    textNodeRef.current = textNode;
     return () => {
       textNodeRef.current = null;
     };
@@ -399,12 +406,17 @@ export function TimerScreen() {
     <>
       <div
         ref={elRoot}
-        className="timer-root page-pad fixed inset-0 flex flex-col overflow-hidden"
+        className="timer-root page-pad fixed inset-0 overflow-hidden"
         data-phase="idle"
         data-testid="timer-root"
       >
-        {/* The full-screen touch surface sits below the controls. */}
+        {/* The full-screen touch surface sits below the controls (and below the hidden nav during a solve). */}
         {!bManual && <div ref={elSurface} className="absolute inset-0" data-testid="timer-surface" />}
+
+        {/* Content area (excludes the navigation). The time is anchored in its centre so nothing
+            appearing around it (scramble, actions, stats) ever moves it. */}
+        <div className="pointer-events-none relative h-full w-full">
+        <div className="pointer-events-auto relative z-10">
 
         <header className="hide-when-active relative z-10 flex items-center justify-between gap-2 px-4 pt-3">
           <SessionPicker />
@@ -414,13 +426,19 @@ export function TimerScreen() {
         <div className="hide-when-active relative z-10 mt-4">
           <ScrambleBar slot={scrambleSlot} nFontSize={settings.nScrambleFontSize} onRetry={() => queue.retry()} />
         </div>
+        </div>
 
-        <div className="pointer-events-none relative z-10 flex flex-1 flex-col items-center justify-center gap-4">
+        <div className="absolute inset-x-0 top-1/2 z-10 flex -translate-y-1/2 justify-center">
           <div
             ref={elTime}
             data-testid="time"
             className="time-display text-[clamp(4rem,18vw,10rem)] leading-none font-semibold"
-          />
+          >
+            0.00
+          </div>
+        </div>
+
+        <div className="absolute inset-x-0 top-[calc(50%+clamp(2rem,9vw,5rem)+1rem)] z-10 flex flex-col items-center gap-3 px-4">
           {aPhaseMs && (
             <p className="hide-when-active font-mono text-sm text-muted" data-testid="phases">
               {aPhaseMs.map((n, i) => `P${i + 1} ${formatMs(n)}`).join("  ")}
@@ -444,7 +462,7 @@ export function TimerScreen() {
               />
             </div>
           )}
-          <div className="pointer-events-auto min-h-10">
+          <div className="pointer-events-auto">
             {savedSolve && !bAccepted && (
               <PostSolveActions
                 penalty={savedSolve.penalty}
@@ -458,7 +476,7 @@ export function TimerScreen() {
           </div>
         </div>
 
-        <footer className="hide-when-active relative z-10 flex items-end justify-between gap-4 px-4 pb-4">
+        <footer className="hide-when-active pointer-events-auto absolute inset-x-0 bottom-0 z-10 flex items-end justify-between gap-4 px-4 pb-4">
           <div className="flex flex-col gap-2">
             {settings.bShowStatsOnTimer && session && (
               <ErrorBoundary name="Statistics" bCompact>
@@ -475,6 +493,7 @@ export function TimerScreen() {
             </ErrorBoundary>
           )}
         </footer>
+        </div>
 
         <div ref={elLive} className="sr-only-live" aria-live="polite" role="status" />
       </div>

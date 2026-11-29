@@ -1,0 +1,50 @@
+# Real device checklist
+
+Playwright cannot fully emulate iOS touch, service workers in WebKit or real audio. Go through this
+list on a real iPhone (installed as PWA via Share > Add to Home Screen) and a real Android phone
+(Chrome, installed via the install prompt or menu > Install app). Mark each item per device.
+
+Last updated: Phase 4.
+
+## Install and start
+- [ ] Android: Chrome offers "Install app"; the installed app opens without browser UI.
+- [ ] iPhone: Add to Home Screen shows the Timeroni icon and name; the app opens full screen.
+- [ ] The icon looks right on the home screen (Android: also with a round/squircle mask).
+- [ ] The status bar area is dark and the content is not hidden behind the notch / Dynamic Island.
+- [ ] Before installing on iPhone: the "Add to Home Screen" hint appears on the timer, Dismiss hides it for good.
+
+## Timer (touch)
+- [ ] Hold: time turns red, after the hold time green; releasing starts the timer.
+- [ ] Releasing too early does not start.
+- [ ] Touching anywhere while running stops immediately (on touch, not on release).
+- [ ] Keeping the finger down after the stop and holding longer does not start a new solve.
+- [ ] Two fingers: a second finger aborts a hold; any finger stops a running timer.
+- [ ] No zoom (double tap, pinch), no text selection, no magnifier or context menu on long press.
+- [ ] No bounce or pull-to-refresh when swiping on the timer.
+- [ ] Haptics on Android at ready/start/stop (iPhone has none, that is expected).
+- [ ] Screen stays on during a long solve (wake lock); also after switching apps and back.
+- [ ] Switching apps during a solve and coming back: the final time is correct.
+
+## Inspection and sound
+- [ ] Inspection on: first tap starts 15 s inspection; warnings at 8 s and 12 s.
+- [ ] Voice ("Eight seconds", "Twelve seconds") is audible; with the silent switch on (iPhone) the
+      visual warning still appears.
+- [ ] Beep mode works; Off mode is silent.
+
+## Offline (installed app)
+- [ ] Open the app once online, then enable airplane mode and close the app completely.
+- [ ] Start the app in airplane mode: timer, scramble and scramble image work.
+- [ ] Solves made offline are saved (still there after closing and reopening).
+- [ ] Times, Stats and Settings open offline.
+
+## Updates
+- [ ] After a new deployment, reopening the app shows "A new version of Timeroni is available".
+- [ ] The banner never appears during a solve; Reload switches to the new version.
+
+## Rotation and layout
+- [ ] Portrait and landscape: time centred, scramble readable, navigation reachable.
+- [ ] The time does not jump when the scramble, actions or statistics appear.
+
+## Data safety
+- [ ] Settings > Storage shows "Persistent storage: yes" on the installed app (Android usually yes;
+      iOS may report no - that is why installing matters there).
