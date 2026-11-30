@@ -25,7 +25,12 @@ export function Modal({ sTitle, bOpen, onClose, children }: Props) {
   useEffect(() => {
     const el = elDialog.current;
     if (!el) return;
-    if (bOpen && !el.open) el.showModal();
+    if (bOpen && !el.open) {
+      el.showModal();
+      // showModal() focuses the first button (the X), which then shows a focus ring on touch devices.
+      // The dialog itself takes the focus instead; Tab still reaches every control.
+      el.focus();
+    }
     if (!bOpen && el.open) el.close();
   }, [bOpen, bClient]);
 
@@ -34,7 +39,8 @@ export function Modal({ sTitle, bOpen, onClose, children }: Props) {
     <dialog
       ref={elDialog}
       aria-label={sTitle}
-      className="m-auto w-[min(92vw,28rem)] rounded-2xl bg-surface p-0 text-fg"
+      tabIndex={-1}
+      className="m-auto w-[min(92vw,28rem)] rounded-2xl bg-surface p-0 text-fg outline-none"
       onClose={() => {
         // close() queues the event; if the dialog was reopened meanwhile (e.g. Cancel, then an
         // immediate swipe), this stale event must not close it again.

@@ -264,3 +264,11 @@ test("Stats Detail from the timer card scrolls and closes (X, Done)", async ({ p
   await expectPhase(page, "idle");
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 12");
 });
+
+test("dialogs open without a focused button", async ({ page }) => {
+  await seedSolves(page, [9000]);
+  await page.getByTestId("scramble").click();
+  const dialog = page.getByRole("dialog", { name: "Scramble" });
+  await expect(dialog).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("DIALOG");
+});
