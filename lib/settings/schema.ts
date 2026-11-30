@@ -36,6 +36,9 @@ export const settingsSchema = z.object({
   // Appearance.
   nScrambleFontSize: z.number().int().transform(clamp(15, 36)).catch(18),
   nFontWeight: z.number().int().transform(clamp(300, 800)).catch(516),
+  /** CubeTime "Font Casualness" (Recursive CASL axis, 0-1) and "Cursive Font" (CRSV axis). */
+  nFontCasual: z.number().transform(clamp(0, 1)).catch(0),
+  bFontCursive: z.boolean().catch(false),
   /** CubeTime "Gradient": static blue (default) or dynamic (changes with the time of day). */
   bStaticGradient: z.boolean().catch(true),
   bGraphGlow: z.boolean().catch(true),
@@ -93,6 +96,8 @@ export const A_APPEARANCE_KEYS = [
   "bDarkMode",
   "nScrambleFontSize",
   "nFontWeight",
+  "nFontCasual",
+  "bFontCursive",
   "bGraphGlow",
   "bGraphAnimation",
 ] as const satisfies readonly (keyof Settings)[];

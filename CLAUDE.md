@@ -141,8 +141,9 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   General (Use Inspection + counts down / cancel / alert + type, Hold Down Time 0.5 s, Timer Mode Timer /
   Typing, Timer Update None / 0-3 d.p., draw scramble, stats, zen button, Show Solve Deletion Prompt,
   Haptic Feedback, Gesture Activation Distance 20-300 (default 50; swipe starts at half of it), Times
-  Displayed To) and Appearance (Gradient Static / Dynamic, confetti, appearance override, Scramble Size
-  15-36, Font Weight 300-800 via `--font-weight-recursive`). Gradient (`lib/settings/gradient.ts`, CubeTime's
+  Displayed To) and Appearance (Gradient Static / Dynamic, confetti, appearance override; "Font Settings":
+  Scramble Size 15-36, Preview + fullscreen preview, Font Weight 300-800 via `--font-weight-recursive`,
+  Font Casualness, Cursive Font). Gradient (`lib/settings/gradient.ts`, CubeTime's
   ten time-of-day gradients): Dynamic sets `--color-gradient-from/to` on html (pre-paint script +
   `useAppearance`, checked every minute); Static removes them (theme blue). The export / import end screen
   always uses the static gradient. Reset buttons per card. Deviation: the deletion prompt defaults to on
@@ -201,7 +202,10 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   `lib/settings/themeScript.ts` and kept in sync (incl. theme-color metas) by `useAppearance`. Cards get a
   shadow in light mode only. Font: Recursive (OFL, `@fontsource-variable/recursive`, Latin subset with
   wght + MONO axes, ~70 KB) via next/font/local (`app/fonts.ts`); `.font-mono` / `.time-display` use the MONO
-  axis, weight 516 (timer 716). Casualness/cursive settings would need the full font (~300 KB).
+  axis, weight 516 (timer 716). "Font Casualness" (CASL 0-1) and "Cursive Font" (CRSV) need the full file
+  (~300 KB, @font-face "Recursive Full" in globals.css): it is used, and therefore downloaded by the page,
+  only while html[data-font-full] is set (casualness > 0 or cursive; pre-paint script + `useAppearance`).
+  The service worker precaches it with the other static assets, so it also works offline.
   Tab bar: 50 px rounded bar 16 px from the sides, base colour on the timer, overlay0 elsewhere; selected
   tab = filled icon + 32 x 2.25 capsule (gradient on the timer).
 - **UI follows CubeTime's layout** (user request, own code and icons): black (dark) background, session pill
@@ -342,5 +346,5 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - Phase 4 (PWA and offline): done.
 - Phase 5 (import / export): done (export package 6e, import, backup reminder, round-trip tests).
 - Phase 6 (WCA login and sync): done and live (env variables set, Neon in Frankfurt, functions fra1).
-- Phase 7 (settings and polish): in progress. Done: Gradient (accent) setting. Next: font settings
-  (preview, casualness, cursive), interactive time trend, small fixes, accessibility check.
+- Phase 7 (settings and polish): in progress. Done: Gradient (accent) setting, font settings (preview,
+  casualness, cursive). Next: interactive time trend, small fixes, accessibility check.

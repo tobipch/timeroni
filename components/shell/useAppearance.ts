@@ -17,6 +17,16 @@ export function useAppearance() {
     // CubeTime "Font Weight" for Recursive texts (the timer adds 200, see globals.css).
     document.documentElement.style.setProperty("--font-weight-recursive", String(nFontWeight));
   }, [nFontWeight]);
+  const nFontCasual = settings.nFontCasual;
+  const bFontCursive = settings.bFontCursive;
+  useEffect(() => {
+    // CubeTime "Font Casualness" / "Cursive Font": the full Recursive file is only used (and loaded) when needed.
+    const elRoot = document.documentElement;
+    elRoot.style.setProperty("--font-casual", String(nFontCasual));
+    elRoot.style.setProperty("--font-cursive", bFontCursive ? "1" : "0");
+    if (nFontCasual > 0 || bFontCursive) elRoot.dataset.fontFull = "";
+    else delete elRoot.dataset.fontFull;
+  }, [nFontCasual, bFontCursive]);
   const bStaticGradient = settings.bStaticGradient;
   useEffect(() => {
     // CubeTime "Gradient": static = the theme's blue gradient; dynamic = follows the time of day.

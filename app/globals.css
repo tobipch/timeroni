@@ -94,13 +94,28 @@ body {
 }
 
 /*
+ * CubeTime's "Font Casualness" and "Cursive Font" need Recursive's CASL and CRSV axes, only in the full
+ * font file (~300 KB instead of ~70 KB). Browsers load a font face only when something uses it, so the
+ * full file is fetched only when html[data-font-full] is set (casualness above 0 or cursive on).
+ */
+@font-face {
+  font-family: "Recursive Full";
+  src: url("../node_modules/@fontsource-variable/recursive/files/recursive-latin-full-normal.woff2") format("woff2");
+  font-weight: 300 1000;
+  font-display: swap;
+}
+html[data-font-full] {
+  --font-recursive: "Recursive Full";
+}
+
+/*
  * Recursive with the monospace axis, as CubeTime's timer and time lists; 516 is CubeTime's text weight,
  * the timer uses +200. In the components layer so weight utilities (font-bold) still win.
  */
 @layer components {
   .font-mono,
   .time-display {
-    font-variation-settings: "MONO" 1, "CASL" 0;
+    font-variation-settings: "MONO" 1, "CASL" var(--font-casual, 0), "CRSV" var(--font-cursive, 0);
     font-weight: var(--font-weight-recursive, 516);
   }
   .time-display {

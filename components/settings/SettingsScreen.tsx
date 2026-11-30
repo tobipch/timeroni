@@ -2,6 +2,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AccountCard } from "./AccountCard";
+import { FontPreview } from "./FontPreview";
 import { GradientSetting } from "./GradientSetting";
 import { DisplayInfo } from "./DisplayInfo";
 import { getDataStore, useData } from "@/lib/data/client";
@@ -254,11 +255,20 @@ export function SettingsScreen() {
               <Toggle bChecked={settings.bDarkMode} onChange={(b) => save({ bDarkMode: b })} />
             </Row>
           )}
+          {/* CubeTime's "Font Settings" group. */}
+          <h3 className="pt-4 pb-1 text-xs font-semibold tracking-wide text-muted uppercase">Font Settings</h3>
           <Row sLabel={`Scramble Size: ${settings.nScrambleFontSize}`}>
             <Slider nMin={15} nMax={36} nStep={1} nValue={settings.nScrambleFontSize} onChange={(n) => save({ nScrambleFontSize: n })} />
           </Row>
+          <FontPreview nScrambleSize={settings.nScrambleFontSize} onScrambleSize={(n) => save({ nScrambleFontSize: n })} />
           <Row sLabel={`Font Weight: ${settings.nFontWeight}`}>
             <Slider nMin={300} nMax={800} nStep={1} nValue={settings.nFontWeight} onChange={(n) => save({ nFontWeight: n })} />
+          </Row>
+          <Row sLabel={`Font Casualness: ${settings.nFontCasual.toFixed(2)}`}>
+            <Slider nMin={0} nMax={1} nStep={0.01} nValue={settings.nFontCasual} onChange={(n) => save({ nFontCasual: n })} />
+          </Row>
+          <Row sLabel="Cursive Font">
+            <Toggle bChecked={settings.bFontCursive} onChange={(b) => save({ bFontCursive: b })} />
           </Row>
           <button type="button" className={S_RESET} onClick={() => save(defaultsFor(A_APPEARANCE_KEYS))}>
             Reset Appearance Settings

@@ -33,6 +33,8 @@ describe("settings parsing", () => {
       nTimeTrendShow: 80,
       nScrambleFontSize: 18,
       nFontWeight: 516,
+      nFontCasual: 0,
+      bFontCursive: false,
       bStaticGradient: true,
       bGraphGlow: true,
       bGraphAnimation: true,
@@ -71,6 +73,8 @@ describe("settings parsing", () => {
       bDarkMode: true,
       nScrambleFontSize: 18,
       nFontWeight: 516,
+      nFontCasual: 0,
+      bFontCursive: false,
       bGraphGlow: true,
       bGraphAnimation: true,
     });

@@ -75,3 +75,36 @@ test("without a sync server the account card says sign-in is not available", asy
   expect((await page.request.post("/api/sync", { data: { lastRev: 0, records: [] } })).status()).toBe(503);
   expect((await page.request.get("/api/account")).status()).toBe(200);
 });
+
+test("Font Casualness and Cursive Font use the full Recursive file, loaded only when needed", async ({ page }) => {
+  const aFonts: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes(".woff2")) aFonts.push(request.url());
+  });
+  const fullFont = () => page.evaluate(async () => (await document.fonts.ready, [...document.fonts].some((f) => f.family.includes("Recursive Full") && f.status === "loaded")));
+  await page.getByRole("link", { name: "Settings" }).click();
+  expect(await fullFont()).toBe(false);
+
+  await page.getByLabel(/^Font Casualness/).fill("0.6");
+  await expect(page.getByText("Font Casualness: 0.60")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-font-full", "");
+  await expect.poll(fullFont).toBe(true);
+  await page.getByLabel("Cursive Font").check();
+  await expect(page.getByTestId("font-preview").locator(".font-mono")).toHaveCSS("font-variation-settings", /"CASL" 0.6.*"CRSV" 1/);
+
+  // Fullscreen preview: the timer at its real size, scramble size -/+.
+  await page.getByTestId("font-preview").click();
+  const preview = page.getByRole("dialog", { name: "Fullscreen Preview" });
+  await expect(preview.getByText("0.000")).toBeVisible();
+  await preview.getByRole("button", { name: "Larger scramble" }).click();
+  await preview.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByText("Scramble Size: 19")).toBeVisible();
+
+  // Applied before the first paint after a reload.
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-font-full", "");
+  await page.getByRole("button", { name: "Reset Appearance Settings" }).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-font-full", /.*/);
+  expect(aFonts.some((s) => s.includes("full"))).toBe(true);
+});

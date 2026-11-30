@@ -145,3 +145,6 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
 - Gradient (Appearance): Static / Dynamic as in CubeTime (row with chevron, two tiles with a check,
   the ten time-of-day gradients). Own description text. Used wherever the app gradient is used (stats
   blocks, charts, timer tab capsule); the export end screen stays static as in CubeTime.
+- Font Settings (Appearance): Scramble Size, Preview ("Tap for Fullscreen Preview": timer "0.000" and the
+  scramble at real size with -/+), Font Weight, Font Casualness, Cursive Font, as in CubeTime. The full
+  Recursive file is loaded only when casualness or cursive is used. Own sample scramble.
