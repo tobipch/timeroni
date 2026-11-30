@@ -2,7 +2,7 @@ import { KPattern } from "cubing/kpuzzle";
 import { cube2x2x2, cube3x3x3 } from "cubing/puzzles";
 import { experimentalSolve2x2x2, experimentalSolve3x3x3IgnoringCenters } from "cubing/search";
 import { describe, expect, it } from "vitest";
-import { A_2X2_SUBSETS, applyFaceTurn, easyCrossWithMoves, M_SUBSETS, permutationParity, random2x2State, randomSubsetState, solvedState, type SubsetId } from "@/lib/scramble/subsets";
+import { A_2X2_SUBSETS, applyFaceTurn, easyCrossWithMoves, M_SUBSETS, permutationParity, random2gllState, random2x2State, randomSubsetState, solvedState, type SubsetId } from "@/lib/scramble/subsets";
 import { seededRandom } from "./support/syncSamples";
 
 const sum = (a: readonly number[]) => a.reduce((n, x) => n + x, 0);
@@ -120,4 +120,18 @@ describe("easy cross / xcross", () => {
       }
     }
   });
+});
+
+describe("2GLL", () => {
+  it("cubing.js solves 2GLL states and the inverted solution reproduces them", async () => {
+    const kpuzzle = await cube3x3x3.kpuzzle();
+    const solved = kpuzzle.defaultPattern();
+    const rand = seededRandom(19);
+    for (let i = 0; i < 3; i++) {
+      const state = random2gllState(rand);
+      const pattern = new KPattern(kpuzzle, { ...solved.patternData, EDGES: state.EDGES, CORNERS: state.CORNERS });
+      const reached = solved.applyAlg((await experimentalSolve3x3x3IgnoringCenters(pattern)).invert()).patternData;
+      expect({ EDGES: reached.EDGES, CORNERS: reached.CORNERS }).toEqual(state);
+    }
+  }, 120_000);
 });

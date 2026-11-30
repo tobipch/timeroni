@@ -140,7 +140,11 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   EG2 (diagonal swap), TCLL / TCLL+ (front right bottom corner orientation 1 = clockwise) / TCLL-, LS.
   Easy cross (2-4 random turns from solved place the cross, everything else random: cross solvable in at
   most that many moves) and easy xcross (3-5 turns, cross + front right pair), `easyCrossState`, own face-turn
-  tables equal to cubing.js's (tested). Still to build from the picks: 2GLL, LSE <M,U>, 2-gen <R,U>, domino, half turns, 4x4 (<R,r,U,u>, LL/ELL, edge/center only), big-cube edges, megaminx LSLL/LL/PLL/S2L,
+  tables equal to cubing.js's (tested). 2GLL (`random2gllState`: edges oriented, corners solved relative
+  to each other, random AUF; solved by cubing.js). Move subsets (`lib/scramble/moveScrambles.ts`): 2-gen
+  <R,U> (25), domino <U,D,R2,L2,F2,B2> (30), half turns (25), LSE <M,U> (20) are random-move scrambles in
+  the subset (no same face twice, never three turns on one axis), not random state (a solver per subset
+  would be needed); marked "random moves" in the sheet. Still to build from the picks: 4x4 (<R,r,U,u>, LL/ELL, edge/center only), big-cube edges, megaminx LSLL/LL/PLL/S2L,
   pyraminx L4E etc., skewb no bar / LL, Square-1 CSP / PLL, FTO L3T etc. and edges / centers / corners.
 - **cubing.js**: Turbopack cannot bundle its search worker. `scripts/build-cubing.mjs` bundles it with
   esbuild (cubing.js supports esbuild explicitly) into static files that the app loads with a native

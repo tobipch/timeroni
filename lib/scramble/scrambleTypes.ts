@@ -1,4 +1,5 @@
 import type { EventId } from "./events";
+import { A_MOVE_SUBSETS, type MoveSubsetId } from "./moveScrambles";
 import { A_2X2_SUBSETS, M_SUBSETS, type Subset2x2Id, type SubsetId } from "./subsets";
 
 /**
@@ -6,9 +7,9 @@ import { A_2X2_SUBSETS, M_SUBSETS, type Subset2x2Id, type SubsetId } from "./sub
  * stores one (Session.scrambleType, none = WCA); every solve stores the type its scramble had.
  */
 export interface ScrambleType {
-  id: SubsetId | Subset2x2Id | EasyId;
+  id: SubsetId | Subset2x2Id | EasyId | MoveSubsetId | "2gll";
   name: string;
-  group: "3x3x3" | "CFOP" | "Roux" | "2x2x2";
+  group: "3x3x3" | "CFOP" | "Roux" | "Subsets" | "2x2x2";
   sNote?: string;
 }
 
@@ -25,9 +26,14 @@ const A_3X3_TYPES: readonly ScrambleType[] = [
   { id: "f2l", name: "Cross solved", group: "CFOP", sNote: "F2L practice" },
   { id: "easyc", name: "Easy cross", group: "CFOP", sNote: "cross in at most 4 moves" },
   { id: "easyxc", name: "Easy xcross", group: "CFOP", sNote: "cross + front right pair in at most 5" },
+  { id: "2gll", name: "2GLL", group: "CFOP", sNote: "last layer with R and U" },
   { id: "sbrx", name: "2nd block", group: "Roux" },
   { id: "cmll", name: "CMLL", group: "Roux" },
   { id: "lse", name: "LSE", group: "Roux" },
+  { id: "lsemu", name: "LSE <M, U>", group: "Roux", sNote: "random moves" },
+  { id: "2gen", name: "2-gen <R, U>", group: "Subsets", sNote: "random moves" },
+  { id: "domino", name: "Domino <U, D, R2, L2, F2, B2>", group: "Subsets", sNote: "random moves" },
+  { id: "half", name: "Half turns only", group: "Subsets", sNote: "random moves" },
 ];
 
 const A_2X2_TYPES: readonly ScrambleType[] = [
@@ -73,10 +79,17 @@ export function scrambleKey(event: EventId, sType: string | undefined): string {
 export const A_EASY_TYPES = ["easyc", "easyxc"] as const;
 export type EasyId = (typeof A_EASY_TYPES)[number];
 
-export type ParsedType = { kind: "3x3x3"; id: SubsetId } | { kind: "2x2x2"; id: Subset2x2Id } | { kind: "easy"; id: EasyId };
+export type ParsedType =
+  | { kind: "3x3x3"; id: SubsetId }
+  | { kind: "2x2x2"; id: Subset2x2Id }
+  | { kind: "easy"; id: EasyId }
+  | { kind: "moves"; id: MoveSubsetId }
+  | { kind: "2gll"; id: "2gll" };
 
-export function parseScrambleKey(sKey: string): { sEvent: string; sType: SubsetId | Subset2x2Id | EasyId | null; type: ParsedType | null } {
+export function parseScrambleKey(sKey: string): { sEvent: string; sType: ScrambleType["id"] | null; type: ParsedType | null } {
   const [sEvent = "", sType] = sKey.split(":");
+  if (sType === "2gll") return { sEvent, sType, type: { kind: "2gll", id: "2gll" } };
+  if (sType !== undefined && (A_MOVE_SUBSETS as readonly string[]).includes(sType)) return { sEvent, sType: sType as MoveSubsetId, type: { kind: "moves", id: sType as MoveSubsetId } };
   if (sType !== undefined && (A_EASY_TYPES as readonly string[]).includes(sType)) return { sEvent, sType: sType as EasyId, type: { kind: "easy", id: sType as EasyId } };
   if (sType !== undefined && sType in M_SUBSETS) return { sEvent, sType: sType as SubsetId, type: { kind: "3x3x3", id: sType as SubsetId } };
   if (sType !== undefined && (A_2X2_SUBSETS as readonly string[]).includes(sType)) {

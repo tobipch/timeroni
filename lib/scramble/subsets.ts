@@ -283,3 +283,21 @@ export function easyCrossWithMoves(nMoves: number, bXcross: boolean, rand: () =>
   }
   return { state: { EDGES: edges, CORNERS: corners }, aMoves };
 }
+
+// ---------- 2GLL ----------
+
+/**
+ * 2GLL (last layer solvable with R and U): edges oriented and randomly permuted, corners permuted
+ * correctly relative to each other (up to a U turn) and randomly twisted.
+ */
+export function random2gllState(rand: () => number = Math.random): CubeState {
+  const edges = permute(12, A_U_EDGES, rand);
+  // Corners solved relative to each other (even); the edges must then be even too.
+  if (permutationParity(edges) === 1) swapFirstTwo(edges, A_U_EDGES);
+  const state: CubeState = {
+    EDGES: { pieces: edges, orientation: A_ALL_EDGES.map(() => 0) },
+    CORNERS: { pieces: A_ALL_CORNERS.slice(), orientation: orient(8, A_U_CORNERS, 3, rand) },
+  };
+  // A U turn of the corners alone would break the parity; turn the whole layer (edges come along).
+  return turnU(state, Math.floor(rand() * 4));
+}
