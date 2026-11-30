@@ -36,6 +36,8 @@ export const settingsSchema = z.object({
   // Appearance.
   nScrambleFontSize: z.number().int().transform(clamp(15, 36)).catch(18),
   nFontWeight: z.number().int().transform(clamp(300, 800)).catch(516),
+  /** CubeTime "Gradient": static blue (default) or dynamic (changes with the time of day). */
+  bStaticGradient: z.boolean().catch(true),
   bGraphGlow: z.boolean().catch(true),
   bGraphAnimation: z.boolean().catch(true),
   /** "Times Displayed To" (CubeTime): decimal places for times; raw times are stored in ms. */
@@ -85,6 +87,7 @@ export const A_GENERAL_KEYS = [
   "nTimeTrendShow",
 ] as const satisfies readonly (keyof Settings)[];
 export const A_APPEARANCE_KEYS = [
+  "bStaticGradient",
   "bShowConfetti",
   "bOverrideAppearance",
   "bDarkMode",

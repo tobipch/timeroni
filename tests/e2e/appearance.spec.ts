@@ -34,3 +34,33 @@ test("tab bar marks the current tab", async ({ page }) => {
   await expect(nav.getByRole("link", { name: "Stats" })).toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: "Timer" })).not.toHaveAttribute("aria-current", "page");
 });
+
+test("Gradient: Dynamic follows the time of day (also before the first paint), Static restores the blue", async ({ page }) => {
+  await openTimer(page);
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Gradient" }).click();
+  const group = page.getByRole("radiogroup", { name: "Gradient" });
+  await expect(group.getByRole("radio", { name: "STATIC GRADIENT" })).toHaveAttribute("aria-checked", "true");
+  const gradientFrom = () => page.evaluate(() => document.documentElement.style.getPropertyValue("--color-gradient-from"));
+  const sExpected = await page.evaluate(() => {
+    const nHour = new Date().getHours();
+    const aStarts = [2, 6, 8, 9, 10, 12, 14, 16, 19, 21];
+    const aFrom = ["#05537a", "#007caa", "#3ec4d0", "#94d7be", "#ffd63c", "#ffc337", "#ff9528", "#f77d4f", "#d95378", "#702f86"];
+    let nIndex = 9;
+    if (nHour >= 2) aStarts.forEach((nStart, i) => (nIndex = nHour >= nStart ? i : nIndex));
+    return aFrom[nIndex] ?? "";
+  });
+
+  await group.getByRole("radio", { name: "DYNAMIC GRADIENT" }).click();
+  await expect(group.getByRole("radio", { name: "DYNAMIC GRADIENT" })).toHaveAttribute("aria-checked", "true");
+  await expect.poll(gradientFrom).toBe(sExpected);
+  // The inline script sets it before React runs.
+  await page.waitForLoadState("networkidle");
+  await page.reload({ waitUntil: "commit" });
+  await page.waitForFunction(() => document.documentElement !== null);
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue("--color-gradient-from"))).toBe(sExpected);
+
+  await page.getByRole("button", { name: "Gradient" }).click();
+  await page.getByRole("radiogroup", { name: "Gradient" }).getByRole("radio", { name: "STATIC GRADIENT" }).click();
+  await expect.poll(gradientFrom).toBe("");
+});

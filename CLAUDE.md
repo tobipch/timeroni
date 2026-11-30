@@ -75,7 +75,8 @@ lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock,
                       saveFiles.ts (share sheet on touch devices, downloads elsewhere)
 lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow)
 lib/settings/         schema.ts (Zod model, no React; server-safe), settings.ts (localStorage store, reset
-                      groups, migrations), storageKey.ts, themeScript.ts (pre-paint appearance override)
+                      groups, migrations), storageKey.ts, themeScript.ts (pre-paint appearance override),
+                      gradient.ts (static / dynamic gradient)
 scripts/              build-cubing.mjs + cubing entry files, migrate.mjs (database migrations)
 tests/unit/           Vitest (fake-indexeddb for the data layer, PGlite = in-process Postgres for the server)
 tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents; load.spec = 20k solves)
@@ -140,8 +141,11 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   General (Use Inspection + counts down / cancel / alert + type, Hold Down Time 0.5 s, Timer Mode Timer /
   Typing, Timer Update None / 0-3 d.p., draw scramble, stats, zen button, Show Solve Deletion Prompt,
   Haptic Feedback, Gesture Activation Distance 20-300 (default 50; swipe starts at half of it), Times
-  Displayed To) and Appearance (confetti, appearance override, Scramble Size 15-36, Font Weight 300-800
-  via `--font-weight-recursive`). Reset buttons per card. Deviation: the deletion prompt defaults to on
+  Displayed To) and Appearance (Gradient Static / Dynamic, confetti, appearance override, Scramble Size
+  15-36, Font Weight 300-800 via `--font-weight-recursive`). Gradient (`lib/settings/gradient.ts`, CubeTime's
+  ten time-of-day gradients): Dynamic sets `--color-gradient-from/to` on html (pre-paint script +
+  `useAppearance`, checked every minute); Static removes them (theme blue). The export / import end screen
+  always uses the static gradient. Reset buttons per card. Deviation: the deletion prompt defaults to on
   (user decision). Session.settings keep only the comp sim target (edited in the timer header); the old
   per-session hold / inspection / manual entry values were copied to the global ones once
   (`useSessionValuesMigration`); Phase 1 values still go into the first session and from there here.
@@ -337,4 +341,6 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - Phase 3 (statistics): done.
 - Phase 4 (PWA and offline): done.
 - Phase 5 (import / export): done (export package 6e, import, backup reminder, round-trip tests).
-- Phase 6 (WCA login and sync): code done and tested; goes live when the Vercel environment variables are set.
+- Phase 6 (WCA login and sync): done and live (env variables set, Neon in Frankfurt, functions fra1).
+- Phase 7 (settings and polish): in progress. Done: Gradient (accent) setting. Next: font settings
+  (preview, casualness, cursive), interactive time trend, small fixes, accessibility check.

@@ -33,6 +33,7 @@ describe("settings parsing", () => {
       nTimeTrendShow: 80,
       nScrambleFontSize: 18,
       nFontWeight: 516,
+      bStaticGradient: true,
       bGraphGlow: true,
       bGraphAnimation: true,
       nTimesDp: 3,
@@ -64,6 +65,7 @@ describe("settings parsing", () => {
   });
   it("reset groups and session values", () => {
     expect(defaultsFor(A_APPEARANCE_KEYS)).toEqual({
+      bStaticGradient: true,
       bShowConfetti: true,
       bOverrideAppearance: false,
       bDarkMode: true,

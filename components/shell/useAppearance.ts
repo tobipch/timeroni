@@ -1,6 +1,10 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
+import { currentGradient } from "@/lib/settings/gradient";
 import { getServerSettings, getSettings, subscribeSettings, themeOf } from "@/lib/settings/settings";
+
+/** How often a dynamic gradient checks the clock (it changes at full hours). */
+const N_GRADIENT_CHECK_MS = 60_000;
 
 const M_THEME_COLOR = { light: "#f0f2fa", dark: "#000000" } as const;
 
@@ -13,6 +17,24 @@ export function useAppearance() {
     // CubeTime "Font Weight" for Recursive texts (the timer adds 200, see globals.css).
     document.documentElement.style.setProperty("--font-weight-recursive", String(nFontWeight));
   }, [nFontWeight]);
+  const bStaticGradient = settings.bStaticGradient;
+  useEffect(() => {
+    // CubeTime "Gradient": static = the theme's blue gradient; dynamic = follows the time of day.
+    const elRoot = document.documentElement;
+    if (bStaticGradient) {
+      elRoot.style.removeProperty("--color-gradient-from");
+      elRoot.style.removeProperty("--color-gradient-to");
+      return;
+    }
+    const apply = () => {
+      const [sFrom, sTo] = currentGradient(false, new Date());
+      elRoot.style.setProperty("--color-gradient-from", sFrom);
+      elRoot.style.setProperty("--color-gradient-to", sTo);
+    };
+    apply();
+    const nTimer = window.setInterval(apply, N_GRADIENT_CHECK_MS);
+    return () => window.clearInterval(nTimer);
+  }, [bStaticGradient]);
   useEffect(() => {
     const elRoot = document.documentElement;
     if (theme) elRoot.dataset.theme = theme;

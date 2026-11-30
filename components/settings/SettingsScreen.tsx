@@ -2,6 +2,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AccountCard } from "./AccountCard";
+import { GradientSetting } from "./GradientSetting";
 import { DisplayInfo } from "./DisplayInfo";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { ErrorLogEntry } from "@/lib/db/schema";
@@ -235,6 +236,7 @@ export function SettingsScreen() {
         </Section>
 
         <Section sTitle="Appearance">
+          <GradientSetting bStatic={settings.bStaticGradient} onChange={(b) => save({ bStaticGradient: b })} />
           <Row sLabel="Graph Glow">
             <Toggle bChecked={settings.bGraphGlow} onChange={(b) => save({ bGraphGlow: b })} />
           </Row>

@@ -140,3 +140,8 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
 - Phase 5 import (beyond CubeTime, whose import is unfinished): the header bubble became CubeTime's
   commented-out "Import & Export" with a menu (Export Sessions, Import Sessions); /import with
   preview; backup reminder card in the Sessions tab (spec).
+
+## Phase 7
+- Gradient (Appearance): Static / Dynamic as in CubeTime (row with chevron, two tiles with a check,
+  the ten time-of-day gradients). Own description text. Used wherever the app gradient is used (stats
+  blocks, charts, timer tab capsule); the export end screen stays static as in CubeTime.
