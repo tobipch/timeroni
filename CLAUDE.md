@@ -154,6 +154,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   (`useSessionValuesMigration`); Phase 1 values still go into the first session and from there here.
   "Hide time while solving" became Timer Update: None ("..." while running).
 - **Multiphase**: `phasesMs` are cumulative split points (truncated), the last equals `timeMs`.
+  Guard (user request, phase 2 was ended at 0.01 by a second hand / bouncing finger): after a split a
+  press only counts once every finger is lifted and `N_MIN_PHASE_MS` (300 ms) have passed.
 - **Comp sim**: rounds are fixed by `Solve.roundId` (extension of the spec model). New solves only fill the
   newest round (same event, not full); a round that loses a solve stays "incomplete", nothing shifts.
   Round size 5 (Ao5), 3 for 666/777/BLD/FMC (Mo3; BLD shows best of 3 plus mean).
@@ -342,7 +344,11 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   timer stands still aborts the hold; both lifted within 500 ms of the first touch, each moved < 15 px ->
   the shown solve becomes DNF with a "confirm" haptic (iOS Safari has no vibrate(): `triggerHaptic`
   falls back to clicking a hidden `<input type="checkbox" switch>`, which ticks on iOS 18+; only for
-  "confirm", the timer's own haptics are unchanged).
+  "confirm", the timer's own haptics are unchanged). iOS Safari ignores touch-action for pinch zoom and
+  cancels both touches: the surface prevents multi-touch touchstart / gesturestart, and a pointercancel
+  of a two-finger tap counts as lifting.
+  Above the bottom cards: the last 12 attempts as a 6 px segmented strip (`RecentAttempts`; green /
+  orange +2 / red DNF, newest right, empty slots grey; user request).
 - The timer shows the latest solve of the session after a reload (so swipes/penalties apply to it), and
   after a delete on the timer the solve before it, as it ended (time, +2 or DNF; user request).
   A shown DNF keeps its raw time in parentheses below it, above the phases, in the phase font (user

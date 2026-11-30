@@ -9,6 +9,9 @@ import { truncateSingle, type Penalty } from "./time";
  * machine can enforce the stop guard and multi-touch rules.
  */
 
+/** Multiphase: shortest phase after a split; presses earlier than this are ignored. */
+export const N_MIN_PHASE_MS = 300;
+
 export interface TimerConfig {
   nHoldMs: number;
   bInspection: boolean;
@@ -174,6 +177,13 @@ export function transition(state: TimerState, event: TimerEvent, config: TimerCo
       switch (event.type) {
         case "press": {
           const pointers = withPointer(state.pointers, event.id);
+          // Multiphase guard (user request: phase 2 ended at 0.01 by accident): after a split, a press only
+          // counts once every finger is lifted and N_MIN_PHASE_MS have passed. A second hand or a bouncing
+          // finger therefore never ends the next phase right away.
+          const nLastSplit = state.splits.at(-1);
+          if (nLastSplit !== undefined && (state.pointers.length > 0 || event.t - nLastSplit < N_MIN_PHASE_MS)) {
+            return { ...state, pointers };
+          }
           if (state.splits.length + 1 < config.nPhases) {
             return { ...state, pointers, splits: [...state.splits, event.t] };
           }

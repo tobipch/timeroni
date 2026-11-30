@@ -310,12 +310,25 @@ describe("multiphase", () => {
     expect(s2.phase === "running" && s2.splits).toEqual([5000.7, 9000]);
   });
   it("the last press stops with cumulative truncated phases", () => {
-    const s = run([press(5000.7, "a"), release(5100, "a"), press(9000.4, "b"), press(13345.9, "c")], cfg3, sRun3);
+    const s = run([press(5000.7, "a"), release(5100, "a"), press(9000.4, "b"), release(9100, "b"), press(13345.9, "c")], cfg3, sRun3);
     expect(s).toEqual({
       phase: "stopped",
-      pointers: ["b", "c"],
+      pointers: ["c"],
       result: { nTimeMs: 12345, penalty: "none", nStartTs: 1000, nStopTs: 13345.9, phasesMs: [4000, 8000, 12345] },
     });
+  });
+  it("after a split, a second finger or a press within 300 ms does not end the next phase", () => {
+    const cfg2: TimerConfig = { ...cfg3, nPhases: 2 };
+    const sSplit = run([press(0), tick(300), release(1000), press(3000, "a")], cfg2);
+    // Second hand while the first is still down: ignored, timer keeps running.
+    const sTwoHands = run([press(3010, "b")], cfg2, sSplit);
+    expect(sTwoHands.phase === "running" && sTwoHands.splits).toEqual([3000]);
+    // Bounce: lifted and pressed again 120 ms after the split: ignored too.
+    const sBounce = run([release(3050, "a"), release(3060, "b"), press(3120, "a")], cfg2, sTwoHands);
+    expect(sBounce.phase).toBe("running");
+    // A real stop after the guard: counts.
+    const sStop = run([release(3200, "a"), press(8000, "a")], cfg2, sBounce);
+    expect(sStop.phase === "stopped" && sStop.result.phasesMs).toEqual([2000, 7000]);
   });
   it("two phases: one split, then stop", () => {
     const cfg2: TimerConfig = { ...cfg3, nPhases: 2 };

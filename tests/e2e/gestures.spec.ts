@@ -209,6 +209,22 @@ test("two-finger tap sets DNF on the shown solve, never starts the timer", async
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
 });
 
+test("two-finger tap also works when the browser cancels both touches (iOS system gesture)", async ({ page }) => {
+  await solve(page);
+  await page.evaluate(async () => {
+    const el = document.querySelector("[data-testid=timer-surface]");
+    if (!el) throw new Error("timer surface missing");
+    const fire = (type: string, nId: number) =>
+      el.dispatchEvent(new PointerEvent(type, { pointerId: nId, pointerType: "touch", isPrimary: nId === 21, button: 0, bubbles: true, cancelable: true, clientX: 150, clientY: 400 }));
+    fire("pointerdown", 21);
+    fire("pointerdown", 22);
+    await new Promise((r) => setTimeout(r, 50));
+    fire("pointercancel", 21);
+    fire("pointercancel", 22);
+  });
+  await expect(page.getByTestId("time")).toHaveText("DNF");
+});
+
 test("recent attempts strip: 12 slots, newest on the right, DNF in red", async ({ page }) => {
   const strip = page.getByTestId("recent-attempts");
   await expect(strip.locator("span")).toHaveCount(12);

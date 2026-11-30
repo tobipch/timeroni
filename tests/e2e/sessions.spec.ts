@@ -131,7 +131,12 @@ test("multiphase: taps record splits", async ({ page }) => {
   await pointer(page, "pointerdown");
   await pointer(page, "pointerup");
   await expectPhase(page, "running");
-  await page.waitForTimeout(200);
+  // Within 300 ms of a split a press is ignored (guard against ending phase 2 by accident).
+  await page.waitForTimeout(100);
+  await pointer(page, "pointerdown");
+  await pointer(page, "pointerup");
+  await expectPhase(page, "running");
+  await page.waitForTimeout(300);
   await pointer(page, "pointerdown");
   await pointer(page, "pointerup");
   await expectPhase(page, "result");

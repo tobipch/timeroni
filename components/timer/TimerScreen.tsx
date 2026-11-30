@@ -458,6 +458,20 @@ export function TimerScreen() {
           ? { sId, nX0: e.clientX, nY0: e.clientY, nT0: e.timeStamp, bActive: false, bPressed: true }
           : null;
     };
+    const endTwoTapPointer = (sId: string, nT: number) => {
+      if (!twoTap) return;
+      twoTap.M_starts.delete(sId);
+      if (twoTap.M_starts.size > 0) return;
+      const bTap = !twoTap.bMoved && nT - twoTap.nT0 <= N_TWO_TAP_MAX_MS;
+      twoTap = null;
+      if (bTap) commandsRef.current.dnf();
+    };
+    // iOS Safari ignores touch-action for pinch zoom: two fingers on the timer must not start a zoom
+    // (it cancels the touches, so the two-finger tap would only work on the second try).
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length > 1) e.preventDefault();
+    };
+    const onGestureStart = (e: Event) => e.preventDefault();
     const onPointerMove = (e: PointerEvent) => {
       const start = twoTap?.M_starts.get(`p:${e.pointerId}`);
       if (twoTap && start && Math.hypot(e.clientX - start.nX, e.clientY - start.nY) > N_TWO_TAP_SLOP_PX) twoTap.bMoved = true;
@@ -472,12 +486,7 @@ export function TimerScreen() {
     const onPointerUp = (e: PointerEvent) => {
       const sId = `p:${e.pointerId}`;
       if (twoTap?.M_starts.has(sId)) {
-        twoTap.M_starts.delete(sId);
-        if (twoTap.M_starts.size === 0) {
-          const bTap = !twoTap.bMoved && e.timeStamp - twoTap.nT0 <= N_TWO_TAP_MAX_MS;
-          twoTap = null;
-          if (bTap) commandsRef.current.dnf();
-        }
+        endTwoTapPointer(sId, e.timeStamp);
         return;
       }
       if (swipe?.sId === sId) {
@@ -492,7 +501,11 @@ export function TimerScreen() {
       dispatch({ type: "release", t: eventTime(e), id: sId });
     };
     const onPointerCancel = (e: PointerEvent) => {
-      if (twoTap?.M_starts.has(`p:${e.pointerId}`)) twoTap = null;
+      // iOS may cancel both touches when it takes two fingers for a system gesture: counts as lifting.
+      if (twoTap?.M_starts.has(`p:${e.pointerId}`)) {
+        endTwoTapPointer(`p:${e.pointerId}`, e.timeStamp);
+        return;
+      }
       if (swipe?.sId === `p:${e.pointerId}`) swipe = null;
       dispatch({ type: "cancel", id: `p:${e.pointerId}` });
     };
@@ -550,6 +563,8 @@ export function TimerScreen() {
     const onContextMenu = (e: Event) => e.preventDefault();
 
     elSurfaceNode.addEventListener("pointerdown", onPointerDown);
+    elSurfaceNode.addEventListener("touchstart", onTouchStart, { passive: false });
+    elSurfaceNode.addEventListener("gesturestart", onGestureStart);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerCancel);
@@ -574,6 +589,8 @@ export function TimerScreen() {
       elRootNode.dataset.phase = "idle";
       delete elHtml.dataset.solving;
       elSurfaceNode.removeEventListener("pointerdown", onPointerDown);
+      elSurfaceNode.removeEventListener("touchstart", onTouchStart);
+      elSurfaceNode.removeEventListener("gesturestart", onGestureStart);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerCancel);
