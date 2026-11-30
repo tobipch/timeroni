@@ -348,7 +348,12 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   cancels both touches: the surface prevents multi-touch touchstart / gesturestart, and a pointercancel
   of a two-finger tap counts as lifting.
   Above the bottom cards: the last 12 attempts as a 6 px segmented strip (`RecentAttempts`; green /
-  orange +2 / red DNF, newest right, empty slots grey; user request).
+  orange +2 / red DNF, newest right, empty slots grey; 26 px touch target; user request). A tap opens a
+  card floating above it (the time never moves): "n/12" + rate, one bar per attempt (height = time,
+  fastest 30 %, DNF full height dimmed), a tap on a bar shows its time, a tap on the card closes it.
+  Calm swipes (user request): a hold from rest is "arming" for its first 200 ms (`N_ARMING_MS`,
+  `data-arming`): no red, no 0.000, chrome and tab bar stay; a swipe is recognised before that.
+  Without the scramble image (setting off or Timer Only) the stats card is one full-width 64 px row.
 - The timer shows the latest solve of the session after a reload (so swipes/penalties apply to it), and
   after a delete on the timer the solve before it, as it ended (time, +2 or DNF; user request).
   A shown DNF keeps its raw time in parentheses below it, above the phases, in the phase font (user

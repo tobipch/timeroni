@@ -324,3 +324,15 @@ test("BLD sessions show SUCCESS and WO50 instead of AO12 and AO100", async ({ pa
   await expect(page.getByTestId("stat-ao12")).toHaveCount(0);
   await expect(page.getByTestId("stat-ao100")).toHaveCount(0);
 });
+
+test("without the scramble image the stats card is one full-width row", async ({ page }) => {
+  await setSetting(page, "Show draw scramble on timer", false);
+  const card = page.getByTestId("timer-stats");
+  const box = await card.boundingBox();
+  const footer = await page.locator("footer").first().boundingBox();
+  if (!box || !footer) throw new Error("no card");
+  expect(box.width).toBeGreaterThan(footer.width - 60);
+  expect(box.height).toBeLessThanOrEqual(64);
+  const [ao5, mean] = await Promise.all([page.getByTestId("stat-ao5").boundingBox(), page.getByTestId("stat-mean").boundingBox()]);
+  expect(Math.abs((ao5?.y ?? 0) - (mean?.y ?? 1))).toBeLessThan(2);
+});

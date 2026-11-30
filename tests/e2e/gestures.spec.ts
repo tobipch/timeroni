@@ -234,5 +234,31 @@ test("recent attempts strip: 12 slots, newest on the right, DNF in red", async (
   await swipe(page, "down");
   await page.getByTestId("post-solve").getByRole("button", { name: "DNF" }).click();
   await expect(strip.locator("span").last()).toHaveAttribute("data-penalty", "dnf");
-  await expect(strip).toHaveAttribute("aria-label", "Last 1 attempts: 0 successful");
+  // A tap opens the card: count, one bar per attempt, a tap on a bar shows its time, a tap on the card closes it.
+  await page.getByRole("button", { name: /^Last 1 attempts: 0 successful/ }).click();
+  const card = page.getByTestId("recent-attempts-card");
+  await expect(card).toContainText("0/1");
+  await card.getByRole("button", { name: "DNF" }).click();
+  await expect(page.getByTestId("recent-attempt-time")).toHaveText(/^DNF \(\d+\.\d{3}\)$/);
+  // Taps on the card never start the timer.
+  await expect(page.getByTestId("timer-root")).not.toHaveAttribute("data-phase", /holding|ready|running|inspecting/);
+  await card.click({ position: { x: 5, y: 5 } });
+  await expect(card).toHaveCount(0);
+});
+
+test("a swipe down leaves the shown result on screen (no hold flash)", async ({ page }) => {
+  await solve(page);
+  const sTime = await page.getByTestId("time").textContent();
+  // Watch the time text and the arming state during the swipe.
+  await page.evaluate(() => {
+    const w = window as unknown as { aSeen: string[] };
+    w.aSeen = [];
+    const elTime = document.querySelector("[data-testid=time]");
+    if (!elTime) throw new Error("time missing");
+    new MutationObserver(() => w.aSeen.push(elTime.textContent ?? "")).observe(elTime, { characterData: true, subtree: true, childList: true });
+  });
+  await swipe(page, "down");
+  await expect(page.getByTestId("post-solve")).toBeVisible();
+  const aSeen = await page.evaluate(() => (window as unknown as { aSeen: string[] }).aSeen);
+  expect(aSeen.filter((s) => s !== sTime)).toEqual([]);
 });

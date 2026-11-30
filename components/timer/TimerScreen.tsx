@@ -83,6 +83,8 @@ function formatAverage(nMs: number | null, nDp: Precision): string {
 /** Split times per phase (differences of the cumulative split points). */
 /** Two-finger tap = DNF: second finger within this gap, both lifted within the max time, little movement. */
 const N_TWO_TAP_GAP_MS = 250;
+/** A hold from rest changes the screen only after this long (a swipe is recognised well before). */
+const N_ARMING_MS = 200;
 const N_TWO_TAP_MAX_MS = 500;
 const N_TWO_TAP_SLOP_PX = 15;
 
@@ -292,6 +294,7 @@ export function TimerScreen() {
     const elHtml = document.documentElement;
 
     let nHoldTimeout: number | null = null;
+    let nArmingTimeout: number | null = null;
     let nRaf: number | null = null;
     let nPrevInspectionElapsed = 0;
 
@@ -306,6 +309,11 @@ export function TimerScreen() {
     const clearHoldTimeout = () => {
       if (nHoldTimeout !== null) window.clearTimeout(nHoldTimeout);
       nHoldTimeout = null;
+    };
+    const clearArming = () => {
+      if (nArmingTimeout !== null) window.clearTimeout(nArmingTimeout);
+      nArmingTimeout = null;
+      delete elRootNode.dataset.arming;
     };
 
     const frame = () => {
@@ -338,13 +346,28 @@ export function TimerScreen() {
 
     const onPhaseChange = (prev: TimerState, next: TimerState) => {
       elRootNode.dataset.phase = next.phase;
-      if (A_ACTIVE_PHASES.includes(next.phase)) elHtml.dataset.solving = "";
+      if (prev.phase === "holding") {
+        clearHoldTimeout();
+        clearArming();
+      }
+      // A hold from rest is "arming" for its first N_ARMING_MS (user request: a swipe for the penalty bar
+      // made the UI flash red / 0.000 / hidden): the screen only changes once the press is clearly a hold.
+      const bArming = next.phase === "holding" && inspectionStartOf(next) === null && nArmingTimeout === null;
+      if (A_ACTIVE_PHASES.includes(next.phase) && !bArming) elHtml.dataset.solving = "";
       else delete elHtml.dataset.solving;
-      if (prev.phase === "holding") clearHoldTimeout();
 
       switch (next.phase) {
         case "holding":
-          if (inspectionStartOf(next) === null) setTimeText(formatMs(0, settingsRef.current.nTimesDp));
+          if (bArming) {
+            elRootNode.dataset.arming = "";
+            nArmingTimeout = window.setTimeout(() => {
+              nArmingTimeout = null;
+              delete elRootNode.dataset.arming;
+              if (machineRef.current.phase !== "holding") return;
+              elHtml.dataset.solving = "";
+              setTimeText(formatMs(0, settingsRef.current.nTimesDp));
+            }, N_ARMING_MS);
+          } else if (inspectionStartOf(next) === null) setTimeText(formatMs(0, settingsRef.current.nTimesDp));
           nHoldTimeout = window.setTimeout(() => {
             nHoldTimeout = null;
             dispatch({ type: "tick", t: performance.now() });
@@ -578,6 +601,7 @@ export function TimerScreen() {
 
     return () => {
       clearHoldTimeout();
+      clearArming();
       if (nRaf !== null) cancelAnimationFrame(nRaf);
       // Leaving mid-attempt (e.g. switching to manual entry) must not leave anything paused.
       const state = machineRef.current;
@@ -663,6 +687,9 @@ export function TimerScreen() {
 
   const bCompsim = session?.type === "compsim";
   const currentRound = useMemo(() => (bCompsim ? (buildRounds(data.solves)[0] ?? null) : null), [bCompsim, data.solves]);
+  // Without the scramble image the stats take the full width in one low row (user request).
+  const bScrambleImage = settings.bShowScrambleImage && !bTimerOnly;
+  const bWideStats = settings.bShowStatsOnTimer && !bScrambleImage;
   const aPhaseMs = lastSolve?.phasesMs && lastSolve.phasesMs.length > 1 ? phaseDurations(lastSolve.phasesMs) : null;
   const event = getEvent(session?.event ?? "333");
 
@@ -811,10 +838,10 @@ export function TimerScreen() {
             </div>
           )}
 
-          <footer className="hide-when-active relative z-10 flex h-[154px] flex-col justify-end gap-3 px-4 pb-4">
+          <footer className={`hide-when-active relative z-10 flex flex-col justify-end gap-3 px-4 pb-4 ${bWideStats ? "h-[98px]" : "h-[154px]"}`}>
             <RecentAttempts solves={data.solves} />
             <div className="flex items-end justify-between gap-3">
-            {settings.bShowScrambleImage && !bTimerOnly ? (
+            {bScrambleImage ? (
               <div className="flex h-[120px] w-[min(180px,calc((100vw-48px)/2))] items-center justify-center rounded-xl bg-surface p-2">
                 {scrambleSlot.status === "ready" && (
                   <ErrorBoundary name="Scramble image" bCompact>
@@ -823,12 +850,13 @@ export function TimerScreen() {
                 )}
               </div>
             ) : (
-              <span />
+              // Keeps the stats card on the right; not needed when the stats take the full width.
+              !bWideStats && <span />
             )}
             {settings.bShowStatsOnTimer && (
-              <div className="h-[120px] w-[min(180px,calc((100vw-48px)/2))] rounded-xl bg-surface">
+              <div className={`rounded-xl bg-surface ${bWideStats ? "h-16 w-full" : "h-[120px] w-[min(180px,calc((100vw-48px)/2))]"}`}>
                 <ErrorBoundary name="Statistics" bCompact>
-                  <TimerStats session={session} solves={data.solves} />
+                  <TimerStats session={session} solves={data.solves} bWide={bWideStats} />
                 </ErrorBoundary>
               </div>
             )}

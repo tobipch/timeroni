@@ -32,7 +32,8 @@ function StatCell({ cell, bWide = false, onClick }: { cell: Cell; bWide?: boolea
     >
       <span className="text-[13px] font-medium whitespace-nowrap text-muted">{cell.sLabel}</span>
       <span
-        className={`font-mono leading-tight font-bold whitespace-nowrap tabular-nums ${bPlaceholder ? "text-muted" : ""}`}
+        // Fixed line box: labels stay on one line whatever size each value shrinks to.
+        className={`flex h-7 items-center font-mono font-bold whitespace-nowrap tabular-nums ${bPlaceholder ? "text-muted" : ""}`}
         style={{ fontSize: fitFontSize(cell.sValue, nMaxPx) }}
         data-testid={cell.sTestId}
       >
@@ -46,6 +47,8 @@ interface Props {
   /** Null while loading: the same cells render with placeholders so the layout never shifts. */
   session: Session | null;
   solves: readonly Solve[];
+  /** Full width (no scramble image): one row of all values instead of 2 x 2. */
+  bWide?: boolean;
 }
 
 /**
@@ -53,7 +56,9 @@ interface Props {
  * TARGET ("Guaranteed", "Not Possible" or the slowest single that still reaches the target).
  * Re-renders only after a solve (never during one).
  */
-export function TimerStats({ session, solves }: Props) {
+export function TimerStats({ session, solves, bWide = false }: Props) {
+  const sGrid = bWide ? "grid h-full grid-flow-col auto-cols-fr items-center gap-x-2 px-3" : "grid h-full grid-cols-2 grid-rows-[1fr_auto_1fr] gap-x-2 px-3 py-2";
+  const divider = bWide ? null : <div className="col-span-2 mx-2 h-px bg-surface-2" />;
   const nDp = usePrecision();
   const stats = useMemo(() => quickStats(solves), [solves]);
   const aOldestFirst = useMemo(() => [...solves].reverse(), [solves]);
@@ -70,10 +75,10 @@ export function TimerStats({ session, solves }: Props) {
       target === null ? "..." : target.kind === "any" ? "Guaranteed" : target.kind === "impossible" ? "Not Possible" : formatMs(target.nMaxMs, nDp);
     const placeholder = (nMs: number | undefined) => (nMs === undefined ? "..." : formatStat(nMs, nDp));
     return (
-      <div className="grid h-full grid-cols-2 grid-rows-[1fr_auto_1fr] gap-x-2 px-3 py-2" data-testid="timer-stats">
+      <div className={sGrid} data-testid="timer-stats">
         <StatCell cell={{ sLabel: "BPA", sValue: placeholder(range?.nBpaMs), sTestId: "stat-bpa" }} />
         <StatCell cell={{ sLabel: "WPA", sValue: placeholder(range?.nWpaMs), sTestId: "stat-wpa" }} />
-        <div className="col-span-2 mx-2 h-px bg-surface-2" />
+        {divider}
         <StatCell bWide cell={{ sLabel: "TO REACH TARGET", sValue: sTarget, sTestId: "stat-target" }} />
       </div>
     );
@@ -95,10 +100,10 @@ export function TimerStats({ session, solves }: Props) {
   };
   return (
     <>
-      <div className="grid h-full grid-cols-2 grid-rows-[1fr_auto_1fr] gap-x-2 px-3 py-2" data-testid="timer-stats">
+      <div className={sGrid} data-testid="timer-stats">
         <StatCell cell={aCells[0] as Cell} onClick={open("AO5", 5, stats.nAo5)} />
         <StatCell cell={aCells[1] as Cell} onClick={bBld ? undefined : open("AO12", 12, stats.nAo12)} />
-        <div className="col-span-2 mx-2 h-px bg-surface-2" />
+        {divider}
         <StatCell cell={aCells[2] as Cell} onClick={bBld ? undefined : open("AO100", 100, stats.nAo100)} />
         <StatCell cell={aCells[3] as Cell} />
       </div>
