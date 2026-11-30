@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { syncServerEnv } from "./tests/e2e/syncAuth";
 
 const nPort = 3210;
 
@@ -22,5 +23,7 @@ export default defineConfig({
     url: `http://localhost:${nPort}`,
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
+    // With E2E_DATABASE_URL the server gets a database and auth settings, so sync.spec runs too.
+    env: { ...(process.env as Record<string, string>), ...(syncServerEnv() ?? {}) },
   },
 });

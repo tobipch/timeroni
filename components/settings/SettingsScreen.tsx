@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { AccountCard } from "./AccountCard";
 import { DisplayInfo } from "./DisplayInfo";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { ErrorLogEntry } from "@/lib/db/schema";
@@ -118,6 +120,10 @@ export function SettingsScreen() {
     <main className="page-pad h-dvh overflow-y-auto">
       <div className="mx-auto flex max-w-xl flex-col gap-4 p-4 pt-[calc(env(safe-area-inset-top)+16px)]">
         <h1 className="text-2xl font-semibold">Settings</h1>
+
+        <ErrorBoundary name="Account" bCompact>
+          <AccountCard />
+        </ErrorBoundary>
 
         <Section sTitle="General">
           <Row sLabel="Use Inspection">

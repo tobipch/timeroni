@@ -20,15 +20,28 @@ export function defineSchema(db: Dexie): void {
     errorLog: "++nId, createdAt",
     meta: "key",
   });
+  // Version 2 (Phase 6, sync): the outbox lists records changed here and not uploaded yet (the spec's
+  // "dirty" flag, kept outside the records so they stay unchanged). New table only: nothing to migrate.
+  db.version(2).stores({
+    outbox: "key",
+  });
 }
 
-export const N_SCHEMA_VERSION = 1;
+export const N_SCHEMA_VERSION = 2;
+
+/** A record that still has to be uploaded ("solve:<id>" / "session:<id>"). */
+export interface OutboxEntry {
+  key: string;
+  kind: "solve" | "session";
+  id: string;
+}
 
 export class TimeroniDb extends Dexie {
   declare solves: EntityTable<Solve, "id">;
   declare sessions: EntityTable<Session, "id">;
   declare errorLog: EntityTable<ErrorLogEntry, "nId">;
   declare meta: EntityTable<MetaEntry, "key">;
+  declare outbox: EntityTable<OutboxEntry, "key">;
 
   constructor(sName: string = S_DB_NAME) {
     super(sName);

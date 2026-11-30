@@ -534,7 +534,7 @@ describe("more session and quarantine cases", () => {
 
   it("returns null when creating a session cannot be stored", async () => {
     const { store, db } = await ready();
-    vi.spyOn(db.sessions, "put").mockRejectedValueOnce(new Error("nope"));
+    vi.spyOn(db.sessions, "bulkPut").mockRejectedValueOnce(new Error("nope"));
     expect(await store.createSession({ name: "X", event: "333", type: "standard" })).toBeNull();
     expect(store.getSnapshot().sessions).toHaveLength(1);
   });

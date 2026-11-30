@@ -67,3 +67,11 @@ test("Font Weight changes the Recursive weight; Reset Appearance Settings restor
   await page.getByRole("button", { name: "Reset Appearance Settings" }).click();
   await expect(page.getByText("Font Weight: 516")).toBeVisible();
 });
+
+test("without a sync server the account card says sign-in is not available", async ({ page }) => {
+  test.skip(!!process.env.E2E_DATABASE_URL, "this server has sync configured");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByTestId("account-card")).toContainText("Sign-in is not available yet.");
+  expect((await page.request.post("/api/sync", { data: { lastRev: 0, records: [] } })).status()).toBe(503);
+  expect((await page.request.get("/api/account")).status()).toBe(200);
+});

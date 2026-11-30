@@ -24,6 +24,9 @@ the closest free icons; the Recursive font (SIL OFL) is allowed.
 | `npm run e2e:local` | Playwright without WebKit (WebKit cannot be downloaded in the cloud sandbox; CI runs it) |
 | `npm run lighthouse -- <url>` | Lighthouse mobile performance, median of 3 must be >= 0.9 (needs a running prod server) |
 | `node scripts/generate-icons.mjs` | Re-render the PNG icons from `scripts/icon.svg` |
+| `npm run db:generate` | New SQL migration in `drizzle/` after changing `lib/server/db/schema.ts` |
+| `npm run db:migrate` | Apply migrations to `DATABASE_URL` (also runs before every `npm run build`; skipped without it) |
+| `E2E_DATABASE_URL=postgres://... npx playwright test tests/e2e/sync.spec.ts` | Sync E2E against a real Postgres |
 
 CI (`.github/workflows/ci.yml`): lint, typecheck, unit tests with coverage, build, E2E (Chromium + WebKit) and
 Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update after phases 4 and 7).
@@ -32,7 +35,8 @@ Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update
 
 ```
 app/                  layout (AppShell, metadata, theme script), fonts.ts (Recursive), / (timer), /times, /stats, /sessions, /settings, /tools, /export, /import, manifest.ts,
-                      sw.js/route.ts (service worker, generated at build time), globals.css
+                      sw.js/route.ts (service worker, generated at build time), globals.css,
+                      api/auth/[...nextauth] (Auth.js), api/account (configured? signed-in user), api/sync
 components/           ErrorBoundary, Modal (native <dialog>), VirtualList (fixed row height), Icons (own SVGs),
                       PuzzleIcon (puzzle / session type icons)
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
@@ -43,8 +47,8 @@ components/session/   SessionsScreen (CubeTime list, cards, long-press menu, New
                       SessionPill (header, playground puzzle picker), TargetInput
 components/times/     TimesScreen (CubeTime grid, search, sort/filter menu, select mode, long-press menu,
                       comp sim rounds, trash), SolveDetail ("Time Detail" sheet)
-components/settings/  SettingsScreen (CubeTime cards General / Appearance / Help & About Us, then storage
-                      status and error log)
+components/settings/  SettingsScreen (Account card, CubeTime cards General / Appearance / Help & About Us, then
+                      storage status and error log), AccountCard (WCA sign-in, sync status)
 components/stats/     StatsScreen (CubeTime blocks), CompsimBlocks, StatsBlock, TrendChart + DistributionChart (SVG/CSS),
                       StatsDetail (average sheet)
 components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, TimerOnlyTool, ScrambleOnlyTool,
@@ -62,14 +66,18 @@ lib/data/             dataStore.ts (local-first data layer), client.ts (singleto
 lib/export/           formats.ts (CSV, ODS, csTimer JSON, Timeroni backup), zip.ts (stored zip), run.ts,
                       backupReminder.ts (30-day reminder)
 lib/import/           parse.ts (Timeroni backup / csTimer JSON, Zod, size limits), plan.ts (duplicates, targets)
+lib/sync/             protocol.ts (wire format, Zod, merge rule), engine.ts (push/pull rounds, lock, backoff,
+                      status), settingsSync.ts, client.ts (browser wiring, triggers, account), account.ts
+lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), env.ts,
+                      db/schema.ts (Drizzle), db/client.ts (postgres.js); migrations in drizzle/
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator)
 lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
                       saveFiles.ts (share sheet on touch devices, downloads elsewhere)
 lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow)
-lib/settings/         settings.ts (global settings in localStorage + Zod, reset groups, migrations),
-                      storageKey.ts, themeScript.ts (pre-paint appearance override)
-scripts/              build-cubing.mjs + cubing entry files
-tests/unit/           Vitest (fake-indexeddb for the data layer)
+lib/settings/         schema.ts (Zod model, no React; server-safe), settings.ts (localStorage store, reset
+                      groups, migrations), storageKey.ts, themeScript.ts (pre-paint appearance override)
+scripts/              build-cubing.mjs + cubing entry files, migrate.mjs (database migrations)
+tests/unit/           Vitest (fake-indexeddb for the data layer, PGlite = in-process Postgres for the server)
 tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents; load.spec = 20k solves)
 ```
 
@@ -181,7 +189,7 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   a first install as "installed" after clients.claim() and would otherwise show it.
 - **CSP** (production only, dev needs eval): static policy, no nonces so pages stay static and precachable.
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'` (Next bootstrap, cubing.js WASM), everything else
-  `'self'`, `object-src 'none'`, `frame-ancestors 'none'`. Phase 6 must add WCA hosts (avatars: img-src).
+  `'self'`, `object-src 'none'`, `frame-ancestors 'none'`; img-src also allows the WCA avatar hosts.
 - **Design system** (CubeTime palette, `app/globals.css`): Tailwind colours are CSS variables redefined per
   theme (bg = base, surface = overlay0 cards, surface-2 = overlay1 groups, muted = grey; red/green/orange/
   yellow and the gradient #91B0FF -> #365DEB). Light/dark follow the system; "Override System Appearance" +
@@ -263,6 +271,32 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   first visit of the Sessions tab; a Timeroni backup of all sessions restarts them; "Not Now" waits 7
   days. Due + solves -> card at the top of the Sessions tab ("Last backup: never / n days ago", "Back Up
   Now" = one-tap backup of everything, "Not Now").
+- **WCA login and sync** (Phase 6, spec; CubeTime has none): optional; without sign-in nothing leaves the
+  device. Auth.js v5 (pinned beta, the App Router version) with an own WCA OAuth provider (scope `public`,
+  `checks: state`), JWT sessions; at sign-in the `users` row gets WCA user id, WCA ID, name and avatar URL
+  only. Postgres + Drizzle: one table `sync_records` (user, kind = session / solve / settings, id, data
+  jsonb, updatedAt, deleted, rev from the global sequence `sync_rev`), `users`, `rate_limits` (60
+  requests / minute / user, works across server instances).
+  - Client: Dexie v2 adds `outbox` (the spec's dirty flag, written in the same transaction as every local
+    change) and meta `sync` ({sUserId, nLastRev}). A round pushes up to 499 outbox records + the settings
+    record, the server merges them in one transaction under a per-user advisory lock (so a user's revs
+    grow in commit order), returns rejected (winning server) versions and everything after lastRev
+    (pages of 1000). The outbox entry is removed only if the record did not change meanwhile; pulled
+    records are not applied over dirty local ones; deleted records this device never had are not added;
+    a new account on a device uploads everything first (markAllDirty).
+  - Merge (`incomingWins`): a delete wins (and gets the newer updatedAt); otherwise last write wins by
+    updatedAt; tie = server. A restore must be newer than the delete.
+  - Settings: General + Appearance keys (`A_SYNCED_KEYS`) as one record, stamped `nSettingsUpdatedAt`,
+    `bSettingsDirty` until uploaded; device state (active session, hints, backup reminder) stays local.
+  - Triggers (`startSync` in AppShell): start, every data / settings change (5 s debounce), `online`,
+    `visibilitychange`; never while a solve runs (`isPaused`); one sync across tabs (Web Locks,
+    `ifAvailable`); backoff 2 s ... 5 min; 401 = signed out. Status in the Settings Account card (Synced /
+    Changes waiting / Syncing / Offline / Sync failed) with Sync Now and Sign Out.
+  - Without `AUTH_WCA_ID`, `AUTH_WCA_SECRET`, `AUTH_SECRET` and `DATABASE_URL` the API answers 503 and the
+    card says "Sign-in is not available yet." Empty trash stays local (tombstones remain on the server).
+  - Tests: PGlite unit tests (server rules, two simulated devices with skewed clocks, lost response +
+    retry, double push, batches, edge cases); `tests/e2e/sync.spec.ts` with a real Postgres and a signed
+    test session cookie (CI: postgres service, second Playwright run).
 - **Stats card**: standard AO5 AO12 / AO100 MEAN; comp sim BPA WPA / TO REACH TARGET ("Guaranteed",
   "Not Possible" or the time; "..." until 4 solves of the round). Cards min(180 px, (width - 48) / 2) x 120.
 - **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than half the
@@ -286,7 +320,10 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 
 - Vercel project `timeroni` (Hobby, team `pixelwizard23-8437s-projects`), linked to `tobipch/timeroni`.
   Production URL: https://timeroni.vercel.app. Production branch: `main` (every push to `main` deploys;
-  other branches get protected preview URLs). No environment variables needed yet (Phase 6 adds them).
+  other branches get protected preview URLs). Environment variables for sync (Production): `AUTH_WCA_ID`,
+  `AUTH_WCA_SECRET` (WCA OAuth app, redirect URI https://timeroni.vercel.app/api/auth/callback/wca, scope
+  `public`), `AUTH_SECRET` (random, e.g. `openssl rand -base64 32`), `DATABASE_URL` (Neon via Vercel
+  Storage). Migrations run in the build when `DATABASE_URL` is set.
 - The first production deployment was created from the work branch via the Vercel API, because `main`
   only had the initial commit; once PR #1 is merged, `main` is the source of production.
 - On Vercel, Next.js serves built assets under `/_next/static/immutable/...` (locally `/_next/static/...`);
@@ -299,3 +336,4 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - Phase 3 (statistics): done.
 - Phase 4 (PWA and offline): done.
 - Phase 5 (import / export): done (export package 6e, import, backup reminder, round-trip tests).
+- Phase 6 (WCA login and sync): code done and tested; goes live when the Vercel environment variables are set.

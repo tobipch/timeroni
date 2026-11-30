@@ -1,0 +1,125 @@
+import { getDataStore } from "@/lib/data/client";
+import { getSettings, subscribeSettings, updateSettings } from "@/lib/settings/settings";
+import { accountResponseSchema, type AccountResponse } from "./account";
+import { SyncEngine, SyncHttpError } from "./engine";
+import { syncResponseSchema, type SyncRequest, type SyncResponse } from "./protocol";
+import { createSettingsSync } from "./settingsSync";
+
+/** Account state for the UI: "unknown" = the server could not be reached (offline). */
+export type AccountState = { status: "loading" } | { status: "unknown" } | ({ status: "ready" } & AccountResponse);
+
+/** Debounce after a local change (spec: about 5 s, never during a solve - the engine checks that). */
+export const N_CHANGE_DELAY_MS = 5000;
+
+let engine: SyncEngine | null = null;
+let account: AccountState = { status: "loading" };
+const accountListeners = new Set<() => void>();
+
+async function send(request: SyncRequest): Promise<SyncResponse> {
+  const response = await fetch("/api/sync", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  if (!response.ok) throw new SyncHttpError(response.status);
+  return syncResponseSchema.parse(await response.json());
+}
+
+/** One sync at a time across tabs (Web Locks); without the API (old browsers) this tab just syncs. */
+function lock<T>(fn: () => Promise<T>): Promise<T | null> {
+  if (typeof navigator === "undefined" || !("locks" in navigator)) return fn();
+  return navigator.locks.request("timeroni-sync", { ifAvailable: true }, (held) => (held ? fn() : null));
+}
+
+export function getSyncEngine(): SyncEngine {
+  engine ??= new SyncEngine({
+    store: getDataStore(),
+    settings: createSettingsSync(getSettings, (patch, options) => {
+      updateSettings(patch, options);
+    }),
+    send,
+    lock,
+    schedule: (fn, nMs) => {
+      const nTimer = window.setTimeout(fn, nMs);
+      return () => window.clearTimeout(nTimer);
+    },
+    isOnline: () => navigator.onLine,
+    onError: (sMessage) => getDataStore().logError("sync", sMessage),
+  });
+  return engine;
+}
+
+const S_OFF = { status: "off" as const, sError: null };
+
+/** Sync status for components; safe during prerendering (the engine only exists in the browser). */
+export function getSyncStatus(): ReturnType<SyncEngine["getStatus"]> {
+  return engine ? engine.getStatus() : S_OFF;
+}
+
+export function getServerSyncStatus(): ReturnType<SyncEngine["getStatus"]> {
+  return S_OFF;
+}
+
+export function subscribeSyncStatus(listener: () => void): () => void {
+  return getSyncEngine().subscribe(listener);
+}
+
+export function getAccount(): AccountState {
+  return account;
+}
+
+export function getServerAccount(): AccountState {
+  return { status: "loading" };
+}
+
+export function subscribeAccount(listener: () => void): () => void {
+  accountListeners.add(listener);
+  return () => accountListeners.delete(listener);
+}
+
+function setAccount(next: AccountState): void {
+  account = next;
+  for (const listener of accountListeners) listener();
+}
+
+/** Asks the server who is signed in; offline the account stays unknown (local data is unaffected). */
+export async function loadAccount(): Promise<void> {
+  try {
+    const response = await fetch("/api/account", { cache: "no-store", credentials: "same-origin" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const parsed = accountResponseSchema.parse(await response.json());
+    setAccount({ status: "ready", ...parsed });
+    getSyncEngine().setUser(parsed.user?.id ?? null);
+  } catch (error: unknown) {
+    // Offline or server unreachable: keep working locally, try again when the connection is back.
+    if (navigator.onLine) getDataStore().logError("sync", `Account status unavailable: ${error instanceof Error ? error.message : String(error)}`);
+    setAccount({ status: "unknown" });
+  }
+}
+
+/** Starts the sync triggers (once, from the app shell): start, changes, online, visibility. */
+export function startSync(): () => void {
+  const sync = getSyncEngine();
+  void loadAccount();
+  const unsubscribeData = getDataStore().subscribe(() => sync.request(N_CHANGE_DELAY_MS));
+  const unsubscribeSettings = subscribeSettings(() => {
+    if (getSettings().bSettingsDirty) sync.request(N_CHANGE_DELAY_MS);
+  });
+  const onOnline = () => {
+    if (account.status !== "ready") void loadAccount();
+    sync.request(0);
+  };
+  const onVisibility = () => {
+    if (document.visibilityState === "visible") sync.request(0);
+  };
+  window.addEventListener("online", onOnline);
+  document.addEventListener("visibilitychange", onVisibility);
+  return () => {
+    unsubscribeData();
+    unsubscribeSettings();
+    window.removeEventListener("online", onOnline);
+    document.removeEventListener("visibilitychange", onVisibility);
+  };
+}

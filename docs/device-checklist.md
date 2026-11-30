@@ -81,3 +81,12 @@ Last updated: Phase 4 (plus gestures and the new timer layout).
       only duplicates ("Nothing new to import").
 - [ ] Backup reminder: appears 30 days after the first use (with solves); "Back Up Now" opens the
       share sheet with "Timeroni Backup.json".
+
+## WCA login and sync (after the Vercel environment variables are set)
+- [ ] Settings > Account > "Sign in with WCA" opens the WCA page, asks for the public profile only and
+      comes back to Settings with name, WCA ID and avatar.
+- [ ] Installed iOS app: the sign-in works (it may open in Safari; then sign in once more in the app).
+- [ ] Two devices: a solve on one appears on the other after "Sync Now" or after reopening the app;
+      a delete moves it to the trash there; a changed setting (e.g. hold time) comes across.
+- [ ] Airplane mode: status "Offline"; solves are kept and sync after reconnecting.
+- [ ] Sign Out: the times stay on the device; the card offers sign-in again.

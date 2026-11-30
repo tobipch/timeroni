@@ -1,5 +1,6 @@
+import { z } from "zod";
 import Dexie from "dexie";
-import type { TimeroniDb } from "@/lib/db/database";
+import type { OutboxEntry, TimeroniDb } from "@/lib/db/database";
 import {
   defaultSessionSettings,
   sessionSchema,
@@ -14,6 +15,7 @@ import {
 import type { SolveWal } from "@/lib/db/wal";
 import type { ParsedImport } from "@/lib/import/parse";
 import { planImport, type ImportPlan } from "@/lib/import/plan";
+import { validRecord, type WireRecord } from "@/lib/sync/protocol";
 import { A_EVENT_IDS, type EventId } from "@/lib/scramble/events";
 import { nextRoundId } from "@/lib/stats/compsim";
 import type { Penalty } from "@/lib/timer/time";
@@ -32,6 +34,21 @@ export interface QuarantineEntry {
 }
 
 export type DataStatus = "loading" | "ready" | "failed";
+
+/** Sync state per device: the account the outbox belongs to and the last server revision seen. */
+export interface SyncState {
+  sUserId: string | null;
+  nLastRev: number;
+}
+
+const syncStateSchema = z.object({ sUserId: z.string().nullable(), nLastRev: z.number().int().min(0) });
+const S_SYNC_META_KEY = "sync";
+
+/** An outbox entry with the record to upload (null: gone or invalid; dropped after the next round). */
+export interface OutboxItem {
+  sKey: string;
+  record: WireRecord | null;
+}
 
 export interface DataSnapshot {
   status: DataStatus;
@@ -111,6 +128,10 @@ function messageOf(error: unknown): string {
 
 function issuesOf(error: { issues: readonly { message: string }[] }): string {
   return error.issues.map((issue) => issue.message).join("; ");
+}
+
+function outboxEntries(kind: OutboxEntry["kind"], aRecords: readonly { id: string }[]): OutboxEntry[] {
+  return aRecords.map((r) => ({ key: `${kind}:${r.id}`, kind, id: r.id }));
 }
 
 function byCreatedDesc(a: Solve, b: Solve): number {
@@ -300,7 +321,7 @@ export class DataStore {
     }
     const session = parsed.data;
     const bOk = await this.write("Creating the session", async () => {
-      await this.deps.db.sessions.put(session);
+      await this.storeSessions([session]);
       this.mSessions.set(session.id, session);
     });
     return bOk ? session : null;
@@ -371,14 +392,126 @@ export class DataStore {
     const plan = await this.planImport(parsed);
     const { db } = this.deps;
     const bOk = await this.write("Importing", async () => {
-      await db.transaction("rw", db.sessions, db.solves, async () => {
+      await db.transaction("rw", db.sessions, db.solves, db.outbox, async () => {
         await db.sessions.bulkPut(plan.sessions);
         await db.solves.bulkPut(plan.solves);
+        await db.outbox.bulkPut([...outboxEntries("session", plan.sessions), ...outboxEntries("solve", plan.solves)]);
       });
       await this.loadSessions();
       await this.loadActiveSolves();
     });
     return bOk ? plan : null;
+  }
+
+  // ---------------------------------------------------------------- sync
+
+  /** True while a solve runs (pause()): the sync must not apply anything then. */
+  isPaused(): boolean {
+    return this.bPaused;
+  }
+
+  async getSyncState(): Promise<SyncState> {
+    const parsed = syncStateSchema.safeParse((await this.deps.db.meta.get(S_SYNC_META_KEY))?.value);
+    return parsed.success ? parsed.data : { sUserId: null, nLastRev: 0 };
+  }
+
+  async setSyncState(state: SyncState): Promise<void> {
+    await this.deps.db.meta.put({ key: S_SYNC_META_KEY, value: state });
+  }
+
+  async countOutbox(): Promise<number> {
+    return this.deps.db.outbox.count();
+  }
+
+  /** Marks every stored session and solve for upload (first sync of an account on this device). */
+  async markAllDirty(): Promise<void> {
+    const { db } = this.deps;
+    await db.transaction("rw", db.sessions, db.solves, db.outbox, async () => {
+      const aSessionIds = (await db.sessions.toCollection().primaryKeys()) as string[];
+      const aSolveIds = (await db.solves.toCollection().primaryKeys()) as string[];
+      await db.outbox.bulkPut([...outboxEntries("session", aSessionIds.map((id) => ({ id }))), ...outboxEntries("solve", aSolveIds.map((id) => ({ id })))]);
+    });
+  }
+
+  /** Up to nMax outbox entries with their current records (null when the record is gone or invalid). */
+  async readOutbox(nMax: number): Promise<OutboxItem[]> {
+    const { db } = this.deps;
+    const aEntries = await db.outbox.limit(nMax).toArray();
+    const aSessionRows: unknown[] = await db.sessions.bulkGet(aEntries.filter((e) => e.kind === "session").map((e) => e.id));
+    const aSolveRows: unknown[] = await db.solves.bulkGet(aEntries.filter((e) => e.kind === "solve").map((e) => e.id));
+    const mRecords = new Map<string, WireRecord>();
+    for (const row of aSessionRows) {
+      const parsed = sessionSchema.safeParse(row);
+      if (parsed.success) mRecords.set(`session:${parsed.data.id}`, { kind: "session", id: parsed.data.id, updatedAt: parsed.data.updatedAt, deleted: parsed.data.deleted, data: parsed.data });
+    }
+    for (const row of aSolveRows) {
+      const parsed = solveSchema.safeParse(row);
+      if (parsed.success) mRecords.set(`solve:${parsed.data.id}`, { kind: "solve", id: parsed.data.id, updatedAt: parsed.data.updatedAt, deleted: parsed.data.deleted, data: parsed.data });
+    }
+    return aEntries.map((e) => ({ sKey: e.key, record: mRecords.get(e.key) ?? null }));
+  }
+
+  /** After the server confirmed: removes entries whose record has not changed since it was read. */
+  async clearOutbox(aSent: readonly OutboxItem[]): Promise<void> {
+    const { db } = this.deps;
+    const split = (item: OutboxItem) => {
+      const nColon = item.sKey.indexOf(":");
+      return { sKind: item.sKey.slice(0, nColon), sId: item.sKey.slice(nColon + 1) };
+    };
+    await db.transaction("rw", db.sessions, db.solves, db.outbox, async () => {
+      const aSessions: unknown[] = await db.sessions.bulkGet(aSent.filter((x) => split(x).sKind === "session").map((x) => split(x).sId));
+      const aSolves: unknown[] = await db.solves.bulkGet(aSent.filter((x) => split(x).sKind === "solve").map((x) => split(x).sId));
+      const mUpdatedAt = new Map<string, unknown>();
+      for (const [sKind, aRows] of [["session", aSessions], ["solve", aSolves]] as const) {
+        for (const row of aRows) {
+          if (typeof row === "object" && row !== null && "id" in row) mUpdatedAt.set(`${sKind}:${String((row as { id: unknown }).id)}`, (row as { updatedAt?: unknown }).updatedAt);
+        }
+      }
+      // Gone, invalid, or unchanged since it was read: uploaded (or nothing to upload).
+      const aDone = aSent.filter((item) => !mUpdatedAt.has(item.sKey) || item.record === null || mUpdatedAt.get(item.sKey) === item.record.updatedAt);
+      await db.outbox.bulkDelete(aDone.map((item) => item.sKey));
+    });
+  }
+
+
+  /**
+   * Applies records from the server. Records with a local change not uploaded yet are skipped (the
+   * server decides when they are pushed); deleted records that do not exist here are not added.
+   * Returns false if writing failed.
+   */
+  async applyRemote(aRecords: readonly WireRecord[]): Promise<boolean> {
+    const aSessions: Session[] = [];
+    const aSolves: Solve[] = [];
+    for (const raw of aRecords) {
+      if (raw.kind === "settings") continue;
+      const record = validRecord(raw);
+      if (!record) {
+        this.logError("sync", `Invalid ${raw.kind} record ${raw.id} from the server skipped.`);
+        continue;
+      }
+      if (record.kind === "session") aSessions.push(record.data as Session);
+      else aSolves.push(record.data as Solve);
+    }
+    if (aSessions.length === 0 && aSolves.length === 0) return true;
+    const { db } = this.deps;
+    return this.write("Applying synced changes", async () => {
+      await db.transaction("rw", db.sessions, db.solves, db.outbox, async () => {
+        // Bulk reads only: many single awaits inside one transaction let IndexedDB commit it early.
+        const aDirty = await db.outbox.bulkGet([...aSessions.map((x) => `session:${x.id}`), ...aSolves.map((x) => `solve:${x.id}`)]);
+        const dirty = new Set(aDirty.flatMap((e) => (e ? [e.key] : [])));
+        const aLocalSessions = await db.sessions.bulkGet(aSessions.map((x) => x.id));
+        const aLocalSolves = await db.solves.bulkGet(aSolves.map((x) => x.id));
+        // Skipped: records with a local change not uploaded yet, and deletions of records this device never had.
+        const aPutSessions = aSessions.filter((x, i) => !dirty.has(`session:${x.id}`) && (!x.deleted || aLocalSessions[i] !== undefined));
+        const aPutSolves = aSolves.filter((x, i) => !dirty.has(`solve:${x.id}`) && (!x.deleted || aLocalSolves[i] !== undefined));
+        await db.sessions.bulkPut(aPutSessions);
+        await db.solves.bulkPut(aPutSolves);
+      });
+      await this.loadSessions();
+      if (this.mSessions.size === 0 || this.visibleSessions().length === 0) await this.createDefaultSession();
+      this.sActiveId = this.pickActiveSessionId(this.sActiveId);
+      await this.loadActiveSolves();
+    });
   }
 
   /** Soft delete; the last remaining session cannot be deleted. */
@@ -513,7 +646,7 @@ export class DataStore {
       { name: "Session 1", event: sEvent, type: "standard" },
       parsedSettings.success ? parsedSettings.data : defaultSessionSettings,
     );
-    await this.deps.db.sessions.put(session);
+    await this.storeSessions([session]);
     this.mSessions.set(session.id, session);
   }
 
@@ -560,7 +693,7 @@ export class DataStore {
     if (solves.length === 0) return;
     const { db } = this.deps;
     const aApplied: Solve[] = [];
-    await db.transaction("rw", db.solves, async () => {
+    await db.transaction("rw", db.solves, db.outbox, async () => {
       for (const logged of solves) {
         const existing = solveSchema.safeParse(await db.solves.get(logged.id));
         if (!existing.success || existing.data.updatedAt < logged.updatedAt) {
@@ -568,6 +701,7 @@ export class DataStore {
           aApplied.push(logged);
         }
       }
+      await db.outbox.bulkPut(outboxEntries("solve", aApplied));
     });
     this.deps.wal.remove(solves);
     if (aApplied.length > 0) this.logError("storage", `Recovered ${aApplied.length} unsaved change(s) from the last visit.`);
@@ -602,8 +736,9 @@ export class DataStore {
     for (const record of aRecords) this.mInFlight.set(record.id, record);
     const { db } = this.deps;
     try {
-      await db.transaction("rw", db.solves, async () => {
+      await db.transaction("rw", db.solves, db.outbox, async () => {
         await db.solves.bulkPut([...aRecords]);
+        await db.outbox.bulkPut(outboxEntries("solve", aRecords));
       });
     } catch (error: unknown) {
       this.clearInFlight(aRecords);
@@ -660,8 +795,17 @@ export class DataStore {
 
   private async putSessions(aSessions: readonly Session[], sWhat: string): Promise<boolean> {
     return this.write(sWhat, async () => {
-      await this.deps.db.sessions.bulkPut([...aSessions]);
+      await this.storeSessions(aSessions);
       for (const session of aSessions) this.mSessions.set(session.id, session);
+    });
+  }
+
+  /** Writes sessions and marks them for upload, in one transaction. */
+  private async storeSessions(aSessions: readonly Session[]): Promise<void> {
+    const { db } = this.deps;
+    await db.transaction("rw", db.sessions, db.outbox, async () => {
+      await db.sessions.bulkPut([...aSessions]);
+      await db.outbox.bulkPut(outboxEntries("session", aSessions));
     });
   }
 

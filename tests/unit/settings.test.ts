@@ -42,6 +42,8 @@ describe("settings parsing", () => {
       bDarkMode: true,
       nLastBackupAt: 0,
       nBackupReminderAt: 0,
+      nSettingsUpdatedAt: 0,
+      bSettingsDirty: false,
     });
     expect(parseSettings(null)).toEqual(defaultSettings);
     expect(parseSettings("x")).toEqual(defaultSettings);
