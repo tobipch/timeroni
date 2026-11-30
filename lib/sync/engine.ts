@@ -1,5 +1,5 @@
 import type { OutboxItem, SyncState } from "@/lib/data/dataStore";
-import { N_PUSH_MAX, type SyncRequest, type SyncResponse, type WireRecord } from "./protocol";
+import { expandRecord, N_PROTOCOL_VERSION, N_PUSH_MAX, type SyncRequest, type SyncResponse, type WireRecord } from "./protocol";
 
 /** What the sync shows (spec: synced / pending / offline / error; "off" = not signed in). */
 export type SyncStatus = "off" | "syncing" | "synced" | "pending" | "offline" | "error";
@@ -159,10 +159,10 @@ export class SyncEngine {
       const settingsRecord = settings.dirtyRecord();
       const aRecords = aItems.flatMap((item) => (item.record ? [item.record] : []));
       if (settingsRecord) aRecords.push(settingsRecord);
-      const response = await this.deps.send({ lastRev: state.nLastRev, records: aRecords });
+      const response = await this.deps.send({ v: N_PROTOCOL_VERSION, lastRev: state.nLastRev, records: aRecords });
       await store.clearOutbox(aItems);
       if (settingsRecord) settings.clearDirty(settingsRecord.updatedAt);
-      const aIncoming = [...response.rejected, ...response.records];
+      const aIncoming = [...response.rejected, ...response.records].map(expandRecord);
       for (const record of aIncoming) if (record.kind === "settings") settings.applyRemote(record);
       if (!(await store.applyRemote(aIncoming))) throw new Error("Could not store the synced changes.");
       state = { sUserId, nLastRev: response.nRev };

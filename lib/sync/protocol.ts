@@ -1,12 +1,21 @@
 import { z } from "zod";
 import { sessionSchema, solveSchema } from "@/lib/db/schema";
 import { A_SYNCED_KEYS, settingsSchema, type Settings } from "@/lib/settings/schema";
+import { decodeSolve, isCompactSolve } from "./compactSolve";
 
 /**
  * Sync protocol shared by client and server (spec, Phase 6): records carry id, updatedAt and deleted;
  * the server numbers every write with a global revision (rev) and the client pulls everything after
  * the highest rev it has seen, so clock differences between devices lose nothing.
  */
+
+/**
+ * Wire format version. 1 (or no "v"): every record carries its full data. 2: the client also reads
+ * solves in the server's compact storage format (lib/sync/compactSolve.ts) and says so with "v": 2;
+ * the server then returns stored solves as they are. Pushes always carry full data (validated by the
+ * server), so older app versions keep working against a newer server and the other way round.
+ */
+export const N_PROTOCOL_VERSION = 2;
 
 export const N_PUSH_MAX = 500;
 export const N_PULL_MAX = 1000;
@@ -49,13 +58,22 @@ export function validRecord(record: WireRecord): WireRecord | null {
   }
 }
 
+/** A received record with full data: compact solves (wire version 2) are expanded with their envelope. */
+export function expandRecord(record: WireRecord): WireRecord {
+  if (record.kind !== "solve" || !isCompactSolve(record.data)) return record;
+  return { ...record, data: decodeSolve(record.data, record) };
+}
+
 export const syncRequestSchema = z.object({
+  v: z.number().int().min(1).optional(),
   lastRev: z.number().int().min(0),
   records: z.array(wireRecordSchema).max(N_PUSH_MAX),
 });
 export type SyncRequest = z.infer<typeof syncRequestSchema>;
 
 export const syncResponseSchema = z.object({
+  /** Format of the returned records (missing = 1, full data). */
+  v: z.number().int().min(1).optional(),
   /** Pushed records the server did not take: its own (winning) versions. */
   rejected: z.array(wireRecordSchema),
   /** Everything after lastRev (including what this push wrote), oldest first. */

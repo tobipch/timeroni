@@ -68,7 +68,7 @@ lib/data/             dataStore.ts (local-first data layer), client.ts (singleto
 lib/export/           formats.ts (CSV, ODS, csTimer JSON, Timeroni backup), zip.ts (stored zip), run.ts,
                       backupReminder.ts (30-day reminder)
 lib/import/           parse.ts (Timeroni backup / csTimer JSON, Zod, size limits), plan.ts (duplicates, targets)
-lib/sync/             protocol.ts (wire format, Zod, merge rule), engine.ts (push/pull rounds, lock, backoff,
+lib/sync/             protocol.ts (wire format + version, Zod, merge rule), compactSolve.ts (server storage format), engine.ts (push/pull rounds, lock, backoff,
                       status), settingsSync.ts, client.ts (browser wiring, triggers, account), account.ts
 lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), env.ts,
                       db/schema.ts (Drizzle), db/client.ts (postgres.js); migrations in drizzle/
@@ -310,6 +310,23 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
     a new account on a device uploads everything first (markAllDirty). After that first sync the device's
     own default "Session 1" (meta `defaultSessionId`) is soft-deleted if it is untouched (no solves,
     updatedAt = createdAt) and the account brought other sessions, so new devices add no empty duplicate.
+  - Compact server storage (user request, migration `drizzle/0001_compact_sync.sql`): per solve 688 ->
+    339 B incl. row and indexes (factor 2.03, `tests/unit/syncStorage.test.ts` keeps it >= 2; 0.5 GB:
+    ~780k -> ~1.58M solves). Solves are stored in `lib/sync/compactSolve.ts`'s format: no id / updatedAt /
+    deleted (columns), keys s t p e q/x c h/H r d, penalty 1 / 2, event "333" and empty values omitted,
+    uuids as 22 base64url characters, createdAt as updatedAt - d, scrambles one character per move from
+    `A_SCRAMBLE_TOKENS` (only ever append: the order is stored data and is embedded in the migration;
+    anything not a single-space / line-break move list stays plain in x). Ids in the id column are packed
+    too (`packUuid`; settings stays "settings"), data is `json` (text, smaller than jsonb here), 8-byte
+    columns first. Sessions and settings keep their full data. Legacy rows (full object, "timeMs" key)
+    stay readable. The migration rewrites every row once in SQL (plpgsql, same output as the TS encoder,
+    tested with PGlite and a real Postgres 16), keeping revisions so no client pulls again.
+  - Wire version (`N_PROTOCOL_VERSION` 2): pushes always carry full data. A client sending `v: 2` gets
+    solves as stored (compact or legacy) and expands them (`expandRecord`); without `v` (older app
+    versions) the server expands them, so old devices keep working. IndexedDB and exports are unchanged.
+    During a deploy the migration runs before the new functions are live; an old function writing in that
+    minute adds a row with an unpacked id, which stays readable (worst case a duplicate the merge rule
+    resolves).
   - Merge (`incomingWins`): a delete wins (and gets the newer updatedAt); otherwise last write wins by
     updatedAt; tie = server. A restore must be newer than the delete.
   - Settings: General + Appearance keys (`A_SYNCED_KEYS`) as one record, stamped `nSettingsUpdatedAt`,
@@ -320,7 +337,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
     Changes waiting / Syncing / Offline / Sync failed) with Sync Now and Sign Out.
   - Without `AUTH_WCA_ID`, `AUTH_WCA_SECRET`, `AUTH_SECRET` and `DATABASE_URL` the API answers 503 and the
     card says "Sign-in is not available yet." Empty trash stays local (tombstones remain on the server).
-  - Tests: PGlite unit tests (server rules, two simulated devices with skewed clocks, lost response +
+  - Tests: `compactSolve.test.ts` (fast-check round trips), `syncMigration.test.ts` (old rows through
+    migration 0001, both wire versions, tombstones), `syncStorage.test.ts` (size), PGlite unit tests (server rules, two simulated devices with skewed clocks, lost response +
     retry, double push, batches, edge cases); `tests/e2e/sync.spec.ts` with a real Postgres and a signed
     test session cookie (CI: postgres service, second Playwright run).
 - **Stats card**: standard AO5 AO12 / AO100 MEAN; blindfolded events (3/4/5BLD, user request) AO5 SUCCESS
