@@ -80,6 +80,11 @@ function formatAverage(nMs: number | null, nDp: Precision): string {
 }
 
 /** Split times per phase (differences of the cumulative split points). */
+/** Two-finger tap = DNF: second finger within this gap, both lifted within the max time, little movement. */
+const N_TWO_TAP_GAP_MS = 250;
+const N_TWO_TAP_MAX_MS = 500;
+const N_TWO_TAP_SLOP_PX = 15;
+
 function phaseDurations(aCumulative: readonly number[]): number[] {
   return aCumulative.map((n, i) => n - (aCumulative[i - 1] ?? 0));
 }
@@ -141,7 +146,9 @@ export function TimerScreen() {
     penalty: (p: Penalty) => void;
     hideActions: () => void;
     deleteNow: () => void;
+    dnf: () => void;
   }>({
+    dnf: () => undefined,
     swipe: () => undefined,
     deleteNow: () => undefined,
     penalty: () => undefined,
@@ -403,19 +410,43 @@ export function TimerScreen() {
 
     // Swipes are only recognised for a single finger pressed while the timer stands still.
     // bPressed: the press also reached the timer (false while no scramble is there: swipe only).
-    let swipe: { sId: string; nX0: number; nY0: number; bActive: boolean; bPressed: boolean } | null = null;
+    let swipe: { sId: string; nX0: number; nY0: number; nT0: number; bActive: boolean; bPressed: boolean } | null = null;
+    // Two-finger tap (user request: quick DNF): a second finger shortly after the first, while the
+    // timer stands still, aborts the hold; lifting both quickly without moving sets DNF.
+    let twoTap: { M_starts: Map<string, { nX: number; nY: number }>; nT0: number; bMoved: boolean } | null = null;
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
       const sId = `p:${e.pointerId}`;
+      if (twoTap) {
+        // A third finger: not a two-finger tap any more.
+        twoTap.bMoved = true;
+        return;
+      }
+      if (e.pointerType === "touch" && swipe && !swipe.bActive && swipe.sId !== sId && e.timeStamp - swipe.nT0 <= N_TWO_TAP_GAP_MS) {
+        if (swipe.bPressed) {
+          if (machineRef.current.phase === "inspecting") dispatch({ type: "reset" });
+          else dispatch({ type: "cancel", id: swipe.sId });
+        }
+        twoTap = {
+          M_starts: new Map([
+            [swipe.sId, { nX: swipe.nX0, nY: swipe.nY0 }],
+            [sId, { nX: e.clientX, nY: e.clientY }],
+          ]),
+          nT0: swipe.nT0,
+          bMoved: false,
+        };
+        swipe = null;
+        return;
+      }
       const prevPhase = machineRef.current.phase;
       const bAtRest = prevPhase === "idle" || prevPhase === "result";
       if (bAtRest && sessionRef.current === null) return;
       if (prevPhase === "running") stopPointRef.current = { nX: e.clientX, nY: e.clientY };
       if (bAtRest) commandsRef.current.hideActions();
       if (!canStart()) {
-        swipe = machineRef.current.pointers.length === 0 ? { sId, nX0: e.clientX, nY0: e.clientY, bActive: false, bPressed: false } : null;
+        swipe = machineRef.current.pointers.length === 0 ? { sId, nX0: e.clientX, nY0: e.clientY, nT0: e.timeStamp, bActive: false, bPressed: false } : null;
         return;
       }
       unlockAudio();
@@ -423,10 +454,12 @@ export function TimerScreen() {
       const next = machineRef.current;
       swipe =
         bAtRest && next.pointers.length === 1 && ["holding", "ready", "inspecting"].includes(next.phase)
-          ? { sId, nX0: e.clientX, nY0: e.clientY, bActive: false, bPressed: true }
+          ? { sId, nX0: e.clientX, nY0: e.clientY, nT0: e.timeStamp, bActive: false, bPressed: true }
           : null;
     };
     const onPointerMove = (e: PointerEvent) => {
+      const start = twoTap?.M_starts.get(`p:${e.pointerId}`);
+      if (twoTap && start && Math.hypot(e.clientX - start.nX, e.clientY - start.nY) > N_TWO_TAP_SLOP_PX) twoTap.bMoved = true;
       if (!swipe || swipe.bActive || swipe.sId !== `p:${e.pointerId}`) return;
       if (!isSwipeStarted(e.clientX - swipe.nX0, e.clientY - swipe.nY0, settingsRef.current.nGestureDistance)) return;
       // The finger moves: this is a gesture, not a hold. Abort the hold (or the just-started inspection).
@@ -437,6 +470,15 @@ export function TimerScreen() {
     };
     const onPointerUp = (e: PointerEvent) => {
       const sId = `p:${e.pointerId}`;
+      if (twoTap?.M_starts.has(sId)) {
+        twoTap.M_starts.delete(sId);
+        if (twoTap.M_starts.size === 0) {
+          const bTap = !twoTap.bMoved && e.timeStamp - twoTap.nT0 <= N_TWO_TAP_MAX_MS;
+          twoTap = null;
+          if (bTap) commandsRef.current.dnf();
+        }
+        return;
+      }
       if (swipe?.sId === sId) {
         const finished = swipe;
         swipe = null;
@@ -449,6 +491,7 @@ export function TimerScreen() {
       dispatch({ type: "release", t: eventTime(e), id: sId });
     };
     const onPointerCancel = (e: PointerEvent) => {
+      if (twoTap?.M_starts.has(`p:${e.pointerId}`)) twoTap = null;
       if (swipe?.sId === `p:${e.pointerId}`) swipe = null;
       dispatch({ type: "cancel", id: `p:${e.pointerId}` });
     };
@@ -589,6 +632,12 @@ export function TimerScreen() {
         }
       },
       penalty: (penalty) => setPenalty(penalty),
+      dnf: () => {
+        const sId = lastSolveIdRef.current;
+        if (!sId || bAwaitingSaveRef.current) return;
+        triggerHaptic("confirm");
+        void getDataStore().setPenalty(sId, "dnf");
+      },
       deleteNow: () => void deleteNow(),
       hideActions: () => setActionsVisible(false),
     };

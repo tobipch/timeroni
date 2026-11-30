@@ -177,3 +177,34 @@ test("penalty right after the stop goes to the new solve, not the previous one",
   await expect(items.nth(1)).toContainText(sFirst ?? "");
   await expect(items.nth(1)).not.toContainText("+");
 });
+
+test("two-finger tap sets DNF on the shown solve, never starts the timer", async ({ page }) => {
+  await solve(page);
+  const sTime = await page.getByTestId("time").textContent();
+  const twoFingerTap = (nHoldMs: number) =>
+    page.evaluate(async (nHold) => {
+      const el = document.querySelector("[data-testid=timer-surface]");
+      if (!el) throw new Error("timer surface missing");
+      const fire = (type: string, nId: number) =>
+        el.dispatchEvent(new PointerEvent(type, { pointerId: nId, pointerType: "touch", isPrimary: nId === 11, button: 0, bubbles: true, cancelable: true, clientX: 150 + nId, clientY: 400 }));
+      fire("pointerdown", 11);
+      await new Promise((r) => setTimeout(r, 40));
+      fire("pointerdown", 12);
+      await new Promise((r) => setTimeout(r, nHold));
+      fire("pointerup", 11);
+      fire("pointerup", 12);
+    }, nHoldMs);
+
+  // Held too long (over 500 ms): nothing happens, and the aborted hold does not start the timer.
+  await twoFingerTap(700);
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId("timer-root")).not.toHaveAttribute("data-phase", /running|holding|ready|inspecting/);
+  await expect(page.getByTestId("time")).toHaveText(sTime ?? "");
+
+  await twoFingerTap(60);
+  await expect(page.getByTestId("time")).toHaveText("DNF");
+  await expect(page.getByTestId("dnf-time")).toHaveText(`(${sTime})`);
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId("timer-root")).not.toHaveAttribute("data-phase", /running|holding|ready|inspecting/);
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
+});

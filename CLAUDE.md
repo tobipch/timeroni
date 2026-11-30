@@ -336,6 +336,11 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   hide it (a tap also hides it). The bar is not shown automatically after a timed solve (as CubeTime);
   after a typed time it is. Comments are edited in the solve detail (Times), not on the timer.
   Keyboard: Backspace/Delete = delete without confirmation (as CubeTime), "+" = new scramble, 1/2/3 = OK/+2/DNF.
+  Two-finger tap (user request, quick DNF for BLD): a second touch within 250 ms of the first while the
+  timer stands still aborts the hold; both lifted within 500 ms of the first touch, each moved < 15 px ->
+  the shown solve becomes DNF with a "confirm" haptic (iOS Safari has no vibrate(): `triggerHaptic`
+  falls back to clicking a hidden `<input type="checkbox" switch>`, which ticks on iOS 18+; only for
+  "confirm", the timer's own haptics are unchanged).
 - The timer shows the latest solve of the session after a reload (so swipes/penalties apply to it), and
   after a delete on the timer the solve before it, as it ended (time, +2 or DNF; user request).
   A shown DNF keeps its raw time in parentheses below it, above the phases, in the phase font (user
