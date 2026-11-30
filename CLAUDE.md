@@ -323,7 +323,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   other branches get protected preview URLs). Environment variables for sync (Production): `AUTH_WCA_ID`,
   `AUTH_WCA_SECRET` (WCA OAuth app, redirect URI https://timeroni.vercel.app/api/auth/callback/wca, scope
   `public`), `AUTH_SECRET` (random, e.g. `openssl rand -base64 32`), `DATABASE_URL` (Neon via Vercel
-  Storage). Migrations run in the build when `DATABASE_URL` is set.
+  Storage, Frankfurt, prefix `DATABASE`, Production only). Migrations run in the build when `DATABASE_URL`
+  is set. Functions run in Frankfurt too (`vercel.json` regions `fra1`), next to the database.
 - The first production deployment was created from the work branch via the Vercel API, because `main`
   only had the initial commit; once PR #1 is merged, `main` is the source of production.
 - On Vercel, Next.js serves built assets under `/_next/static/immutable/...` (locally `/_next/static/...`);
