@@ -107,8 +107,11 @@ test("penalty bar: +2, DNF, OK (as in CubeTime, no delete or comment in the bar)
   await expect(page.getByTestId("time")).toHaveText(/\+$/);
   await bar.getByRole("button", { name: "DNF" }).click();
   await expect(page.getByTestId("time")).toHaveText("DNF");
+  // The raw time stays visible under the DNF.
+  await expect(page.getByTestId("dnf-time")).toHaveText(`(${sTime})`);
   await bar.getByRole("button", { name: "OK" }).click();
   await expect(page.getByTestId("time")).toHaveText(sTime ?? "");
+  await expect(page.getByTestId("dnf-time")).toHaveCount(0);
   await expect(bar.getByRole("button", { name: "Delete" })).toHaveCount(0);
   await expect(bar.getByRole("button", { name: "Comment" })).toHaveCount(0);
 });

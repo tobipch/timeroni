@@ -338,6 +338,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   Keyboard: Backspace/Delete = delete without confirmation (as CubeTime), "+" = new scramble, 1/2/3 = OK/+2/DNF.
 - The timer shows the latest solve of the session after a reload (so swipes/penalties apply to it), and
   after a delete on the timer the solve before it, as it ended (time, +2 or DNF; user request).
+  A shown DNF keeps its raw time in parentheses below it, above the phases, in the phase font (user
+  request; not for inspection DNFs, which have no time).
 - iOS status bar style is "black", not "black-translucent": with translucent, installed iOS apps
   compute the viewport without the status bar and everything anchored at the bottom moves up by
   that height (big gap under the tab bar).

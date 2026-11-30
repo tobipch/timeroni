@@ -633,6 +633,12 @@ export function TimerScreen() {
           Cancel
         </button>
       )}
+      {/* A DNF keeps its time visible (user request); not for inspection DNFs, which have no time. */}
+      {lastSolve?.penalty === "dnf" && lastSolve.timeMs > 0 && (
+        <p className="hide-when-active font-mono text-sm text-muted" data-testid="dnf-time">
+          ({formatMs(lastSolve.timeMs, settings.nTimesDp)})
+        </p>
+      )}
       {aPhaseMs && (
         <p className="hide-when-active font-mono text-sm text-muted" data-testid="phases">
           {aPhaseMs.map((n, i) => `P${i + 1} ${formatMs(n, settings.nTimesDp)}`).join("  ")}
