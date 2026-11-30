@@ -253,3 +253,40 @@ test("FTO (official WCA event): scrambles and the drawing work", async ({ page }
   await expect(page.getByTestId("session-picker")).toContainText("FTO");
   await expect(page.locator("twisty-player")).toHaveCount(1);
 });
+
+test("scramble types: pick PLL in the pill, solves remember it, switching asks first", async ({ page }) => {
+  await page.getByRole("link", { name: "Timer" }).click();
+  const tag = page.getByTestId("scramble-type");
+  await expect(tag).toHaveText("WCA");
+  await tag.click();
+  const sheet = page.getByRole("dialog", { name: "Scramble Type" });
+  await sheet.getByRole("button", { name: "CFOP" }).click();
+  await sheet.getByRole("button", { name: /^PLL/ }).click();
+  await expect(tag).toHaveText("PLL");
+  await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 60_000 });
+  // A PLL scramble only permutes the last layer: short, solved by cubing.js from a PLL state.
+  await expect(page.getByTestId("scramble")).toHaveText(/^([RLUDFB][2']? ?){4,24}$/);
+
+  await startSolve(page);
+  await pointer(page, "pointerdown");
+  await pointer(page, "pointerup");
+  await expectPhase(page, "result");
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
+  const aTypes = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((r) => { const q = indexedDB.open("timeroni"); q.onsuccess = () => r(q.result); });
+    const rows = await new Promise<{ scrambleType?: string }[]>((r) => { const q = db.transaction("solves").objectStore("solves").getAll(); q.onsuccess = () => r(q.result as { scrambleType?: string }[]); });
+    db.close();
+    return rows.map((s) => s.scrambleType ?? null);
+  });
+  expect(aTypes).toEqual(["pll"]);
+
+  // Switching to OLL with a PLL solve in the session asks; "New session" keeps this one as it is.
+  await tag.click();
+  await sheet.getByRole("button", { name: /^OLL/ }).click();
+  const ask = page.getByRole("dialog", { name: "Switch to OLL?" });
+  await expect(ask).toContainText("1 solve of another scramble type");
+  await ask.getByRole("button", { name: "New session for OLL" }).click();
+  await expect(page.getByTestId("session-picker")).toContainText("3x3 OLL");
+  await expect(tag).toHaveText("OLL");
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
+});

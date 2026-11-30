@@ -22,6 +22,8 @@ export const solveSchema = z.object({
   comment: z.string().max(N_COMMENT_MAX).optional(),
   /** Comp sim: the round this solve belongs to. */
   roundId: z.uuid().optional(),
+  /** Scramble type id (lib/scramble/scrambleTypes.ts); none = WCA. A plain string, so ids added later stay valid here. */
+  scrambleType: z.string().regex(/^[a-z0-9_]{1,32}$/).optional(),
   createdAt: z.number().int().min(0),
   updatedAt: z.number().int().min(0),
   deleted: z.boolean(),
@@ -58,6 +60,8 @@ export const sessionSchema = z.object({
   sortOrder: z.number().finite(),
   /** Pinned sessions are listed first in the Sessions tab (CubeTime "Pin"). */
   bPinned: z.boolean().optional(),
+  /** Scramble type of new scrambles (lib/scramble/scrambleTypes.ts); none = WCA random state. */
+  scrambleType: z.string().regex(/^[a-z0-9_]{1,32}$/).optional(),
   createdAt: z.number().int().min(0),
   updatedAt: z.number().int().min(0),
   deleted: z.boolean(),

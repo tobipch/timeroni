@@ -19,6 +19,7 @@ import { releaseWakeLock, requestWakeLock } from "@/lib/platform/wakeLock";
 import { generateScramble } from "@/lib/scramble/cubing";
 import { getEvent } from "@/lib/scramble/events";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
+import { parseScrambleKey, scrambleKey } from "@/lib/scramble/scrambleTypes";
 import { getServerSettings, getSettings, subscribeSettings, type Settings } from "@/lib/settings/settings";
 import { DNF } from "@/lib/stats/average";
 import { buildRounds } from "@/lib/stats/compsim";
@@ -237,10 +238,12 @@ export function TimerScreen() {
     };
   }, [bZen]);
 
+  // The session's scramble type (comp sim always uses the WCA random state).
+  const sScrambleType = session?.type === "compsim" ? undefined : session?.scrambleType;
   useEffect(() => {
     // Timer Only sessions have no scrambles: nothing is generated.
-    if (sEvent && !bTimerOnly) queue.setEvent(sEvent);
-  }, [queue, sEvent, bTimerOnly]);
+    if (sEvent && !bTimerOnly) queue.setEvent(scrambleKey(sEvent, sScrambleType));
+  }, [queue, sEvent, bTimerOnly, sScrambleType]);
 
   const saveSolve = useCallback(
     async (result: { nTimeMs: number; penalty: Penalty; phasesMs: number[] | null }) => {
@@ -267,6 +270,8 @@ export function TimerScreen() {
           penalty: result.penalty,
           scramble: slot.status === "ready" && sessionRef.current?.type !== "timeronly" ? slot.scramble : "",
           ...(result.phasesMs ? { phasesMs: result.phasesMs } : {}),
+          // The type of the scramble that was actually used (the session may have changed it since).
+          ...(slot.status === "ready" && parseScrambleKey(slot.eventId).sType ? { scrambleType: parseScrambleKey(slot.eventId).sType ?? undefined } : {}),
         });
       } finally {
         bAwaitingSaveRef.current = false;

@@ -11,3 +11,20 @@ setSearchDebug({
 });
 
 export { randomScrambleForEvent } from "cubing/scramble";
+
+import { KPattern } from "cubing/kpuzzle";
+import { cube3x3x3 } from "cubing/puzzles";
+import { experimentalSolve3x3x3IgnoringCenters } from "cubing/search";
+
+/**
+ * Subset scrambles (lib/scramble/subsets.ts builds the state): solves a 3x3x3 state given as edge and
+ * corner arrays (centers solved) and returns the inverted solution, i.e. a scramble that produces it.
+ */
+export async function scrambleFor3x3x3State(data: { EDGES: { pieces: number[]; orientation: number[] }; CORNERS: { pieces: number[]; orientation: number[] } }): Promise<string> {
+  const kpuzzle = await cube3x3x3.kpuzzle();
+  const solved = kpuzzle.defaultPattern();
+  const pattern = new KPattern(kpuzzle, { ...solved.patternData, EDGES: data.EDGES, CORNERS: data.CORNERS });
+  const solution = await experimentalSolve3x3x3IgnoringCenters(pattern);
+  // Inverting turns "B2" into "B2'": the same move, written the usual way.
+  return solution.invert().toString().replace(/2'/g, "2");
+}

@@ -35,6 +35,7 @@ const arbSolve: fc.Arbitrary<Solve> = fc
       phasesMs: fc.array(fc.integer({ min: 0, max: 86_400_000 }), { minLength: 1, maxLength: 10 }),
       comment: fc.string({ maxLength: 500 }),
       roundId: fc.uuid({ version: 4 }),
+      scrambleType: fc.constantFrom("pll", "oll", "edges", "zbll"),
       createdAt: fc.integer({ min: 0, max: 2_000_000_000_000 }),
       updatedAt: fc.integer({ min: 0, max: 2_000_000_000_000 }),
       deleted: fc.boolean(),

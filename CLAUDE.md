@@ -120,6 +120,21 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   have a 0.5 s hold time.
 - **Events**: the 17 WCA events of `lib/scramble/events.ts`, FTO included (user request; cubing.js random
   state, csTimer id `ftoso`, comp sim Ao5).
+- **Scramble types** (user picks from csTimer's list, own code, `docs` of the picks: artifact "Scramble
+  Type Picker"): `Session.scrambleType` (none = WCA random state; comp sim always WCA, Timer Only none),
+  every solve stores the type its scramble had (`Solve.scrambleType`, compact sync key `y`; plain
+  `[a-z0-9_]` strings so older app versions accept new ids). Queue key "333" or "333:pll"
+  (`scrambleKey`). 3x3x3 subsets (`lib/scramble/subsets.ts`): a random state where only the named
+  slots are scrambled (parity and twist sums fixed), solved by cubing.js
+  (`scrambleFor3x3x3State` in the vendor bundle), the inverted solution is the scramble ("X2'" written
+  "X2"). Stage 1 types: edges, corners, PLL, OLL, LL, LSLL, ZBLL, COLL (edges solved up to AUF), ZBLS
+  (same states as LSLL), cross solved, Roux 2nd block, CMLL, LSE; for 3x3, OH, 3BLD, FMC. UI: the tag
+  in the timer pill (grey "WCA" / blue type) opens the "Scramble Type" sheet (`ScrambleTypeSheet`:
+  search, group chips, check); a change while the session has solves of another type asks "Switch to
+  X?" (Switch this session / New session for X / Cancel). Still to build from the picks: BLD helper,
+  2GLL, easy cross / xcross, LSE <M,U>, 2-gen <R,U>, domino, half turns, 2x2 (optimal, EG, CLL/EG1/EG2,
+  TCLL, LS), 4x4 (<R,r,U,u>, LL/ELL, edge/center only), big-cube edges, megaminx LSLL/LL/PLL/S2L,
+  pyraminx L4E etc., skewb no bar / LL, Square-1 CSP / PLL, FTO L3T etc. and edges / centers / corners.
 - **cubing.js**: Turbopack cannot bundle its search worker. `scripts/build-cubing.mjs` bundles it with
   esbuild (cubing.js supports esbuild explicitly) into static files that the app loads with a native
   `import()` (`lib/scramble/cubing.ts`). cubing.js itself generates scrambles in a Web Worker.

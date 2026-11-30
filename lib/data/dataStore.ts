@@ -74,6 +74,8 @@ export interface NewSolveInput {
   penalty: Penalty;
   scramble: string;
   phasesMs?: number[];
+  /** Scramble type of the scramble that was used (none = WCA). */
+  scrambleType?: string;
 }
 
 export interface NewSessionInput {
@@ -81,6 +83,7 @@ export interface NewSessionInput {
   event: EventId;
   type: SessionType;
   nPhases?: number;
+  scrambleType?: string;
 }
 
 export interface LegacySettings {
@@ -237,6 +240,7 @@ export class DataStore {
       scramble: input.scramble,
       event: session.event,
       ...(input.phasesMs ? { phasesMs: input.phasesMs } : {}),
+      ...(input.scrambleType ? { scrambleType: input.scrambleType } : {}),
       ...(session.type === "compsim"
         ? { roundId: nextRoundId(this.solvesIncludingUnsaved(session.id), session.event, this.deps.createId) }
         : {}),
@@ -330,11 +334,13 @@ export class DataStore {
 
   async updateSession(
     sId: string,
-    patch: Partial<Pick<Session, "name" | "event" | "nPhases" | "bPinned">> & { settings?: Partial<SessionSettings> },
+    patch: Partial<Pick<Session, "name" | "event" | "nPhases" | "bPinned" | "scrambleType">> & { settings?: Partial<SessionSettings> },
   ): Promise<boolean> {
     const existing = this.mSessions.get(sId);
     if (!existing) return false;
-    const next = { ...existing, ...patch, settings: { ...existing.settings, ...patch.settings }, updatedAt: this.now() };
+    const next: Session = { ...existing, ...patch, settings: { ...existing.settings, ...patch.settings }, updatedAt: this.now() };
+    // "scrambleType: undefined" in the patch means WCA again: no key at all, so it does not linger.
+    if (next.scrambleType === undefined) delete next.scrambleType;
     const parsed = sessionSchema.safeParse(next);
     if (!parsed.success) {
       this.reportWriteError("Updating the session", new Error(issuesOf(parsed.error)));
@@ -650,6 +656,7 @@ export class DataStore {
       event: input.event,
       type: input.type,
       ...(input.type === "multiphase" ? { nPhases: input.nPhases ?? 2 } : {}),
+      ...(input.scrambleType ? { scrambleType: input.scrambleType } : {}),
       settings,
       sortOrder: this.mSessions.size === 0 ? 1 : nMaxOrder + 1,
       createdAt: nNow,

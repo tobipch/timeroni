@@ -3,10 +3,12 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { GridIcon, TargetIcon } from "@/components/Icons";
 import { SessionIcon } from "@/components/PuzzleIcon";
+import { ScrambleTypeSheet } from "@/components/session/ScrambleTypeSheet";
 import { TargetInput } from "@/components/session/TargetInput";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { SessionType } from "@/lib/db/schema";
 import { A_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
+import { effectiveScrambleType, scrambleTypesFor } from "@/lib/scramble/scrambleTypes";
 import { buildRounds } from "@/lib/stats/compsim";
 
 export const M_TYPE_NAME: Record<SessionType, string> = {
@@ -29,6 +31,7 @@ export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
   const data = useData();
   const session = data.activeSession;
   const [bShowType, setShowType] = useState(false);
+  const [bTypeSheet, setTypeSheet] = useState(false);
   const bCompsim = bTimer && session?.type === "compsim";
   const nSolveInRound = useMemo(() => {
     if (!bCompsim) return 1;
@@ -37,6 +40,9 @@ export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
   }, [bCompsim, data.solves]);
 
   const event = session ? getEvent(session.event) : null;
+  // Scramble types exist for some puzzles; comp sim (WCA only) and Timer Only (no scrambles) have none.
+  const bScrambleTypes = bTimer && session !== null && session !== undefined && session.type !== "compsim" && session.type !== "timeronly" && scrambleTypesFor(session.event).length > 0;
+  const scrambleType = session ? effectiveScrambleType(session.event, session.scrambleType) : null;
   // The event name is left out where the timer header needs the space (multiphase, comp sim).
   const bShowEvent = session !== null && session !== undefined && event !== null && session.name !== event.name && !(bTimer && session.type !== "standard") && session.type !== "timeronly";
   return (
@@ -65,6 +71,21 @@ export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
         {/* The space keeps the words apart for assistive technology (axe reads "Session 13x3" otherwise). */}
         {bShowEvent && event && <>{" "}<span className="ml-1 text-muted">{event.name}</span></>}
       </Link>
+      {bScrambleTypes && session && (
+        <>
+          {/* Scramble type tag (user-approved mock-up 1): blue for a subset, grey "WCA" otherwise. */}
+          <button
+            type="button"
+            aria-label={`Scramble type: ${scrambleType ? scrambleType.name : "WCA"}. Change`}
+            data-testid="scramble-type"
+            className={`mr-1.5 shrink-0 rounded-[5px] px-2 py-0.5 text-[13px] font-semibold whitespace-nowrap ${scrambleType ? "bg-accent/20 text-accent-text" : "bg-surface text-muted"}`}
+            onClick={() => setTypeSheet(true)}
+          >
+            {scrambleType ? scrambleType.name : "WCA"}
+          </button>
+          <ScrambleTypeSheet session={session} bOpen={bTypeSheet} onClose={() => setTypeSheet(false)} />
+        </>
+      )}
       {bTimer && session?.type === "playground" && (
         <>
           <Divider />
