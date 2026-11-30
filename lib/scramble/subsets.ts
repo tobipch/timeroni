@@ -190,3 +190,96 @@ export function random2x2State(sId: Subset2x2Id, rand: () => number = Math.rando
   }
   return { pieces, orientation };
 }
+
+// ---------- Easy cross / easy xcross ----------
+
+/**
+ * cubing.js's 3x3x3 move tables (kpuzzle definition): after a move, slot i holds what slot perm[i] held,
+ * with orientation + delta[i].
+ */
+const M_MOVE_TABLES: Record<string, { E: [number[], number[]]; C: [number[], number[]] }> = {
+  U: { E: [[1, 2, 3, 0, 4, 5, 6, 7, 8, 9, 10, 11], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], C: [[1, 2, 3, 0, 4, 5, 6, 7], [0, 0, 0, 0, 0, 0, 0, 0]] },
+  R: { E: [[0, 8, 2, 3, 4, 10, 6, 7, 5, 9, 1, 11], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], C: [[4, 0, 2, 3, 7, 5, 6, 1], [2, 1, 0, 0, 1, 0, 0, 2]] },
+  F: { E: [[9, 1, 2, 3, 8, 5, 6, 7, 0, 4, 10, 11], [1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0]], C: [[3, 1, 2, 5, 0, 4, 6, 7], [1, 0, 0, 2, 2, 1, 0, 0]] },
+  D: { E: [[0, 1, 2, 3, 7, 4, 5, 6, 8, 9, 10, 11], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], C: [[0, 1, 2, 3, 5, 6, 7, 4], [0, 0, 0, 0, 0, 0, 0, 0]] },
+  L: { E: [[0, 1, 2, 11, 4, 5, 6, 9, 8, 3, 10, 7], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], C: [[0, 1, 6, 2, 4, 3, 5, 7], [0, 0, 2, 1, 0, 2, 1, 0]] },
+  B: { E: [[0, 1, 10, 3, 4, 5, 11, 7, 8, 9, 6, 2], [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1]], C: [[0, 7, 1, 3, 4, 5, 2, 6], [0, 2, 1, 0, 0, 0, 2, 1]] },
+};
+
+function applyOrbit(orbit: OrbitState, table: [number[], number[]], nMod: number): OrbitState {
+  const [aPerm, aDelta] = table;
+  return {
+    pieces: aPerm.map((n) => orbit.pieces[n] as number),
+    orientation: aPerm.map((n, i) => ((orbit.orientation[n] as number) + (aDelta[i] as number)) % nMod),
+  };
+}
+
+/** One quarter turn (k = 1), half turn (2) or counter-clockwise turn (3) of a face. */
+export function applyFaceTurn(state: CubeState, sFace: string, k: number): CubeState {
+  const table = M_MOVE_TABLES[sFace];
+  if (!table) return state;
+  let next = state;
+  for (let i = 0; i < k; i++) next = { EDGES: applyOrbit(next.EDGES, table.E, 2), CORNERS: applyOrbit(next.CORNERS, table.C, 3) };
+  return next;
+}
+
+export function solvedState(): CubeState {
+  return {
+    EDGES: { pieces: A_ALL_EDGES.slice(), orientation: A_ALL_EDGES.map(() => 0) },
+    CORNERS: { pieces: A_ALL_CORNERS.slice(), orientation: A_ALL_CORNERS.map(() => 0) },
+  };
+}
+
+/** Cross edges (DF, DR, DB, DL) and, for the xcross, the front right pair (FR edge, DFR corner). */
+const A_CROSS_EDGES = [4, 5, 6, 7];
+
+/**
+ * A random state whose cross (xcross: cross + front right pair) is solvable in at most nMoves face turns:
+ * nMoves random turns from solved fix where those pieces are; every other piece is then shuffled and
+ * twisted at random (with the parity and twist sums fixed on the free pieces).
+ */
+export function easyCrossState(nMoves: number, bXcross: boolean, rand: () => number = Math.random): CubeState {
+  return easyCrossWithMoves(nMoves, bXcross, rand).state;
+}
+
+/** easyCrossState plus the random turns that placed the cross (tests undo them). */
+export function easyCrossWithMoves(nMoves: number, bXcross: boolean, rand: () => number = Math.random): { state: CubeState; aMoves: [string, number][] } {
+  let state = solvedState();
+  let sLast = "";
+  const aMoves: [string, number][] = [];
+  for (let i = 0; i < nMoves; ) {
+    const sFace = "URFDLB"[Math.floor(rand() * 6)] as string;
+    if (sFace === sLast) continue;
+    sLast = sFace;
+    const k = 1 + Math.floor(rand() * 3);
+    aMoves.push([sFace, k]);
+    state = applyFaceTurn(state, sFace, k);
+    i++;
+  }
+  const aKeptEdges = bXcross ? [...A_CROSS_EDGES, 8] : A_CROSS_EDGES;
+  const aKeptCorners = bXcross ? [4] : [];
+  const shuffleRest = (orbit: OrbitState, aKept: readonly number[], nMod: number): OrbitState => {
+    const aFreeSlots = orbit.pieces.flatMap((p, slot) => (aKept.includes(p) ? [] : [slot]));
+    const aFreePieces = shuffle(aFreeSlots.map((slot) => orbit.pieces[slot] as number), rand);
+    const pieces = [...orbit.pieces];
+    const orientation = [...orbit.orientation];
+    aFreeSlots.forEach((slot, i) => {
+      pieces[slot] = aFreePieces[i] as number;
+      orientation[slot] = Math.floor(rand() * nMod);
+    });
+    // The twist sum must be 0: the first free slot absorbs it.
+    const nSum = orientation.reduce((n, o) => n + o, 0) % nMod;
+    const nFirst = aFreeSlots[0];
+    if (nFirst !== undefined) orientation[nFirst] = ((orientation[nFirst] as number) + nMod - nSum) % nMod;
+    return { pieces, orientation };
+  };
+  const edges = shuffleRest(state.EDGES, aKeptEdges, 2);
+  const corners = shuffleRest(state.CORNERS, aKeptCorners, 3);
+  if (permutationParity(edges.pieces) !== permutationParity(corners.pieces)) {
+    const aFree = corners.pieces.flatMap((p, slot) => (aKeptCorners.includes(p) ? [] : [slot]));
+    swapFirstTwo(corners.pieces, aFree);
+    const [a, b] = aFree as [number, number];
+    [corners.orientation[a], corners.orientation[b]] = [corners.orientation[b] as number, corners.orientation[a] as number];
+  }
+  return { state: { EDGES: edges, CORNERS: corners }, aMoves };
+}

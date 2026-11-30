@@ -1,7 +1,7 @@
 import type { randomScrambleForEvent } from "cubing/scramble";
 import type { TwistyPlayer } from "cubing/twisty";
 import { parseScrambleKey } from "./scrambleTypes";
-import { M_SUBSETS, random2x2State, randomSubsetState, type CubeState, type OrbitState } from "./subsets";
+import { easyCrossState, M_SUBSETS, random2x2State, randomSubsetState, type CubeState, type OrbitState } from "./subsets";
 
 /*
  * cubing.js is bundled separately with esbuild (scripts/build-cubing.mjs) and
@@ -47,6 +47,11 @@ export async function generateScramble(sKey: string): Promise<string> {
   const { sEvent, type } = parseScrambleKey(sKey);
   if (type?.kind === "3x3x3") return mod.scrambleFor3x3x3State(randomSubsetState(M_SUBSETS[type.id]));
   if (type?.kind === "2x2x2") return mod.scrambleFor2x2x2State(random2x2State(type.id));
+  if (type?.kind === "easy") {
+    // Easy cross: 2-4 placing turns; easy xcross: 3-5.
+    const bX = type.id === "easyxc";
+    return mod.scrambleFor3x3x3State(easyCrossState((bX ? 3 : 2) + Math.floor(Math.random() * 3), bX));
+  }
   const alg = await mod.randomScrambleForEvent(sEvent);
   return alg.toString();
 }

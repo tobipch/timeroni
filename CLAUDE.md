@@ -138,7 +138,9 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   scramble with hide / show. 2x2x2 types (`random2x2State`, solved by cubing.js `experimentalSolve2x2x2`,
   which returned shortest solutions in every probe): Optimal, EG (all), CLL, EG1 (bottom adjacent swap),
   EG2 (diagonal swap), TCLL / TCLL+ (front right bottom corner orientation 1 = clockwise) / TCLL-, LS.
-  Still to build from the picks: 2GLL, easy cross / xcross, LSE <M,U>, 2-gen <R,U>, domino, half turns, 4x4 (<R,r,U,u>, LL/ELL, edge/center only), big-cube edges, megaminx LSLL/LL/PLL/S2L,
+  Easy cross (2-4 random turns from solved place the cross, everything else random: cross solvable in at
+  most that many moves) and easy xcross (3-5 turns, cross + front right pair), `easyCrossState`, own face-turn
+  tables equal to cubing.js's (tested). Still to build from the picks: 2GLL, LSE <M,U>, 2-gen <R,U>, domino, half turns, 4x4 (<R,r,U,u>, LL/ELL, edge/center only), big-cube edges, megaminx LSLL/LL/PLL/S2L,
   pyraminx L4E etc., skewb no bar / LL, Square-1 CSP / PLL, FTO L3T etc. and edges / centers / corners.
 - **cubing.js**: Turbopack cannot bundle its search worker. `scripts/build-cubing.mjs` bundles it with
   esbuild (cubing.js supports esbuild explicitly) into static files that the app loads with a native

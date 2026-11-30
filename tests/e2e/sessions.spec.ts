@@ -313,3 +313,11 @@ test("2x2 scramble types: EG in the pill gives 2x2 scrambles", async ({ page }) 
   await expect(page.getByTestId("scramble-type")).toHaveText("EG2");
   await expect(page.getByTestId("scramble")).toHaveText(/^([RLUDFB][2']? ?){3,16}$/, { timeout: 60_000 });
 });
+
+test("easy xcross scramble type gives a 3x3 scramble", async ({ page }) => {
+  await page.getByRole("link", { name: "Timer" }).click();
+  await page.getByTestId("scramble-type").click();
+  await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^Easy xcross/ }).click();
+  await expect(page.getByTestId("scramble-type")).toHaveText("Easy xcross");
+  await expect(page.getByTestId("scramble")).toHaveText(/^([RLUDFB][2']? ?){8,30}$/, { timeout: 60_000 });
+});

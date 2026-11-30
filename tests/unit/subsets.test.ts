@@ -2,7 +2,7 @@ import { KPattern } from "cubing/kpuzzle";
 import { cube2x2x2, cube3x3x3 } from "cubing/puzzles";
 import { experimentalSolve2x2x2, experimentalSolve3x3x3IgnoringCenters } from "cubing/search";
 import { describe, expect, it } from "vitest";
-import { A_2X2_SUBSETS, M_SUBSETS, permutationParity, random2x2State, randomSubsetState, type SubsetId } from "@/lib/scramble/subsets";
+import { A_2X2_SUBSETS, applyFaceTurn, easyCrossWithMoves, M_SUBSETS, permutationParity, random2x2State, randomSubsetState, solvedState, type SubsetId } from "@/lib/scramble/subsets";
 import { seededRandom } from "./support/syncSamples";
 
 const sum = (a: readonly number[]) => a.reduce((n, x) => n + x, 0);
@@ -83,4 +83,41 @@ describe("2x2x2 subset states", () => {
       expect(solved.applyAlg(scramble).patternData.CORNERS, sId).toEqual(corners);
     }
   }, 120_000);
+});
+
+describe("easy cross / xcross", () => {
+  it("the own face-turn tables match cubing.js", async () => {
+    const kpuzzle = await cube3x3x3.kpuzzle();
+    const rand = seededRandom(31);
+    let state = solvedState();
+    const aAlg: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      const sFace = "URFDLB"[Math.floor(rand() * 6)] as string;
+      const k = 1 + Math.floor(rand() * 3);
+      state = applyFaceTurn(state, sFace, k);
+      aAlg.push(sFace + (k === 2 ? "2" : k === 3 ? "'" : ""));
+    }
+    const reached = kpuzzle.defaultPattern().applyAlg(aAlg.join(" ")).patternData;
+    expect({ EDGES: reached.EDGES, CORNERS: reached.CORNERS }).toEqual(state);
+  });
+
+  it("undoing the n placing turns solves the cross (and the front right pair for xcross); states stay solvable", () => {
+    const rand = seededRandom(41);
+    for (const bXcross of [false, true]) {
+      for (let i = 0; i < 300; i++) {
+        const nMoves = 1 + (i % 6);
+        const { state, aMoves } = easyCrossWithMoves(nMoves, bXcross, rand);
+        expect(permutationParity(state.EDGES.pieces)).toBe(permutationParity(state.CORNERS.pieces));
+        expect(sum(state.EDGES.orientation) % 2).toBe(0);
+        expect(sum(state.CORNERS.orientation) % 3).toBe(0);
+        let undone = state;
+        for (const [sFace, k] of [...aMoves].reverse()) undone = applyFaceTurn(undone, sFace, 4 - k);
+        for (const slot of bXcross ? [4, 5, 6, 7, 8] : [4, 5, 6, 7]) {
+          expect(undone.EDGES.pieces[slot]).toBe(slot);
+          expect(undone.EDGES.orientation[slot]).toBe(0);
+        }
+        if (bXcross) expect([undone.CORNERS.pieces[4], undone.CORNERS.orientation[4]]).toEqual([4, 0]);
+      }
+    }
+  });
 });
