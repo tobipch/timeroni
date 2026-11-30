@@ -689,8 +689,17 @@ export function TimerScreen() {
             control lets touches through to the surface (hold and swipe work anywhere). */}
         <div className="pointer-events-none relative flex h-full w-full flex-col">
           <header className="hide-when-active relative z-10 flex w-full items-center justify-between gap-2 px-4 pt-3 *:pointer-events-auto">
-            <SessionPill bTimer />
-            <div className="flex h-[35px] items-center gap-2">
+            <div className="min-w-0">
+              <SessionPill bTimer />
+            </div>
+            <div className="flex h-[35px] shrink-0 items-center gap-2">
+              {/* Solve count of the session, deliberately quiet; never squeezed (the pill truncates instead). The
+                  live region in the footer announces it, so this copy is hidden from screen readers. */}
+              {session && (
+                <span aria-hidden="true" className="text-[13px] whitespace-nowrap text-muted tabular-nums" data-testid="header-solve-count">
+                  {data.solves.length} {data.solves.length === 1 ? "solve" : "solves"}
+                </span>
+              )}
               {settings.bShowZenMode && (
                 <button type="button" aria-label="Zen Mode" className="flex h-[35px] w-[35px] items-center justify-center text-accent-text" onClick={() => setZen(true)}>
                   <MoonStarsIcon />

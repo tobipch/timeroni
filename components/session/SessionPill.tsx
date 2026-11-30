@@ -42,7 +42,7 @@ export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
   return (
     <div
       data-testid="session-pill"
-      className="inline-flex h-[35px] max-w-[calc(100vw-5rem)] items-center overflow-hidden rounded-md bg-surface-2 text-[17px] font-medium"
+      className="inline-flex h-[35px] max-w-[min(100%,calc(100vw-5rem))] items-center overflow-hidden rounded-md bg-surface-2 text-[17px] font-medium"
     >
       <button
         type="button"

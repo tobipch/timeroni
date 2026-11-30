@@ -223,7 +223,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - **Header pill** (`SessionPill`, CubeTime): icon square (tap shows the session type name), session name
   (link to the Sessions tab, event in grey for standard sessions). On the timer: multiphase "PHASES: n";
   comp sim "SOLVE n" (n = solves in the current round + 1) and the target field (`TargetInput`, same
-  value as in Settings).
+  value as in Settings). Right of the pill (timer only): the session's solve count, small and grey ("n solves",
+  user request); it never shrinks, a long session name is truncated instead.
 - **Scramble** (`ScrambleBar`, CubeTime): tap opens the "Scramble" sheet (text size -/+, drawing, Done);
   long press (500 ms, 10 px slop) or right click opens "Copy Scramble" / "Lock Scramble" ("Unlock
   Scramble"). A locked scramble is kept after solves; swipe right (or "+") asks "Unlock scramble?"
