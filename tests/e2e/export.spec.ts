@@ -10,6 +10,11 @@ async function enterTimes(page: Page, aTimes: string[]) {
   }
 }
 
+/** Playwright's WebKit build saves downloads with spaces turned into underscores; compare with spaces. */
+function fileName(download: Download): string {
+  return download.suggestedFilename().replace(/_/g, " ");
+}
+
 async function text(download: Download): Promise<string> {
   return readFile(await download.path(), "utf8");
 }
@@ -52,8 +57,8 @@ test("export: pick sessions and formats, files are downloaded", async ({ page })
   await expect(page.getByText("Successfully exported!")).toBeVisible();
   await expect.poll(() => aDownloads.length).toBe(2);
   const [cstimer, backup] = aDownloads as [Download, Download];
-  expect(cstimer.suggestedFilename()).toBe("Timeroni Export (csTimer).json");
-  expect(backup.suggestedFilename()).toBe("Timeroni Backup.json");
+  expect(fileName(cstimer)).toBe("Timeroni Export (csTimer).json");
+  expect(fileName(backup)).toBe("Timeroni Backup.json");
 
   // Sessions in list order (Second, Session 1): csTimer penalties and scramble types.
   const parsed = JSON.parse(await text(cstimer)) as { session1: [[number, number]][]; session2: [[number, number]][]; properties: { sessionData: string } };
@@ -83,7 +88,7 @@ test("export: one session as CSV", async ({ page }) => {
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Confirm Export" }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe("Timeroni - Session 1.csv");
+  expect(fileName(file)).toBe("Timeroni - Session 1.csv");
   const aLines = (await text(file)).trim().split("\r\n");
   expect(aLines[0]).toBe("Time,Penalty,Comment,Scramble,Date");
   expect(aLines[1]).toMatch(/^12\.340,OK,,[^,]+,\d{4}-\d\d-\d\dT/);
