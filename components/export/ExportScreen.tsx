@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { FlowResult } from "@/components/export/FlowResult";
 import { ArrowRightIcon, CheckCircleFillIcon, ChevronLeftIcon } from "@/components/Icons";
 import { SessionBubbles, sortSessions } from "@/components/session/SessionsScreen";
 import { getDataStore, useData } from "@/lib/data/client";
@@ -57,19 +58,9 @@ export function ExportScreen() {
   };
 
   if (step.sName === "finished") {
-    return (
-      <main className="page-pad relative flex h-dvh flex-col items-center justify-center gap-8 px-4" data-testid="export-finished">
-        <div aria-hidden="true" className="absolute inset-0 bg-linear-to-br from-gradient-from to-gradient-to opacity-65" />
-        <div role="status" className="relative flex flex-col items-center gap-2 text-center text-white">
-          <p className="text-[22px] font-semibold">{step.sError === null ? "Successfully exported!" : "Oops! Export failed..."}</p>
-          {step.sError !== null && <p className="font-medium">{step.sError}</p>}
-        </div>
-        <Link href="/sessions" className="relative flex h-[44px] items-center rounded-lg bg-surface px-5 font-semibold shadow">
-          Take me home
-        </Link>
-      </main>
-    );
+    return <FlowResult sTitle={step.sError === null ? "Successfully exported!" : "Oops! Export failed..."} sDetail={step.sError} sTestId="export-finished" />;
   }
+
 
   const bFormats = step.sName !== "sessions";
   return (

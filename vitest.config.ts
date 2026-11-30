@@ -8,7 +8,7 @@ export default defineConfig({
     environment: "node",
     coverage: {
       provider: "v8",
-      include: ["lib/timer/**/*.ts", "lib/stats/**/*.ts", "lib/db/**/*.ts", "lib/data/dataStore.ts", "lib/scramble/scrambleQueue.ts", "lib/scramble/batch.ts", "lib/export/formats.ts", "lib/export/zip.ts", "lib/pwa/**/*.ts"],
+      include: ["lib/timer/**/*.ts", "lib/stats/**/*.ts", "lib/db/**/*.ts", "lib/data/dataStore.ts", "lib/scramble/scrambleQueue.ts", "lib/scramble/batch.ts", "lib/export/formats.ts", "lib/export/zip.ts", "lib/export/backupReminder.ts", "lib/import/**/*.ts", "lib/pwa/**/*.ts"],
       thresholds: {
         lines: 95,
         functions: 95,

@@ -19,7 +19,7 @@ function fixture(): string {
 describe("precache manifest", () => {
   it("lists pages, manifest and built assets without source maps; missing folders are fine", () => {
     const { aUrls, sVersion } = collectPrecache(fixture());
-    expect(aUrls).toEqual(["/", "/times", "/stats", "/sessions", "/settings", "/tools", "/export", "/manifest.webmanifest", "/_next/static/chunks/a.js", "/vendor/cubing/scramble.js"]);
+    expect(aUrls).toEqual(["/", "/times", "/stats", "/sessions", "/settings", "/tools", "/export", "/import", "/manifest.webmanifest", "/_next/static/chunks/a.js", "/vendor/cubing/scramble.js"]);
     expect(sVersion).toMatch(/^[0-9a-f]{16}$/);
   });
 

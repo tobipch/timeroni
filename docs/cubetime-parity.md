@@ -135,5 +135,8 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
   Timer Only. Pinned cards show "N Solves" at the bottom in the accent colour.
 - Package 6e (Export): done. CubeTime's three steps and texts; formats CSV (plus a Penalty column, so
   penalties are not lost), ODS, csTimer JSON and Timeroni's JSON backup (spec). Deviations: the Export
-  bubble opens the flow directly (CubeTime: a menu with one entry, Import is commented out there); files
+  bubble now opens a menu with Export and Import (see below); files
   go to the share sheet / downloads instead of iOS's file exporter. Sessions tab complete.
+- Phase 5 import (beyond CubeTime, whose import is unfinished): the header bubble became CubeTime's
+  commented-out "Import & Export" with a menu (Export Sessions, Import Sessions); /import with
+  preview; backup reminder card in the Sessions tab (spec).

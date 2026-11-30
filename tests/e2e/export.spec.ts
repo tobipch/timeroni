@@ -19,6 +19,11 @@ async function text(download: Download): Promise<string> {
   return readFile(await download.path(), "utf8");
 }
 
+async function openExport(page: Page) {
+  await page.getByRole("button", { name: "Import & Export" }).click();
+  await page.getByTestId("import-export-menu").getByRole("link", { name: "Export Sessions" }).click();
+}
+
 test.beforeEach(async ({ page }) => {
   await openTimer(page);
   await setSetting(page, "Timer Mode", "Typing");
@@ -34,7 +39,7 @@ test("export: pick sessions and formats, files are downloaded", async ({ page })
   await enterTimes(page, ["DNF"]);
 
   await page.getByRole("link", { name: "Sessions" }).click();
-  await page.getByRole("link", { name: "Export" }).click();
+  await openExport(page);
   await expect(page.getByRole("heading", { name: "Select Sessions for Export" })).toBeVisible();
   const next = page.getByRole("button", { name: "Continue" });
   await expect(next).toBeDisabled();
@@ -81,7 +86,7 @@ test("export: pick sessions and formats, files are downloaded", async ({ page })
 test("export: one session as CSV", async ({ page }) => {
   await enterTimes(page, ["1234"]);
   await page.getByRole("link", { name: "Sessions" }).click();
-  await page.getByRole("link", { name: "Export" }).click();
+  await openExport(page);
   await page.getByRole("list", { name: "Sessions" }).getByRole("button").first().click();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "CSV (generic)" }).click();

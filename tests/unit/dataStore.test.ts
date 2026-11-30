@@ -4,6 +4,8 @@ import { DataStore, type DataStoreDeps } from "@/lib/data/dataStore";
 import { TimeroniDb } from "@/lib/db/database";
 import type { Solve } from "@/lib/db/schema";
 import { S_WAL_KEY, SolveWal } from "@/lib/db/wal";
+import { backupJson } from "@/lib/export/formats";
+import { parseImport } from "@/lib/import/parse";
 
 class MemoryStorage implements Storage {
   private m = new Map<string, string>();
@@ -299,6 +301,41 @@ describe("sessions", () => {
     expect((await store.getSessionSolves(other?.id ?? "")).map((x) => x.id)).toEqual([first.id]);
     expect(await store.updateSession(other?.id ?? "", { bPinned: true })).toBe(true);
     expect(store.getSnapshot().sessions.find((s) => s.id === other?.id)?.bPinned).toBe(true);
+  });
+
+  it("round trip: a backup exported from one store and imported into another gives identical data", async () => {
+    const a = await ready();
+    const other = await a.store.createSession({ name: "Other", event: "222", type: "multiphase", nPhases: 3 });
+    const kept = (await a.store.addSolve(input))?.solve as Solve;
+    const trashed = (await a.store.addSolve({ ...input, timeMs: 9000 }))?.solve as Solve;
+    await a.store.deleteSolves([trashed.id]);
+    await a.store.setPenalty(kept.id, "plus2");
+    await a.store.setActiveSession(other?.id ?? "");
+    await a.store.addSolve({ ...input, phasesMs: [100, 200, 12340] });
+    const aSessions = a.store.getSnapshot().sessions;
+    const aExported = await Promise.all(aSessions.map(async (session) => ({ session, solves: await a.store.getSessionSolves(session.id) })));
+    const parsed = parseImport(backupJson(aExported, 0));
+
+    const b = await ready();
+    const plan = await b.store.importData(parsed);
+    expect(plan?.solves).toHaveLength(3);
+    for (const session of aSessions) {
+      expect(b.store.getSnapshot().sessions.find((s) => s.id === session.id)).toEqual(session);
+      expect(await b.store.getSessionSolves(session.id)).toEqual(await a.store.getSessionSolves(session.id));
+    }
+    // A second import finds only duplicates.
+    const again = await b.store.importData(parsed);
+    expect(again?.solves).toEqual([]);
+    expect(again?.summary.reduce((n, s) => n + s.nDuplicates, 0)).toBe(3);
+  });
+
+  it("a failed import writes nothing and shows the error", async () => {
+    const { store, db } = await ready();
+    const parsed = parseImport(JSON.stringify({ session1: [[[0, 1000], "R", "", 1]] }));
+    vi.spyOn(db, "transaction").mockRejectedValueOnce(new Error("disk full"));
+    expect(await store.importData(parsed)).toBeNull();
+    expect(store.getSnapshot().sWriteError).toContain("Importing failed: disk full");
+    expect(store.getSnapshot().sessions).toHaveLength(1);
   });
 
   it("moves solves to another session", async () => {

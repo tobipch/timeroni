@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Session, Solve } from "@/lib/db/schema";
 import { backupJson, buildExport, csTimerJson, odsContentXml, safeFileName, secondsText, sessionCsv, type ExportSession } from "@/lib/export/formats";
 import { crc32, createZip } from "@/lib/export/zip";
+import { afterBackup, isBackupDue, lastBackupText, N_BACKUP_INTERVAL_MS, N_DAY_MS, snoozeBackup, startBackupClock } from "@/lib/export/backupReminder";
 
 const N_T0 = Date.UTC(2024, 4, 1, 12, 0, 0);
 
@@ -165,5 +166,30 @@ describe("Timeroni backup", () => {
     const parsed = JSON.parse(text(buildExport("backup", [e], N_T0).data)) as { format: string; version: number; exportedAt: number; sessions: Session[]; solves: Solve[] };
     expect(parsed).toEqual({ format: "timeroni-backup", version: 1, exportedAt: N_T0, sessions: [e.session], solves: e.solves });
     expect(backupJson([], N_T0)).toContain('"sessions": []');
+  });
+});
+
+describe("backup reminder", () => {
+  const nNow = N_T0;
+  it("starts the 30 days on first use only", () => {
+    expect(startBackupClock({ nLastBackupAt: 0, nBackupReminderAt: 0 }, nNow)).toEqual({ nBackupReminderAt: nNow + N_BACKUP_INTERVAL_MS });
+    expect(startBackupClock({ nLastBackupAt: 0, nBackupReminderAt: 5 }, nNow)).toBeNull();
+  });
+  it("is due after the interval and only with solves", () => {
+    const state = { nLastBackupAt: 0, nBackupReminderAt: nNow };
+    expect(isBackupDue(state, nNow, true)).toBe(true);
+    expect(isBackupDue(state, nNow - 1, true)).toBe(false);
+    expect(isBackupDue(state, nNow, false)).toBe(false);
+    expect(isBackupDue({ nLastBackupAt: 0, nBackupReminderAt: 0 }, nNow, true)).toBe(false);
+  });
+  it("a backup restarts the 30 days, Not now waits a week", () => {
+    expect(afterBackup(nNow)).toEqual({ nLastBackupAt: nNow, nBackupReminderAt: nNow + N_BACKUP_INTERVAL_MS });
+    expect(snoozeBackup(nNow)).toEqual({ nBackupReminderAt: nNow + 7 * N_DAY_MS });
+  });
+  it("describes the last backup", () => {
+    expect(lastBackupText(0, nNow)).toBe("never");
+    expect(lastBackupText(nNow - 1000, nNow)).toBe("today");
+    expect(lastBackupText(nNow - N_DAY_MS, nNow)).toBe("yesterday");
+    expect(lastBackupText(nNow - 45 * N_DAY_MS, nNow)).toBe("45 days ago");
   });
 });

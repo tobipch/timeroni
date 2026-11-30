@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 /** App pages; all are statically prerendered and precached as the offline app shell. */
-export const A_APP_PAGES = ["/", "/times", "/stats", "/sessions", "/settings", "/tools", "/export"] as const;
+export const A_APP_PAGES = ["/", "/times", "/stats", "/sessions", "/settings", "/tools", "/export", "/import"] as const;
 
 export interface PrecacheManifest {
   sVersion: string;

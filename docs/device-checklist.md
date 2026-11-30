@@ -73,3 +73,11 @@ Last updated: Phase 4 (plus gestures and the new timer layout).
 - [ ] "Timeroni Export.ods" opens in Excel, Google Sheets, Numbers and LibreOffice: one sheet per
       session, Time as a number, Date as a date.
 - [ ] "Timeroni Export (csTimer).json" imports into csTimer (Export > Import from file).
+
+## Import (Sessions > Import & Export > Import Sessions)
+- [ ] iOS: "Choose File" opens the Files picker; a csTimer export (.txt) and a Timeroni backup (.json)
+      can be chosen and show the preview.
+- [ ] A real csTimer export (all sessions) imports with the right puzzles; importing it again shows
+      only duplicates ("Nothing new to import").
+- [ ] Backup reminder: appears 30 days after the first use (with solves); "Back Up Now" opens the
+      share sheet with "Timeroni Backup.json".

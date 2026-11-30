@@ -52,6 +52,9 @@ export const settingsSchema = z.object({
   /** CubeTime "Override System Appearance" + "Dark Mode". */
   bOverrideAppearance: z.boolean().catch(false),
   bDarkMode: z.boolean().catch(true),
+  /** Backup reminder (spec): last full Timeroni backup and the time from which the reminder may show (0 = not set). */
+  nLastBackupAt: z.number().int().min(0).catch(0),
+  nBackupReminderAt: z.number().int().min(0).catch(0),
 });
 
 export type Settings = z.infer<typeof settingsSchema>;

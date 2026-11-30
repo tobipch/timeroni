@@ -11,6 +11,9 @@ import type { Session, SessionType } from "@/lib/db/schema";
 import { A_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
 import { parseManualTime } from "@/lib/timer/manualEntry";
 import { formatMs } from "@/lib/timer/time";
+import { snoozeBackup } from "@/lib/export/backupReminder";
+import { checkBackupReminder, exportSessions } from "@/lib/export/run";
+import { updateSettings } from "@/lib/settings/settings";
 
 /** CubeTime's session types: name in the list and bubbles, and what they are for (own wording). */
 const M_TYPES: Record<SessionType, { sName: string; sBubble: string; sDescription: string }> = {
@@ -73,6 +76,51 @@ export function sortSessions(aSessions: readonly Session[]): Session[] {
   return [...aSessions].sort((a, b) => Number(b.bPinned === true) - Number(a.bPinned === true) || a.name.localeCompare(b.name));
 }
 
+/** Spec: a subtle reminder when the last full backup is more than 30 days old (one tap backs up everything). */
+function BackupReminder({ sLastBackup, sessions, onDone }: { sLastBackup: string; sessions: readonly Session[]; onDone: () => void }) {
+  const [sError, setError] = useState<string | null>(null);
+  const [bBusy, setBusy] = useState(false);
+  const backUp = async () => {
+    setBusy(true);
+    try {
+      if ((await exportSessions(sessions, ["backup"])) === "saved") onDone();
+    } catch (error: unknown) {
+      const sMessage = error instanceof Error ? error.message : String(error);
+      getDataStore().logError("export", sMessage);
+      setError(`Backup failed: ${sMessage}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="flex flex-col gap-2 rounded-xl bg-surface p-3 text-sm shadow-sm" aria-label="Backup reminder" data-testid="backup-reminder">
+      <p>
+        Last backup: <span className="font-semibold">{sLastBackup}</span>. Your times are only stored on this device.
+      </p>
+      <div className="flex gap-2">
+        <button type="button" disabled={bBusy} className="rounded-lg bg-accent px-3 py-1.5 font-semibold text-white disabled:opacity-60" onClick={() => void backUp()}>
+          {bBusy ? "Backing up..." : "Back Up Now"}
+        </button>
+        <button
+          type="button"
+          className="rounded-lg px-3 py-1.5 font-semibold text-muted"
+          onClick={() => {
+            updateSettings(snoozeBackup(Date.now()));
+            onDone();
+          }}
+        >
+          Not Now
+        </button>
+      </div>
+      {sError && (
+        <p role="alert" className="text-holding">
+          {sError}
+        </p>
+      )}
+    </section>
+  );
+}
+
 /** CubeTime's session bubbles: type (or puzzle for standard sessions), plus the puzzle for multiphase / comp sim. */
 export function SessionBubbles({ session }: { session: Session }) {
   const event = getEvent(session.event);
@@ -132,9 +180,11 @@ export function SessionsScreen() {
   const [bTypePicker, setTypePicker] = useState(false);
   const [form, setForm] = useState<FormState | null>(null);
   const [menuSession, setMenuSession] = useState<Session | null>(null);
+  const [bImportExport, setImportExport] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<Session | null>(null);
   const [sDeletedId, setDeletedId] = useState<string | null>(null);
   const [mCounts, setCounts] = useState<Record<string, number>>({});
+  const [sLastBackup, setLastBackup] = useState<string | null>(null);
   const dismissToast = useCallback(() => setDeletedId(null), []);
   const aSorted = useMemo(() => sortSessions(data.sessions), [data.sessions]);
   const bMixed = aSorted.some((s) => s.bPinned === true) && aSorted.some((s) => s.bPinned !== true);
@@ -144,7 +194,9 @@ export function SessionsScreen() {
     void getDataStore()
       .getSolveCounts()
       .then((m) => {
-        if (!bCancelled) setCounts(m);
+        if (bCancelled) return;
+        setCounts(m);
+        setLastBackup(checkBackupReminder(Object.values(m).some((n) => n > 0)));
       });
     return () => {
       bCancelled = true;
@@ -160,16 +212,17 @@ export function SessionsScreen() {
       <div className="mx-auto flex max-w-xl flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-24">
         {/* CubeTime's toolbar bubble above the large title. */}
         <div className="flex h-[30px] justify-between">
-          <Link href="/export" className="flex h-[30px] items-center gap-1.5 rounded-full bg-surface px-3 text-[15px] font-medium text-accent shadow-sm">
+          <button type="button" className="flex h-[30px] items-center gap-1.5 rounded-full bg-surface px-3 text-[15px] font-medium text-accent shadow-sm" onClick={() => setImportExport(true)}>
             <ShareIcon />
-            Export
-          </Link>
+            Import &amp; Export
+          </button>
           <Link href="/tools" className="flex h-[30px] items-center gap-1.5 rounded-full bg-surface px-3 text-[15px] font-medium text-accent shadow-sm">
             <WrenchIcon />
             Tools
           </Link>
         </div>
         <h1 className="pb-1 text-[34px] font-bold">Sessions</h1>
+        {sLastBackup !== null && <BackupReminder sLastBackup={sLastBackup} sessions={aSorted} onDone={() => setLastBackup(null)} />}
         <ul className="flex flex-col gap-2.5" aria-label="Sessions">
           {aSorted.map((session, i) => (
             <SessionHeaderAndCard
@@ -228,6 +281,17 @@ export function SessionsScreen() {
 
       <Modal sTitle={form?.sId ? "Customise Session" : `New ${form ? M_TYPES[form.type].sName.replace(" Session", "") : ""} Session`} bOpen={form !== null} onClose={() => setForm(null)}>
         {form && <SessionForm state={form} onChange={setForm} onDone={() => setForm(null)} />}
+      </Modal>
+
+      <Modal sTitle="Import & Export" bOpen={bImportExport} onClose={() => setImportExport(false)}>
+        <div className="flex flex-col divide-y divide-surface-2" data-testid="import-export-menu">
+          <Link href="/export" className={`block ${S_MENU_ITEM}`}>
+            Export Sessions
+          </Link>
+          <Link href="/import" className={`block ${S_MENU_ITEM}`}>
+            Import Sessions
+          </Link>
+        </div>
       </Modal>
 
       <Modal sTitle={menuSession?.name ?? "Session"} bOpen={menuSession !== null} onClose={() => setMenuSession(null)}>

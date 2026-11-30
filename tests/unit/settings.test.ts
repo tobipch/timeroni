@@ -40,6 +40,8 @@ describe("settings parsing", () => {
       bShowConfetti: true,
       bOverrideAppearance: false,
       bDarkMode: true,
+      nLastBackupAt: 0,
+      nBackupReminderAt: 0,
     });
     expect(parseSettings(null)).toEqual(defaultSettings);
     expect(parseSettings("x")).toEqual(defaultSettings);

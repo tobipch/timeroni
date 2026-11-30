@@ -12,6 +12,8 @@ import {
   type Solve,
 } from "@/lib/db/schema";
 import type { SolveWal } from "@/lib/db/wal";
+import type { ParsedImport } from "@/lib/import/parse";
+import { planImport, type ImportPlan } from "@/lib/import/plan";
 import { A_EVENT_IDS, type EventId } from "@/lib/scramble/events";
 import { nextRoundId } from "@/lib/stats/compsim";
 import type { Penalty } from "@/lib/timer/time";
@@ -351,6 +353,32 @@ export class DataStore {
       if (parsed.success) aSolves.push(parsed.data);
     }
     return aSolves;
+  }
+
+  /** What importing a parsed file would do (duplicates checked against everything stored). */
+  async planImport(parsed: ParsedImport): Promise<ImportPlan> {
+    const aRows: unknown[] = await this.deps.db.solves.toArray();
+    const aSolves: Solve[] = [];
+    for (const row of aRows) {
+      const solve = solveSchema.safeParse(row);
+      if (solve.success) aSolves.push(solve.data);
+    }
+    return planImport(parsed, [...this.mSessions.values()], aSolves, { nNow: this.now(), createId: this.deps.createId });
+  }
+
+  /** Imports a parsed file in one transaction (all or nothing); null if writing failed. */
+  async importData(parsed: ParsedImport): Promise<ImportPlan | null> {
+    const plan = await this.planImport(parsed);
+    const { db } = this.deps;
+    const bOk = await this.write("Importing", async () => {
+      await db.transaction("rw", db.sessions, db.solves, async () => {
+        await db.sessions.bulkPut(plan.sessions);
+        await db.solves.bulkPut(plan.solves);
+      });
+      await this.loadSessions();
+      await this.loadActiveSolves();
+    });
+    return bOk ? plan : null;
   }
 
   /** Soft delete; the last remaining session cannot be deleted. */
