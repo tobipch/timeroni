@@ -35,13 +35,10 @@ test("two devices of one account: solves, deletes and settings sync through the 
   // Settings came across too: B is now in typing mode.
   await b.getByRole("link", { name: "Timer" }).click();
   await expect(b.getByLabel("Enter time")).toBeVisible();
-  // The typing mode came across with the settings; the solves with the sessions.
+  // B's own empty "Session 1" was dropped: only A's session is left, already active.
   await b.getByRole("link", { name: "Sessions" }).click();
   const list = b.getByRole("list", { name: "Sessions" });
-  await expect(list.getByRole("button", { name: /^Session 1,/ })).toHaveCount(2);
-  // B's own default session is active and empty; switch to the one with A's solves.
-  await b.getByRole("link", { name: "Sessions" }).click();
-  await list.locator('button:not([aria-current="true"])', { hasText: "Session 1" }).click();
+  await expect(list.getByRole("button", { name: /^Session 1,/ })).toHaveCount(1);
   await b.getByRole("link", { name: "Times" }).click();
   const solves = b.getByRole("list", { name: "Solves" });
   await expect(solves).toContainText("12.340");

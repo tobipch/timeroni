@@ -79,8 +79,9 @@ async function client(server: Db, nClockOffset: number, transport?: (req: SyncRe
   };
 }
 
+/** What a user sees: the visible sessions and all their solves (also those in the trash). */
 async function snapshot(store: DataStore) {
-  const aSessions = [...store.getSnapshot().sessions, ...store.getSnapshot().deletedSessions].sort((a, b) => a.id.localeCompare(b.id));
+  const aSessions = [...store.getSnapshot().sessions].sort((a, b) => a.id.localeCompare(b.id));
   const aSolves: Solve[] = [];
   for (const session of aSessions) aSolves.push(...(await store.getSessionSolves(session.id)));
   return { aSessions, aSolves: aSolves.sort((a, b) => a.id.localeCompare(b.id)) };
@@ -193,6 +194,36 @@ describe("sync between two devices", () => {
   });
 });
 
+describe("first sync of a new device", () => {
+  it("drops the device's own untouched Session 1 when the account has sessions, and the deletion syncs", async () => {
+    const server = await serverDb();
+    const a = await client(server, 0);
+    await a.store.addSolve(input);
+    await a.engine.run();
+    const b = await client(server, 1000);
+    expect(b.store.getSnapshot().sessions).toHaveLength(1);
+    await b.engine.run();
+    // Only A's session is left on B (B's empty default was deleted and is active no more).
+    expect(b.store.getSnapshot().sessions.map((s) => s.id)).toEqual(a.store.getSnapshot().sessions.map((s) => s.id));
+    expect(b.store.getSnapshot().activeSession?.id).toBe(a.store.getSnapshot().sessions[0]?.id);
+    await a.engine.run();
+    expect(await snapshot(a.store)).toEqual(await snapshot(b.store));
+  });
+
+  it("keeps the default session if it was used or is the only one", async () => {
+    const server = await serverDb();
+    const a = await client(server, 0);
+    await a.engine.run();
+    expect(a.store.getSnapshot().sessions).toHaveLength(1);
+    const b = await client(server, 0);
+    await b.store.addSolve(input);
+    await b.engine.run();
+    // A's empty default came from the server; B's own default has a solve: both stay.
+    expect(b.store.getSnapshot().sessions).toHaveLength(2);
+    expect(await b.store.dropUnusedDefaultSession()).toBe(false);
+  });
+});
+
 describe("SyncEngine edge cases", () => {
   it("signed out (401) stops syncing; rate limit and server errors back off", async () => {
     const server = await serverDb();
@@ -258,6 +289,7 @@ describe("SyncEngine scheduling and settings", () => {
       readOutbox: () => Promise.resolve([]),
       clearOutbox: () => Promise.resolve(),
       applyRemote: () => Promise.resolve(true),
+      dropUnusedDefaultSession: () => Promise.resolve(false),
       ...overrides,
     };
   }

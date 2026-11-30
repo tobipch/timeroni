@@ -297,7 +297,9 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
     grow in commit order), returns rejected (winning server) versions and everything after lastRev
     (pages of 1000). The outbox entry is removed only if the record did not change meanwhile; pulled
     records are not applied over dirty local ones; deleted records this device never had are not added;
-    a new account on a device uploads everything first (markAllDirty).
+    a new account on a device uploads everything first (markAllDirty). After that first sync the device's
+    own default "Session 1" (meta `defaultSessionId`) is soft-deleted if it is untouched (no solves,
+    updatedAt = createdAt) and the account brought other sessions, so new devices add no empty duplicate.
   - Merge (`incomingWins`): a delete wins (and gets the newer updatedAt); otherwise last write wins by
     updatedAt; tie = server. A restore must be newer than the delete.
   - Settings: General + Appearance keys (`A_SYNCED_KEYS`) as one record, stamped `nSettingsUpdatedAt`,
@@ -353,4 +355,5 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - Phase 5 (import / export): done (export package 6e, import, backup reminder, round-trip tests).
 - Phase 6 (WCA login and sync): done and live (env variables set, Neon in Frankfurt, functions fra1).
 - Phase 7 (settings and polish): in progress. Done: Gradient (accent) setting, font settings (preview,
-  casualness, cursive), detailed time trend. Next: small fixes, accessibility check.
+  casualness, cursive), detailed time trend, no duplicate "Session 1" on new devices. Next:
+  accessibility check.

@@ -43,6 +43,7 @@ export interface SyncState {
 
 const syncStateSchema = z.object({ sUserId: z.string().nullable(), nLastRev: z.number().int().min(0) });
 const S_SYNC_META_KEY = "sync";
+const S_DEFAULT_SESSION_KEY = "defaultSessionId";
 
 /** An outbox entry with the record to upload (null: gone or invalid; dropped after the next round). */
 export interface OutboxItem {
@@ -514,6 +515,25 @@ export class DataStore {
     });
   }
 
+  /**
+   * After the first sync of an account: the "Session 1" this device created for itself is deleted
+   * (soft, so the deletion syncs too) if it is still untouched - no solves, never changed - and the
+   * account brought other sessions. Otherwise every new device would add an empty "Session 1".
+   * Returns true if it was deleted.
+   */
+  async dropUnusedDefaultSession(): Promise<boolean> {
+    const { db } = this.deps;
+    const sId = (await db.meta.get(S_DEFAULT_SESSION_KEY))?.value;
+    if (typeof sId !== "string") return false;
+    await db.meta.delete(S_DEFAULT_SESSION_KEY);
+    const session = this.mSessions.get(sId);
+    if (!session || session.deleted || session.updatedAt !== session.createdAt) return false;
+    if (!this.visibleSessions().some((s) => s.id !== sId)) return false;
+    const nSolves = await db.solves.where("[sessionId+createdAt]").between([sId, Dexie.minKey], [sId, Dexie.maxKey]).count();
+    if (nSolves > 0) return false;
+    return this.deleteSession(sId);
+  }
+
   /** Soft delete; the last remaining session cannot be deleted. */
   async deleteSession(sId: string): Promise<boolean> {
     const existing = this.mSessions.get(sId);
@@ -648,6 +668,8 @@ export class DataStore {
     );
     await this.storeSessions([session]);
     this.mSessions.set(session.id, session);
+    // Remembered so the first sync of an account can drop it again if it stays unused (no duplicates).
+    await this.deps.db.meta.put({ key: S_DEFAULT_SESSION_KEY, value: session.id });
   }
 
   private async loadSessions(): Promise<void> {

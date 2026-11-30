@@ -13,6 +13,8 @@ export interface SyncStore {
   readOutbox(nMax: number): Promise<OutboxItem[]>;
   clearOutbox(aSent: readonly OutboxItem[]): Promise<void>;
   applyRemote(aRecords: readonly WireRecord[]): Promise<boolean>;
+  /** After the first sync of an account: drops this device's untouched default session (true if it did). */
+  dropUnusedDefaultSession(): Promise<boolean>;
 }
 
 export interface SettingsSync {
@@ -140,7 +142,8 @@ export class SyncEngine {
   private async syncRounds(sUserId: string): Promise<true> {
     const { store, settings } = this.deps;
     let state = await store.getSyncState();
-    if (state.sUserId !== sUserId) {
+    const bFirstSync = state.sUserId !== sUserId;
+    if (bFirstSync) {
       // First sync of this account on this device: upload everything stored here.
       await store.markAllDirty();
       settings.markDirty();
@@ -165,7 +168,11 @@ export class SyncEngine {
       state = { sUserId, nLastRev: response.nRev };
       await store.setSyncState(state);
       if (response.nInvalid > 0) this.deps.onError?.(`The server skipped ${response.nInvalid} invalid record(s).`);
-      if (aItems.length < N_PUSH_MAX - 1 && !response.bMore) return true;
+      if (aItems.length < N_PUSH_MAX - 1 && !response.bMore) {
+        // One more round uploads the deletion of an unused default session.
+        if (bFirstSync && (await store.dropUnusedDefaultSession())) continue;
+        return true;
+      }
     }
   }
 
