@@ -342,8 +342,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   `public`), `AUTH_SECRET` (random, e.g. `openssl rand -base64 32`), `DATABASE_URL` (Neon via Vercel
   Storage, Frankfurt, prefix `DATABASE`, Production only). Migrations run in the build when `DATABASE_URL`
   is set. Functions run in Frankfurt too (`vercel.json` regions `fra1`), next to the database.
-- The first production deployment was created from the work branch via the Vercel API, because `main`
-  only had the initial commit; once PR #1 is merged, `main` is the source of production.
+- PR #1 (phases 1-7) is merged: `main` is the source of production (every push deploys). Work happens
+  on the work branch and reaches production through a new PR.
 - On Vercel, Next.js serves built assets under `/_next/static/immutable/...` (locally `/_next/static/...`);
   the precache list is built from the real build output, so both work.
 
