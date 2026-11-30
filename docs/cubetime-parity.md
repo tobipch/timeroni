@@ -133,4 +133,7 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
   bubbles (with type icons), the New Session puzzle grid and header image (100 px), the timer pill,
   Time Detail and Stats Detail. Own SVG type icons for Standard, Multiphase, Playground, Compsim,
   Timer Only. Pinned cards show "N Solves" at the bottom in the accent colour.
-  Next: Export (with phase 5).
+- Package 6e (Export): done. CubeTime's three steps and texts; formats CSV (plus a Penalty column, so
+  penalties are not lost), ODS, csTimer JSON and Timeroni's JSON backup (spec). Deviations: the Export
+  bubble opens the flow directly (CubeTime: a menu with one entry, Import is commented out there); files
+  go to the share sheet / downloads instead of iOS's file exporter. Sessions tab complete.

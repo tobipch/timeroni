@@ -31,7 +31,7 @@ Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update
 ## Structure
 
 ```
-app/                  layout (AppShell, metadata, theme script), fonts.ts (Recursive), / (timer), /times, /stats, /sessions, /settings, /tools, manifest.ts,
+app/                  layout (AppShell, metadata, theme script), fonts.ts (Recursive), / (timer), /times, /stats, /sessions, /settings, /tools, /export, manifest.ts,
                       sw.js/route.ts (service worker, generated at build time), globals.css
 components/           ErrorBoundary, Modal (native <dialog>), VirtualList (fixed row height), Icons (own SVGs),
                       PuzzleIcon (puzzle / session type icons)
@@ -49,6 +49,7 @@ components/stats/     StatsScreen (CubeTime blocks), CompsimBlocks, StatsBlock, 
                       StatsDetail (average sheet)
 components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, TimerOnlyTool, ScrambleOnlyTool,
                       ScrambleGeneratorTool, CalculatorTool
+components/export/    ExportScreen (/export: pick sessions, pick formats, result)
 lib/timer/            machine.ts (pure state machine incl. multiphase), time.ts, inspection.ts, manualEntry.ts,
                       gesture.ts (swipe recognition)
 lib/stats/            average.ts (aoN, mean, trimming), rolling.ts (all windows, best), format.ts (formatStat),
@@ -57,8 +58,10 @@ lib/stats/            average.ts (aoN, mean, trimming), rolling.ts (all windows,
                       shareText.ts (Copy Average text), compsim.ts (rounds, compsimStats), calculator.ts (Tools)
 lib/db/               schema.ts (Zod model), database.ts (Dexie schema versions), wal.ts (write-ahead log)
 lib/data/             dataStore.ts (local-first data layer), client.ts (singleton + useData hook)
+lib/export/           formats.ts (CSV, ODS, csTimer JSON, Timeroni backup), zip.ts (stored zip), run.ts
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator)
-lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts
+lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
+                      saveFiles.ts (share sheet on touch devices, downloads elsewhere)
 lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow)
 lib/settings/         settings.ts (global settings in localStorage + Zod, reset groups, migrations),
                       storageKey.ts, themeScript.ts (pre-paint appearance override)
@@ -235,6 +238,14 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   stays selected). Each tool covers the screen (`html[data-tool]` hides the tab bar): Timer Only (same
   machine, global hold / inspection, nothing saved), Scramble Only, Scramble Generator (<= 5000,
   `lib/scramble/batch.ts`, list shown only when done), Calculator (`lib/stats/calculator.ts`).
+- **Export** (package 6e, CubeTime's export flow; export half of Phase 5): "Export" bubble top left in
+  Sessions -> /export: "Select Sessions for Export" (Continue) -> "Select Export Types" (Confirm Export) ->
+  "Successfully exported!" / "Oops! Export failed..." (Take me home). Formats: "CSV (generic)" (CubeTime's
+  columns plus Penalty; Time = raw seconds, Date = ISO UTC; one file per session, several zipped; text
+  that starts like a formula gets a leading '), "ODF (MS Excel/Google Sheets)" (one sheet per session,
+  own stored-zip writer), "JSON (csTimer)" (csTimer's session layout and scramble type ids), "JSON
+  (Timeroni backup)" (every field, also solves in the trash). Only the backup contains trashed solves.
+  Files go to the share sheet on touch devices (installed PWAs cannot download reliably), else downloads.
 - **Stats card**: standard AO5 AO12 / AO100 MEAN; comp sim BPA WPA / TO REACH TARGET ("Guaranteed",
   "Not Possible" or the time; "..." until 4 solves of the round). Cards min(180 px, (width - 48) / 2) x 120.
 - **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than half the
@@ -270,3 +281,5 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - Phase 2 (local storage and sessions): done. Export reminder (backup older than 30 days) moves to Phase 5.
 - Phase 3 (statistics): done.
 - Phase 4 (PWA and offline): done.
+- Phase 5 (import / export): export done (package 6e). Open: import (own JSON and csTimer JSON,
+  duplicates by id or timestamp + time + scramble, round-trip test) and the backup reminder.

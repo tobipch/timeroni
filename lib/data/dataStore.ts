@@ -336,6 +336,23 @@ export class DataStore {
     return mCounts;
   }
 
+  /**
+   * All valid solves of a session, oldest first, including those in the trash (exports filter them
+   * per format). Invalid rows are skipped (they are listed in the quarantine when the session is open).
+   */
+  async getSessionSolves(sSessionId: string): Promise<Solve[]> {
+    const aRows: unknown[] = await this.deps.db.solves
+      .where("[sessionId+createdAt]")
+      .between([sSessionId, Dexie.minKey], [sSessionId, Dexie.maxKey])
+      .toArray();
+    const aSolves: Solve[] = [];
+    for (const row of aRows) {
+      const parsed = solveSchema.safeParse(row);
+      if (parsed.success) aSolves.push(parsed.data);
+    }
+    return aSolves;
+  }
+
   /** Soft delete; the last remaining session cannot be deleted. */
   async deleteSession(sId: string): Promise<boolean> {
     const existing = this.mSessions.get(sId);

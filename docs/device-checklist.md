@@ -65,3 +65,11 @@ Last updated: Phase 4 (plus gestures and the new timer layout).
 - [ ] If there is a gap under the tab bar of the installed app: remove the app from the Home Screen and
       add it again (iOS keeps the status bar style from the time of installation), then compare
       Settings > Storage > Display ("installed", viewport height vs screen height, safe areas).
+
+## Export (Sessions > Export)
+- [ ] Installed iOS / Android app: Confirm Export opens the share sheet; "Save to Files" stores every
+      chosen file; closing the sheet returns to "Select Export Types" without an error.
+- [ ] Desktop browser: the files are downloaded (one per format; several CSV sessions as one zip).
+- [ ] "Timeroni Export.ods" opens in Excel, Google Sheets, Numbers and LibreOffice: one sheet per
+      session, Time as a number, Date as a date.
+- [ ] "Timeroni Export (csTimer).json" imports into csTimer (Export > Import from file).

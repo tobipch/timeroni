@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { WrenchIcon } from "@/components/Icons";
+import { ShareIcon, WrenchIcon } from "@/components/Icons";
 import { PuzzleIcon, SessionIcon, SessionTypeIcon } from "@/components/PuzzleIcon";
 import { Modal } from "@/components/Modal";
 import { UndoToast } from "@/components/timer/UndoToast";
@@ -73,6 +73,25 @@ export function sortSessions(aSessions: readonly Session[]): Session[] {
   return [...aSessions].sort((a, b) => Number(b.bPinned === true) - Number(a.bPinned === true) || a.name.localeCompare(b.name));
 }
 
+/** CubeTime's session bubbles: type (or puzzle for standard sessions), plus the puzzle for multiphase / comp sim. */
+export function SessionBubbles({ session }: { session: Session }) {
+  const event = getEvent(session.event);
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      <span className={S_BUBBLE}>
+        <SessionIcon session={session} nSize={14} />
+        {session.type === "standard" ? event.name : M_TYPES[session.type].sBubble}
+      </span>
+      {(session.type === "multiphase" || session.type === "compsim") && (
+        <span className={S_BUBBLE}>
+          <PuzzleIcon event={session.event} nSize={14} />
+          {event.name}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function SessionCard({ session, bActive, nSolves, onTap, onMenu }: { session: Session; bActive: boolean; nSolves: number | undefined; onTap: () => void; onMenu: () => void }) {
   const handlers = useLongPress(onMenu, onTap);
   const bPinned = session.bPinned === true;
@@ -94,18 +113,7 @@ function SessionCard({ session, bActive, nSolves, onTap, onMenu }: { session: Se
         >
           <span className="flex min-w-0 flex-col gap-1.5">
             <span className="truncate text-[22px] leading-tight font-semibold">{session.name}</span>
-            <span className="flex flex-wrap gap-1.5">
-              <span className={S_BUBBLE}>
-                <SessionIcon session={session} nSize={14} />
-                {session.type === "standard" ? event.name : M_TYPES[session.type].sBubble}
-              </span>
-              {(session.type === "multiphase" || session.type === "compsim") && (
-                <span className={S_BUBBLE}>
-                  <PuzzleIcon event={session.event} nSize={14} />
-                  {event.name}
-                </span>
-              )}
-            </span>
+            <SessionBubbles session={session} />
           </span>
           {/* Pinned cards: the solve count at the bottom, in the accent colour (as in CubeTime). */}
           {bPinned && nSolves !== undefined && <span className={`${S_BUBBLE} self-start bg-accent/15 text-accent`}>{nSolves} Solves</span>}
@@ -151,7 +159,11 @@ export function SessionsScreen() {
     <main className="page-pad h-dvh overflow-y-auto">
       <div className="mx-auto flex max-w-xl flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-24">
         {/* CubeTime's toolbar bubble above the large title. */}
-        <div className="flex h-[30px] justify-end">
+        <div className="flex h-[30px] justify-between">
+          <Link href="/export" className="flex h-[30px] items-center gap-1.5 rounded-full bg-surface px-3 text-[15px] font-medium text-accent shadow-sm">
+            <ShareIcon />
+            Export
+          </Link>
           <Link href="/tools" className="flex h-[30px] items-center gap-1.5 rounded-full bg-surface px-3 text-[15px] font-medium text-accent shadow-sm">
             <WrenchIcon />
             Tools

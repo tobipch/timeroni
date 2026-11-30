@@ -276,3 +276,29 @@ export function RestartIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+/** Export: a box with an arrow out of it. */
+export function ShareIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="16" height="16" strokeWidth="2.2" {...props}>
+      <path d="M8 9.5H6.5a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-7.5a2 2 0 0 0-2-2H16M12 14.5V3M8.5 6.5 12 3l3.5 3.5" />
+    </Icon>
+  );
+}
+
+export function ArrowRightIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="16" height="16" strokeWidth="2.4" {...props}>
+      <path d="M4.5 12h15M13.5 6l6 6-6 6" />
+    </Icon>
+  );
+}
+
+/** Filled circle with a check cut out (selected rows in the export flow). */
+export function CheckCircleFillIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" {...props}>
+      <Cutout shape={<circle cx="12" cy="12" r="10" />} cuts={<path d="M7.5 12.5l3 3 6-6.5" strokeWidth="2.4" />} />
+    </Icon>
+  );
+}

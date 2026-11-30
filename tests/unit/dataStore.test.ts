@@ -226,6 +226,7 @@ describe("solves", () => {
       expect.objectContaining({ sTable: "solves", sId: "00000000-0000-4000-8000-000000000001" }),
     ]);
     expect((await second.store.getErrorLog()).some((e) => e.message.includes("Invalid solves record"))).toBe(true);
+    expect((await second.store.getSessionSolves(solve.sessionId)).map((x) => x.id)).toEqual([solve.id]);
   });
 
   it("rejects an invalid record without queueing it", async () => {
@@ -291,6 +292,11 @@ describe("sessions", () => {
     const deleted = (await store.addSolve(input))?.solve as Solve;
     await store.deleteSolves([deleted.id]);
     expect(await store.getSolveCounts()).toEqual({ [sActive]: 1, [other?.id ?? ""]: 1 });
+    // Export: all valid solves oldest first, also those in the trash; invalid rows are skipped.
+    const aActive = await store.getSessionSolves(sActive);
+    expect(aActive.map((x) => x.deleted)).toEqual([false, true]);
+    expect(aActive[0]?.createdAt).toBeLessThanOrEqual(aActive[1]?.createdAt ?? 0);
+    expect((await store.getSessionSolves(other?.id ?? "")).map((x) => x.id)).toEqual([first.id]);
     expect(await store.updateSession(other?.id ?? "", { bPinned: true })).toBe(true);
     expect(store.getSnapshot().sessions.find((s) => s.id === other?.id)?.bPinned).toBe(true);
   });
