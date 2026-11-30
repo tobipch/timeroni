@@ -38,7 +38,7 @@ app/                  layout (AppShell, metadata, theme script), fonts.ts (Recur
                       sw.js/route.ts (service worker, generated at build time), globals.css,
                       api/auth/[...nextauth] (Auth.js), api/account (configured? signed-in user), api/sync
 components/           ErrorBoundary, Modal (native <dialog>), VirtualList (fixed row height), Icons (own SVGs),
-                      PuzzleIcon (puzzle / session type icons)
+                      PuzzleIcon (puzzle / session type icons), fitText (font size that fits long values)
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
                       InstallHint (iOS), useServiceWorker, useAppearance, useSessionValuesMigration
 components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PenaltyBar,
@@ -316,6 +316,9 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
     test session cookie (CI: postgres service, second Playwright run).
 - **Stats card**: standard AO5 AO12 / AO100 MEAN; comp sim BPA WPA / TO REACH TARGET ("Guaranteed",
   "Not Possible" or the time; "..." until 4 solves of the round). Cards min(180 px, (width - 48) / 2) x 120.
+  Long values (minutes, over an hour) shrink to fit, as CubeTime's scaling text: `fitFontSize`
+  (`components/fitText.ts`, mono width = character count x 0.62 em against the nearest `@container`),
+  used by the stats card, the Stats tab blocks (`BigValue`, `SmallValue`, `TimeList`) and comp sim.
 - **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than half the
   "Gesture Activation Distance" (default 50 px) turns a press into a swipe (aborts the hold / just-started
   inspection, never starts the timer); at release the dominant axis >= the distance decides. Without the

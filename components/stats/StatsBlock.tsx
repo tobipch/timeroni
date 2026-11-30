@@ -1,5 +1,6 @@
 "use client";
 import type { ReactNode } from "react";
+import { fitFontSize } from "@/components/fitText";
 
 export const S_GRADIENT = "bg-linear-to-br from-gradient-from to-gradient-to";
 export const S_GRADIENT_TEXT = `${S_GRADIENT} bg-clip-text text-transparent`;
@@ -23,7 +24,8 @@ interface BlockProps {
  */
 export function StatsBlock({ sTitle, nHeight, bColoured = false, bTappable = false, onClick, sTestId, children }: BlockProps) {
   const sBackground = bColoured ? `${S_GRADIENT} text-white` : onClick || bTappable ? "bg-surface" : "bg-surface-2";
-  const sClass = `flex w-full flex-col overflow-hidden rounded-xl px-3 pt-2 pb-2 text-left ${sBackground}`;
+  // A size container: long values (minutes, over an hour) shrink to its width (fitFontSize).
+  const sClass = `@container flex w-full flex-col overflow-hidden rounded-xl px-3 pt-2 pb-2 text-left ${sBackground}`;
   const content = (
     <>
       <h2 className={`text-[13px] font-medium ${bColoured ? "text-white" : "text-muted"}`}>{sTitle}</h2>
@@ -52,7 +54,11 @@ export function BigValue({ sValue, bGradientText = false, sTestId }: { sValue: s
     );
   }
   return (
-    <span className={`mt-1 font-mono text-[34px] leading-tight font-bold tabular-nums ${bGradientText ? S_GRADIENT_TEXT : ""}`} data-testid={sTestId}>
+    <span
+      className={`mt-1 font-mono leading-tight font-bold whitespace-nowrap tabular-nums ${bGradientText ? S_GRADIENT_TEXT : ""}`}
+      style={{ fontSize: fitFontSize(sValue, 34) }}
+      data-testid={sTestId}
+    >
       {sValue}
     </span>
   );
@@ -62,11 +68,11 @@ export function BigValue({ sValue, bGradientText = false, sTestId }: { sValue: s
 export function SmallValue({ sLabel, sValue, onClick, sTestId }: { sLabel: string; sValue: string | null; onClick?: () => void; sTestId?: string }) {
   const value =
     sValue === null ? (
-      <span className="text-[20px] leading-[26px] font-medium text-muted" data-testid={sTestId}>
+      <span className="text-[20px] leading-[24px] font-medium text-muted" data-testid={sTestId}>
         -
       </span>
     ) : (
-      <span className="font-mono text-[22px] leading-[26px] font-bold tabular-nums" data-testid={sTestId}>
+      <span className="font-mono leading-[24px] font-bold whitespace-nowrap tabular-nums" style={{ fontSize: fitFontSize(sValue, 22) }} data-testid={sTestId}>
         {sValue}
       </span>
     );
@@ -84,6 +90,21 @@ export function SmallValue({ sLabel, sValue, onClick, sTestId }: { sLabel: strin
       {label}
       {value}
     </div>
+  );
+}
+
+/** The times of an average (BEST AO5, comp sim rounds); trimmed ones in parentheses, all fitted to the block. */
+export function TimeList({ aEntries, sTrimmedClass, sTestId }: { aEntries: { sKey: string; sTime: string; bTrimmed: boolean }[]; sTrimmedClass: string; sTestId: string }) {
+  const aTexts = aEntries.map((e) => (e.bTrimmed ? `(${e.sTime})` : e.sTime));
+  const sLongest = aTexts.reduce((sMax, s) => (s.length > sMax.length ? s : sMax), "");
+  return (
+    <ul className="mt-2 flex flex-col font-mono leading-snug whitespace-nowrap tabular-nums" style={{ fontSize: fitFontSize(sLongest, 17) }} data-testid={sTestId}>
+      {aEntries.map((entry, i) => (
+        <li key={entry.sKey} className={entry.bTrimmed ? sTrimmedClass : undefined}>
+          {aTexts[i]}
+        </li>
+      ))}
+    </ul>
   );
 }
 

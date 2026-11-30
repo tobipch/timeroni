@@ -161,3 +161,87 @@ test("inspection: Cancel under the time ends the inspection", async ({ page }) =
   await expect(cancel).toBeHidden();
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
 });
+
+/** Writes solves with the given times into the first session (straight into IndexedDB) and reloads. */
+async function seedSolves(page: import("@playwright/test").Page, aTimesMs: number[], nTotal = aTimesMs.length) {
+  // Later batches get later dates, so they are the newest solves.
+  const nFirst = nTotal - aTimesMs.length;
+  await page.evaluate(async ([aTimes, nFirstIndex]) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("timeroni");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const sessions = await new Promise<{ id: string }[]>((resolve, reject) => {
+      const request = db.transaction("sessions").objectStore("sessions").getAll();
+      request.onsuccess = () => resolve(request.result as { id: string }[]);
+      request.onerror = () => reject(request.error);
+    });
+    const tx = db.transaction("solves", "readwrite");
+    const nStart = 1_700_000_000_000 + nFirstIndex * 60_000;
+    aTimes.forEach((nTimeMs, i) =>
+      tx.objectStore("solves").put({
+        id: crypto.randomUUID(),
+        sessionId: sessions[0]?.id ?? "",
+        timeMs: nTimeMs,
+        penalty: "none",
+        scramble: "R U R' U'",
+        event: "333",
+        createdAt: nStart + i * 60_000,
+        updatedAt: nStart + i * 60_000,
+        deleted: false,
+      }),
+    );
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  }, [aTimesMs, nFirst] as const);
+  await page.reload();
+  await expect(page.getByTestId("solve-count")).toHaveText(`Solves: ${nTotal}`);
+}
+
+test("stats card: long averages (minutes, hours) shrink to fit their cells", async ({ page }) => {
+  const card = page.getByTestId("timer-stats");
+  const expectInside = async () => {
+    const box = await card.boundingBox();
+    if (!box) throw new Error("no stats card");
+    const aBoxes = [];
+    for (const sId of ["stat-ao5", "stat-ao12", "stat-ao100", "stat-mean"]) {
+      const value = await page.getByTestId(sId).boundingBox();
+      if (!value) throw new Error(`no ${sId}`);
+      expect(value.x).toBeGreaterThanOrEqual(box.x);
+      expect(value.x + value.width).toBeLessThanOrEqual(box.x + box.width);
+      aBoxes.push(value);
+    }
+    const [ao5, ao12, ao100, mean] = aBoxes as [typeof box, typeof box, typeof box, typeof box];
+    // Neighbours never overlap.
+    expect(ao5.x + ao5.width).toBeLessThanOrEqual(ao12.x);
+    expect(ao100.x + ao100.width).toBeLessThanOrEqual(mean.x);
+  };
+
+  // Times around a minute (5x5) and short ones keep the full size where they fit.
+  await seedSolves(page, Array.from({ length: 100 }, (_, i) => 61_000 + ((i * 7919) % 9000)));
+  await expect(page.getByTestId("stat-ao5")).toHaveText(/^1:0\d\.\d{3}$/);
+  await expectInside();
+  // Over an hour (multi-blind): shown as minutes, e.g. 62:04.832.
+  await seedSolves(page, Array.from({ length: 100 }, (_, i) => 3_723_000 + i * 37), 200);
+  await expect(page.getByTestId("stat-ao100")).toHaveText(/^62:0\d\.\d{3}$/);
+  await expectInside();
+
+  // The Stats tab: every value stays inside its block, also vertically (CURRENT STATS has 3 rows).
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByTestId("current-ao5")).toHaveText(/^62:0\d\.\d{3}$/);
+  for (const sId of ["current-ao5", "current-ao12", "current-ao100", "stats-mean", "best-single", "best-ao12", "best-ao100", "best-ao5", "best-ao5-times"]) {
+    const nOverflow = await page.getByTestId(sId).evaluate((el) => {
+      const elBlock = el.closest("section, button[data-testid]") ?? el.parentElement;
+      if (!elBlock) return -1;
+      const value = el.getBoundingClientRect();
+      const block = elBlock.getBoundingClientRect();
+      // Pixels sticking out on any side (the block clips with overflow: hidden).
+      return Math.max(0, block.left - value.left, value.right - block.right, block.top - value.top, value.bottom - block.bottom);
+    });
+    expect(nOverflow, sId).toBeLessThanOrEqual(0.5);
+  }
+});

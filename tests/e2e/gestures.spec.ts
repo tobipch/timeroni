@@ -74,8 +74,9 @@ test("after a delete the solve before is shown as it ended (+2, DNF)", async ({ 
   };
 
   await solveWith("+2", 1);
+  // The penalty is shown once it is saved: wait for it before reading the text.
+  await expect(time).toHaveText(/\+$/);
   const sPlusTwo = await time.textContent();
-  expect(sPlusTwo).toMatch(/\+$/);
   await solveWith("DNF", 2);
   await expect(time).toHaveText("DNF");
   await solveWith(null, 3);

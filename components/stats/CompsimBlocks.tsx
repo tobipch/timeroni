@@ -5,7 +5,7 @@ import { windowEntries } from "@/lib/stats/charts";
 import type { CompsimStats, Round } from "@/lib/stats/compsim";
 import { formatStat } from "@/lib/stats/format";
 import { formatMs, formatResult, type Precision } from "@/lib/timer/time";
-import { BigValue, StatsBlock } from "./StatsBlock";
+import { BigValue, StatsBlock, TimeList } from "./StatsBlock";
 
 interface Props {
   stats: CompsimStats;
@@ -20,18 +20,14 @@ interface Props {
 function RoundTimes({ round, nDp, sTestId }: { round: Round; nDp: Precision; sTestId: string }) {
   const aEntries = windowEntries(round.solves.map(effectiveMs), round.solves.length - 1, round.solves.length, round.format !== "ao5");
   return (
-    <ul className="mt-2 flex flex-col font-mono text-[17px] leading-snug tabular-nums" data-testid={sTestId}>
-      {aEntries.map((entry) => {
+    <TimeList
+      aEntries={aEntries.flatMap((entry) => {
         const solve = round.solves[entry.nIndex];
-        if (!solve) return null;
-        const sTime = formatResult(solve.timeMs, solve.penalty, nDp);
-        return (
-          <li key={solve.id} className={entry.bTrimmed ? "opacity-60" : undefined}>
-            {entry.bTrimmed ? `(${sTime})` : sTime}
-          </li>
-        );
+        return solve ? [{ sKey: solve.id, sTime: formatResult(solve.timeMs, solve.penalty, nDp), bTrimmed: entry.bTrimmed }] : [];
       })}
-    </ul>
+      sTrimmedClass="opacity-60"
+      sTestId={sTestId}
+    />
   );
 }
 

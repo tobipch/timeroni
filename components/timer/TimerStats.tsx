@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { StatsDetail, type AverageRef } from "@/components/stats/StatsDetail";
+import { fitFontSize } from "@/components/fitText";
 import { SolveDetail } from "@/components/times/SolveDetail";
 import type { Session, Solve } from "@/lib/db/schema";
 import { formatStat } from "@/lib/stats/format";
@@ -16,20 +17,23 @@ interface Cell {
   sTestId: string;
 }
 
-/** Label 13 medium, value mono 22 bold; placeholders ("-", "...") grey, as in CubeTime. */
+/**
+ * Label 13 medium, value mono 22 bold; placeholders ("-", "...") grey, as in CubeTime. Like CubeTime's
+ * scaling text, a value that does not fit (1:04.65, over an hour) shrinks to the cell width.
+ */
 function StatCell({ cell, bWide = false, onClick }: { cell: Cell; bWide?: boolean; onClick?: () => void }) {
   const bPlaceholder = cell.sValue === "-" || cell.sValue === "...";
   const Tag = onClick && !bPlaceholder ? "button" : "div";
+  const nMaxPx = bWide && !bPlaceholder && /[a-z]/i.test(cell.sValue) && cell.sValue !== "DNF" ? 17 : 22;
   return (
     <Tag
       {...(Tag === "button" ? { type: "button" as const, onClick } : {})}
-      className={`flex min-w-0 flex-col items-center justify-center ${bWide ? "col-span-2" : ""} ${Tag === "button" ? "pointer-events-auto" : ""}`}
+      className={`@container flex min-w-0 flex-col items-center justify-center ${bWide ? "col-span-2" : ""} ${Tag === "button" ? "pointer-events-auto" : ""}`}
     >
       <span className="text-[13px] font-medium whitespace-nowrap text-muted">{cell.sLabel}</span>
       <span
-        className={`font-mono text-[22px] leading-tight font-bold whitespace-nowrap tabular-nums ${bPlaceholder ? "text-muted" : ""} ${
-          bWide && !bPlaceholder && /[a-z]/i.test(cell.sValue) && cell.sValue !== "DNF" ? "text-[17px]" : ""
-        }`}
+        className={`font-mono leading-tight font-bold whitespace-nowrap tabular-nums ${bPlaceholder ? "text-muted" : ""}`}
+        style={{ fontSize: fitFontSize(cell.sValue, nMaxPx) }}
         data-testid={cell.sTestId}
       >
         {cell.sValue}

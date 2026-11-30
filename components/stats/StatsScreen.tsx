@@ -15,7 +15,7 @@ import { formatResult } from "@/lib/timer/time";
 import { effectiveMs } from "@/lib/stats/average";
 import { DistributionChart } from "./DistributionChart";
 import { CompsimBlocks } from "./CompsimBlocks";
-import { BigValue, NotEnough, SmallValue, StatsBlock, S_GRADIENT } from "./StatsBlock";
+import { BigValue, NotEnough, SmallValue, StatsBlock, S_GRADIENT, TimeList } from "./StatsBlock";
 import { StatsDetail, type AverageRef } from "./StatsDetail";
 import { TrendChart } from "./TrendChart";
 import { TrendDetail } from "./TrendDetail";
@@ -111,7 +111,8 @@ export function StatsScreen() {
           ) : (
           <div className="grid grid-cols-2 gap-2.5">
             <StatsBlock sTitle="CURRENT STATS" nHeight={160} bTappable sTestId="current-stats">
-              <div className="mt-1.5 flex flex-col gap-1">
+              {/* Three rows must fit the 160 px block (title 20, rows 3 x 39, padding 16). */}
+              <div className="mt-0.5 flex flex-col gap-0.5">
                 <SmallValue sLabel="AO5" sValue={fmt(stats.averages.ao5.nCurrent)} onClick={() => openAverage("ao5", false)} sTestId="current-ao5" />
                 <SmallValue sLabel="AO12" sValue={fmt(stats.averages.ao12.nCurrent)} onClick={() => openAverage("ao12", false)} sTestId="current-ao12" />
                 <SmallValue sLabel="AO100" sValue={fmt(stats.averages.ao100.nCurrent)} onClick={() => openAverage("ao100", false)} sTestId="current-ao100" />
@@ -139,18 +140,14 @@ export function StatsScreen() {
             </div>
             <StatsBlock sTitle="BEST AO5" nHeight={215} onClick={bestAo5 ? () => openAverage("ao5", true) : undefined} sTestId="best-ao5-block">
               <BigValue sValue={fmt(bestAo5?.nValue)} bGradientText sTestId="best-ao5" />
-              <ul className="mt-2 flex flex-col font-mono text-[17px] leading-snug tabular-nums" data-testid="best-ao5-times">
-                {aBestAo5.map((entry) => {
+              <TimeList
+                aEntries={aBestAo5.flatMap((entry) => {
                   const solve = aOldestFirst[entry.nIndex];
-                  if (!solve) return null;
-                  const sTime = formatResult(solve.timeMs, solve.penalty, nDp);
-                  return (
-                    <li key={solve.id} className={entry.bTrimmed ? "text-muted" : undefined}>
-                      {entry.bTrimmed ? `(${sTime})` : sTime}
-                    </li>
-                  );
+                  return solve ? [{ sKey: solve.id, sTime: formatResult(solve.timeMs, solve.penalty, nDp), bTrimmed: entry.bTrimmed }] : [];
                 })}
-              </ul>
+                sTrimmedClass="text-muted"
+                sTestId="best-ao5-times"
+              />
             </StatsBlock>
           </div>
           )}
