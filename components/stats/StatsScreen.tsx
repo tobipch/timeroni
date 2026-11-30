@@ -12,13 +12,19 @@ import { distribution, trend, windowEntries } from "@/lib/stats/charts";
 import { buildRounds, compsimStats, type Round } from "@/lib/stats/compsim";
 import { computeStats, phaseMeans, type AverageKey } from "@/lib/stats/summary";
 import { formatResult } from "@/lib/timer/time";
+import { effectiveMs } from "@/lib/stats/average";
 import { DistributionChart } from "./DistributionChart";
 import { CompsimBlocks } from "./CompsimBlocks";
 import { BigValue, NotEnough, SmallValue, StatsBlock, S_GRADIENT } from "./StatsBlock";
 import { StatsDetail, type AverageRef } from "./StatsDetail";
 import { TrendChart } from "./TrendChart";
+import { TrendDetail } from "./TrendDetail";
 
 const M_SIZE: Record<AverageKey, number> = { mo3: 3, ao5: 5, ao12: 12, ao50: 50, ao100: 100, ao1000: 1000 };
+
+function formatWhen(nMs: number): string {
+  return new Date(nMs).toLocaleString(undefined, { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
 
 export function StatsScreen() {
   const data = useData();
@@ -27,7 +33,6 @@ export function StatsScreen() {
   const session = data.activeSession;
   const [average, setAverage] = useState<AverageRef | null>(null);
   const [bTrendSheet, setTrendSheet] = useState(false);
-  const [nTrendZoom, setTrendZoom] = useState(30);
   const [sDetailId, setDetailId] = useState<string | null>(null);
   const [sUndoId, setUndoId] = useState<string | null>(null);
   const dismissUndo = useCallback(() => setUndoId(null), []);
@@ -41,7 +46,21 @@ export function StatsScreen() {
   // Comp sim sessions chart their round results (as in CubeTime), the others their singles.
   const aChartValues = compsim ? compsim.aResults : stats.values;
   const trendData = useMemo(() => trend(aChartValues, settings.nTimeTrendShow), [aChartValues, settings.nTimeTrendShow]);
-  const sheetTrend = useMemo(() => trend(aChartValues, nTrendZoom), [aChartValues, nTrendZoom]);
+  // Detailed trend (sheet): every solve (comp sim: every finished round), DNFs included.
+  const aCompleteRounds = useMemo(() => (bCompsim ? buildRounds(data.solves).filter((r) => r.nResultMs !== null).reverse() : []), [bCompsim, data.solves]);
+  const trendDetail = useMemo(() => {
+    if (!bTrendSheet) return null;
+    if (bCompsim) {
+      return {
+        aPoints: aCompleteRounds.map((r) => ({ nValue: r.nResultMs as number, nRawMs: 0 })),
+        aLabels: aCompleteRounds.map((r) => ({ sTime: formatStat(r.nResultMs, nDp), sWhen: `Round ${r.nNumber}` })),
+      };
+    }
+    return {
+      aPoints: aOldestFirst.map((solve) => ({ nValue: effectiveMs(solve), nRawMs: solve.timeMs })),
+      aLabels: aOldestFirst.map((solve) => ({ sTime: formatResult(solve.timeMs, solve.penalty, nDp), sWhen: formatWhen(solve.createdAt) })),
+    };
+  }, [bTrendSheet, bCompsim, aCompleteRounds, aOldestFirst, nDp]);
   const dist = useMemo(() => distribution(aChartValues), [aChartValues]);
   const nPhases = session?.type === "multiphase" ? (session.nPhases ?? 2) : 0;
   const aPhaseMeans = useMemo(() => (nPhases > 0 ? phaseMeans(aOldestFirst, nPhases) : []), [nPhases, aOldestFirst]);
@@ -198,17 +217,25 @@ export function StatsScreen() {
 
       <Modal sTitle="Time Trend" bOpen={bTrendSheet} onClose={() => setTrendSheet(false)}>
         <div className="flex flex-col gap-3" data-testid="time-trend-sheet">
-          <div className="flex items-center justify-end gap-2">
-            <span className="mr-auto text-sm text-muted">Last {sheetTrend?.aValues.length ?? 0} solves</span>
-            <button type="button" aria-label="Zoom out" className="h-9 w-9 rounded-md bg-surface-2 text-xl font-semibold" onClick={() => setTrendZoom((n) => Math.min(Math.max(stats.nCount, 2), n + Math.ceil(n / 2)))}>
-              -
-            </button>
-            <button type="button" aria-label="Zoom in" className="h-9 w-9 rounded-md bg-surface-2 text-xl font-semibold" onClick={() => setTrendZoom((n) => Math.max(2, n - Math.floor(n / 2)))}>
-              +
-            </button>
-          </div>
-          <div className="rounded-lg bg-surface-2 p-3">
-            {!bTrendSheet ? null : sheetTrend ? <TrendChart trend={sheetTrend} bGlow={settings.bGraphGlow} bAnimate={false} nHeight={300} /> : <NotEnough />}
+          <div className="rounded-lg bg-surface-2 p-2">
+            {trendDetail && (
+              <ErrorBoundary name="Time trend" bCompact>
+                <TrendDetail
+                  aPoints={trendDetail.aPoints}
+                  aLabels={trendDetail.aLabels}
+                  onOpen={(nIndex) => {
+                    setTrendSheet(false);
+                    if (bCompsim) {
+                      const round = aCompleteRounds[nIndex];
+                      if (round) openRound(round);
+                    } else {
+                      const solve = aOldestFirst[nIndex];
+                      if (solve) setDetailId(solve.id);
+                    }
+                  }}
+                />
+              </ErrorBoundary>
+            )}
           </div>
           <button type="button" className="self-end rounded-lg bg-accent px-4 py-2 font-semibold text-white" onClick={() => setTrendSheet(false)}>
             Done

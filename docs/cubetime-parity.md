@@ -148,3 +148,6 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
 - Font Settings (Appearance): Scramble Size, Preview ("Tap for Fullscreen Preview": timer "0.000" and the
   scramble at real size with -/+), Font Weight, Font Casualness, Cursive Font, as in CubeTime. The full
   Recursive file is loaded only when casualness or cursive is used. Own sample scramble.
+- Time Trend sheet: CubeTime's detailed trend (all solves, magnifier zoom, DNF crosses and grey segments,
+  "time" / "DNF" legend, press and hold to select, card opens the solve). Additions: mouse click and
+  arrow keys / Enter select and open (accessibility); the chart starts at the newest solves.

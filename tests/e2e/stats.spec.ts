@@ -114,11 +114,19 @@ test("stats page in CubeTime's layout: blocks, Stats Detail, trend, distribution
 
   await expect(page.getByTestId("time-trend").getByTestId("trend-chart")).toBeVisible();
   await page.getByTestId("time-trend").click();
+  // Detailed trend: all 7 solves, the DNF marked; selecting the newest point opens it.
   const trendSheet = page.getByRole("dialog", { name: "Time Trend" });
-  await expect(trendSheet).toContainText("Last 6 solves");
-  for (let i = 0; i < 3; i++) await trendSheet.getByRole("button", { name: "Zoom in" }).click();
-  await expect(trendSheet).toContainText("Last 4 solves");
-  await trendSheet.getByRole("button", { name: "Done" }).click();
+  await expect(trendSheet.getByTestId("trend-dnf")).toHaveCount(1);
+  await trendSheet.getByRole("button", { name: "Zoom in" }).click();
+  const scroller = trendSheet.getByTestId("trend-detail-scroll");
+  await scroller.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(trendSheet.getByTestId("trend-card")).toContainText("13.500+");
+  await page.keyboard.press("ArrowLeft");
+  await expect(trendSheet.getByTestId("trend-card")).toContainText("DNF");
+  await trendSheet.getByTestId("trend-card").click();
+  await expect(page.getByTestId("solve-detail")).toContainText("DNF");
+  await page.getByTestId("solve-detail").getByRole("button", { name: "Done" }).click();
 
   // 6 finished solves: 6 bins plus the "<" and ">" buckets; median (11 + 12) / 2.
   await expect(page.getByTestId("distribution-bar")).toHaveCount(8);

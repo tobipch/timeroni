@@ -90,3 +90,8 @@ Last updated: Phase 4 (plus gestures and the new timer layout).
       a delete moves it to the trash there; a changed setting (e.g. hold time) comes across.
 - [ ] Airplane mode: status "Offline"; solves are kept and sync after reconnecting.
 - [ ] Sign Out: the times stay on the device; the card offers sign-in again.
+
+## Time Trend sheet (Stats > Time Trend)
+- [ ] Touch: press and hold on the chart marks the nearest solve and shows its card; moving the finger
+      moves the mark without scrolling the page; a short tap hides it; tapping the card opens the solve.
+- [ ] Swiping sideways scrolls through all solves; the magnifier buttons zoom in and out.
