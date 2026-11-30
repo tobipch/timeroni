@@ -321,7 +321,9 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   - Tests: PGlite unit tests (server rules, two simulated devices with skewed clocks, lost response +
     retry, double push, batches, edge cases); `tests/e2e/sync.spec.ts` with a real Postgres and a signed
     test session cookie (CI: postgres service, second Playwright run).
-- **Stats card**: standard AO5 AO12 / AO100 MEAN; comp sim BPA WPA / TO REACH TARGET ("Guaranteed",
+- **Stats card**: standard AO5 AO12 / AO100 MEAN; blindfolded events (3/4/5BLD, user request) AO5 SUCCESS
+  (non-DNF share of the session, "66.00%") / WO50 MEAN (`weightedOfValues`: mean of the fastest 25 of the
+  last 50, DNF below 50 % success, "-" below 50 solves; not tappable); comp sim BPA WPA / TO REACH TARGET ("Guaranteed",
   "Not Possible" or the time; "..." until 4 solves of the round). Cards min(180 px, (width - 48) / 2) x 120.
   Long values (minutes, over an hour) shrink to fit, as CubeTime's scaling text: `fitFontSize`
   (`components/fitText.ts`, mono width = character count x 0.62 em against the nearest `@container`),

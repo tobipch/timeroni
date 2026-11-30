@@ -79,10 +79,14 @@ export function TimerStats({ session, solves }: Props) {
     );
   }
 
+  // Blindfolded (user request): AO12 / AO100 say little at BLD accuracy; success rate and Wo50 instead.
+  const bBld = session !== null && /bf$/.test(session.event);
   const aCells: Cell[] = [
     { sLabel: "AO5", sValue: formatStat(stats.nAo5, nDp), sTestId: "stat-ao5" },
-    { sLabel: "AO12", sValue: formatStat(stats.nAo12, nDp), sTestId: "stat-ao12" },
-    { sLabel: "AO100", sValue: formatStat(stats.nAo100, nDp), sTestId: "stat-ao100" },
+    bBld
+      ? { sLabel: "SUCCESS", sValue: stats.nSuccessRate === null ? "-" : `${(stats.nSuccessRate * 100).toFixed(2)}%`, sTestId: "stat-success" }
+      : { sLabel: "AO12", sValue: formatStat(stats.nAo12, nDp), sTestId: "stat-ao12" },
+    bBld ? { sLabel: "WO50", sValue: formatStat(stats.nWo50, nDp), sTestId: "stat-wo50" } : { sLabel: "AO100", sValue: formatStat(stats.nAo100, nDp), sTestId: "stat-ao100" },
     { sLabel: "MEAN", sValue: formatStat(stats.nMeanMs, nDp), sTestId: "stat-mean" },
   ];
   // As in CubeTime, tapping AO5 / AO12 / AO100 opens the Stats Detail of the current average.
@@ -93,9 +97,9 @@ export function TimerStats({ session, solves }: Props) {
     <>
       <div className="grid h-full grid-cols-2 grid-rows-[1fr_auto_1fr] gap-x-2 px-3 py-2" data-testid="timer-stats">
         <StatCell cell={aCells[0] as Cell} onClick={open("AO5", 5, stats.nAo5)} />
-        <StatCell cell={aCells[1] as Cell} onClick={open("AO12", 12, stats.nAo12)} />
+        <StatCell cell={aCells[1] as Cell} onClick={bBld ? undefined : open("AO12", 12, stats.nAo12)} />
         <div className="col-span-2 mx-2 h-px bg-surface-2" />
-        <StatCell cell={aCells[2] as Cell} onClick={open("AO100", 100, stats.nAo100)} />
+        <StatCell cell={aCells[2] as Cell} onClick={bBld ? undefined : open("AO100", 100, stats.nAo100)} />
         <StatCell cell={aCells[3] as Cell} />
       </div>
       <StatsDetail

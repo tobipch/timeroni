@@ -42,6 +42,16 @@ export function trimmedAverage(aValues: readonly number[]): number {
   return sum(aCounted) / aCounted.length;
 }
 
+/**
+ * Blindfolded "weighted average" WoN: the mean of the fastest half of the N values (Wo50: fastest 25),
+ * as if the success rate were 50 %. DNF when fewer than half are successes; null below 2 values.
+ */
+export function weightedOfValues(aValues: readonly number[]): number | null {
+  if (aValues.length < 2) return null;
+  const aFastest = [...aValues].sort((a, b) => a - b).slice(0, Math.floor(aValues.length / 2));
+  return meanOfValues(aFastest);
+}
+
 /** Plain mean; DNF if any value is DNF; null for no values. */
 export function meanOfValues(aValues: readonly number[]): number | null {
   if (aValues.length === 0) return null;

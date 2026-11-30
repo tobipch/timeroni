@@ -290,3 +290,37 @@ test("focus ring: none on touch devices, kept for the keyboard elsewhere", async
   if (isMobile) expect(sOutline === "none" || sOutline === "no focus").toBe(true);
   else expect(sOutline).toBe("solid");
 });
+
+test("BLD sessions show SUCCESS and WO50 instead of AO12 and AO100", async ({ page }) => {
+  // 50 solves: every third one a DNF.
+  await seedSolves(page, Array.from({ length: 50 }, (_, i) => 60_000 + i * 100));
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("timeroni");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const tx = db.transaction(["sessions", "solves"], "readwrite");
+    const sessions = tx.objectStore("sessions");
+    const solves = tx.objectStore("solves");
+    await new Promise<void>((resolve) => {
+      sessions.getAll().onsuccess = (e) => {
+        for (const s of (e.target as IDBRequest<{ event: string }[]>).result) sessions.put({ ...s, event: "333bf" });
+        solves.getAll().onsuccess = (ev) => {
+          (ev.target as IDBRequest<{ createdAt: number; penalty: string; event: string }[]>).result
+            .sort((a, b) => a.createdAt - b.createdAt)
+            .forEach((s, i) => solves.put({ ...s, event: "333bf", penalty: i % 3 === 0 ? "dnf" : "none" }));
+          resolve();
+        };
+      };
+    });
+    await new Promise<void>((resolve) => (tx.oncomplete = () => resolve()));
+    db.close();
+  });
+  await page.reload();
+  // 17 DNFs out of 50 (i = 0, 3, ..., 48): 33 / 50 = 66.00 %.
+  await expect(page.getByTestId("stat-success")).toHaveText("66.00%");
+  await expect(page.getByTestId("stat-wo50")).toHaveText(/^1:0\d\.\d{3}$/);
+  await expect(page.getByTestId("stat-ao12")).toHaveCount(0);
+  await expect(page.getByTestId("stat-ao100")).toHaveCount(0);
+});

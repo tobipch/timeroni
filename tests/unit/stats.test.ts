@@ -5,8 +5,10 @@ import {
   DNF,
   meanOfValues,
   trimEachEnd,
+  weightedOfValues,
   type TimedResult,
 } from "@/lib/stats/average";
+import type { Penalty } from "@/lib/timer/time";
 import { bpaWpa, targetForNext } from "@/lib/stats/prediction";
 import { bestOf, rollingAverage, rollingMean } from "@/lib/stats/rolling";
 import { bldStats, computeStats, isBestSingle, phaseMeans, quickStats, sessionMean, standardDeviation } from "@/lib/stats/summary";
@@ -122,6 +124,23 @@ describe("summary", () => {
     const quick = quickStats(aNewest);
     expect(quick).toMatchObject({ nCount: 6, nMeanMs: 10600, nAo12: null, nAo100: null });
     expect(quick.nAo5).toBeCloseTo(11666.667, 3);
+  });
+
+  it("BLD: Wo50 = mean of the fastest 25 of the last 50, DNF below 50 % success; success rate", () => {
+    // 50 solves: 30 successes 1000..30000 ms (one +2), 20 DNFs; fastest 25 = 1000..25000 (+2 on 2000).
+    const aNewest = [
+      ...Array.from({ length: 30 }, (_, i) => ({ timeMs: (i + 1) * 1000, penalty: (i === 1 ? "plus2" : "none") as Penalty })),
+      ...Array.from({ length: 20 }, () => ({ timeMs: 500, penalty: "dnf" as Penalty })),
+    ];
+    const quick = quickStats(aNewest);
+    expect(quick.nWo50).toBe((((25 * 26) / 2) * 1000 + 2000) / 25);
+    expect(quick.nSuccessRate).toBe(0.6);
+    // 26 DNFs out of 50: fewer than half succeed -> DNF.
+    const aBad = [...Array.from({ length: 24 }, (_, i) => ({ timeMs: i + 1, penalty: "none" as Penalty })), ...Array.from({ length: 26 }, () => ({ timeMs: 1, penalty: "dnf" as Penalty }))];
+    expect(quickStats(aBad).nWo50).toBe(DNF);
+    expect(quickStats(aNewest.slice(0, 49)).nWo50).toBeNull();
+    expect(quickStats([]).nSuccessRate).toBeNull();
+    expect(weightedOfValues([5])).toBeNull();
   });
 
   it("BLD stats with memo/exec splits", () => {

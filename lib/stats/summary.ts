@@ -1,4 +1,4 @@
-import { DNF, effectiveMs, averageOfValues, meanOfValues, type TimedResult } from "./average";
+import { DNF, effectiveMs, averageOfValues, meanOfValues, weightedOfValues, type TimedResult } from "./average";
 import { bestOf, rollingAverage, rollingMean, type BestValue } from "./rolling";
 
 export interface StatInput extends TimedResult {
@@ -80,6 +80,10 @@ export interface QuickStats {
   nAo5: number | null;
   nAo12: number | null;
   nAo100: number | null;
+  /** Blindfolded: Wo50 of the last 50 solves (null below 50). */
+  nWo50: number | null;
+  /** Share of non-DNF solves in the session, 0..1 (null without solves). */
+  nSuccessRate: number | null;
 }
 
 /** Cheap current values for the timer screen. Input newest first (as in the data store). */
@@ -92,6 +96,8 @@ export function quickStats(aNewestFirst: readonly TimedResult[]): QuickStats {
     nAo5: current(5),
     nAo12: current(12),
     nAo100: current(100),
+    nWo50: aNewestFirst.length < 50 ? null : weightedOfValues(aNewestFirst.slice(0, 50).map(effectiveMs)),
+    nSuccessRate: aNewestFirst.length === 0 ? null : aNewestFirst.filter((s) => s.penalty !== "dnf").length / aNewestFirst.length,
   };
 }
 
