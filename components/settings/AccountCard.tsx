@@ -72,7 +72,7 @@ export function AccountCard() {
           {sync.sError && sync.status === "error" ? `: ${sync.sError}` : ""}
         </p>
         <div className="flex gap-2">
-          <button type="button" disabled={sync.status === "syncing"} className="rounded-lg bg-surface-2 px-3 py-1.5 font-semibold text-accent disabled:opacity-60" onClick={() => void getSyncEngine().run()}>
+          <button type="button" disabled={sync.status === "syncing"} className="rounded-lg bg-surface-2 px-3 py-1.5 font-semibold text-accent-text disabled:opacity-60" onClick={() => void getSyncEngine().run()}>
             Sync Now
           </button>
           <button

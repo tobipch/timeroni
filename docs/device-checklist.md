@@ -95,3 +95,9 @@ Last updated: Phase 4 (plus gestures and the new timer layout).
 - [ ] Touch: press and hold on the chart marks the nearest solve and shows its card; moving the finger
       moves the mark without scrolling the page; a short tap hides it; tapping the card opens the solve.
 - [ ] Swiping sideways scrolls through all solves; the magnifier buttons zoom in and out.
+
+## Accessibility
+- [ ] VoiceOver (iOS) / TalkBack: the tab bar, session pill, scramble and session cards read their
+      visible text; the timer can be started with a double tap and hold.
+- [ ] Pinch zoom works on Times, Stats, Sessions and Settings; the timer screen does not zoom.
+- [ ] Larger text (Safari text size) keeps the timer and stats cards readable.

@@ -203,7 +203,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   `'self'`, `object-src 'none'`, `frame-ancestors 'none'`; img-src also allows the WCA avatar hosts.
 - **Design system** (CubeTime palette, `app/globals.css`): Tailwind colours are CSS variables redefined per
   theme (bg = base, surface = overlay0 cards, surface-2 = overlay1 groups, muted = grey; red/green/orange/
-  yellow and the gradient #91B0FF -> #365DEB). Light/dark follow the system; "Override System Appearance" +
+  yellow and the gradient #91B0FF -> #365DEB; `accent` = fill behind white text, `accent-text` = accent-coloured
+  text, both nudged from CubeTime's values to reach WCAG AA). Light/dark follow the system; "Override System Appearance" +
   "Dark Mode" set `html[data-theme]`, applied before the first paint by the inline script
   `lib/settings/themeScript.ts` and kept in sync (incl. theme-color metas) by `useAppearance`. Cards get a
   shadow in light mode only. Font: Recursive (OFL, `@fontsource-variable/recursive`, Latin subset with
@@ -355,5 +356,5 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - Phase 5 (import / export): done (export package 6e, import, backup reminder, round-trip tests).
 - Phase 6 (WCA login and sync): done and live (env variables set, Neon in Frankfurt, functions fra1).
 - Phase 7 (settings and polish): in progress. Done: Gradient (accent) setting, font settings (preview,
-  casualness, cursive), detailed time trend, no duplicate "Session 1" on new devices. Next:
-  accessibility check.
+  casualness, cursive), detailed time trend, no duplicate "Session 1" on new devices, accessibility
+  check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`).

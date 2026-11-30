@@ -68,12 +68,12 @@ export function ExportScreen() {
       <div className="mx-auto flex max-w-xl flex-col px-4 pt-[env(safe-area-inset-top)] pb-40">
         <div className="relative flex h-11 items-center justify-center">
           {bFormats ? (
-            <button type="button" className="absolute left-0 flex items-center gap-0.5 text-accent" onClick={() => setStep({ sName: "sessions" })}>
+            <button type="button" className="absolute left-0 flex items-center gap-0.5 text-accent-text" onClick={() => setStep({ sName: "sessions" })}>
               <ChevronLeftIcon />
               Export Sessions
             </button>
           ) : (
-            <Link href="/sessions" className="absolute left-0 flex items-center gap-0.5 text-accent">
+            <Link href="/sessions" className="absolute left-0 flex items-center gap-0.5 text-accent-text">
               <ChevronLeftIcon />
               Sessions
             </Link>
@@ -95,7 +95,7 @@ export function ExportScreen() {
                     onClick={() => setFormats(toggle(aFormats, format.id))}
                   >
                     {format.sName}
-                    {bSelected && <CheckCircleFillIcon className="mr-2 shrink-0 text-accent" />}
+                    {bSelected && <CheckCircleFillIcon className="mr-2 shrink-0 text-accent-text" />}
                   </button>
                 </li>
               );
@@ -117,7 +117,7 @@ export function ExportScreen() {
                       <span className="truncate text-[22px] leading-tight font-semibold">{session.name}</span>
                       <SessionBubbles session={session} />
                     </span>
-                    {bSelected && <CheckCircleFillIcon className="mr-3.5 shrink-0 text-accent" />}
+                    {bSelected && <CheckCircleFillIcon className="mr-3.5 shrink-0 text-accent-text" />}
                   </button>
                 </li>
               );

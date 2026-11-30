@@ -73,7 +73,7 @@ export function ImportScreen() {
     <main className="page-pad h-dvh overflow-y-auto">
       <div className="mx-auto flex max-w-xl flex-col px-4 pt-[env(safe-area-inset-top)] pb-40">
         <div className="relative flex h-11 items-center justify-center">
-          <Link href="/sessions" className="absolute left-0 flex items-center gap-0.5 text-accent">
+          <Link href="/sessions" className="absolute left-0 flex items-center gap-0.5 text-accent-text">
             <ChevronLeftIcon />
             Sessions
           </Link>
@@ -108,7 +108,7 @@ export function ImportScreen() {
                 {plural(preview.plan.nInvalid, "invalid entry")} will be skipped.
               </p>
             )}
-            <button type="button" className="mt-4 self-start text-accent" onClick={() => setStep({ sName: "pick", sError: null })}>
+            <button type="button" className="mt-4 self-start text-accent-text" onClick={() => setStep({ sName: "pick", sError: null })}>
               Choose another file
             </button>
           </>
@@ -131,7 +131,7 @@ export function ImportScreen() {
             <button
               type="button"
               disabled={step.sName === "reading"}
-              className="flex h-[44px] items-center justify-center rounded-lg bg-surface px-4 font-semibold text-accent shadow-sm disabled:text-muted"
+              className="flex h-[44px] items-center justify-center rounded-lg bg-surface px-4 font-semibold text-accent-text shadow-sm disabled:text-muted"
               onClick={() => elInput.current?.click()}
             >
               {step.sName === "reading" ? "Reading..." : "Choose File"}

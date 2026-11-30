@@ -73,7 +73,7 @@ function Slider({ nMin, nMax, nStep, nValue, onChange }: { nMin: number; nMax: n
 }
 
 const S_SELECT = "rounded-md bg-surface-2 px-2 py-1";
-const S_RESET = "my-2 self-start rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold text-accent";
+const S_RESET = "my-2 self-start rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold text-accent-text";
 
 /** Open source parts shipped with the app (license fields of their packages). */
 const A_LICENSES: readonly [string, string][] = [

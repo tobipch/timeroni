@@ -139,11 +139,11 @@ function DetailBody({ solve, commitRef, onClose, onDeleted }: BodyProps) {
       <p className="-mt-2 self-end font-mono text-[13px] text-muted/40">Timeroni</p>
 
       <div className="flex gap-2">
-        <button type="button" className="flex-1 rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold text-accent" onClick={() => void copy()}>
+        <button type="button" className="flex-1 rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold text-accent-text" onClick={() => void copy()}>
           Copy Solve
         </button>
         {bCanShare && (
-          <button type="button" className="flex-1 rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold text-accent" onClick={() => void share()}>
+          <button type="button" className="flex-1 rounded-lg bg-surface-2 px-3 py-2 text-sm font-semibold text-accent-text" onClick={() => void share()}>
             Share Solve
           </button>
         )}

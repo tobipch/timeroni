@@ -83,12 +83,12 @@ export function PenaltyBar({ penalty, bShowAdd, onPenalty, onAddTime }: Props) {
                   setInvalid(false);
                 }}
               />
-              <button type="submit" disabled={sDraft.trim() === ""} className="px-2 font-semibold text-accent disabled:opacity-40">
+              <button type="submit" disabled={sDraft.trim() === ""} className="px-2 font-semibold text-accent-text disabled:opacity-40">
                 Done
               </button>
             </form>
           ) : (
-            <button type="button" aria-label="Add time" className={`${S_BUTTON} text-accent`} onClick={() => setAdding(true)}>
+            <button type="button" aria-label="Add time" className={`${S_BUTTON} text-accent-text`} onClick={() => setAdding(true)}>
               <CirclePlusIcon />
             </button>
           ))}

@@ -67,7 +67,6 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
       <button
         type="button"
         data-testid="scramble"
-        aria-label="Show scramble"
         aria-haspopup="dialog"
         className="mx-auto block max-h-[30vh] w-fit max-w-3xl overflow-hidden px-4 text-center font-mono leading-snug break-words [-webkit-touch-callout:none]"
         style={{ fontSize: `${nFontSize}px` }}

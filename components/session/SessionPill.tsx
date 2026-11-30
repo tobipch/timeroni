@@ -37,6 +37,8 @@ export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
   }, [bCompsim, data.solves]);
 
   const event = session ? getEvent(session.event) : null;
+  // The event name is left out where the timer header needs the space (multiphase, comp sim).
+  const bShowEvent = session !== null && session !== undefined && event !== null && session.name !== event.name && !(bTimer && session.type !== "standard") && session.type !== "timeronly";
   return (
     <div
       data-testid="session-pill"
@@ -55,14 +57,13 @@ export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
       <Link
         href="/sessions"
         data-testid="session-picker"
-        aria-label={session && event ? `Session ${session.name}, ${event.name}. Change session` : "Loading"}
+        // The accessible name repeats the visible text (WCAG 2.5.3); the comma keeps the two words apart.
+        aria-label={session && event && bShowEvent ? `${session.name}, ${event.name}` : undefined}
         className="truncate px-2.5"
       >
         {session ? session.name : "Loading..."}
-        {/* The event name is left out where the timer header needs the space (multiphase, comp sim). */}
-        {session && event && session.name !== event.name && !(bTimer && session.type !== "standard") && session.type !== "timeronly" && (
-          <span className="ml-2 text-muted">{event.name}</span>
-        )}
+        {/* The space keeps the words apart for assistive technology (axe reads "Session 13x3" otherwise). */}
+        {bShowEvent && event && <>{" "}<span className="ml-1 text-muted">{event.name}</span></>}
       </Link>
       {bTimer && session?.type === "playground" && (
         <>
@@ -95,7 +96,7 @@ export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
             SOLVE {nSolveInRound}
           </span>
           <Divider />
-          <TargetIcon className="ml-1 shrink-0 text-accent" />
+          <TargetIcon className="ml-1 shrink-0 text-accent-text" />
           <TargetInput
             key={`${session.id}:${session.settings.nTargetAo5Ms ?? ""}`}
             nTargetMs={session.settings.nTargetAo5Ms}

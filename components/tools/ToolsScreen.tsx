@@ -51,7 +51,7 @@ export function ToolsScreen() {
     <main className="page-pad h-dvh overflow-y-auto">
       <div className="mx-auto flex max-w-xl flex-col px-4 pt-[env(safe-area-inset-top)] pb-24">
         <div className="relative flex h-11 items-center justify-center">
-          <Link href="/sessions" className="absolute left-0 flex items-center gap-0.5 text-accent">
+          <Link href="/sessions" className="absolute left-0 flex items-center gap-0.5 text-accent-text">
             <ChevronLeftIcon />
             Sessions
           </Link>
@@ -62,7 +62,7 @@ export function ToolsScreen() {
             <li key={id}>
               <button type="button" className="flex min-h-[65px] w-full flex-col gap-1 rounded-xl bg-surface p-3 text-left shadow-sm" onClick={() => setTool(id)}>
                 <span className="flex items-center gap-2 text-xl font-semibold">
-                  <span className="text-accent">{icon}</span>
+                  <span className="text-accent-text">{icon}</span>
                   {sName}
                 </span>
                 <span className="pt-0.5 text-base text-muted">{description}</span>

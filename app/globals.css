@@ -16,7 +16,9 @@
   --color-indent-1: #070708;
   --color-fg: #ffffff;
   --color-muted: #909296;
-  --color-accent: #4d74ea;
+  /* CubeTime's #4d74ea, nudged to WCAG AA (4.5:1): accent = fill behind white text, accent-text = text. */
+  --color-accent: #486ddd;
+  --color-accent-text: #5f82ec;
   --color-holding: #fe5b5b;
   --color-ready: #2bc773;
   --color-warn-8: #ffe411;
@@ -34,8 +36,9 @@
     --color-indent-0: #d8dae1;
     --color-indent-1: #e4e6ee;
     --color-fg: #000000;
-    --color-muted: #78797d;
-    --color-accent: #5179f6;
+    --color-muted: #656669;
+    --color-accent: #496ddf;
+    --color-accent-text: #405fc3;
     color-scheme: light;
   }
 }
@@ -46,8 +49,9 @@
   --color-indent-0: #d8dae1;
   --color-indent-1: #e4e6ee;
   --color-fg: #000000;
-  --color-muted: #78797d;
-  --color-accent: #5179f6;
+  --color-muted: #656669;
+  --color-accent: #496ddf;
+  --color-accent-text: #405fc3;
   color-scheme: light;
 }
 :root {
@@ -81,6 +85,8 @@ body {
 body {
   overflow: hidden;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Pinch zoom stays possible (WCAG 1.4.4); double-tap zoom is off so taps react at once. */
+  touch-action: manipulation;
 }
 
 /* The whole timer screen behaves like a native surface: no selection, zoom or callouts. */

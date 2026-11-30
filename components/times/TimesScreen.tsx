@@ -135,7 +135,7 @@ function TimeCell({
         <span className="truncate px-1">{sText}</span>
         {bSelected && (
           <CircleCheckIcon
-            className="absolute top-1 right-1 text-accent"
+            className="absolute top-1 right-1 text-accent-text"
             width="16"
             height="16"
           />
@@ -362,7 +362,7 @@ export function TimesScreen() {
         <span className="flex items-center justify-between">
           {p === "none" ? "No Penalty" : p === "plus2" ? "+2" : "DNF"}
           {current === p && (
-            <CircleCheckIcon className="text-accent" width="18" height="18" />
+            <CircleCheckIcon className="text-accent-text" width="18" height="18" />
           )}
         </span>
       </button>
@@ -407,7 +407,7 @@ export function TimesScreen() {
           {bTrash ? (
             <button
               type="button"
-              className="font-semibold text-accent"
+              className="font-semibold text-accent-text"
               onClick={() => setTrash(false)}
             >
               Done
@@ -418,7 +418,7 @@ export function TimesScreen() {
               <div className="flex gap-3">
                 <button
                   type="button"
-                  className="font-semibold text-accent"
+                  className="font-semibold text-accent-text"
                   onClick={() => setSelected(new Set(aSolves.map((s) => s.id)))}
                 >
                   Select All
@@ -434,7 +434,7 @@ export function TimesScreen() {
             ) : (
               <button
                 type="button"
-                className="font-semibold text-accent"
+                className="font-semibold text-accent-text"
                 onClick={() => setSelecting(true)}
               >
                 Select

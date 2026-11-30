@@ -690,12 +690,12 @@ export function TimerScreen() {
             <SessionPill bTimer />
             <div className="flex h-[35px] items-center gap-2">
               {settings.bShowZenMode && (
-                <button type="button" aria-label="Zen Mode" className="flex h-[35px] w-[35px] items-center justify-center text-accent" onClick={() => setZen(true)}>
+                <button type="button" aria-label="Zen Mode" className="flex h-[35px] w-[35px] items-center justify-center text-accent-text" onClick={() => setZen(true)}>
                   <MoonStarsIcon />
                 </button>
               )}
               {bLocked ? (
-                <button type="button" aria-label="Unlock scramble" className="flex h-[35px] w-[35px] items-center justify-center text-accent" onClick={() => setConfirmUnlock(true)}>
+                <button type="button" aria-label="Unlock scramble" className="flex h-[35px] w-[35px] items-center justify-center text-accent-text" onClick={() => setConfirmUnlock(true)}>
                   <LockIcon />
                 </button>
               ) : (

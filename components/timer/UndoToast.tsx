@@ -20,7 +20,7 @@ export function UndoToast({ sMessage, onUndo, onDismiss, nDurationMs = 5000 }: P
       className="fixed bottom-[calc(env(safe-area-inset-bottom)+72px)] md:bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-4 rounded-xl bg-surface-2 px-4 py-3 text-sm shadow-lg"
     >
       <span>{sMessage}</span>
-      <button type="button" className="font-semibold text-accent" onClick={onUndo}>
+      <button type="button" className="font-semibold text-accent-text" onClick={onUndo}>
         Undo
       </button>
     </div>

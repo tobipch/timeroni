@@ -108,8 +108,8 @@ export function ScrambleGeneratorTool({ onClose }: { onClose: () => void }) {
         )}
         {run.status === "done" && (
           <>
-            <p className="font-semibold text-accent">Success!</p>
-            <button type="button" className="h-[35px] rounded-md bg-surface-2 px-4 font-semibold text-accent" onClick={() => void share(run.aScrambles)}>
+            <p className="font-semibold text-accent-text">Success!</p>
+            <button type="button" className="h-[35px] rounded-md bg-surface-2 px-4 font-semibold text-accent-text" onClick={() => void share(run.aScrambles)}>
               Share
             </button>
             {sStatus && (
@@ -120,7 +120,7 @@ export function ScrambleGeneratorTool({ onClose }: { onClose: () => void }) {
             <ol className="min-h-0 flex-1 overflow-y-auto rounded-lg bg-surface-2 p-3" data-testid="generated-scrambles">
               {run.aScrambles.map((sScramble, i) => (
                 <li key={i} className="flex items-start gap-2 pb-1.5">
-                  <span className="shrink-0 pt-px text-sm font-semibold text-accent">{i + 1}.</span>
+                  <span className="shrink-0 pt-px text-sm font-semibold text-accent-text">{i + 1}.</span>
                   <span className="font-mono text-[17px] font-medium break-words select-text">{sScramble}</span>
                 </li>
               ))}

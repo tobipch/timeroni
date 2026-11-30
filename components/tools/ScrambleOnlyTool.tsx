@@ -57,7 +57,7 @@ export function ScrambleOnlyTool({ onClose }: { onClose: () => void }) {
           </p>
         )}
         {slot.status === "loading" && (
-          <span role="status" aria-label="Generating scramble" className="text-accent">
+          <span role="status" aria-label="Generating scramble" className="text-accent-text">
             <SpinnerIcon />
           </span>
         )}

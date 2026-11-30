@@ -130,6 +130,8 @@ export function SessionBubbles({ session }: { session: Session }) {
         <SessionIcon session={session} nSize={14} />
         {session.type === "standard" ? event.name : M_TYPES[session.type].sBubble}
       </span>
+      {/* Whitespace between flex items does not render, but keeps the words apart in the accessible name. */}
+      {(session.type === "multiphase" || session.type === "compsim") && " "}
       {(session.type === "multiphase" || session.type === "compsim") && (
         <span className={S_BUBBLE}>
           <PuzzleIcon event={session.event} nSize={14} />
@@ -149,7 +151,8 @@ function SessionCard({ session, bActive, nSolves, onTap, onMenu }: { session: Se
       <button
         type="button"
         aria-current={bActive ? "true" : undefined}
-        aria-label={`${session.name}, ${M_TYPES[session.type].sName}${session.type === "timeronly" ? "" : `, ${event.name}`}`}
+        // The accessible name lists the visible text in order (WCAG 2.5.3: label in name).
+        aria-label={[session.name, session.type === "standard" ? event.name : M_TYPES[session.type].sBubble, ...(session.type === "multiphase" || session.type === "compsim" ? [event.name] : []), ...(bPinned && nSolves !== undefined ? [`${nSolves} Solves`] : [])].join(", ")}
         className="relative w-full overflow-hidden rounded-xl bg-indent-1 text-left select-none"
         style={{ height: bPinned ? 110 : 65 }}
         {...handlers}
@@ -160,11 +163,11 @@ function SessionCard({ session, bActive, nSolves, onTap, onMenu }: { session: Se
           className={`relative flex h-full flex-col gap-1.5 ${bPinned ? "justify-between py-2.5" : "justify-center"} ${session.type === "timeronly" ? "pr-3" : "pr-16"} ${bActive ? "pl-6" : "pl-2.5"}`}
         >
           <span className="flex min-w-0 flex-col gap-1.5">
-            <span className="truncate text-[22px] leading-tight font-semibold">{session.name}</span>
+            <span className="truncate text-[22px] leading-tight font-semibold">{session.name}</span>{" "}
             <SessionBubbles session={session} />
-          </span>
+          </span>{" "}
           {/* Pinned cards: the solve count at the bottom, in the accent colour (as in CubeTime). */}
-          {bPinned && nSolves !== undefined && <span className={`${S_BUBBLE} self-start bg-accent/15 text-accent`}>{nSolves} Solves</span>}
+          {bPinned && nSolves !== undefined && <span className={`${S_BUBBLE} self-start bg-accent/15 text-accent-text`}>{nSolves} Solves</span>}
         </span>
         {/* CubeTime: the puzzle in the top right corner (not for Timer Only sessions). */}
         {session.type !== "timeronly" && <PuzzleIcon event={session.event} nSize={45} sClassName="absolute top-2.5 right-2.5" />}
@@ -212,11 +215,11 @@ export function SessionsScreen() {
       <div className="mx-auto flex max-w-xl flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-24">
         {/* CubeTime's toolbar bubble above the large title. */}
         <div className="flex h-[30px] justify-between">
-          <button type="button" className="flex h-[30px] items-center gap-1.5 rounded-full bg-surface px-3 text-[15px] font-medium text-accent shadow-sm" onClick={() => setImportExport(true)}>
+          <button type="button" className="flex h-[30px] items-center gap-1.5 rounded-full bg-surface px-3 text-[15px] font-medium text-accent-text shadow-sm" onClick={() => setImportExport(true)}>
             <ShareIcon />
             Import &amp; Export
           </button>
-          <Link href="/tools" className="flex h-[30px] items-center gap-1.5 rounded-full bg-surface px-3 text-[15px] font-medium text-accent shadow-sm">
+          <Link href="/tools" className="flex h-[30px] items-center gap-1.5 rounded-full bg-surface px-3 text-[15px] font-medium text-accent-text shadow-sm">
             <WrenchIcon />
             Tools
           </Link>
@@ -243,7 +246,7 @@ export function SessionsScreen() {
 
       <button
         type="button"
-        className="fixed bottom-[calc(50px+env(safe-area-inset-bottom)+12px)] left-4 z-20 flex h-[35px] items-center gap-1.5 rounded-lg bg-surface px-3 font-semibold text-accent shadow md:left-[calc(50px+2rem)]"
+        className="fixed bottom-[calc(50px+env(safe-area-inset-bottom)+12px)] left-4 z-20 flex h-[35px] items-center gap-1.5 rounded-lg bg-surface px-3 font-semibold text-accent-text shadow md:left-[calc(50px+2rem)]"
         onClick={() => setTypePicker(true)}
       >
         <span aria-hidden="true" className="text-xl leading-none">
@@ -461,7 +464,7 @@ function SessionForm({ state, onChange, onDone }: { state: FormState; onChange: 
                 aria-label={ev.name}
                 title={ev.name}
                 aria-pressed={state.event === ev.id}
-                className="flex aspect-square items-center justify-center rounded-lg bg-surface-2 aria-pressed:bg-accent/20 aria-pressed:text-accent"
+                className="flex aspect-square items-center justify-center rounded-lg bg-surface-2 aria-pressed:bg-accent/20 aria-pressed:text-accent-text"
                 onClick={() => onChange({ ...state, event: ev.id })}
               >
                 <PuzzleIcon event={ev.id} nSize={32} />

@@ -37,7 +37,7 @@ export function ToolHeader({ sName, icon, onClose, children, sClassName = "" }: 
 /** Puzzle picker inside the tool header (CubeTime's scramble type picker). */
 export function PuzzleSelect({ sValue, onChange, bDisabled = false }: { sValue: string; onChange: (s: string) => void; bDisabled?: boolean }) {
   return (
-    <select aria-label="Puzzle" className="mr-2 min-w-0 bg-transparent text-[15px] text-accent disabled:text-muted" value={sValue} disabled={bDisabled} onChange={(e) => onChange(e.target.value)}>
+    <select aria-label="Puzzle" className="mr-2 min-w-0 bg-transparent text-[15px] text-accent-text disabled:text-muted" value={sValue} disabled={bDisabled} onChange={(e) => onChange(e.target.value)}>
       {A_PUZZLE_OPTIONS}
     </select>
   );

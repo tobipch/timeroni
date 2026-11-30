@@ -55,7 +55,7 @@ export function CalculatorTool({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-bg" data-testid="calculator">
       <ToolHeader sName="Calculator" icon={<FunctionIcon />} onClose={onClose}>
-        <select aria-label="Calculator type" className="bg-transparent text-[15px] text-accent" value={kind} onChange={(e) => setKind(e.target.value as CalculatorKind)}>
+        <select aria-label="Calculator type" className="bg-transparent text-[15px] text-accent-text" value={kind} onChange={(e) => setKind(e.target.value as CalculatorKind)}>
           <option value="average">Average</option>
           <option value="mean">Mean</option>
         </select>
@@ -63,7 +63,7 @@ export function CalculatorTool({ onClose }: { onClose: () => void }) {
           aria-label="Number of solves"
           inputMode="numeric"
           autoComplete="off"
-          className="ml-1 w-12 bg-transparent pr-2 text-accent"
+          className="ml-1 w-12 bg-transparent pr-2 text-accent-text"
           value={sCount}
           onChange={(e) => setCountText(e.target.value.replace(/\D/g, ""))}
           onBlur={() => setCountText(String(nCount))}
@@ -175,7 +175,7 @@ export function CalculatorTool({ onClose }: { onClose: () => void }) {
                 ) : (
                   <span />
                 )}
-                <button type="submit" disabled={sDraft.trim() === ""} className="px-2 font-semibold text-accent disabled:opacity-40">
+                <button type="submit" disabled={sDraft.trim() === ""} className="px-2 font-semibold text-accent-text disabled:opacity-40">
                   Done
                 </button>
               </div>

@@ -169,7 +169,7 @@ export function TrendDetail({ aPoints, aLabels, onOpen }: Props) {
           <MagnifierIcon bPlus />
         </button>
         <span className="ml-auto flex items-center gap-4 text-[11px]">
-          <span className="flex items-center gap-1.5 text-accent">
+          <span className="flex items-center gap-1.5 text-accent-text">
             <span aria-hidden="true" className="h-0.5 w-6 rounded bg-accent" />
             time
           </span>

@@ -151,3 +151,9 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
 - Time Trend sheet: CubeTime's detailed trend (all solves, magnifier zoom, DNF crosses and grey segments,
   "time" / "DNF" legend, press and hold to select, card opens the solve). Additions: mouse click and
   arrow keys / Enter select and open (accessibility); the chart starts at the newest solves.
+- Accessibility check (axe, WCAG 2.1 A/AA, every page in both themes: `tests/e2e/a11y.spec.ts`).
+  Deviations from CubeTime's colours, as small as AA (4.5:1) allows: accent text dark #5f82ec / light
+  #405fc3 (`--color-accent-text`), accent fills behind white text dark #486ddd / light #496ddf, light grey
+  #656669 (was #4d74ea / #5179f6 / #78797d). Pinch zoom is allowed outside the timer surface (WCAG 1.4.4);
+  the timer itself stays touch-action: none. Accessible names repeat the visible text (scramble, pill,
+  session cards).
