@@ -7,6 +7,7 @@ import { ManualEntry } from "@/components/timer/ManualEntry";
 import { PenaltyBar } from "@/components/timer/PenaltyBar";
 import { ScrambleBar } from "@/components/timer/ScrambleBar";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
+import { RecentAttempts } from "@/components/timer/RecentAttempts";
 import { TimerStats } from "@/components/timer/TimerStats";
 import { Modal } from "@/components/Modal";
 import { getDataStore, useData } from "@/lib/data/client";
@@ -793,7 +794,9 @@ export function TimerScreen() {
             </div>
           )}
 
-          <footer className="hide-when-active relative z-10 flex h-[136px] items-end justify-between gap-3 px-4 pb-4">
+          <footer className="hide-when-active relative z-10 flex h-[154px] flex-col justify-end gap-3 px-4 pb-4">
+            <RecentAttempts solves={data.solves} />
+            <div className="flex items-end justify-between gap-3">
             {settings.bShowScrambleImage && !bTimerOnly ? (
               <div className="flex h-[120px] w-[min(180px,calc((100vw-48px)/2))] items-center justify-center rounded-xl bg-surface p-2">
                 {scrambleSlot.status === "ready" && (
@@ -812,6 +815,7 @@ export function TimerScreen() {
                 </ErrorBoundary>
               </div>
             )}
+            </div>
             <p className="sr-only-live" data-testid="solve-count">
               Solves: {data.solves.length}
             </p>

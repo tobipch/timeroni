@@ -208,3 +208,15 @@ test("two-finger tap sets DNF on the shown solve, never starts the timer", async
   await expect(page.getByTestId("timer-root")).not.toHaveAttribute("data-phase", /running|holding|ready|inspecting/);
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
 });
+
+test("recent attempts strip: 12 slots, newest on the right, DNF in red", async ({ page }) => {
+  const strip = page.getByTestId("recent-attempts");
+  await expect(strip.locator("span")).toHaveCount(12);
+  await expect(strip.locator("span[data-penalty]")).toHaveCount(0);
+  await solve(page);
+  await expect(strip.locator("span").last()).toHaveAttribute("data-penalty", "none");
+  await swipe(page, "down");
+  await page.getByTestId("post-solve").getByRole("button", { name: "DNF" }).click();
+  await expect(strip.locator("span").last()).toHaveAttribute("data-penalty", "dnf");
+  await expect(strip).toHaveAttribute("aria-label", "Last 1 attempts: 0 successful");
+});
