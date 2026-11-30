@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { CloseIcon } from "@/components/Icons";
 
 interface Props {
   sTitle: string;
@@ -8,18 +10,27 @@ interface Props {
   children: ReactNode;
 }
 
-/** Native <dialog> as modal: focus trap, Escape and backdrop handling come from the browser. */
+const subscribeNever = () => () => undefined;
+
+/**
+ * Native <dialog> as modal: focus trap, Escape and backdrop handling come from the browser. It is
+ * portalled to <body>: inside the timer surface (stats card, scramble) the surface's pointer handling
+ * and touch-action: none would otherwise swallow taps and scrolling in the dialog.
+ */
 export function Modal({ sTitle, bOpen, onClose, children }: Props) {
   const elDialog = useRef<HTMLDialogElement>(null);
+  // Client only (the dialog starts closed, so the server renders nothing).
+  const bClient = useSyncExternalStore(subscribeNever, () => true, () => false);
 
   useEffect(() => {
     const el = elDialog.current;
     if (!el) return;
     if (bOpen && !el.open) el.showModal();
     if (!bOpen && el.open) el.close();
-  }, [bOpen]);
+  }, [bOpen, bClient]);
 
-  return (
+  if (!bClient) return null;
+  return createPortal(
     <dialog
       ref={elDialog}
       aria-label={sTitle}
@@ -34,9 +45,15 @@ export function Modal({ sTitle, bOpen, onClose, children }: Props) {
       }}
     >
       <div className="p-5">
-        <h2 className="mb-4 text-lg font-semibold">{sTitle}</h2>
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <h2 className="text-lg font-semibold">{sTitle}</h2>
+          <button type="button" aria-label="Close" className="-mt-1 -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted" onClick={onClose}>
+            <CloseIcon />
+          </button>
+        </div>
         {children}
       </div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

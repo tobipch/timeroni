@@ -37,7 +37,7 @@ Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update
 app/                  layout (AppShell, metadata, theme script), fonts.ts (Recursive), / (timer), /times, /stats, /sessions, /settings, /tools, /export, /import, manifest.ts,
                       sw.js/route.ts (service worker, generated at build time), globals.css,
                       api/auth/[...nextauth] (Auth.js), api/account (configured? signed-in user), api/sync
-components/           ErrorBoundary, Modal (native <dialog>), VirtualList (fixed row height), Icons (own SVGs),
+components/           ErrorBoundary, Modal (native <dialog>, portalled to body, close button), VirtualList (fixed row height), Icons (own SVGs),
                       PuzzleIcon (puzzle / session type icons), fitText (font size that fits long values)
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
                       InstallHint (iOS), useServiceWorker, useAppearance, useSessionValuesMigration
@@ -347,8 +347,10 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   `public`), `AUTH_SECRET` (random, e.g. `openssl rand -base64 32`), `DATABASE_URL` (Neon via Vercel
   Storage, Frankfurt, prefix `DATABASE`, Production only). Migrations run in the build when `DATABASE_URL`
   is set. Functions run in Frankfurt too (`vercel.json` regions `fra1`), next to the database.
-- PR #1 (phases 1-7) is merged: `main` is the source of production (every push deploys). Work happens
-  on the work branch and reaches production through a new PR.
+- PR #1 (phases 1-7) is merged: `main` is the source of production (every push deploys).
+- Development workflow (user decision): small changes go straight to `main` (also pushed to the work
+  branch) so they are live in 1-2 minutes. Locally only lint, typecheck and the affected E2E specs run;
+  CI runs the full suite after the push, and a red CI is fixed with the next change.
 - On Vercel, Next.js serves built assets under `/_next/static/immutable/...` (locally `/_next/static/...`);
   the precache list is built from the real build output, so both work.
 

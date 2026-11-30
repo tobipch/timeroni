@@ -245,3 +245,22 @@ test("stats card: long averages (minutes, hours) shrink to fit their cells", asy
     expect(nOverflow, sId).toBeLessThanOrEqual(0.5);
   }
 });
+
+test("Stats Detail from the timer card scrolls and closes (X, Done)", async ({ page }) => {
+  await seedSolves(page, Array.from({ length: 12 }, (_, i) => 61_000 + i * 100));
+  const dialog = page.getByRole("dialog", { name: "Stats Detail" });
+  await page.getByTestId("stat-ao12").click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+  await expectPhase(page, "idle");
+
+  await page.getByTestId("stat-ao12").click();
+  const done = dialog.getByRole("button", { name: "Done" });
+  // Done sits below the 12 times: reachable only if the sheet scrolls.
+  await done.scrollIntoViewIfNeeded();
+  await done.click();
+  await expect(dialog).toBeHidden();
+  await expectPhase(page, "idle");
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 12");
+});
