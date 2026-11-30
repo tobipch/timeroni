@@ -39,6 +39,26 @@ export function safeFileName(sName: string): string {
   return sName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim() || "Session";
 }
 
+// ---------- Phases ----------
+
+/** Number of phase columns of a session: the most phases any of its solves has (0 = none). */
+export function phaseCount(exported: ExportSession): number {
+  return exported.solves.reduce((n, s) => (s.phasesMs && s.phasesMs.length > 1 ? Math.max(n, s.phasesMs.length) : n), 0);
+}
+
+/** Phase durations (ms) of a solve, padded to nCount with null; cumulative split points in, durations out. */
+export function phaseDurationsOf(solve: Solve, nCount: number): (number | null)[] {
+  const aSplits = solve.phasesMs && solve.phasesMs.length > 1 ? solve.phasesMs : [];
+  return Array.from({ length: nCount }, (_, i) => {
+    const nEnd = aSplits[i];
+    return nEnd === undefined ? null : nEnd - (i === 0 ? 0 : (aSplits[i - 1] as number));
+  });
+}
+
+function phaseHeaders(nCount: number): string[] {
+  return Array.from({ length: nCount }, (_, i) => `Phase ${i + 1}`);
+}
+
 // ---------- CSV ----------
 
 /** Quotes a CSV field; text starting like a formula is prefixed with ' so spreadsheets do not run it. */
@@ -48,11 +68,13 @@ function csvField(sValue: string, bText = true): string {
 }
 
 /**
- * CubeTime's generic CSV (Time, Comment, Scramble, Date) plus a Penalty column, so nothing is lost.
- * Time = raw seconds, Date = ISO 8601 (UTC).
+ * CubeTime's generic CSV (Time, Comment, Scramble, Date) plus a Penalty column and, for multiphase
+ * solves, "Phase 1" ... "Phase n" (durations in seconds), so nothing is lost. Time = raw seconds,
+ * Date = ISO 8601 (UTC).
  */
 export function sessionCsv(exported: ExportSession): string {
-  const aLines = ["Time,Penalty,Comment,Scramble,Date"];
+  const nPhases = phaseCount(exported);
+  const aLines = [["Time", "Penalty", "Comment", "Scramble", "Date", ...phaseHeaders(nPhases)].join(",")];
   for (const solve of exported.solves) {
     aLines.push(
       [
@@ -61,6 +83,7 @@ export function sessionCsv(exported: ExportSession): string {
         csvField(solve.comment ?? ""),
         csvField(solve.scramble, false),
         new Date(solve.createdAt).toISOString(),
+        ...phaseDurationsOf(solve, nPhases).map((nMs) => (nMs === null ? "" : secondsText(nMs))),
       ].join(","),
     );
   }
@@ -107,10 +130,16 @@ function sheetNames(aExported: readonly ExportSession[]): string[] {
 const S_ODS_NS =
   'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:number="urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0" xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0"';
 
-/** content.xml of the ODS: one sheet per session with Time (number), Penalty, Comment, Scramble, Date. */
+function secondsCell(nMs: number): string {
+  const sTime = secondsText(nMs);
+  return `<table:table-cell office:value-type="float" office:value="${sTime}" calcext:value-type="float"><text:p>${sTime}</text:p></table:table-cell>`;
+}
+
+/** content.xml of the ODS: one sheet per session with Time (number), Penalty, Comment, Scramble, Date (and phases). */
 export function odsContentXml(aExported: readonly ExportSession[]): string {
   const aNames = sheetNames(aExported);
   const aTables = aExported.map((exported, i) => {
+    const nPhases = phaseCount(exported);
     const aRows = exported.solves.map((solve) => {
       const date = odsDate(solve.createdAt);
       const sTime = secondsText(solve.timeMs);
@@ -121,10 +150,13 @@ export function odsContentXml(aExported: readonly ExportSession[]): string {
         textCell(solve.comment ?? "") +
         textCell(solve.scramble) +
         `<table:table-cell table:style-name="CELL_DATE" office:value-type="date" office:date-value="${date.sValue}" calcext:value-type="date"><text:p>${date.sShown}</text:p></table:table-cell>` +
+        phaseDurationsOf(solve, nPhases)
+          .map((nMs) => (nMs === null ? "<table:table-cell/>" : secondsCell(nMs)))
+          .join("") +
         "</table:table-row>"
       );
     });
-    const sHeader = `<table:table-row>${["Time", "Penalty", "Comment", "Scramble", "Date"].map(textCell).join("")}</table:table-row>`;
+    const sHeader = `<table:table-row>${["Time", "Penalty", "Comment", "Scramble", "Date", ...phaseHeaders(nPhases)].map(textCell).join("")}</table:table-row>`;
     return (
       `<table:table table:name="${xmlEscape(aNames[i] ?? "Session")}">` +
       '<table:table-column table:number-columns-repeated="3"/><table:table-column table:style-name="COL_SCR"/><table:table-column table:style-name="COL_DATE"/>' +
@@ -180,15 +212,17 @@ const M_CSTIMER_TYPE: Record<EventId, string> = {
 };
 
 /**
- * csTimer's export JSON: "session<n>" arrays of [[penalty, timeMs], scramble, comment, unixSeconds]
- * (penalty 0, 2000 or -1 for DNF) and properties.sessionData (a JSON string) with name and scramble type.
+ * csTimer's export JSON: "session<n>" arrays of [[penalty, timeMs, ...splits], scramble, comment,
+ * unixSeconds] (penalty 0, 2000 or -1 for DNF) and properties.sessionData (a JSON string) with name and
+ * scramble type. Multiphase solves add their split points as csTimer does: cumulative, newest first,
+ * without the final time (phases 10 / 25 / 40 s -> [0, 40000, 25000, 10000]).
  */
 export function csTimerJson(aExported: readonly ExportSession[]): string {
   const result: Record<string, unknown> = {};
   const mSessionData: Record<string, { name: string; scrType: string }> = {};
   aExported.forEach(({ session, solves }, i) => {
     result[`session${i + 1}`] = solves.map((solve) => [
-      [solve.penalty === "dnf" ? -1 : solve.penalty === "plus2" ? 2000 : 0, solve.timeMs],
+      [solve.penalty === "dnf" ? -1 : solve.penalty === "plus2" ? 2000 : 0, solve.timeMs, ...(solve.phasesMs && solve.phasesMs.length > 1 ? solve.phasesMs.slice(0, -1).reverse() : [])],
       solve.scramble,
       solve.comment ?? "",
       Math.floor(solve.createdAt / 1000),

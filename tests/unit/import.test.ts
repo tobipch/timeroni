@@ -83,9 +83,36 @@ describe("parseImport", () => {
     expect(parsed.sessions[0]?.solves).toEqual([
       { timeMs: 12345, penalty: "none", scramble: "R U", comment: "nice", createdAt: 1714564800000 },
       { timeMs: 9000, penalty: "plus2", scramble: "F2", comment: "", createdAt: 1714564900000 },
-      { timeMs: 7000, penalty: "dnf", scramble: "B", comment: "", createdAt: 1714565000000 },
+      { timeMs: 7000, penalty: "dnf", scramble: "B", comment: "", createdAt: 1714565000000, phasesMs: [3000, 7000] },
     ]);
     expect(parsed.nInvalid).toBe(3);
+  });
+
+  it("a csTimer session with split points becomes a multiphase session that keeps the phases", () => {
+    const sFile = JSON.stringify({
+      session1: [
+        [[0, 40000, 25000, 10000], "R", "", 1714564800],
+        [[0, 9000], "U", "", 1714564801],
+      ],
+      properties: { sessionData: JSON.stringify({ "1": { name: "BLD", scrType: "333ni" } }) },
+    });
+    const plan = planImport(parseImport(sFile), [], [], deps());
+    expect(plan.sessions.map((s) => [s.type, s.nPhases])).toEqual([["multiphase", 3]]);
+    expect(plan.solves.map((s) => s.phasesMs)).toEqual([[10000, 25000, 40000], undefined]);
+  });
+
+  it("reads csTimer split points in any order, ignores ones outside the time", () => {
+    const sFile = JSON.stringify({
+      session1: [
+        [[0, 40000, 25000, 10000], "R", "", 1714564800],
+        [[0, 40000, 10000, 25000], "U", "", 1714564801],
+        [[0, 40000, 50000], "F", "", 1714564802],
+        [[0, 40000, 1.5], "D", "", 1714564803],
+      ],
+    });
+    const parsed = parseImport(sFile);
+    if (parsed.format !== "cstimer") throw new Error("not csTimer");
+    expect(parsed.sessions[0]?.solves.map((s) => s.phasesMs)).toEqual([[10000, 25000, 40000], [10000, 25000, 40000], undefined, undefined]);
   });
 
   it("imports csTimer sessions without readable session data as 3x3", () => {

@@ -70,11 +70,13 @@ export function planImport(parsed: ParsedImport, aExistingSessions: readonly Ses
     let target = [...mSessions.values()].find((s) => !s.deleted && s.name === foreign.sName && s.event === foreign.event);
     const bNewSession = !target;
     if (!target) {
+      // Solves with phases (Timeroni's own csTimer export): a multiphase session with that many phases.
+      const nPhases = foreign.solves.reduce((n, s) => Math.max(n, s.phasesMs?.length ?? 0), 0);
       target = {
         id: deps.createId(),
         name: foreign.sName,
         event: foreign.event,
-        type: "standard",
+        ...(nPhases > 1 ? { type: "multiphase" as const, nPhases } : { type: "standard" as const }),
         settings: { ...defaultSessionSettings },
         sortOrder: ++nSortOrder,
         createdAt: deps.nNow,
@@ -100,6 +102,7 @@ export function planImport(parsed: ParsedImport, aExistingSessions: readonly Ses
         scramble: solve.scramble,
         event: foreign.event,
         ...(solve.comment ? { comment: solve.comment } : {}),
+        ...(solve.phasesMs ? { phasesMs: solve.phasesMs } : {}),
         createdAt: solve.createdAt,
         updatedAt: deps.nNow,
         deleted: false,

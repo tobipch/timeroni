@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Session, Solve } from "@/lib/db/schema";
 import { backupJson, buildExport, csTimerJson, odsContentXml, safeFileName, secondsText, sessionCsv, type ExportSession } from "@/lib/export/formats";
 import { crc32, createZip } from "@/lib/export/zip";
+import { parseImport } from "@/lib/import/parse";
 import { afterBackup, isBackupDue, lastBackupText, N_BACKUP_INTERVAL_MS, N_DAY_MS, snoozeBackup, startBackupClock } from "@/lib/export/backupReminder";
 
 const N_T0 = Date.UTC(2024, 4, 1, 12, 0, 0);
@@ -157,6 +158,34 @@ describe("csTimer JSON", () => {
     expect(parsed.session2).toEqual([]);
     expect(JSON.parse(parsed.properties.sessionData)).toEqual({ "1": { name: "3x3", scrType: "333" }, "2": { name: "BLD", scrType: "333ni" } });
     expect(buildExport("cstimer", [], N_T0).sName).toBe("Timeroni Export (csTimer).json");
+  });
+});
+
+describe("phases", () => {
+  const multi = () =>
+    exported("Multi", [{ timeMs: 40000, patch: { phasesMs: [10000, 25000, 40000] } }, { timeMs: 9000 }], { type: "multiphase", nPhases: 3 });
+
+  it("CSV and ODS get Phase 1..n columns with durations (empty for solves without phases)", () => {
+    const aLines = sessionCsv(multi()).trimEnd().split("\r\n");
+    expect(aLines[0]).toBe("Time,Penalty,Comment,Scramble,Date,Phase 1,Phase 2,Phase 3");
+    expect(aLines[1]?.endsWith(",10.000,15.000,15.000")).toBe(true);
+    expect(aLines[2]?.endsWith(",,,")).toBe(true);
+    const sXml = odsContentXml([multi()]);
+    expect(sXml).toContain("<text:p>Phase 3</text:p>");
+    expect(sXml).toContain('office:value="15.000"');
+  });
+
+  it("sessions without phases keep the plain columns", () => {
+    expect(sessionCsv(exported("S", [{ timeMs: 1000 }])).split("\r\n")[0]).toBe("Time,Penalty,Comment,Scramble,Date");
+  });
+
+  it("csTimer JSON appends the split points newest first and reads back as the same phases", () => {
+    const raw = JSON.parse(csTimerJson([multi()])) as { session1: unknown[][] };
+    expect(raw.session1[0]?.[0]).toEqual([0, 40000, 25000, 10000]);
+    expect(raw.session1[1]?.[0]).toEqual([0, 9000]);
+    const parsed = parseImport(csTimerJson([multi()]));
+    if (parsed.format !== "cstimer") throw new Error("not csTimer");
+    expect(parsed.sessions[0]?.solves.map((s) => s.phasesMs)).toEqual([[10000, 25000, 40000], undefined]);
   });
 });
 

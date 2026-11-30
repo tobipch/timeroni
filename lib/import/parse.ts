@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { N_COMMENT_MAX, sessionSchema, solveSchema, type Session, type Solve } from "@/lib/db/schema";
+import { N_COMMENT_MAX, N_MAX_PHASES, N_MIN_PHASES, sessionSchema, solveSchema, type Session, type Solve } from "@/lib/db/schema";
 import { N_BACKUP_VERSION, S_BACKUP_FORMAT } from "@/lib/export/formats";
 import type { EventId } from "@/lib/scramble/events";
 import type { Penalty } from "@/lib/timer/time";
@@ -19,6 +19,8 @@ export interface ForeignSolve {
   scramble: string;
   comment: string;
   createdAt: number;
+  /** Cumulative split points (multiphase), the last equals timeMs. */
+  phasesMs?: number[];
 }
 
 export type ParsedImport =
@@ -114,7 +116,12 @@ function csTimerSolve(row: unknown): ForeignSolve | null {
   if (!Number.isInteger(nTime) || nTime < 0 || nTime > N_MAX_TIME_MS || !Number.isFinite(nSeconds) || nSeconds < 0) return null;
   const penalty: Penalty | null = nPenalty === -1 ? "dnf" : nPenalty === 2000 ? "plus2" : nPenalty === 0 ? "none" : null;
   if (penalty === null) return null;
+  // Multiphase: csTimer appends the split points after the time (cumulative, newest first). Sorted, so
+  // the order does not matter; ignored unless they are whole ms within the time and give 2-10 phases.
+  const aSplits = aTime.slice(2).sort((a, b) => a - b);
+  const bPhases = aSplits.length >= N_MIN_PHASES - 1 && aSplits.length <= N_MAX_PHASES - 1 && aSplits.every((n) => Number.isInteger(n) && n >= 0 && n <= nTime);
   return {
+    ...(bPhases ? { phasesMs: [...aSplits, nTime] } : {}),
     timeMs: nTime,
     penalty,
     scramble: sScramble.slice(0, N_SCRAMBLE_MAX),
