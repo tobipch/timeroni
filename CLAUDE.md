@@ -190,7 +190,13 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   `compsimStats` over completed rounds): CURRENT (newest round + its times) | BEST SINGLE, AVERAGES
   (round count) | BEST (gradient, best round), TARGET, REACHED (n/total), REACHED TARGETS bar, CURRENT /
   BEST MO10 AO5 (mean of 10 round results, DNF if one is DNF); trend and distribution chart the round
-  results; rounds open Stats Detail with their own solves.
+  results; rounds open Stats Detail with their own solves. Blindfolded events (user choice "C", 3/4/5BLD,
+  not comp sim): CURRENT STATS AO5 / SUCCESS (2 d.p.) / WO50; "SOLVES · SUCCESS" ring block (rate,
+  n / total, MEAN) instead of SOLVE COUNT + SESSION MEAN; BEST STATS = best WO50 only (`rollingWeighted`;
+  no Mo3, user: outdated); ACCURACY block before TIME TREND (`AccuracyChart`): the session split into 20
+  equal consecutive parts (`accuracyBuckets`, needs 20 attempts), each part's success rate smoothed with
+  its neighbours 1-2-1 (`smoothRates`), drawn as a monotone cubic curve (`monotonePath`, no overshoot)
+  from 0 to 100 % with a dashed 50 % line.
 - **PWA / offline**: own small service worker instead of Serwist (Serwist's Turbopack integration pulls
   @swc/core + esbuild-wasm, ~60 MB, to produce the same thing). `app/sw.js/route.ts` is a static route
   that runs at build time, lists `.next/static`, `public/vendor`, `public/icons`, the manifest and the

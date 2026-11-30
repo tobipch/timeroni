@@ -323,6 +323,17 @@ test("BLD sessions show SUCCESS and WO50 instead of AO12 and AO100", async ({ pa
   await expect(page.getByTestId("stat-wo50")).toHaveText(/^1:0\d\.\d{3}$/);
   await expect(page.getByTestId("stat-ao12")).toHaveCount(0);
   await expect(page.getByTestId("stat-ao100")).toHaveCount(0);
+
+  // Stats tab: success ring, SUCCESS / WO50, best WO50 and the accuracy chart instead of AO12 / AO100.
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByTestId("success-count")).toHaveText("33 / 50");
+  await expect(page.getByTestId("success-rate")).toHaveText("66%");
+  await expect(page.getByTestId("current-success")).toHaveText("66.00%");
+  await expect(page.getByTestId("current-wo50")).toHaveText(/^1:0\d\.\d{3}$/);
+  await expect(page.getByTestId("best-wo50")).toHaveText(/^1:0\d\.\d{3}$/);
+  await expect(page.getByTestId("accuracy-chart")).toBeVisible();
+  await expect(page.getByTestId("current-ao12")).toHaveCount(0);
+  await expect(page.getByTestId("best-ao100")).toHaveCount(0);
 });
 
 test("without the scramble image the stats card is one full-width row", async ({ page }) => {

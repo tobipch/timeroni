@@ -10,10 +10,12 @@ import { getDataStore, useData } from "@/lib/data/client";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
 import { distribution, trend, windowEntries } from "@/lib/stats/charts";
 import { buildRounds, compsimStats, type Round } from "@/lib/stats/compsim";
-import { computeStats, phaseMeans, type AverageKey } from "@/lib/stats/summary";
+import { accuracyBuckets, computeStats, phaseMeans, rollingWeighted, smoothRates, type AverageKey } from "@/lib/stats/summary";
+import { bestOf } from "@/lib/stats/rolling";
 import { formatResult } from "@/lib/timer/time";
 import { effectiveMs } from "@/lib/stats/average";
 import { DistributionChart } from "./DistributionChart";
+import { AccuracyChart, SuccessRing } from "./BldBlocks";
 import { CompsimBlocks } from "./CompsimBlocks";
 import { BigValue, NotEnough, SmallValue, StatsBlock, S_GRADIENT, TimeList } from "./StatsBlock";
 import { StatsDetail, type AverageRef } from "./StatsDetail";
@@ -62,6 +64,18 @@ export function StatsScreen() {
     };
   }, [bTrendSheet, bCompsim, aCompleteRounds, aOldestFirst, nDp]);
   const dist = useMemo(() => distribution(aChartValues), [aChartValues]);
+  // Blindfolded (user choice "C"): success, Wo50 and accuracy instead of AO12 / AO100.
+  const bBld = !bCompsim && /bf$/.test(session?.event ?? "");
+  const bld = useMemo(() => {
+    if (!bBld) return null;
+    const aWo50 = rollingWeighted(stats.values, 50);
+    return {
+      nSuccess: aOldestFirst.filter((s) => s.penalty !== "dnf").length,
+      nCurrentWo50: aWo50.at(-1) ?? null,
+      bestWo50: bestOf(aWo50),
+      aAccuracy: ((a) => (a ? smoothRates(a) : null))(accuracyBuckets(aOldestFirst)),
+    };
+  }, [bBld, stats.values, aOldestFirst]);
   const nPhases = session?.type === "multiphase" ? (session.nPhases ?? 2) : 0;
   const aPhaseMeans = useMemo(() => (nPhases > 0 ? phaseMeans(aOldestFirst, nPhases) : []), [nPhases, aOldestFirst]);
   const detail = sDetailId ? (data.solves.find((s) => s.id === sDetailId) ?? null) : null;
@@ -114,18 +128,39 @@ export function StatsScreen() {
               {/* Three rows must fit the 160 px block (title 20, rows 3 x 39, padding 16). */}
               <div className="mt-0.5 flex flex-col gap-0.5">
                 <SmallValue sLabel="AO5" sValue={fmt(stats.averages.ao5.nCurrent)} onClick={() => openAverage("ao5", false)} sTestId="current-ao5" />
-                <SmallValue sLabel="AO12" sValue={fmt(stats.averages.ao12.nCurrent)} onClick={() => openAverage("ao12", false)} sTestId="current-ao12" />
-                <SmallValue sLabel="AO100" sValue={fmt(stats.averages.ao100.nCurrent)} onClick={() => openAverage("ao100", false)} sTestId="current-ao100" />
+                {bld ? (
+                  <>
+                    <SmallValue sLabel="SUCCESS" sValue={stats.nCount === 0 ? null : `${((bld.nSuccess / stats.nCount) * 100).toFixed(2)}%`} sTestId="current-success" />
+                    <SmallValue sLabel="WO50" sValue={fmt(bld.nCurrentWo50)} sTestId="current-wo50" />
+                  </>
+                ) : (
+                  <>
+                    <SmallValue sLabel="AO12" sValue={fmt(stats.averages.ao12.nCurrent)} onClick={() => openAverage("ao12", false)} sTestId="current-ao12" />
+                    <SmallValue sLabel="AO100" sValue={fmt(stats.averages.ao100.nCurrent)} onClick={() => openAverage("ao100", false)} sTestId="current-ao100" />
+                  </>
+                )}
               </div>
             </StatsBlock>
-            <div className="flex flex-col gap-2.5">
-              <StatsBlock sTitle="SOLVE COUNT" nHeight={75}>
-                <BigValue sValue={String(stats.nCount)} sTestId="solve-count-stat" />
+            {bld ? (
+              <StatsBlock sTitle="SOLVES · SUCCESS" nHeight={160} sTestId="success-block">
+                <SuccessRing nSuccess={bld.nSuccess} nTotal={stats.nCount} />
+                <p className="mt-2 text-[13px] text-muted">
+                  MEAN{" "}
+                  <span className="font-mono font-bold text-fg" data-testid="stats-mean">
+                    {fmt(stats.nMeanMs) ?? "-"}
+                  </span>
+                </p>
               </StatsBlock>
-              <StatsBlock sTitle="SESSION MEAN" nHeight={75}>
-                <BigValue sValue={fmt(stats.nMeanMs)} sTestId="stats-mean" />
-              </StatsBlock>
-            </div>
+            ) : (
+              <div className="flex flex-col gap-2.5">
+                <StatsBlock sTitle="SOLVE COUNT" nHeight={75}>
+                  <BigValue sValue={String(stats.nCount)} sTestId="solve-count-stat" />
+                </StatsBlock>
+                <StatsBlock sTitle="SESSION MEAN" nHeight={75}>
+                  <BigValue sValue={fmt(stats.nMeanMs)} sTestId="stats-mean" />
+                </StatsBlock>
+              </div>
+            )}
 
             <div className="flex flex-col gap-2.5">
               <StatsBlock sTitle="BEST SINGLE" nHeight={75} bColoured onClick={bestSingle ? () => setDetailId(bestSingle.id) : undefined} sTestId="best-single-block">
@@ -133,8 +168,14 @@ export function StatsScreen() {
               </StatsBlock>
               <StatsBlock sTitle="BEST STATS" nHeight={130} bTappable>
                 <div className="mt-1 flex flex-col gap-1">
-                  <SmallValue sLabel="AO12" sValue={fmt(stats.averages.ao12.best?.nValue)} onClick={() => openAverage("ao12", true)} sTestId="best-ao12" />
-                  <SmallValue sLabel="AO100" sValue={fmt(stats.averages.ao100.best?.nValue)} onClick={() => openAverage("ao100", true)} sTestId="best-ao100" />
+                  {bld ? (
+                    <SmallValue sLabel="WO50" sValue={fmt(bld.bestWo50?.nValue)} sTestId="best-wo50" />
+                  ) : (
+                    <>
+                      <SmallValue sLabel="AO12" sValue={fmt(stats.averages.ao12.best?.nValue)} onClick={() => openAverage("ao12", true)} sTestId="best-ao12" />
+                      <SmallValue sLabel="AO100" sValue={fmt(stats.averages.ao100.best?.nValue)} onClick={() => openAverage("ao100", true)} sTestId="best-ao100" />
+                    </>
+                  )}
                 </div>
               </StatsBlock>
             </div>
@@ -175,6 +216,19 @@ export function StatsScreen() {
                 </div>
               ) : (
                 <NotEnough />
+              )}
+            </StatsBlock>
+          )}
+
+          {bld && (
+            <StatsBlock sTitle="ACCURACY" nHeight={bld.aAccuracy ? 150 : 110} sTestId="accuracy">
+              {bld.aAccuracy ? (
+                <>
+                  <AccuracyChart aRates={bld.aAccuracy} />
+                  <p className="text-[11px] text-muted">success rate, 20 parts of the session &middot; dashed 50 %</p>
+                </>
+              ) : (
+                <p className="m-auto text-center text-sm text-muted">needs 20 attempts</p>
               )}
             </StatsBlock>
           )}

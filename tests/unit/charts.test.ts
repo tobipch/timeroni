@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DNF } from "@/lib/stats/average";
-import { distribution, formatLegend, nearestTrendIndex, smoothPath, trend, trendScale, trendY, visibleTrendRange, windowEntries, zoomTrendInterval } from "@/lib/stats/charts";
+import { distribution, formatLegend, monotonePath, nearestTrendIndex, smoothPath, trend, trendScale, trendY, visibleTrendRange, windowEntries, zoomTrendInterval } from "@/lib/stats/charts";
 
 describe("windowEntries", () => {
   it("marks the fastest and slowest of an ao5 as trimmed (DNF is slowest, ties: earlier first)", () => {
@@ -102,5 +102,31 @@ describe("detailed time trend helpers", () => {
     expect(zoomTrendInterval(30, false)).toBe(15);
     expect(zoomTrendInterval(90, true)).toBe(100);
     expect(zoomTrendInterval(3, false)).toBe(2);
+  });
+});
+
+describe("monotonePath", () => {
+  /** Numbers of an SVG path, as [x, y] pairs. */
+  const pairs = (sPath: string) => {
+    const a = (sPath.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+    return Array.from({ length: a.length / 2 }, (_, i) => [a[2 * i] as number, a[2 * i + 1] as number]);
+  };
+  it("passes through every point and never leaves the range of its two neighbours", () => {
+    const aPoints = [[0, 50], [10, 20], [20, 20], [30, 80], [40, 70]] as const;
+    const sPath = monotonePath(aPoints);
+    const aPairs = pairs(sPath);
+    // M + one C (3 pairs) per segment; the end point of each segment is the next data point.
+    expect(aPairs).toHaveLength(1 + 3 * 4);
+    for (let i = 0; i < 4; i++) {
+      expect(aPairs[3 * (i + 1)]).toEqual([...(aPoints[i + 1] as readonly number[])]);
+      const [c1, c2] = [aPairs[3 * i + 1], aPairs[3 * i + 2]] as [number[], number[]];
+      const nLo = Math.min((aPoints[i] as readonly number[])[1] as number, (aPoints[i + 1] as readonly number[])[1] as number);
+      const nHi = Math.max((aPoints[i] as readonly number[])[1] as number, (aPoints[i + 1] as readonly number[])[1] as number);
+      for (const c of [c1, c2]) expect((c[1] as number) >= nLo - 1e-9 && (c[1] as number) <= nHi + 1e-9).toBe(true);
+    }
+  });
+  it("handles empty and single points", () => {
+    expect(monotonePath([])).toBe("");
+    expect(monotonePath([[1, 2]])).toBe("M1 2");
   });
 });

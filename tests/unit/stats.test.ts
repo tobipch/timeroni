@@ -11,7 +11,7 @@ import {
 import type { Penalty } from "@/lib/timer/time";
 import { bpaWpa, targetForNext } from "@/lib/stats/prediction";
 import { bestOf, rollingAverage, rollingMean } from "@/lib/stats/rolling";
-import { bldStats, computeStats, isBestSingle, phaseMeans, quickStats, sessionMean, standardDeviation } from "@/lib/stats/summary";
+import { accuracyBuckets, bldStats, computeStats, isBestSingle, phaseMeans, quickStats, rollingWeighted, sessionMean, smoothRates, standardDeviation } from "@/lib/stats/summary";
 
 const ok = (timeMs: number): TimedResult => ({ timeMs, penalty: "none" });
 const p2 = (timeMs: number): TimedResult => ({ timeMs, penalty: "plus2" });
@@ -141,6 +141,33 @@ describe("summary", () => {
     expect(quickStats(aNewest.slice(0, 49)).nWo50).toBeNull();
     expect(quickStats([]).nSuccessRate).toBeNull();
     expect(weightedOfValues([5])).toBeNull();
+  });
+
+  it("accuracy: 20 equal consecutive parts of the session, success rate each; none below 20 attempts", () => {
+    const att = (b: boolean) => ({ timeMs: 1000, penalty: (b ? "none" : "dnf") as Penalty });
+    expect(accuracyBuckets(Array.from({ length: 19 }, () => att(true)))).toBeNull();
+    // 40 attempts: 2 per part; the first half all DNF, the second half all successes.
+    const aRates = accuracyBuckets(Array.from({ length: 40 }, (_, i) => att(i >= 20)));
+    expect(aRates).toHaveLength(20);
+    expect(aRates?.slice(0, 10)).toEqual(Array(10).fill(0));
+    expect(aRates?.slice(10)).toEqual(Array(10).fill(1));
+    // 30 attempts: parts of 1 or 2 attempts, every attempt in exactly one part.
+    const aMixed = accuracyBuckets(Array.from({ length: 30 }, (_, i) => att(i % 3 !== 0)));
+    expect(aMixed).toHaveLength(20);
+    expect(aMixed?.every((n) => n >= 0 && n <= 1)).toBe(true);
+  });
+
+  it("accuracy curve: 1-2-1 neighbour average, ends 2-1", () => {
+    expect(smoothRates([0, 1, 0, 1])).toEqual([1 / 3, 0.5, 0.5, 2 / 3]);
+    expect(smoothRates([0.5])).toEqual([0.5]);
+  });
+
+  it("rolling Wo50: null before 50 values, then the Wo50 of each window", () => {
+    const aValues = Array.from({ length: 60 }, (_, i) => (i % 2 === 0 ? 1000 + i : DNF));
+    const aRolling = rollingWeighted(aValues, 50);
+    expect(aRolling.slice(0, 49).every((n) => n === null)).toBe(true);
+    expect(aRolling[49]).toBe(weightedOfValues(aValues.slice(0, 50)));
+    expect(aRolling[59]).toBe(weightedOfValues(aValues.slice(10, 60)));
   });
 
   it("BLD stats with memo/exec splits", () => {

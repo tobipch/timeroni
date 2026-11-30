@@ -74,6 +74,50 @@ export function computeStats(aSolves: readonly StatInput[]): SessionStats {
   };
 }
 
+/** Rolling WoN (blindfolded weighted average) over values oldest first; null until N values exist. */
+export function rollingWeighted(aValues: readonly number[], nSize: number): (number | null)[] {
+  return aValues.map((_, i) => (i + 1 < nSize ? null : weightedOfValues(aValues.slice(i + 1 - nSize, i + 1))));
+}
+
+/** Accuracy over a session (user request): the attempts split into this many equal consecutive parts. */
+export const N_ACCURACY_BUCKETS = 20;
+
+/**
+ * Success rate (0..1) of each of N_ACCURACY_BUCKETS consecutive parts of the session (5 % of the attempts
+ * each), oldest first; null below N_ACCURACY_BUCKETS attempts (parts of single attempts only jump 0 / 1).
+ */
+export function accuracyBuckets(aOldestFirst: readonly TimedResult[]): number[] | null {
+  const nCount = aOldestFirst.length;
+  if (nCount < N_ACCURACY_BUCKETS) return null;
+  return Array.from({ length: N_ACCURACY_BUCKETS }, (_, i) => {
+    const aPart = aOldestFirst.slice(Math.floor((i * nCount) / N_ACCURACY_BUCKETS), Math.floor(((i + 1) * nCount) / N_ACCURACY_BUCKETS));
+    return aPart.filter((s) => s.penalty !== "dnf").length / aPart.length;
+  });
+}
+
+/**
+ * The accuracy curve (user request: smooth, no big spikes): each part's rate averaged with its two
+ * neighbours, weights 1-2-1 (at the ends 2-1). Parts of a few attempts jump by +-15 %; this keeps the
+ * trend and drops the noise.
+ */
+export function smoothRates(aRates: readonly number[]): number[] {
+  return aRates.map((nRate, i) => {
+    const nPrev = aRates[i - 1];
+    const nNext = aRates[i + 1];
+    let nSum = 2 * nRate;
+    let nWeight = 2;
+    if (nPrev !== undefined) {
+      nSum += nPrev;
+      nWeight++;
+    }
+    if (nNext !== undefined) {
+      nSum += nNext;
+      nWeight++;
+    }
+    return nSum / nWeight;
+  });
+}
+
 export interface QuickStats {
   nCount: number;
   nMeanMs: number | null;

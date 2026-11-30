@@ -107,6 +107,35 @@ export function smoothPath(aPoints: readonly (readonly [number, number])[]): str
   return sPath;
 }
 
+/**
+ * Monotone cubic curve through the points (Fritsch-Carlson): passes through every point, never
+ * overshoots between them and has no wiggles, unlike smoothPath. Points must have increasing x.
+ */
+export function monotonePath(aPoints: readonly (readonly [number, number])[]): string {
+  const r = (n: number) => Math.round(n * 100) / 100;
+  const n = aPoints.length;
+  const first = aPoints[0];
+  if (!first) return "";
+  if (n === 1) return `M${r(first[0])} ${r(first[1])}`;
+  const x = (i: number) => (aPoints[i] as readonly [number, number])[0];
+  const y = (i: number) => (aPoints[i] as readonly [number, number])[1];
+  const aSlopes = Array.from({ length: n - 1 }, (_, i) => (y(i + 1) - y(i)) / (x(i + 1) - x(i)));
+  const aTangents = Array.from({ length: n }, (_, i) => {
+    if (i === 0) return aSlopes[0] as number;
+    if (i === n - 1) return aSlopes[n - 2] as number;
+    const a = aSlopes[i - 1] as number;
+    const b = aSlopes[i] as number;
+    // Flat at local extrema and where the direction changes, harmonic mean otherwise (no overshoot).
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  });
+  let sPath = `M${r(x(0))} ${r(y(0))}`;
+  for (let i = 0; i < n - 1; i++) {
+    const nDx = (x(i + 1) - x(i)) / 3;
+    sPath += ` C${r(x(i) + nDx)} ${r(y(i) + (aTangents[i] as number) * nDx)} ${r(x(i + 1) - nDx)} ${r(y(i + 1) - (aTangents[i + 1] as number) * nDx)} ${r(x(i + 1))} ${r(y(i + 1))}`;
+  }
+  return sPath;
+}
+
 /** Axis label: one decimal below 10 s, whole seconds above ("59", "1:12"), as in CubeTime's charts. */
 export function formatLegend(nMs: number): string {
   const nSafe = Math.max(0, nMs);
