@@ -1,0 +1,55 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ComponentType } from "react";
+import { ChartIcon, GearIcon, HourglassIcon, ListIcon, TimerIcon, type TabIconProps } from "@/components/Icons";
+
+const A_ITEMS: { sHref: string; sLabel: string; Icon: ComponentType<TabIconProps> }[] = [
+  { sHref: "/", sLabel: "Timer", Icon: TimerIcon },
+  { sHref: "/times", sLabel: "Times", Icon: HourglassIcon },
+  { sHref: "/stats", sLabel: "Stats", Icon: ChartIcon },
+  { sHref: "/sessions", sLabel: "Sessions", Icon: ListIcon },
+  { sHref: "/settings", sLabel: "Settings", Icon: GearIcon },
+];
+
+/**
+ * Icon tab bar as in CubeTime: a 50 px rounded bar (16 px from the sides) above the home indicator,
+ * base colour on the timer and card colour elsewhere; the selected tab shows the filled icon and a
+ * capsule below it (gradient on the timer). Left side bar on wide screens. Hidden during a solve.
+ */
+export function AppNav() {
+  const sPath = usePathname();
+  const bTimer = sPath === "/";
+  return (
+    <nav
+      aria-label="Main"
+      data-timer={bTimer ? "" : undefined}
+      className="app-nav fixed inset-x-4 bottom-[env(safe-area-inset-bottom)] z-30 flex h-[50px] rounded-xl bg-surface data-timer:bg-bg md:inset-x-auto md:top-4 md:bottom-4 md:left-4 md:h-auto md:w-[50px] md:flex-col md:justify-center"
+    >
+      {A_ITEMS.map(({ sHref, sLabel, Icon }) => {
+        // Tools, Export and Import are opened from the Sessions tab and belong to it.
+        const bActive = sHref === "/" ? bTimer : sPath.startsWith(sHref) || (sHref === "/sessions" && ["/tools", "/export", "/import"].some((s) => sPath.startsWith(s)));
+        return (
+          <Link
+            key={sHref}
+            href={sHref}
+            aria-label={sLabel}
+            title={sLabel}
+            aria-current={bActive ? "page" : undefined}
+            className="relative flex flex-1 items-center justify-center text-fg md:h-16 md:flex-none"
+          >
+            <Icon bFilled={bActive} />
+            {bActive && (
+              <span
+                aria-hidden="true"
+                className={`absolute bottom-1 h-[2.25px] w-8 rounded-full md:right-0.5 md:bottom-auto md:h-8 md:w-[2.25px] ${
+                  bTimer ? "bg-linear-to-br from-gradient-from to-gradient-to" : "bg-fg"
+                }`}
+              />
+            )}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

@@ -1,0 +1,175 @@
+import { expect, test, type Page } from "@playwright/test";
+import { consoleProblems, createSession, openTimer, setSetting } from "./helpers";
+
+async function enterTimes(page: Page, aTimes: string[]) {
+  const input = page.getByLabel("Enter time");
+  for (const sTime of aTimes) {
+    await input.fill(sTime);
+    await page.getByRole("button", { name: "Save time" }).click();
+  }
+}
+
+test.beforeEach(async ({ page }) => {
+  await openTimer(page);
+  await setSetting(page, "Timer Mode", "Typing");
+});
+
+test.afterEach(async ({ page }) => {
+  expect(consoleProblems(page)).toEqual([]);
+});
+
+test("timer stats card: ao5 and mean", async ({ page }) => {
+  await enterTimes(page, ["1000", "1200", "1100", "1300"]);
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 4");
+  await expect(page.getByTestId("stat-ao5")).toHaveText("-");
+  await enterTimes(page, ["900", "DNF"]);
+  // ao5 of 12, 11, 13, 9, DNF -> 11, 12, 13 = 12.00; mean excludes the DNF.
+  await expect(page.getByTestId("stat-ao5")).toHaveText("12.000");
+  await expect(page.getByTestId("stat-mean")).toHaveText("11.000");
+  await expect(page.getByTestId("stat-ao12")).toHaveText("-");
+  // As in CubeTime, tapping AO5 opens the Stats Detail of the current average. The iOS install hint
+  // (WebKit only) sits above the card until it is dismissed.
+  const hint = page.getByTestId("install-hint");
+  if (await hint.isVisible()) await hint.getByRole("button", { name: "Dismiss" }).click();
+  await page.getByTestId("stat-ao5").click();
+  await expect(page.getByRole("dialog", { name: "Stats Detail" }).getByTestId("stats-detail-average")).toHaveText("12.000");
+});
+
+test("Times Displayed To: 2 d.p. truncates singles and rounds averages", async ({ page }) => {
+  await enterTimes(page, ["10.005", "10.006", "10.007", "10.008", "10.009"]);
+  await expect(page.getByTestId("time")).toHaveText("10.009");
+  await expect(page.getByTestId("stat-ao5")).toHaveText("10.007");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByLabel("Times Displayed To").selectOption("2");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await expect(page.getByTestId("time")).toHaveText("10.00");
+  await expect(page.getByTestId("stat-ao5")).toHaveText("10.01");
+  await page.reload();
+  await expect(page.getByTestId("stat-ao5")).toHaveText("10.01");
+});
+
+test("comp sim: SOLVE n and target in the header; card shows BPA, WPA and the time to reach the target", async ({ page }) => {
+  await createSession(page, "Comp", "Comp sim");
+  await setSetting(page, "Timer Mode", "Typing");
+  const pill = page.getByTestId("session-pill");
+  const target = pill.getByLabel("Target ao5");
+  await target.fill("11.50");
+  await target.press("Enter");
+  await expect(target).toHaveValue("11.500");
+  await expect(pill.getByTestId("compsim-solve")).toHaveText("SOLVE 1");
+  await expect(page.getByTestId("stat-target")).toHaveText("...");
+
+  await enterTimes(page, ["1000", "1200", "1100", "1300"]);
+  await expect(page.getByTestId("stat-bpa")).toHaveText("11.000");
+  await expect(page.getByTestId("stat-wpa")).toHaveText("12.000");
+  // (x + 11 + 12) / 3 <= 11.500 -> x <= 11.500
+  await expect(page.getByTestId("stat-target")).toHaveText("11.500");
+  await expect(pill.getByTestId("compsim-solve")).toHaveText("SOLVE 5");
+  await target.fill("12.50");
+  await target.press("Enter");
+  await expect(page.getByTestId("stat-target")).toHaveText("Guaranteed");
+  await target.fill("10.50");
+  await target.press("Enter");
+  await expect(page.getByTestId("stat-target")).toHaveText("Not Possible");
+
+  await enterTimes(page, ["900"]);
+  await expect(page.getByTestId("round-info")).toHaveText(/Round 1 . Ao5 11\.000/);
+  await expect(pill.getByTestId("compsim-solve")).toHaveText("SOLVE 1");
+  await expect(page.getByTestId("stat-bpa")).toHaveText("...");
+});
+
+test("stats page in CubeTime's layout: blocks, Stats Detail, trend, distribution; calculator in settings", async ({ page, browserName, context }) => {
+  await enterTimes(page, ["1000", "1200", "1100", "1300", "900", "DNF", "1150+"]);
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByRole("heading", { name: "Stats", exact: true })).toBeVisible();
+  await expect(page.getByTestId("solve-count-stat")).toHaveText("7");
+  // Mean of 10, 12, 11, 13, 9, 13.5 = 68.5 / 6 = 11.41666 -> 11.417
+  await expect(page.getByTestId("stats-mean")).toHaveText("11.417");
+  await expect(page.getByTestId("best-single")).toHaveText("9.000");
+  // ao5 windows: [10,12,11,13,9] 11.00; [12,11,13,9,DNF] 12.00; [11,13,9,DNF,13.5] 12.50
+  await expect(page.getByTestId("current-ao5")).toHaveText("12.500");
+  await expect(page.getByTestId("current-ao12")).toHaveText("-");
+  await expect(page.getByTestId("best-ao5")).toHaveText("11.000");
+  await expect(page.getByTestId("best-ao5-times").getByRole("listitem")).toHaveText(["10.000", "12.000", "11.000", "(13.000)", "(9.000)"]);
+
+  // Best AO5 -> Stats Detail with the times newest first.
+  await page.getByTestId("best-ao5-block").click();
+  const detail = page.getByRole("dialog", { name: "Stats Detail" });
+  await expect(detail.getByTestId("stats-detail-average")).toHaveText("11.000");
+  await expect(detail.getByTestId("stats-detail-times").getByRole("listitem")).toHaveCount(5);
+  await expect(detail.getByTestId("stats-detail-times").getByRole("listitem").first()).toContainText("(9.000)");
+  if (browserName === "chromium") {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await detail.getByRole("button", { name: "Copy Average" }).click();
+    await expect(detail.getByRole("status")).toHaveText("Copied.");
+    const sText = await page.evaluate(() => navigator.clipboard.readText());
+    expect(sText.split("\n").slice(0, 4)).toEqual(["Generated by Timeroni", "AO5: 11.000", "", "Time List:"]);
+    expect(sText).toContain("1. (9.000):\t");
+  }
+  await detail.getByRole("button", { name: "Done" }).click();
+
+  await page.getByTestId("best-single-block").click();
+  await expect(page.getByTestId("solve-detail")).toContainText("9.000");
+  await page.getByTestId("solve-detail").getByRole("button", { name: "Done" }).click();
+
+  await expect(page.getByTestId("time-trend").getByTestId("trend-chart")).toBeVisible();
+  await page.getByTestId("time-trend").click();
+  // Detailed trend: all 7 solves, the DNF marked; selecting the newest point opens it.
+  const trendSheet = page.getByRole("dialog", { name: "Time Trend" });
+  await expect(trendSheet.getByTestId("trend-dnf")).toHaveCount(1);
+  await trendSheet.getByRole("button", { name: "Zoom in" }).click();
+  const scroller = trendSheet.getByTestId("trend-detail-scroll");
+  await scroller.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(trendSheet.getByTestId("trend-card")).toContainText("13.500+");
+  await page.keyboard.press("ArrowLeft");
+  await expect(trendSheet.getByTestId("trend-card")).toContainText("DNF");
+  await trendSheet.getByTestId("trend-card").click();
+  await expect(page.getByTestId("solve-detail")).toContainText("DNF");
+  await page.getByTestId("solve-detail").getByRole("button", { name: "Done" }).click();
+
+  // 6 finished solves: 6 bins plus the "<" and ">" buckets; median (11 + 12) / 2.
+  await expect(page.getByTestId("distribution-bar")).toHaveCount(8);
+  await expect(page.getByTestId("distribution-median")).toHaveText("11.500");
+
+});
+
+test("stats page works with a single solve and with only DNFs", async ({ page }) => {
+  await enterTimes(page, ["26"]);
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByTestId("best-single")).toHaveText("0.260");
+  await expect(page.getByTestId("time-trend")).toContainText("not enough solves to");
+  await expect(page.getByTestId("time-distribution")).toContainText("not enough solves to");
+
+  await page.getByRole("link", { name: "Timer" }).click();
+  await enterTimes(page, ["DNF"]);
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByTestId("solve-count-stat")).toHaveText("2");
+  await expect(page.getByTestId("current-ao5")).toHaveText("-");
+  // afterEach checks that no error reached the console.
+});
+
+test("comp sim stats: current and best round, target reached, round results in the trend", async ({ page }) => {
+  await createSession(page, "Comp", "Comp sim");
+  await setSetting(page, "Timer Mode", "Typing");
+  const target = page.getByTestId("session-pill").getByLabel("Target ao5");
+  await target.fill("11.50");
+  await target.press("Enter");
+  await enterTimes(page, ["1000", "1200", "1100", "1300", "900", "1200", "1200", "1200", "1200", "1200"]);
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByTestId("compsim-count")).toHaveText("2");
+  await expect(page.getByTestId("compsim-current")).toHaveText("12.000");
+  await expect(page.getByTestId("compsim-best")).toHaveText("11.000");
+  await expect(page.getByTestId("compsim-best-times").getByRole("listitem")).toHaveText(["10.000", "12.000", "11.000", "(13.000)", "(9.000)"]);
+  await expect(page.getByTestId("compsim-target")).toHaveText("11.50");
+  await expect(page.getByTestId("compsim-reached")).toHaveText("1/2");
+  await expect(page.getByTestId("compsim-current-mo10")).toHaveText("-");
+  await expect(page.getByTestId("best-single")).toHaveText("9.000");
+  await expect(page.getByTestId("time-trend").getByTestId("trend-chart")).toBeVisible();
+  await expect(page.getByTestId("time-distribution")).toContainText("not enough solves to");
+
+  await page.getByTestId("compsim-best-block").click();
+  const detail = page.getByRole("dialog", { name: "Stats Detail" });
+  await expect(detail.getByTestId("stats-detail-average")).toHaveText("11.000");
+  await expect(detail.getByTestId("stats-detail-times").getByRole("listitem")).toHaveCount(5);
+});

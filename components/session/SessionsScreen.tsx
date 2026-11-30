@@ -1,0 +1,495 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ShareIcon, WrenchIcon } from "@/components/Icons";
+import { PuzzleIcon, SessionIcon, SessionTypeIcon } from "@/components/PuzzleIcon";
+import { Modal } from "@/components/Modal";
+import { UndoToast } from "@/components/timer/UndoToast";
+import { useLongPress } from "@/components/useLongPress";
+import { getDataStore, useData } from "@/lib/data/client";
+import type { Session, SessionType } from "@/lib/db/schema";
+import { A_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
+import { parseManualTime } from "@/lib/timer/manualEntry";
+import { formatMs } from "@/lib/timer/time";
+import { snoozeBackup } from "@/lib/export/backupReminder";
+import { checkBackupReminder, exportSessions } from "@/lib/export/run";
+import { updateSettings } from "@/lib/settings/settings";
+
+/** CubeTime's session types: name in the list and bubbles, and what they are for (own wording). */
+const M_TYPES: Record<SessionType, { sName: string; sBubble: string; sDescription: string }> = {
+  standard: { sName: "Standard Session", sBubble: "Standard", sDescription: "One puzzle for every solve: scrambles, statistics and averages for that event." },
+  multiphase: {
+    sName: "Multiphase",
+    sBubble: "Multiphase",
+    sDescription: "Split solves into phases, e.g. memo and execution: tap the timer during a solve to record the end of a phase.",
+  },
+  playground: {
+    sName: "Playground",
+    sBubble: "Playground",
+    sDescription: "Switch the puzzle whenever you like, right from the timer. Each solve keeps the puzzle it was done on.",
+  },
+  compsim: {
+    sName: "Compsim",
+    sBubble: "Compsim",
+    sDescription: "Simulate a competition: solves are grouped into averages of 5 (mean of 3 for big cubes and BLD) and compared with a target.",
+  },
+  timeronly: { sName: "Timer Only", sBubble: "Timer Only", sDescription: "Just a timer: no scrambles are generated or saved." },
+};
+const A_NORMAL: readonly SessionType[] = ["standard", "multiphase", "playground"];
+const A_OTHER: readonly SessionType[] = ["compsim", "timeronly"];
+const N_PHASES_MIN = 2;
+const N_PHASES_MAX = 8;
+
+const S_INPUT = "w-full rounded-lg bg-surface-2 px-3 py-2";
+const S_MENU_ITEM = "w-full py-2.5 text-left disabled:opacity-40";
+const S_BUBBLE = "inline-flex h-6 items-center gap-1 rounded-md bg-surface-2 px-2 text-xs font-medium";
+
+interface FormState {
+  sId: string | null;
+  type: SessionType;
+  sName: string;
+  event: EventId;
+  nPhases: number;
+  sTarget: string;
+  bPinned: boolean;
+}
+
+function newForm(type: SessionType): FormState {
+  return { sId: null, type, sName: "", event: "333", nPhases: 2, sTarget: "", bPinned: false };
+}
+
+function formFor(session: Session): FormState {
+  const nTarget = session.settings.nTargetAo5Ms;
+  return {
+    sId: session.id,
+    type: session.type,
+    sName: session.name,
+    event: session.event,
+    nPhases: session.nPhases ?? 2,
+    sTarget: nTarget === undefined ? "" : formatMs(nTarget, 2),
+    bPinned: session.bPinned === true,
+  };
+}
+
+/** Pinned sessions first, then by name (as in CubeTime). */
+export function sortSessions(aSessions: readonly Session[]): Session[] {
+  return [...aSessions].sort((a, b) => Number(b.bPinned === true) - Number(a.bPinned === true) || a.name.localeCompare(b.name));
+}
+
+/** Spec: a subtle reminder when the last full backup is more than 30 days old (one tap backs up everything). */
+function BackupReminder({ sLastBackup, sessions, onDone }: { sLastBackup: string; sessions: readonly Session[]; onDone: () => void }) {
+  const [sError, setError] = useState<string | null>(null);
+  const [bBusy, setBusy] = useState(false);
+  const backUp = async () => {
+    setBusy(true);
+    try {
+      if ((await exportSessions(sessions, ["backup"])) === "saved") onDone();
+    } catch (error: unknown) {
+      const sMessage = error instanceof Error ? error.message : String(error);
+      getDataStore().logError("export", sMessage);
+      setError(`Backup failed: ${sMessage}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="flex flex-col gap-2 rounded-xl bg-surface p-3 text-sm shadow-sm" aria-label="Backup reminder" data-testid="backup-reminder">
+      <p>
+        Last backup: <span className="font-semibold">{sLastBackup}</span>. Your times are only stored on this device.
+      </p>
+      <div className="flex gap-2">
+        <button type="button" disabled={bBusy} className="rounded-lg bg-accent px-3 py-1.5 font-semibold text-white disabled:opacity-60" onClick={() => void backUp()}>
+          {bBusy ? "Backing up..." : "Back Up Now"}
+        </button>
+        <button
+          type="button"
+          className="rounded-lg px-3 py-1.5 font-semibold text-muted"
+          onClick={() => {
+            updateSettings(snoozeBackup(Date.now()));
+            onDone();
+          }}
+        >
+          Not Now
+        </button>
+      </div>
+      {sError && (
+        <p role="alert" className="text-holding">
+          {sError}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** CubeTime's session bubbles: type (or puzzle for standard sessions), plus the puzzle for multiphase / comp sim. */
+export function SessionBubbles({ session }: { session: Session }) {
+  const event = getEvent(session.event);
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      <span className={S_BUBBLE}>
+        <SessionIcon session={session} nSize={14} />
+        {session.type === "standard" ? event.name : M_TYPES[session.type].sBubble}
+      </span>
+      {/* Whitespace between flex items does not render, but keeps the words apart in the accessible name. */}
+      {(session.type === "multiphase" || session.type === "compsim") && " "}
+      {(session.type === "multiphase" || session.type === "compsim") && (
+        <span className={S_BUBBLE}>
+          <PuzzleIcon event={session.event} nSize={14} />
+          {event.name}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function SessionCard({ session, bActive, nSolves, onTap, onMenu }: { session: Session; bActive: boolean; nSolves: number | undefined; onTap: () => void; onMenu: () => void }) {
+  const handlers = useLongPress(onMenu, onTap);
+  const bPinned = session.bPinned === true;
+  const event = getEvent(session.event);
+  return (
+    <li>
+      <button
+        type="button"
+        aria-current={bActive ? "true" : undefined}
+        // The accessible name lists the visible text in order (WCAG 2.5.3: label in name).
+        aria-label={[session.name, session.type === "standard" ? event.name : M_TYPES[session.type].sBubble, ...(session.type === "multiphase" || session.type === "compsim" ? [event.name] : []), ...(bPinned && nSolves !== undefined ? [`${nSolves} Solves`] : [])].join(", ")}
+        className="relative w-full overflow-hidden rounded-xl bg-indent-1 text-left select-none"
+        style={{ height: bPinned ? 110 : 65 }}
+        {...handlers}
+      >
+        {/* Active: a strip on the leading edge; others: the whole card in the card colour. */}
+        <span aria-hidden="true" className={`absolute inset-y-0 left-0 bg-surface ${bActive ? "w-4" : "right-0"}`} />
+        <span
+          className={`relative flex h-full flex-col gap-1.5 ${bPinned ? "justify-between py-2.5" : "justify-center"} ${session.type === "timeronly" ? "pr-3" : "pr-16"} ${bActive ? "pl-6" : "pl-2.5"}`}
+        >
+          <span className="flex min-w-0 flex-col gap-1.5">
+            <span className="truncate text-[22px] leading-tight font-semibold">{session.name}</span>{" "}
+            <SessionBubbles session={session} />
+          </span>{" "}
+          {/* Pinned cards: the solve count at the bottom, in the accent colour (as in CubeTime). */}
+          {bPinned && nSolves !== undefined && <span className={`${S_BUBBLE} self-start bg-accent/15 text-accent-text`}>{nSolves} Solves</span>}
+        </span>
+        {/* CubeTime: the puzzle in the top right corner (not for Timer Only sessions). */}
+        {session.type !== "timeronly" && <PuzzleIcon event={session.event} nSize={45} sClassName="absolute top-2.5 right-2.5" />}
+      </button>
+    </li>
+  );
+}
+
+/** CubeTime's Sessions tab: pinned and other sessions, long-press menu, "New Session" flow. */
+export function SessionsScreen() {
+  const data = useData();
+  const active = data.activeSession;
+  const [bTypePicker, setTypePicker] = useState(false);
+  const [form, setForm] = useState<FormState | null>(null);
+  const [menuSession, setMenuSession] = useState<Session | null>(null);
+  const [bImportExport, setImportExport] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<Session | null>(null);
+  const [sDeletedId, setDeletedId] = useState<string | null>(null);
+  const [mCounts, setCounts] = useState<Record<string, number>>({});
+  const [sLastBackup, setLastBackup] = useState<string | null>(null);
+  const dismissToast = useCallback(() => setDeletedId(null), []);
+  const aSorted = useMemo(() => sortSessions(data.sessions), [data.sessions]);
+  const bMixed = aSorted.some((s) => s.bPinned === true) && aSorted.some((s) => s.bPinned !== true);
+
+  useEffect(() => {
+    let bCancelled = false;
+    void getDataStore()
+      .getSolveCounts()
+      .then((m) => {
+        if (bCancelled) return;
+        setCounts(m);
+        setLastBackup(checkBackupReminder(Object.values(m).some((n) => n > 0)));
+      });
+    return () => {
+      bCancelled = true;
+    };
+  }, [data]);
+
+  const remove = async (session: Session) => {
+    if (await getDataStore().deleteSession(session.id)) setDeletedId(session.id);
+  };
+
+  return (
+    <main className="page-pad h-dvh overflow-y-auto">
+      <div className="mx-auto flex max-w-xl flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-24">
+        {/* CubeTime's toolbar bubble above the large title. */}
+        <div className="flex h-[30px] justify-between">
+          <button type="button" className="flex h-[30px] items-center gap-1.5 rounded-full bg-surface px-3 text-[15px] font-medium text-accent-text shadow-sm" onClick={() => setImportExport(true)}>
+            <ShareIcon />
+            Import &amp; Export
+          </button>
+          <Link href="/tools" className="flex h-[30px] items-center gap-1.5 rounded-full bg-surface px-3 text-[15px] font-medium text-accent-text shadow-sm">
+            <WrenchIcon />
+            Tools
+          </Link>
+        </div>
+        <h1 className="pb-1 text-[34px] font-bold">Sessions</h1>
+        {sLastBackup !== null && <BackupReminder sLastBackup={sLastBackup} sessions={aSorted} onDone={() => setLastBackup(null)} />}
+        <ul className="flex flex-col gap-2.5" aria-label="Sessions">
+          {aSorted.map((session, i) => (
+            <SessionHeaderAndCard
+              key={session.id}
+              sHeader={bMixed && i === 0 ? "PINNED SESSIONS" : bMixed && session.bPinned !== true && aSorted[i - 1]?.bPinned === true ? "SESSIONS" : null}
+            >
+              <SessionCard
+                session={session}
+                bActive={session.id === active?.id}
+                nSolves={mCounts[session.id]}
+                onTap={() => void getDataStore().setActiveSession(session.id)}
+                onMenu={() => setMenuSession(session)}
+              />
+            </SessionHeaderAndCard>
+          ))}
+        </ul>
+      </div>
+
+      <button
+        type="button"
+        className="fixed bottom-[calc(50px+env(safe-area-inset-bottom)+12px)] left-4 z-20 flex h-[35px] items-center gap-1.5 rounded-lg bg-surface px-3 font-semibold text-accent-text shadow md:left-[calc(50px+2rem)]"
+        onClick={() => setTypePicker(true)}
+      >
+        <span aria-hidden="true" className="text-xl leading-none">
+          +
+        </span>
+        New Session
+      </button>
+
+      <Modal sTitle="Add New Session" bOpen={bTypePicker} onClose={() => setTypePicker(false)}>
+        <div className="flex flex-col gap-3">
+          {[
+            { sTitle: "Normal Sessions", aTypes: A_NORMAL },
+            { sTitle: "Other Sessions", aTypes: A_OTHER },
+          ].map((group) => (
+            <section key={group.sTitle} className="flex flex-col gap-2">
+              <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">{group.sTitle}</h3>
+              {group.aTypes.map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  className="flex items-center gap-3 rounded-lg bg-surface-2 px-3 py-2.5 text-left font-medium"
+                  onClick={() => {
+                    setTypePicker(false);
+                    setForm(newForm(type));
+                  }}
+                >
+                  <SessionTypeIcon type={type} nSize={22} />
+                  {M_TYPES[type].sName}
+                </button>
+              ))}
+            </section>
+          ))}
+        </div>
+      </Modal>
+
+      <Modal sTitle={form?.sId ? "Customise Session" : `New ${form ? M_TYPES[form.type].sName.replace(" Session", "") : ""} Session`} bOpen={form !== null} onClose={() => setForm(null)}>
+        {form && <SessionForm state={form} onChange={setForm} onDone={() => setForm(null)} />}
+      </Modal>
+
+      <Modal sTitle="Import & Export" bOpen={bImportExport} onClose={() => setImportExport(false)}>
+        <div className="flex flex-col divide-y divide-surface-2" data-testid="import-export-menu">
+          <Link href="/export" className={`block ${S_MENU_ITEM}`}>
+            Export Sessions
+          </Link>
+          <Link href="/import" className={`block ${S_MENU_ITEM}`}>
+            Import Sessions
+          </Link>
+        </div>
+      </Modal>
+
+      <Modal sTitle={menuSession?.name ?? "Session"} bOpen={menuSession !== null} onClose={() => setMenuSession(null)}>
+        {menuSession && (
+          <div className="flex flex-col divide-y divide-surface-2" data-testid="session-menu">
+            <button
+              type="button"
+              className={S_MENU_ITEM}
+              onClick={() => {
+                setForm(formFor(menuSession));
+                setMenuSession(null);
+              }}
+            >
+              Customise
+            </button>
+            <button
+              type="button"
+              className={S_MENU_ITEM}
+              onClick={() => {
+                void getDataStore().updateSession(menuSession.id, { bPinned: menuSession.bPinned !== true });
+                setMenuSession(null);
+              }}
+            >
+              {menuSession.bPinned === true ? "Unpin" : "Pin"}
+            </button>
+            <button
+              type="button"
+              className={`${S_MENU_ITEM} text-holding`}
+              disabled={data.sessions.length < 2}
+              onClick={() => {
+                setConfirmDelete(menuSession);
+                setMenuSession(null);
+              }}
+            >
+              Delete Session
+            </button>
+          </div>
+        )}
+      </Modal>
+
+      <Modal sTitle="Delete session?" bOpen={confirmDelete !== null} onClose={() => setConfirmDelete(null)}>
+        <p className="mb-4 text-sm text-muted">
+          Are you sure you want to delete &quot;{confirmDelete?.name}&quot;? The session and its solves go to the trash (Times &gt; Sort and filter &gt; Trash).
+        </p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="rounded-lg px-4 py-2" onClick={() => setConfirmDelete(null)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="rounded-lg bg-holding px-4 py-2 font-semibold text-white"
+            onClick={() => {
+              if (confirmDelete) void remove(confirmDelete);
+              setConfirmDelete(null);
+            }}
+          >
+            Confirm
+          </button>
+        </div>
+      </Modal>
+
+      {sDeletedId && (
+        <UndoToast
+          key={sDeletedId}
+          sMessage="Session deleted."
+          onUndo={() => {
+            void getDataStore().restoreSession(sDeletedId);
+            setDeletedId(null);
+          }}
+          onDismiss={dismissToast}
+        />
+      )}
+    </main>
+  );
+}
+
+function SessionHeaderAndCard({ sHeader, children }: { sHeader: string | null; children: React.ReactNode }) {
+  return (
+    <>
+      {sHeader && (
+        <li aria-hidden="true" className="pt-2 text-[13px] font-medium text-muted">
+          {sHeader}
+        </li>
+      )}
+      {children}
+    </>
+  );
+}
+
+/** New session (per type) and "Customise Session" form. */
+function SessionForm({ state, onChange, onDone }: { state: FormState; onChange: (s: FormState) => void; onDone: () => void }) {
+  const bNew = state.sId === null;
+  const [sError, setError] = useState<string | null>(null);
+  const bTarget = state.type === "compsim";
+  const bEvent = state.type !== "timeronly";
+  const parsedTarget = bTarget && state.sTarget.trim() !== "" ? parseManualTime(state.sTarget) : null;
+  const bValid = state.sName.trim() !== "" && (!bTarget || (parsedTarget !== null && parsedTarget.penalty === "none"));
+
+  const submit = async () => {
+    if (!bValid) {
+      setError(bTarget ? "Enter a name and a valid target (e.g. 12.50)." : "Enter a name.");
+      return;
+    }
+    const sName = state.sName.trim();
+    const store = getDataStore();
+    const target = parsedTarget ? { settings: { nTargetAo5Ms: parsedTarget.nTimeMs } } : {};
+    if (state.sId) {
+      const bOk = await store.updateSession(state.sId, { name: sName, event: state.event, bPinned: state.bPinned, ...target });
+      if (bOk) onDone();
+      return;
+    }
+    const created = await store.createSession({ name: sName, event: state.event, type: state.type, nPhases: state.nPhases });
+    if (!created) return;
+    if (state.bPinned || parsedTarget) await store.updateSession(created.id, { bPinned: state.bPinned, ...target });
+    await store.setActiveSession(created.id);
+    onDone();
+  };
+
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <input aria-label="Session Name" className={S_INPUT} maxLength={50} placeholder="Session Name" value={state.sName} onChange={(e) => onChange({ ...state, sName: e.target.value })} />
+      {bNew && <p className="text-sm text-muted">{M_TYPES[state.type].sDescription}</p>}
+      {bNew && state.type === "multiphase" && (
+        <div className="flex items-center justify-between">
+          <span>Phases: {state.nPhases}</span>
+          <span className="flex gap-2">
+            <button type="button" aria-label="Fewer phases" disabled={state.nPhases <= N_PHASES_MIN} className="h-8 w-8 rounded-md bg-surface-2 disabled:opacity-40" onClick={() => onChange({ ...state, nPhases: state.nPhases - 1 })}>
+              -
+            </button>
+            <button type="button" aria-label="More phases" disabled={state.nPhases >= N_PHASES_MAX} className="h-8 w-8 rounded-md bg-surface-2 disabled:opacity-40" onClick={() => onChange({ ...state, nPhases: state.nPhases + 1 })}>
+              +
+            </button>
+          </span>
+        </div>
+      )}
+      {bTarget && (
+        <label className="flex items-center justify-between gap-3">
+          Target
+          <input aria-label="Target" inputMode="decimal" className="w-28 rounded-lg bg-surface-2 px-3 py-2 text-right font-mono" placeholder="0.00" value={state.sTarget} onChange={(e) => onChange({ ...state, sTarget: e.target.value })} />
+        </label>
+      )}
+      {bEvent && (
+        <div className="flex flex-col gap-2">
+          {/* CubeTime's header image: the chosen puzzle, large. */}
+          <PuzzleIcon event={state.event} nSize={100} sClassName="self-center py-2 drop-shadow-lg" />
+          <label className="flex items-center justify-between gap-3">
+            Session Event
+            <select aria-label="Session Event" className="rounded-lg bg-surface-2 px-3 py-2" value={state.event} onChange={(e) => onChange({ ...state, event: e.target.value as EventId })}>
+              {A_EVENTS.map((ev) => (
+                <option key={ev.id} value={ev.id}>
+                  {ev.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="grid grid-cols-4 gap-2" role="group" aria-label="Puzzles">
+            {A_EVENTS.map((ev) => (
+              <button
+                key={ev.id}
+                type="button"
+                aria-label={ev.name}
+                title={ev.name}
+                aria-pressed={state.event === ev.id}
+                className="flex aspect-square items-center justify-center rounded-lg bg-surface-2 aria-pressed:bg-accent/20 aria-pressed:text-accent-text"
+                onClick={() => onChange({ ...state, event: ev.id })}
+              >
+                <PuzzleIcon event={ev.id} nSize={32} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <label className="flex items-center justify-between">
+        Pin Session?
+        <input type="checkbox" className="h-5 w-5 accent-warn-8" checked={state.bPinned} onChange={(e) => onChange({ ...state, bPinned: e.target.checked })} />
+      </label>
+      {sError && (
+        <p role="alert" className="text-sm text-holding">
+          {sError}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <button type="button" className="rounded-lg px-4 py-2" onClick={onDone}>
+          Cancel
+        </button>
+        <button type="submit" disabled={!bValid} className="rounded-lg bg-accent px-4 py-2 font-semibold text-white disabled:opacity-40">
+          {bNew ? "Create" : "Done"}
+        </button>
+      </div>
+    </form>
+  );
+}

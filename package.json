@@ -1,0 +1,59 @@
+{
+  "name": "timeroni",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "vendor": "node scripts/build-cubing.mjs",
+    "predev": "npm run vendor",
+    "dev": "next dev",
+    "prebuild": "npm run vendor",
+    "build": "node scripts/migrate.mjs && next build",
+    "start": "next start",
+    "lint": "eslint --max-warnings 0 .",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node scripts/migrate.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "e2e:local": "playwright test --project=desktop-chromium --project=mobile-chrome",
+    "lighthouse": "node scripts/lighthouse.mjs",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@cubing/icons": "3.1.0",
+    "@fontsource-variable/recursive": "^5.3.0",
+    "cubing": "0.66.1",
+    "dexie": "4.4.7",
+    "drizzle-orm": "0.45.4",
+    "next": "16.4.6",
+    "next-auth": "5.0.0-beta.32",
+    "postgres": "4.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@electric-sql/pglite": "0.6.1",
+    "@playwright/test": "1.63.0",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "drizzle-kit": "0.31.11",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.6",
+    "fake-indexeddb": "6.2.8",
+    "fast-check": "4.11.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

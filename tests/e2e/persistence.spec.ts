@@ -1,0 +1,57 @@
+import { expect, test } from "@playwright/test";
+import { consoleProblems, openTimer, pointer, startSolve } from "./helpers";
+
+test("a solve survives a reload", async ({ page }) => {
+  await openTimer(page);
+  await startSolve(page);
+  await pointer(page, "pointerdown");
+  await pointer(page, "pointerup");
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
+  const sTime = await page.getByTestId("time").textContent();
+  await page.reload();
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
+  await page.getByRole("link", { name: "Times" }).click();
+  await expect(page.getByRole("list", { name: "Solves" })).toContainText(sTime ?? "");
+  expect(consoleProblems(page)).toEqual([]);
+});
+
+test("a solve survives closing the tab right after the stop", async ({ page, context }) => {
+  await openTimer(page);
+  await startSolve(page);
+  await pointer(page, "pointerdown");
+  // Close immediately: the write-ahead log or the transaction must have it.
+  await page.close({ runBeforeUnload: false });
+  const page2 = await context.newPage();
+  await page2.goto("/");
+  await expect(page2.getByTestId("solve-count")).toHaveText("Solves: 1");
+});
+
+test("timer settings are global (as in CubeTime) and survive a reload", async ({ page }) => {
+  await openTimer(page);
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByLabel("Use Inspection", { exact: true }).check();
+  await page.getByLabel("Timer Mode", { exact: true }).selectOption({ label: "Typing" });
+  await page.reload();
+  await expect(page.getByLabel("Use Inspection", { exact: true })).toBeChecked();
+  await expect(page.getByLabel("Timer Mode", { exact: true })).toHaveValue("typing");
+  // Reset General Settings restores CubeTime's defaults.
+  await page.getByRole("button", { name: "Reset General Settings" }).click();
+  await expect(page.getByLabel("Use Inspection", { exact: true })).not.toBeChecked();
+  await expect(page.getByText("Hold Down Time: 0.50 s")).toBeVisible();
+  await expect(page.getByTestId("persist-status")).toContainText(/yes|no|unknown/);
+});
+
+test("Phase 1 settings keep their event, hold time and inspection", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("seeded")) {
+      localStorage.setItem("timeroni.settings.v1", JSON.stringify({ eventId: "222", nHoldMs: 300, bInspection: true }));
+      sessionStorage.setItem("seeded", "1");
+    }
+  });
+  await page.goto("/");
+  await expect(page.getByTestId("session-picker")).toContainText("Session 1");
+  await expect(page.getByTestId("session-picker")).toContainText("2x2");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByLabel("Use Inspection", { exact: true })).toBeChecked();
+  await expect(page.getByText("Hold Down Time: 0.30 s")).toBeVisible();
+});

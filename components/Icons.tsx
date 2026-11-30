@@ -1,0 +1,304 @@
+/** Own minimal icons (24x24, currentColor). Tab icons have an outline and a filled (selected) form. */
+import { useId, type ReactNode, type SVGProps } from "react";
+
+export type TabIconProps = SVGProps<SVGSVGElement> & { bFilled?: boolean };
+
+function Icon({ children, ...props }: SVGProps<SVGSVGElement> & { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="26"
+      height="26"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...props}
+    >
+      {children}
+    </svg>
+  );
+}
+
+/** Filled shape with the detail lines cut out (so they show the background, whatever its colour). */
+function Cutout({ shape, cuts }: { shape: ReactNode; cuts: ReactNode }) {
+  const sId = useId();
+  return (
+    <>
+      <mask id={sId}>
+        <rect width="24" height="24" fill="white" stroke="none" />
+        <g stroke="black">{cuts}</g>
+      </mask>
+      <g mask={`url(#${sId})`} fill="currentColor">
+        {shape}
+      </g>
+    </>
+  );
+}
+
+export function TimerIcon({ bFilled, ...props }: TabIconProps) {
+  const sHand = "M12 13.5V9.5";
+  return (
+    <Icon {...props}>
+      {bFilled ? (
+        <Cutout shape={<circle cx="12" cy="13.5" r="8" />} cuts={<path d={sHand} />} />
+      ) : (
+        <>
+          <circle cx="12" cy="13.5" r="7.5" />
+          <path d={sHand} />
+        </>
+      )}
+      <path d="M10 3h4M12 3v3M18.5 6.5l1.5-1.5" />
+    </Icon>
+  );
+}
+
+const S_HOURGLASS = "M6.5 3h11v1.5c0 3-3 5.5-4.5 7.5 1.5 2 4.5 4.5 4.5 7.5V21h-11v-1.5c0-3 3-5.5 4.5-7.5C9.5 10 6.5 7.5 6.5 4.5z";
+
+export function HourglassIcon({ bFilled, ...props }: TabIconProps) {
+  return (
+    <Icon {...props}>
+      <path d={S_HOURGLASS} fill={bFilled ? "currentColor" : "none"} />
+    </Icon>
+  );
+}
+
+export function ChartIcon({ bFilled, ...props }: TabIconProps) {
+  const sSlices = "M12 3.5V12l6 6";
+  return (
+    <Icon {...props}>
+      {bFilled ? (
+        <Cutout shape={<circle cx="12" cy="12" r="9" />} cuts={<path d={sSlices} />} />
+      ) : (
+        <>
+          <circle cx="12" cy="12" r="8.5" />
+          <path d={sSlices} />
+        </>
+      )}
+    </Icon>
+  );
+}
+
+export function ListIcon({ bFilled, ...props }: TabIconProps) {
+  const sLines = "M8 9h8M8 12h8M8 15h8";
+  return (
+    <Icon {...props}>
+      {bFilled ? (
+        <Cutout shape={<circle cx="12" cy="12" r="9" />} cuts={<path d={sLines} />} />
+      ) : (
+        <>
+          <circle cx="12" cy="12" r="8.5" />
+          <path d={sLines} />
+        </>
+      )}
+    </Icon>
+  );
+}
+
+const S_GEAR =
+  "M21.32 9.72 L21.32 14.28 L18.84 14.81 L18.83 14.85 L20.21 16.98 L16.98 20.21 L14.85 18.83 L14.81 18.84 L14.28 21.32 L9.72 21.32 L9.19 18.84 L9.15 18.83 L7.02 20.21 L3.79 16.98 L5.17 14.85 L5.16 14.81 L2.68 14.28 L2.68 9.72 L5.16 9.19 L5.17 9.15 L3.79 7.02 L7.02 3.79 L9.15 5.17 L9.19 5.16 L9.72 2.68 L14.28 2.68 L14.81 5.16 L14.85 5.17 L16.98 3.79 L20.21 7.02 L18.83 9.15 L18.84 9.19 Z";
+
+export function GearIcon({ bFilled, ...props }: TabIconProps) {
+  return (
+    <Icon {...props}>
+      {bFilled ? (
+        <Cutout shape={<path d={S_GEAR} stroke="currentColor" />} cuts={<circle cx="12" cy="12" r="3.2" fill="black" />} />
+      ) : (
+        <>
+          <path d={S_GEAR} />
+          <circle cx="12" cy="12" r="3.2" />
+        </>
+      )}
+    </Icon>
+  );
+}
+
+export function GridIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" {...props}>
+      {[3, 9.5, 16].flatMap((nY) =>
+        [3, 9.5, 16].map((nX) => <rect key={`${nX}-${nY}`} x={nX} y={nY} width="5" height="5" rx="1.2" />),
+      )}
+    </svg>
+  );
+}
+
+export function TargetIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="18" height="18" {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+    </Icon>
+  );
+}
+
+/** Circled glyphs of the penalty bar (DNF, OK, add time). */
+function CircleIcon({ children, ...props }: SVGProps<SVGSVGElement> & { children: ReactNode }) {
+  return (
+    <Icon width="22" height="22" strokeWidth="1.8" {...props}>
+      <circle cx="12" cy="12" r="9" />
+      {children}
+    </Icon>
+  );
+}
+
+export function CircleXIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <CircleIcon {...props}>
+      <path d="M9 9l6 6M15 9l-6 6" />
+    </CircleIcon>
+  );
+}
+
+export function CircleCheckIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <CircleIcon {...props}>
+      <path d="M8 12.5l2.7 2.7L16 9.5" />
+    </CircleIcon>
+  );
+}
+
+export function CirclePlusIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <CircleIcon {...props}>
+      <path d="M12 8v8M8 12h8" />
+    </CircleIcon>
+  );
+}
+
+export function LockIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="22" height="22" {...props}>
+      <rect x="5" y="10.5" width="14" height="10" rx="2" />
+      <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+    </Icon>
+  );
+}
+
+/** Spinning loader (CSS animation; respects reduced motion via motion-safe). */
+export function SpinnerIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" className="motion-safe:animate-spin" {...props}>
+      <path d="M12 3a9 9 0 1 0 9 9" />
+    </Icon>
+  );
+}
+
+export function MoonStarsIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="22" height="22" {...props}>
+      <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+      <path d="M16 3.5v3M14.5 5h3M19.5 8.5v2M18.5 9.5h2" />
+    </Icon>
+  );
+}
+
+export function CloseIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="16" height="16" strokeWidth="2.4" {...props}>
+      <path d="M7 7l10 10M17 7L7 17" />
+    </Icon>
+  );
+}
+
+/** Tools: Scramble Only (an isometric cube). */
+export function CubeIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" {...props}>
+      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
+      <path d="M4 7.5l8 4.5 8-4.5M12 12v9" />
+    </Icon>
+  );
+}
+
+/** Tools: Scramble Generator (a rack of stacked units). */
+export function StackIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" {...props}>
+      <rect x="4" y="3.5" width="16" height="5" rx="1.2" />
+      <rect x="4" y="9.5" width="16" height="5" rx="1.2" />
+      <rect x="4" y="15.5" width="16" height="5" rx="1.2" />
+      <path d="M7 6h.01M7 12h.01M7 18h.01" strokeWidth="2.6" />
+    </Icon>
+  );
+}
+
+/** Tools: Calculator (an italic f). */
+export function FunctionIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" {...props}>
+      <path d="M15.5 4.5c-2.5-1-4 .2-4.5 2.5L9 17c-.5 2.3-2 3.5-4.5 2.5M7.5 10h7" />
+      <path d="M15 13l4 5M19 13l-4 5" />
+    </Icon>
+  );
+}
+
+export function WrenchIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="16" height="16" strokeWidth="2.2" {...props}>
+      <path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 1-2-2z" />
+    </Icon>
+  );
+}
+
+export function ChevronLeftIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" strokeWidth="2.4" {...props}>
+      <path d="M15 5l-7 7 7 7" />
+    </Icon>
+  );
+}
+
+export function PencilIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="18" height="18" {...props}>
+      <path d="M4 20l1-4L16 5l3 3L8 19z" />
+      <path d="M14 7l3 3" />
+    </Icon>
+  );
+}
+
+export function TrashIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="18" height="18" {...props}>
+      <path d="M4.5 6.5h15M9.5 6.5V4h5v2.5M6.5 6.5l1 13.5h9l1-13.5M10 10v6.5M14 10v6.5" />
+    </Icon>
+  );
+}
+
+export function RestartIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="18" height="18" strokeWidth="2.2" {...props}>
+      <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4h-4" />
+    </Icon>
+  );
+}
+
+/** Export: a box with an arrow out of it. */
+export function ShareIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="16" height="16" strokeWidth="2.2" {...props}>
+      <path d="M8 9.5H6.5a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-7.5a2 2 0 0 0-2-2H16M12 14.5V3M8.5 6.5 12 3l3.5 3.5" />
+    </Icon>
+  );
+}
+
+export function ArrowRightIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="16" height="16" strokeWidth="2.4" {...props}>
+      <path d="M4.5 12h15M13.5 6l6 6-6 6" />
+    </Icon>
+  );
+}
+
+/** Filled circle with a check cut out (selected rows in the export flow). */
+export function CheckCircleFillIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" {...props}>
+      <Cutout shape={<circle cx="12" cy="12" r="10" />} cuts={<path d="M7.5 12.5l3 3 6-6.5" strokeWidth="2.4" />} />
+    </Icon>
+  );
+}

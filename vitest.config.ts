@@ -1,0 +1,23 @@
+import { defineConfig } from "vitest/config";
+import { fileURLToPath } from "node:url";
+
+export default defineConfig({
+  resolve: { alias: { "@": fileURLToPath(new URL("./", import.meta.url)) } },
+  test: {
+    include: ["tests/unit/**/*.test.ts"],
+    environment: "node",
+    coverage: {
+      provider: "v8",
+      include: ["lib/timer/**/*.ts", "lib/stats/**/*.ts", "lib/db/**/*.ts", "lib/data/dataStore.ts", "lib/scramble/scrambleQueue.ts", "lib/scramble/batch.ts", "lib/export/formats.ts", "lib/export/zip.ts", "lib/export/backupReminder.ts", "lib/import/**/*.ts", "lib/sync/engine.ts", "lib/sync/protocol.ts", "lib/sync/settingsSync.ts", "lib/server/sync.ts", "lib/pwa/**/*.ts"],
+      thresholds: {
+        lines: 95,
+        functions: 95,
+        branches: 95,
+        statements: 95,
+        // Required per folder (not only overall) for the statistics and the timer.
+        "lib/stats/**": { lines: 95, functions: 95, branches: 95, statements: 95 },
+        "lib/timer/**": { lines: 95, functions: 95, branches: 95, statements: 95 },
+      },
+    },
+  },
+});

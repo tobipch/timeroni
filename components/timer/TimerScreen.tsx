@@ -1,0 +1,807 @@
+"use client";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { CloseIcon, LockIcon, MoonStarsIcon, SpinnerIcon } from "@/components/Icons";
+import { SessionPill } from "@/components/session/SessionPill";
+import { ManualEntry } from "@/components/timer/ManualEntry";
+import { PenaltyBar } from "@/components/timer/PenaltyBar";
+import { ScrambleBar } from "@/components/timer/ScrambleBar";
+import { ScramblePreview } from "@/components/timer/ScramblePreview";
+import { TimerStats } from "@/components/timer/TimerStats";
+import { Modal } from "@/components/Modal";
+import { getDataStore, useData } from "@/lib/data/client";
+import type { Session, Solve } from "@/lib/db/schema";
+import { playInspectionAlert, unlockAudio } from "@/lib/platform/audio";
+import { launchConfetti } from "@/lib/platform/confetti";
+import { triggerHaptic } from "@/lib/platform/haptics";
+import { releaseWakeLock, requestWakeLock } from "@/lib/platform/wakeLock";
+import { generateScramble } from "@/lib/scramble/cubing";
+import { getEvent } from "@/lib/scramble/events";
+import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
+import { getServerSettings, getSettings, subscribeSettings, type Settings } from "@/lib/settings/settings";
+import { DNF } from "@/lib/stats/average";
+import { buildRounds } from "@/lib/stats/compsim";
+import { isBestSingle } from "@/lib/stats/summary";
+import { crossedWarning, formatInspection, inspectionStage, inspectionSuffix } from "@/lib/timer/inspection";
+import {
+  initialTimerState,
+  inspectionStartOf,
+  transition,
+  type SolveResult,
+  type TimerConfig,
+  type TimerEvent,
+  type TimerState,
+  type TimerPhase,
+} from "@/lib/timer/machine";
+import { classifySwipe, isSwipeStarted, type SwipeDirection } from "@/lib/timer/gesture";
+import { formatAverageMs, formatMs, formatResult, formatRunning, type Penalty, type Precision } from "@/lib/timer/time";
+
+const A_ACTIVE_PHASES: readonly TimerPhase[] = ["inspecting", "holding", "ready", "running"];
+
+/**
+ * Pointer/key events carry event.timeStamp on the performance.now() time base.
+ * Very old engines used epoch time; fall back to "now" for those.
+ */
+function eventTime(e: Event): number {
+  const nNow = performance.now();
+  return e.timeStamp > 0 && e.timeStamp <= nNow + 1000 ? e.timeStamp : nNow;
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+}
+
+function isModalOpen(): boolean {
+  return document.querySelector("dialog[open], [aria-modal='true']") !== null;
+}
+
+function isAttemptOver(state: TimerState): state is Extract<TimerState, { phase: "stopped" | "result" }> {
+  return state.phase === "stopped" || state.phase === "result";
+}
+
+/** Hold time and inspection are global settings (as in CubeTime); the phases come from the session. */
+function timerConfig(session: Session | null, settings: Settings): TimerConfig {
+  return {
+    nHoldMs: settings.nHoldMs,
+    bInspection: settings.bInspection,
+    nPhases: session?.type === "multiphase" ? (session.nPhases ?? 2) : 1,
+  };
+}
+
+interface Shown {
+  timeMs: number;
+  penalty: Penalty;
+}
+
+function formatAverage(nMs: number | null, nDp: Precision): string {
+  if (nMs === null) return "-";
+  return nMs === DNF ? "DNF" : formatAverageMs(nMs, nDp);
+}
+
+/** Split times per phase (differences of the cumulative split points). */
+function phaseDurations(aCumulative: readonly number[]): number[] {
+  return aCumulative.map((n, i) => n - (aCumulative[i - 1] ?? 0));
+}
+
+export function TimerScreen() {
+  const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
+  const data = useData();
+  const session = data.activeSession;
+  const [queue] = useState(() => new ScrambleQueue(generateScramble, "333"));
+  const scrambleSlot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
+
+  const [sLastSolveId, setLastSolveIdState] = useState<string | null>(null);
+  /** Mirror of sLastSolveId that is current immediately (gestures must not wait for a render). */
+  const lastSolveIdRef = useRef<string | null>(null);
+  const setLastSolveId = useCallback((sId: string | null) => {
+    lastSolveIdRef.current = sId;
+    setLastSolveIdState(sId);
+  }, []);
+  useEffect(() => {
+    lastSolveIdRef.current = sLastSolveId;
+  }, [sLastSolveId]);
+  // Penalty / action bar: shown by swiping down (or after a manual entry), hidden by swiping up or a tap.
+  const [bActionsVisible, setActionsVisible] = useState(false);
+  const [bConfirmDelete, setConfirmDelete] = useState(false);
+  const [bConfirmUnlock, setConfirmUnlock] = useState(false);
+  // CubeTime's zen mode: only the time stays; a close button ends it.
+  const [bZen, setZen] = useState(false);
+  /** Where the stopping finger was (confetti origin); null for keyboard stops. */
+  const stopPointRef = useRef<{ nX: number; nY: number } | null>(null);
+  // CubeTime's scramble lock: solves keep the scramble; a swipe right asks to unlock first.
+  const [bLocked, setLockedState] = useState(false);
+  const bLockedRef = useRef(false);
+  const setLocked = useCallback((b: boolean) => {
+    bLockedRef.current = b;
+    setLockedState(b);
+  }, []);
+  useEffect(() => {
+    bLockedRef.current = bLocked;
+  }, [bLocked]);
+
+  const elRoot = useRef<HTMLDivElement>(null);
+  const elSurface = useRef<HTMLDivElement>(null);
+  const elTime = useRef<HTMLDivElement>(null);
+  const elLive = useRef<HTMLDivElement>(null);
+  const elSuffix = useRef<HTMLSpanElement>(null);
+  /** The engine's dispatch, for controls outside the touch surface (Cancel inspection). */
+  const dispatchRef = useRef<(event: TimerEvent) => void>(() => undefined);
+  const textNodeRef = useRef<Text | null>(null);
+  const machineRef = useRef<TimerState>(initialTimerState);
+  const settingsRef = useRef<Settings>(settings);
+  const sessionRef = useRef<Session | null>(session);
+  const shownRef = useRef<Shown | null>(null);
+  const bAwaitingSaveRef = useRef(false);
+  /** Resolves when the latest solve's save has finished (a delete without prompt waits for it). */
+  const savingRef = useRef<Promise<void>>(Promise.resolve());
+  /** Actions for swipes and keyboard shortcuts; refreshed every render so handlers see current state. */
+  const commandsRef = useRef<{
+    swipe: (direction: SwipeDirection) => void;
+    penalty: (p: Penalty) => void;
+    hideActions: () => void;
+    deleteNow: () => void;
+  }>({
+    swipe: () => undefined,
+    deleteNow: () => undefined,
+    penalty: () => undefined,
+    hideActions: () => undefined,
+  });
+
+  // A new session starts with a clean display (state adjusted during render, not in an effect).
+  const [sShownSessionId, setShownSessionId] = useState<string | null>(null);
+  if (session && session.id !== sShownSessionId) {
+    setShownSessionId(session.id);
+    // Show the latest solve of the session, so swipes and penalties work after a reload too.
+    setLastSolveIdState(data.solves[0]?.id ?? null);
+    setActionsVisible(false);
+    // A locked scramble belongs to the session it was locked in (the ref follows in an effect).
+    setLockedState(false);
+  }
+
+  const savedSolve = sLastSolveId ? (data.solves.find((s) => s.id === sLastSolveId) ?? null) : null;
+  const pendingSolve = sLastSolveId ? (data.pending.find((s) => s.id === sLastSolveId) ?? null) : null;
+  const lastSolve: Solve | null = savedSolve ?? pendingSolve;
+  // CubeTime "Timer Mode: Typing" (not available in multiphase sessions, as in CubeTime).
+  const bManual = settings.timerMode === "typing" && session?.type !== "multiphase";
+  const bTimerOnly = session?.type === "timeronly";
+  /** CubeTime's "+" in the penalty bar: typing a time in timer mode (not in multiphase sessions). */
+  const bCanAddTime = session !== null && !bManual && session.type !== "multiphase";
+  const sEvent = session?.event ?? null;
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
+
+  const idleText = useCallback((): string => {
+    const shown = shownRef.current;
+    const nDp = settingsRef.current.nTimesDp;
+    return shown ? formatResult(shown.timeMs, shown.penalty, nDp) : formatMs(0, nDp);
+  }, []);
+
+  const setTimeText = useCallback((sText: string) => {
+    const node = textNodeRef.current;
+    if (node && node.data !== sText) node.data = sText;
+  }, []);
+
+  // The time is a Text node written directly (no React render per frame). The node is the one
+  // rendered by React ("0.000", also in the static HTML for a fast first paint); React never
+  // updates it because its rendered content never changes.
+  useEffect(() => {
+    const el = elTime.current;
+    if (!el) return;
+    let node = el.firstChild;
+    if (!(node instanceof Text)) {
+      node = document.createTextNode("");
+      el.replaceChildren(node);
+    }
+    const textNode = node as Text;
+    textNode.data = idleText();
+    textNodeRef.current = textNode;
+    return () => {
+      textNodeRef.current = null;
+    };
+    // bManual: the time element is rendered in a different container in manual mode (new node).
+  }, [idleText, bManual]);
+
+  // Keep the shown result in sync with penalty edits, deletes and undo.
+  useEffect(() => {
+    if (bAwaitingSaveRef.current) return;
+    shownRef.current = lastSolve ? { timeMs: lastSolve.timeMs, penalty: lastSolve.penalty } : null;
+    const phase = machineRef.current.phase;
+    if (phase === "idle" || phase === "result") setTimeText(idleText());
+    // settings.nTimesDp: re-format when "Times Displayed To" changes.
+  }, [lastSolve, idleText, setTimeText, settings.nTimesDp]);
+
+
+  // Zen mode also hides the tab bar (outside this component).
+  useEffect(() => {
+    const elHtml = document.documentElement;
+    if (bZen) elHtml.dataset.zen = "";
+    else delete elHtml.dataset.zen;
+    return () => {
+      delete elHtml.dataset.zen;
+    };
+  }, [bZen]);
+
+  useEffect(() => {
+    // Timer Only sessions have no scrambles: nothing is generated.
+    if (sEvent && !bTimerOnly) queue.setEvent(sEvent);
+  }, [queue, sEvent, bTimerOnly]);
+
+  const saveSolve = useCallback(
+    async (result: { nTimeMs: number; penalty: Penalty; phasesMs: number[] | null }) => {
+      const slot = queue.getSnapshot();
+      bAwaitingSaveRef.current = true;
+      let resolveSaved = () => undefined as void;
+      savingRef.current = new Promise<void>((resolve) => {
+        resolveSaved = resolve;
+      });
+      shownRef.current = { timeMs: result.nTimeMs, penalty: result.penalty };
+      const sText = formatResult(result.nTimeMs, result.penalty, settingsRef.current.nTimesDp);
+      setTimeText(sText);
+      if (elLive.current) elLive.current.textContent = `Time: ${sText}`;
+      setActionsVisible(false);
+      // Until the new solve is committed, nothing (penalty, delete) may act on the previous one.
+      setLastSolveId(null);
+      if (!bLockedRef.current) queue.advance();
+      queue.resume();
+      getDataStore().resume();
+      let saved: Awaited<ReturnType<ReturnType<typeof getDataStore>["addSolve"]>> = null;
+      try {
+        saved = await getDataStore().addSolve({
+          timeMs: result.nTimeMs,
+          penalty: result.penalty,
+          scramble: slot.status === "ready" && sessionRef.current?.type !== "timeronly" ? slot.scramble : "",
+          ...(result.phasesMs ? { phasesMs: result.phasesMs } : {}),
+        });
+      } finally {
+        bAwaitingSaveRef.current = false;
+        setLastSolveId(saved ? saved.solve.id : null);
+        // Only now: a delete waiting for this save must see the new solve id (WebKit ran it earlier).
+        resolveSaved();
+      }
+      if (saved && settingsRef.current.bShowConfetti && isBestSingle([saved.solve, ...getDataStore().getSnapshot().solves], saved.solve)) {
+        const elTimeNode = elTime.current;
+        const rect = elTimeNode?.getBoundingClientRect();
+        const point = stopPointRef.current ?? (rect ? { nX: rect.left + rect.width / 2, nY: rect.top + rect.height / 2 } : null);
+        if (point) launchConfetti(point.nX, point.nY);
+        triggerHaptic("success");
+      }
+      stopPointRef.current = null;
+    },
+    [queue, setLastSolveId, setTimeText],
+  );
+
+  // The timer engine: native listeners, no React state during an attempt.
+  useEffect(() => {
+    const elRootNode = elRoot.current;
+    const elSurfaceNode = elSurface.current;
+    if (!elRootNode || !elSurfaceNode) return;
+    const elHtml = document.documentElement;
+
+    let nHoldTimeout: number | null = null;
+    let nRaf: number | null = null;
+    let nPrevInspectionElapsed = 0;
+
+    /** Inspection colour stage and "[+2]" marker (set per frame while inspecting). */
+    const setInspectionMarks = (stage: string | null, sSuffix: string) => {
+      if (stage) elRootNode.dataset.warn = stage;
+      else delete elRootNode.dataset.warn;
+      const elSuffixNode = elSuffix.current;
+      if (elSuffixNode && elSuffixNode.textContent !== sSuffix) elSuffixNode.textContent = sSuffix;
+    };
+
+    const clearHoldTimeout = () => {
+      if (nHoldTimeout !== null) window.clearTimeout(nHoldTimeout);
+      nHoldTimeout = null;
+    };
+
+    const frame = () => {
+      nRaf = null;
+      const state = machineRef.current;
+      const nNow = performance.now();
+      if (state.phase === "running") {
+        setTimeText(formatRunning(nNow - state.nStart, settingsRef.current.nTimerUpdate));
+      } else {
+        const nInspectionStart = inspectionStartOf(state);
+        if (nInspectionStart === null) return;
+        const nElapsed = nNow - nInspectionStart;
+        const nWarning = crossedWarning(nPrevInspectionElapsed, nElapsed);
+        nPrevInspectionElapsed = nElapsed;
+        if (nWarning !== null) {
+          playInspectionAlert(nWarning, settingsRef.current.inspectionAlert);
+          triggerHaptic("warning");
+        }
+        setInspectionMarks(inspectionStage(nElapsed), inspectionSuffix(nElapsed));
+        setTimeText(formatInspection(nElapsed, settingsRef.current.bInspectionCountdown));
+        dispatch({ type: "tick", t: nNow });
+        if (inspectionStartOf(machineRef.current) === null && machineRef.current.phase !== "running") return;
+      }
+      nRaf = requestAnimationFrame(frame);
+    };
+
+    const ensureFrameLoop = () => {
+      if (nRaf === null) nRaf = requestAnimationFrame(frame);
+    };
+
+    const onPhaseChange = (prev: TimerState, next: TimerState) => {
+      elRootNode.dataset.phase = next.phase;
+      if (A_ACTIVE_PHASES.includes(next.phase)) elHtml.dataset.solving = "";
+      else delete elHtml.dataset.solving;
+      if (prev.phase === "holding") clearHoldTimeout();
+
+      switch (next.phase) {
+        case "holding":
+          if (inspectionStartOf(next) === null) setTimeText(formatMs(0, settingsRef.current.nTimesDp));
+          nHoldTimeout = window.setTimeout(() => {
+            nHoldTimeout = null;
+            dispatch({ type: "tick", t: performance.now() });
+          }, timerConfig(sessionRef.current, settingsRef.current).nHoldMs);
+          break;
+        case "ready":
+          if (inspectionStartOf(next) === null) setTimeText(formatMs(0, settingsRef.current.nTimesDp));
+          triggerHaptic("ready");
+          break;
+        case "running":
+          // Nothing else may run on the main thread during the solve.
+          queue.pause();
+          getDataStore().pause();
+          setInspectionMarks(null, "");
+          setTimeText(formatRunning(0, settingsRef.current.nTimerUpdate));
+          triggerHaptic("start");
+          ensureFrameLoop();
+          break;
+        case "inspecting":
+          if (prev.phase === "idle" || prev.phase === "result") {
+            nPrevInspectionElapsed = 0;
+            setInspectionMarks(null, "");
+          }
+          ensureFrameLoop();
+          break;
+        case "idle":
+          setInspectionMarks(null, "");
+          setTimeText(idleText());
+          break;
+        case "stopped":
+        case "result":
+          break;
+      }
+
+      if (isAttemptOver(next) && !isAttemptOver(prev)) {
+        setInspectionMarks(null, "");
+        triggerHaptic("stop");
+        const result: SolveResult = next.result;
+        void saveSolve(result);
+      }
+    };
+
+    function dispatch(event: TimerEvent) {
+      const prev = machineRef.current;
+      const next = transition(prev, event, timerConfig(sessionRef.current, settingsRef.current));
+      if (next === prev) return;
+      machineRef.current = next;
+      if (next.phase !== prev.phase) onPhaseChange(prev, next);
+      else if (next.phase === "running" && prev.phase === "running" && next.splits.length > prev.splits.length) {
+        triggerHaptic("start");
+      }
+    }
+
+    dispatchRef.current = dispatch;
+
+    // No attempt before the session is loaded (nowhere to save it) or, as in CubeTime, before the
+    // scramble is there. Presses during an attempt always count.
+    const canStart = () => {
+      const phase = machineRef.current.phase;
+      if (phase !== "idle" && phase !== "result") return true;
+      const session = sessionRef.current;
+      return session !== null && (session.type === "timeronly" || queue.getSnapshot().status !== "loading");
+    };
+
+    // Swipes are only recognised for a single finger pressed while the timer stands still.
+    // bPressed: the press also reached the timer (false while no scramble is there: swipe only).
+    let swipe: { sId: string; nX0: number; nY0: number; bActive: boolean; bPressed: boolean } | null = null;
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      const sId = `p:${e.pointerId}`;
+      const prevPhase = machineRef.current.phase;
+      const bAtRest = prevPhase === "idle" || prevPhase === "result";
+      if (bAtRest && sessionRef.current === null) return;
+      if (prevPhase === "running") stopPointRef.current = { nX: e.clientX, nY: e.clientY };
+      if (bAtRest) commandsRef.current.hideActions();
+      if (!canStart()) {
+        swipe = machineRef.current.pointers.length === 0 ? { sId, nX0: e.clientX, nY0: e.clientY, bActive: false, bPressed: false } : null;
+        return;
+      }
+      unlockAudio();
+      dispatch({ type: "press", t: eventTime(e), id: sId });
+      const next = machineRef.current;
+      swipe =
+        bAtRest && next.pointers.length === 1 && ["holding", "ready", "inspecting"].includes(next.phase)
+          ? { sId, nX0: e.clientX, nY0: e.clientY, bActive: false, bPressed: true }
+          : null;
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!swipe || swipe.bActive || swipe.sId !== `p:${e.pointerId}`) return;
+      if (!isSwipeStarted(e.clientX - swipe.nX0, e.clientY - swipe.nY0, settingsRef.current.nGestureDistance)) return;
+      // The finger moves: this is a gesture, not a hold. Abort the hold (or the just-started inspection).
+      swipe.bActive = true;
+      if (!swipe.bPressed) return;
+      if (machineRef.current.phase === "inspecting") dispatch({ type: "reset" });
+      else dispatch({ type: "cancel", id: swipe.sId });
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      const sId = `p:${e.pointerId}`;
+      if (swipe?.sId === sId) {
+        const finished = swipe;
+        swipe = null;
+        if (finished.bActive) {
+          const direction = classifySwipe(e.clientX - finished.nX0, e.clientY - finished.nY0, settingsRef.current.nGestureDistance);
+          if (direction) commandsRef.current.swipe(direction);
+          return;
+        }
+      }
+      dispatch({ type: "release", t: eventTime(e), id: sId });
+    };
+    const onPointerCancel = (e: PointerEvent) => {
+      if (swipe?.sId === `p:${e.pointerId}`) swipe = null;
+      dispatch({ type: "cancel", id: `p:${e.pointerId}` });
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isEditableTarget(e.target) || isModalOpen()) return;
+      const state = machineRef.current;
+      if (e.code === "Escape") {
+        dispatch({ type: "reset" });
+        return;
+      }
+      if ((state.phase === "idle" || state.phase === "result") && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // Desktop equivalents of the gestures.
+        const shortcut: Record<string, () => void> = {
+          // As in CubeTime: the keyboard deletes without asking, the swipe asks first.
+          Backspace: () => commandsRef.current.deleteNow(),
+          Delete: () => commandsRef.current.deleteNow(),
+          "+": () => commandsRef.current.swipe("right"),
+          "1": () => commandsRef.current.penalty("none"),
+          "2": () => commandsRef.current.penalty("plus2"),
+          "3": () => commandsRef.current.penalty("dnf"),
+        };
+        const action = shortcut[e.key];
+        if (action) {
+          e.preventDefault();
+          action();
+          return;
+        }
+      }
+      const bSpace = e.code === "Space";
+      if (!bSpace && state.phase !== "running") return;
+      e.preventDefault();
+      if (e.repeat || !canStart()) return;
+      unlockAudio();
+      dispatch({ type: "press", t: eventTime(e), id: `k:${e.code}` });
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      const sId = `k:${e.code}`;
+      if (!machineRef.current.pointers.includes(sId)) return;
+      e.preventDefault();
+      dispatch({ type: "release", t: eventTime(e), id: sId });
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        // Releases are not delivered while hidden; drop all pointers (aborts a hold).
+        dispatch({ type: "blur" });
+        return;
+      }
+      void requestWakeLock();
+      dispatch({ type: "tick", t: performance.now() });
+      if (machineRef.current.phase === "running" || inspectionStartOf(machineRef.current) !== null) ensureFrameLoop();
+    };
+    const onWindowBlur = () => dispatch({ type: "blur" });
+    const onContextMenu = (e: Event) => e.preventDefault();
+
+    elSurfaceNode.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerCancel);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onWindowBlur);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    elRootNode.addEventListener("contextmenu", onContextMenu);
+    elRootNode.dataset.phase = machineRef.current.phase;
+    void requestWakeLock();
+
+    return () => {
+      clearHoldTimeout();
+      if (nRaf !== null) cancelAnimationFrame(nRaf);
+      // Leaving mid-attempt (e.g. switching to manual entry) must not leave anything paused.
+      const state = machineRef.current;
+      if (state.phase === "running") {
+        queue.resume();
+        getDataStore().resume();
+      }
+      machineRef.current = initialTimerState;
+      elRootNode.dataset.phase = "idle";
+      delete elHtml.dataset.solving;
+      elSurfaceNode.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerCancel);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onWindowBlur);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      elRootNode.removeEventListener("contextmenu", onContextMenu);
+      void releaseWakeLock();
+    };
+  }, [bManual, idleText, queue, saveSolve, setTimeText]);
+
+  const setPenalty = (penalty: Penalty) => {
+    const sId = lastSolveIdRef.current;
+    if (sId && !bAwaitingSaveRef.current) void getDataStore().setPenalty(sId, penalty);
+  };
+  // Soft delete as everywhere (the solve stays in the trash); no undo toast, as in CubeTime.
+  const deleteLast = async () => {
+    const sId = lastSolveIdRef.current;
+    if (!sId || bAwaitingSaveRef.current) return;
+    if (await getDataStore().deleteSolves([sId])) setLastSolveId(null);
+  };
+  /** Deletes without asking (keyboard, or with the prompt off); right after a stop it waits for the save. */
+  const deleteNow = async () => {
+    await savingRef.current;
+    await deleteLast();
+  };
+
+  useEffect(() => {
+    commandsRef.current = {
+      swipe: (direction) => {
+        // Same mapping as CubeTime: left deletes, right gives a new scramble.
+        if (direction === "right") {
+          // New scramble (only when one is ready, so a swipe never waits on the generator).
+          if (queue.getSnapshot().status !== "ready") return;
+          if (bLockedRef.current) {
+            setConfirmUnlock(true);
+            return;
+          }
+          triggerHaptic("ready");
+          queue.advance();
+        } else if (direction === "left") {
+          // Also right after a stop (save in flight): the dialog's Delete waits for the commit.
+          if (!lastSolveIdRef.current && !bAwaitingSaveRef.current) return;
+          triggerHaptic("stop");
+          // "Show Solve Deletion Prompt" (on by default here, user decision).
+          if (settingsRef.current.bPromptDelete) setConfirmDelete(true);
+          else void deleteNow();
+        } else if (direction === "down") {
+          // Also right after a stop (the penalty buttons appear once the solve is committed) and,
+          // where "+" is offered, without any solve.
+          if (lastSolveIdRef.current || bAwaitingSaveRef.current || bCanAddTime) setActionsVisible(true);
+        } else {
+          setActionsVisible(false);
+        }
+      },
+      penalty: (penalty) => setPenalty(penalty),
+      deleteNow: () => void deleteNow(),
+      hideActions: () => setActionsVisible(false),
+    };
+  });
+
+  const bCompsim = session?.type === "compsim";
+  const currentRound = useMemo(() => (bCompsim ? (buildRounds(data.solves)[0] ?? null) : null), [bCompsim, data.solves]);
+  const aPhaseMs = lastSolve?.phasesMs && lastSolve.phasesMs.length > 1 ? phaseDurations(lastSolve.phasesMs) : null;
+  const event = getEvent(session?.event ?? "333");
+
+  const timeElement = (
+    <div className="relative">
+      <div ref={elTime} data-testid="time" className="time-display leading-none">
+        0.000
+      </div>
+      {/* "[+2]" / "[DNF]" next to the inspection time; positioned so the time never moves. */}
+      <span ref={elSuffix} data-testid="inspection-penalty" className="absolute bottom-1 left-full ml-2 font-mono text-2xl font-bold whitespace-nowrap text-holding" />
+    </div>
+  );
+
+  const scrambleElement = (
+    <div className="pointer-events-auto max-h-full">
+      <ScrambleBar
+        slot={scrambleSlot}
+        puzzle={event.puzzle}
+        nFontSize={settings.nScrambleFontSize}
+        bLocked={bLocked}
+        onLockChange={setLocked}
+        onRetry={() => queue.retry()}
+      />
+    </div>
+  );
+
+  const belowTime = (
+    <>
+      {settings.bShowCancelInspection && (
+        <button
+          type="button"
+          className="show-when-inspecting pointer-events-auto rounded-lg px-4 py-1 font-semibold text-muted"
+          onClick={() => dispatchRef.current({ type: "reset" })}
+        >
+          Cancel
+        </button>
+      )}
+      {aPhaseMs && (
+        <p className="hide-when-active font-mono text-sm text-muted" data-testid="phases">
+          {aPhaseMs.map((n, i) => `P${i + 1} ${formatMs(n, settings.nTimesDp)}`).join("  ")}
+        </p>
+      )}
+      {currentRound && (
+        <p className="hide-when-active text-sm text-muted" data-testid="round-info">
+          Round {currentRound.nNumber} &middot;{" "}
+          {currentRound.nResultMs === null
+            ? `${currentRound.solves.length}/${currentRound.nSize}`
+            : `${currentRound.format === "bo3" ? "Best" : currentRound.format === "ao5" ? "Ao5" : "Mo3"} ${formatAverage(currentRound.nResultMs, settings.nTimesDp)}`}
+        </p>
+      )}
+      {bManual && session && (
+        <ManualEntry
+          onSubmit={(parsed) => {
+            setTimeText(formatResult(parsed.nTimeMs, parsed.penalty, settings.nTimesDp));
+            // As after a manual entry in CubeTime, the penalty bar opens by itself.
+            void saveSolve({ nTimeMs: parsed.nTimeMs, penalty: parsed.penalty, phasesMs: null }).then(() => setActionsVisible(true));
+          }}
+        />
+      )}
+      <div className="pointer-events-auto">
+        {bActionsVisible && (savedSolve || bCanAddTime) && (
+          <PenaltyBar
+            penalty={savedSolve?.penalty ?? null}
+            bShowAdd={bCanAddTime}
+            onPenalty={setPenalty}
+            onAddTime={(parsed) => {
+              setTimeText(formatResult(parsed.nTimeMs, parsed.penalty, settings.nTimesDp));
+              void saveSolve({ nTimeMs: parsed.nTimeMs, penalty: parsed.penalty, phasesMs: null }).then(() => setActionsVisible(true));
+            }}
+          />
+        )}
+      </div>
+    </>
+  );
+
+  return (
+    <>
+      <div
+        ref={elRoot}
+        className="timer-root page-pad fixed inset-0 overflow-hidden"
+        data-phase="idle"
+        data-loading={scrambleSlot.status === "loading" && !bTimerOnly ? "" : undefined}
+        data-zen={bZen ? "" : undefined}
+        data-testid="timer-root"
+      >
+        {/* The full-screen touch surface sits below the controls (and below the hidden nav during a solve). */}
+        {!bManual && <div ref={elSurface} className="absolute inset-0" data-testid="timer-surface" />}
+
+        {/* Content area (excludes the navigation). Header and the bottom cards have fixed heights, so
+            the time, anchored in the centre of the middle area, never moves. Everything that is not a
+            control lets touches through to the surface (hold and swipe work anywhere). */}
+        <div className="pointer-events-none relative flex h-full w-full flex-col">
+          <header className="hide-when-active relative z-10 flex w-full items-center justify-between gap-2 px-4 pt-3 *:pointer-events-auto">
+            <SessionPill bTimer />
+            <div className="flex h-[35px] items-center gap-2">
+              {settings.bShowZenMode && (
+                <button type="button" aria-label="Zen Mode" className="flex h-[35px] w-[35px] items-center justify-center text-accent-text" onClick={() => setZen(true)}>
+                  <MoonStarsIcon />
+                </button>
+              )}
+              {bLocked ? (
+                <button type="button" aria-label="Unlock scramble" className="flex h-[35px] w-[35px] items-center justify-center text-accent-text" onClick={() => setConfirmUnlock(true)}>
+                  <LockIcon />
+                </button>
+              ) : (
+                scrambleSlot.status === "loading" && !bTimerOnly && (
+                  <span role="status" aria-label="Generating scramble" className="flex h-[35px] w-[35px] items-center justify-center text-muted">
+                    <SpinnerIcon />
+                  </span>
+                )
+              )}
+            </div>
+          </header>
+
+          {bManual ? (
+            // Manual entry: nothing is timed here, so plain flow; scrolls instead of overlapping on small screens.
+            <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-4 py-2">
+              {!bTimerOnly && <div className="hide-when-active">{scrambleElement}</div>}
+              {timeElement}
+              {belowTime}
+            </div>
+          ) : (
+            <div className="relative z-10 min-h-0 flex-1">
+              <div className="hide-when-active absolute inset-x-0 top-0 bottom-[calc(50%+clamp(2rem,8vw,4.5rem))] flex items-center justify-center overflow-hidden">
+                {!bTimerOnly && scrambleElement}
+              </div>
+              <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">{timeElement}</div>
+              <div className="absolute inset-x-0 top-[calc(50%+clamp(2rem,8vw,4.5rem)+0.75rem)] flex flex-col items-center gap-3 px-4">
+                {belowTime}
+              </div>
+            </div>
+          )}
+
+          <footer className="hide-when-active relative z-10 flex h-[136px] items-end justify-between gap-3 px-4 pb-4">
+            {settings.bShowScrambleImage && !bTimerOnly ? (
+              <div className="flex h-[120px] w-[min(180px,calc((100vw-48px)/2))] items-center justify-center rounded-xl bg-surface p-2">
+                {scrambleSlot.status === "ready" && (
+                  <ErrorBoundary name="Scramble image" bCompact>
+                    <ScramblePreview puzzle={event.puzzle} scramble={scrambleSlot.scramble} />
+                  </ErrorBoundary>
+                )}
+              </div>
+            ) : (
+              <span />
+            )}
+            {settings.bShowStatsOnTimer && (
+              <div className="h-[120px] w-[min(180px,calc((100vw-48px)/2))] rounded-xl bg-surface">
+                <ErrorBoundary name="Statistics" bCompact>
+                  <TimerStats session={session} solves={data.solves} />
+                </ErrorBoundary>
+              </div>
+            )}
+            <p className="sr-only-live" data-testid="solve-count">
+              Solves: {data.solves.length}
+            </p>
+          </footer>
+        </div>
+
+        {bZen && (
+          <button
+            type="button"
+            aria-label="Exit zen mode"
+            className="zen-close absolute top-[calc(env(safe-area-inset-top)+12px)] right-4 z-20 flex h-[35px] w-[35px] items-center justify-center rounded-full bg-surface-2 text-muted"
+            onClick={() => setZen(false)}
+          >
+            <CloseIcon />
+          </button>
+        )}
+
+        <div ref={elLive} className="sr-only-live" aria-live="polite" role="status" />
+      </div>
+
+      <Modal sTitle="Unlock scramble?" bOpen={bConfirmUnlock} onClose={() => setConfirmUnlock(false)}>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="rounded-xl px-4 py-2 font-semibold" onClick={() => setConfirmUnlock(false)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="rounded-xl bg-accent px-4 py-2 font-semibold text-white"
+            onClick={() => {
+              setConfirmUnlock(false);
+              setLocked(false);
+              queue.advance();
+            }}
+          >
+            Unlock!
+          </button>
+        </div>
+      </Modal>
+      <Modal sTitle="Delete solve?" bOpen={bConfirmDelete} onClose={() => setConfirmDelete(false)}>
+        <p className="mb-5 text-muted">Are you sure you want to delete this solve?</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="rounded-xl px-4 py-2 font-semibold" onClick={() => setConfirmDelete(false)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="rounded-xl bg-holding px-4 py-2 font-semibold text-white"
+            onClick={() => {
+              setConfirmDelete(false);
+              void deleteLast();
+            }}
+          >
+            Delete
+          </button>
+        </div>
+      </Modal>
+    </>
+  );
+}

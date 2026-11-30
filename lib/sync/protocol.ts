@@ -1,0 +1,79 @@
+import { z } from "zod";
+import { sessionSchema, solveSchema } from "@/lib/db/schema";
+import { A_SYNCED_KEYS, settingsSchema, type Settings } from "@/lib/settings/schema";
+
+/**
+ * Sync protocol shared by client and server (spec, Phase 6): records carry id, updatedAt and deleted;
+ * the server numbers every write with a global revision (rev) and the client pulls everything after
+ * the highest rev it has seen, so clock differences between devices lose nothing.
+ */
+
+export const N_PUSH_MAX = 500;
+export const N_PULL_MAX = 1000;
+/** Request bodies above this are rejected before parsing (500 records of at most ~6 KB each). */
+export const N_BODY_MAX_BYTES = 4 * 1024 * 1024;
+
+export const recordKindSchema = z.enum(["session", "solve", "settings"]);
+export type RecordKind = z.infer<typeof recordKindSchema>;
+
+/** Settings that follow the user to other devices (not device state such as the active session). */
+export const A_SYNCED_SETTING_KEYS = A_SYNCED_KEYS;
+export type SyncedSettings = Pick<Settings, (typeof A_SYNCED_SETTING_KEYS)[number]>;
+export const syncedSettingsSchema = settingsSchema.pick(Object.fromEntries(A_SYNCED_SETTING_KEYS.map((k) => [k, true])) as { [K in (typeof A_SYNCED_SETTING_KEYS)[number]]: true });
+export const S_SETTINGS_ID = "settings";
+
+export const wireRecordSchema = z.object({
+  kind: recordKindSchema,
+  id: z.string().min(1).max(64),
+  updatedAt: z.number().int().min(0),
+  deleted: z.boolean(),
+  data: z.unknown(),
+});
+export type WireRecord = z.infer<typeof wireRecordSchema>;
+
+/** Checks the payload of a record against its kind; null if it is invalid or does not match the envelope. */
+export function validRecord(record: WireRecord): WireRecord | null {
+  switch (record.kind) {
+    case "session": {
+      const parsed = sessionSchema.safeParse(record.data);
+      return parsed.success && parsed.data.id === record.id && parsed.data.updatedAt === record.updatedAt && parsed.data.deleted === record.deleted ? { ...record, data: parsed.data } : null;
+    }
+    case "solve": {
+      const parsed = solveSchema.safeParse(record.data);
+      return parsed.success && parsed.data.id === record.id && parsed.data.updatedAt === record.updatedAt && parsed.data.deleted === record.deleted ? { ...record, data: parsed.data } : null;
+    }
+    case "settings": {
+      if (record.id !== S_SETTINGS_ID || record.deleted || typeof record.data !== "object" || record.data === null) return null;
+      return { ...record, data: syncedSettingsSchema.parse(record.data) };
+    }
+  }
+}
+
+export const syncRequestSchema = z.object({
+  lastRev: z.number().int().min(0),
+  records: z.array(wireRecordSchema).max(N_PUSH_MAX),
+});
+export type SyncRequest = z.infer<typeof syncRequestSchema>;
+
+export const syncResponseSchema = z.object({
+  /** Pushed records the server did not take: its own (winning) versions. */
+  rejected: z.array(wireRecordSchema),
+  /** Everything after lastRev (including what this push wrote), oldest first. */
+  records: z.array(wireRecordSchema),
+  nRev: z.number().int().min(0),
+  bMore: z.boolean(),
+  /** Number of pushed records that were invalid and skipped. */
+  nInvalid: z.number().int().min(0),
+});
+export type SyncResponse = z.infer<typeof syncResponseSchema>;
+
+/**
+ * Conflict rule (spec): a delete wins against a concurrent change; otherwise last write wins by
+ * updatedAt, and on a tie the stored (server) version stays. A restore therefore has to be newer
+ * than the delete it undoes.
+ */
+export function incomingWins(existing: { updatedAt: number; deleted: boolean } | null, incoming: { updatedAt: number; deleted: boolean }): boolean {
+  if (!existing) return true;
+  if (incoming.deleted && !existing.deleted) return true;
+  return incoming.updatedAt > existing.updatedAt;
+}

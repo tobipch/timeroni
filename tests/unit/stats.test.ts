@@ -1,0 +1,182 @@
+import { describe, expect, it } from "vitest";
+import {
+  aoN,
+  averageOfValues,
+  DNF,
+  meanOfValues,
+  trimEachEnd,
+  type TimedResult,
+} from "@/lib/stats/average";
+import { bpaWpa, targetForNext } from "@/lib/stats/prediction";
+import { bestOf, rollingAverage, rollingMean } from "@/lib/stats/rolling";
+import { bldStats, computeStats, isBestSingle, phaseMeans, quickStats, sessionMean, standardDeviation } from "@/lib/stats/summary";
+
+const ok = (timeMs: number): TimedResult => ({ timeMs, penalty: "none" });
+const p2 = (timeMs: number): TimedResult => ({ timeMs, penalty: "plus2" });
+const dnf = (timeMs = 5000): TimedResult => ({ timeMs, penalty: "dnf" });
+
+describe("trimming (CubeTime rule)", () => {
+  it.each([
+    [5, 1],
+    [12, 1],
+    [50, 2],
+    [100, 5],
+    [1000, 50],
+  ])("ao%i trims %i per end", (nSize, nTrim) => {
+    expect(trimEachEnd(nSize)).toBe(nTrim);
+  });
+});
+
+describe("aoN by hand", () => {
+  it("ao5 with 0, 1, 2 DNFs and +2", () => {
+    expect(aoN([ok(10000), ok(12000), ok(11000), ok(13000), ok(9000)])).toBe(11000);
+    expect(aoN([ok(10000), ok(12000), dnf(), ok(13000), ok(9000)])).toBeCloseTo(11666.667, 3); // 35000 / 3, exact
+    expect(aoN([ok(10000), dnf(), dnf(), ok(13000), ok(9000)])).toBe(DNF);
+    // +2 counts as 12.00: sorted 9, 11, 12, 12, 13 -> (11 + 12 + 12) / 3 = 11.67
+    expect(aoN([p2(10000), ok(12000), ok(11000), ok(13000), ok(9000)])).toBeCloseTo(11666.667, 3);
+  });
+  it("ao5 with equal times and too few", () => {
+    expect(aoN([ok(10000), ok(10000), ok(10000), ok(10000), ok(10000)])).toBe(10000);
+    expect(aoN([ok(1), ok(2)])).toBeNull();
+  });
+  it("averages stay exact; rounding happens only for display", () => {
+    // middle 10010, 10000, 10005 -> 30015 / 3 = 10005 (shown as 10.005 or, at 2 d.p., 10.01)
+    expect(aoN([ok(9000), ok(10010), ok(10000), ok(10005), ok(20000)])).toBe(10005);
+    expect(aoN([ok(9000), ok(10010), ok(10000), ok(10004), ok(20000)])).toBeCloseTo(10004.667, 3);
+  });
+  it("ao12: one DNF is trimmed, two make it DNF", () => {
+    const aBase = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map((n) => ok(n * 1000));
+    // with 9.00: drop 9 and 20 -> 11..19 + 10 = (10+11+...+19) = 145 / 10 = 14.5
+    expect(aoN([...aBase, ok(9000)])).toBe(14500);
+    // one DNF: drop 10 and DNF -> 11..20 = 155 / 10 = 15.5
+    expect(aoN([...aBase, dnf()])).toBe(15500);
+    expect(aoN([...aBase.slice(1), dnf(), dnf()])).toBe(DNF);
+  });
+  it("ao50 drops 2 per end: 2 DNFs fine, 3 DNFs DNF", () => {
+    const aBase = Array.from({ length: 48 }, (_, i) => ok(10000 + i * 100));
+    // drop 10000, 10100 and the two DNFs -> 10200..14700 (46 values): mean 12450
+    expect(aoN([...aBase, dnf(), dnf()])).toBe(12450);
+    expect(aoN([...aBase.slice(1), dnf(), dnf(), dnf()])).toBe(DNF);
+  });
+  it("mean of values", () => {
+    expect(meanOfValues([])).toBeNull();
+    expect(meanOfValues([1000, 2000, 2005])).toBeCloseTo(1668.333, 3);
+    expect(meanOfValues([1000, DNF])).toBe(DNF);
+    expect(averageOfValues([1, 2])).toBeNull();
+  });
+});
+
+describe("rolling", () => {
+  it("rolling ao5 and mo3 by hand", () => {
+    const aValues = [10000, 11000, 12000, 13000, 14000, DNF, 9000];
+    expect(rollingAverage(aValues, 5)).toEqual([null, null, null, null, 12000, 13000, 13000]);
+    expect(rollingMean(aValues, 3)).toEqual([null, null, 11000, 12000, 13000, DNF, DNF]);
+    expect(rollingAverage([1, 2], 5)).toEqual([null, null]);
+    expect(rollingAverage([1, 2, 3], 2)).toEqual([null, null, null]);
+    expect(rollingMean([1], 0)).toEqual([null]);
+  });
+  it("bestOf: lowest wins, later on ties, DNF only without alternatives", () => {
+    expect(bestOf([null, 12000, 11000, 11000, DNF])).toEqual({ nValue: 11000, nIndex: 3 });
+    expect(bestOf([DNF, DNF])).toEqual({ nValue: DNF, nIndex: 1 });
+    expect(bestOf([DNF, 15000])).toEqual({ nValue: 15000, nIndex: 1 });
+    expect(bestOf([null])).toBeNull();
+  });
+});
+
+describe("summary", () => {
+  const aSolves = [ok(10000), p2(10000), dnf(), ok(14000), ok(8000), ok(9000)];
+
+  it("computeStats", () => {
+    const stats = computeStats(aSolves);
+    expect(stats.nCount).toBe(6);
+    expect(stats.nDnf).toBe(1);
+    expect(stats.nDnfRate).toBeCloseTo(1 / 6);
+    expect(stats.nMeanMs).toBe(10600); // (10 + 12 + 14 + 8 + 9) / 5 = 10.6
+    expect(stats.bestSingle).toEqual({ nValue: 8000, nIndex: 4 });
+    expect(stats.nCurrentSingle).toBe(9000);
+    // ao5 windows: [10,12,DNF,14,8] -> 12,10? sorted 8,10,12,14,DNF -> 10,12,14 = 12; [12,DNF,14,8,9] -> 9,12,14 = 11.67
+    expect(stats.averages.ao5.series[4]).toBe(12000);
+    expect(stats.averages.ao5.series[5]).toBeCloseTo(11666.667, 3);
+    expect(stats.averages.ao5.best?.nIndex).toBe(5);
+    expect(stats.averages.ao5.best?.nValue).toBeCloseTo(11666.667, 3);
+    expect(stats.averages.ao5.nCurrent).toBeCloseTo(11666.667, 3);
+    expect(stats.averages.mo3.nCurrent).toBeCloseTo(10333.333, 3);
+    expect(stats.averages.ao12.best).toBeNull();
+    expect(stats.averages.ao12.nCurrent).toBeNull();
+  });
+
+  it("empty session", () => {
+    const stats = computeStats([]);
+    expect(stats).toMatchObject({ nCount: 0, nDnfRate: null, nMeanMs: null, nStdDevMs: null, bestSingle: null, nCurrentSingle: null });
+  });
+
+  it("mean excludes DNFs, standard deviation is the sample one", () => {
+    expect(sessionMean([DNF])).toBeNull();
+    expect(standardDeviation([10000])).toBeNull();
+    // values 10, 12, 14: mean 12, sample variance (4 + 0 + 4) / 2 = 4 -> sd 2.00
+    expect(standardDeviation([10000, 12000, DNF, 14000])).toBe(2000);
+  });
+
+  it("quickStats on newest-first input", () => {
+    const aNewest = [...aSolves].reverse();
+    const quick = quickStats(aNewest);
+    expect(quick).toMatchObject({ nCount: 6, nMeanMs: 10600, nAo12: null, nAo100: null });
+    expect(quick.nAo5).toBeCloseTo(11666.667, 3);
+  });
+
+  it("BLD stats with memo/exec splits", () => {
+    const aBld = [
+      { timeMs: 60000, penalty: "none" as const, phasesMs: [20000, 60000] },
+      { timeMs: 80000, penalty: "plus2" as const, phasesMs: [30000, 80000] },
+      { timeMs: 70000, penalty: "dnf" as const, phasesMs: [25000, 70000] },
+      { timeMs: 50000, penalty: "none" as const },
+    ];
+    expect(bldStats(aBld)).toEqual({
+      nAttempts: 4,
+      nSuccesses: 3,
+      nSuccessRate: 0.75,
+      nSuccessMeanMs: 64000, // (60 + 82 + 50) / 3
+      nMemoMeanMs: 25000,
+      nExecMeanMs: 45000,
+    });
+    expect(bldStats([])).toMatchObject({ nSuccessRate: null, nSuccessMeanMs: null, nMemoMeanMs: null });
+    expect(phaseMeans(aBld, 2)).toEqual([25000, 45000]);
+    expect(phaseMeans(aBld, 3)).toEqual([null, null, null]);
+  });
+});
+
+describe("prediction", () => {
+  const aFour = [ok(10000), ok(12000), ok(11000), ok(13000)];
+
+  it("BPA/WPA", () => {
+    expect(bpaWpa(aFour)).toEqual({ nBpaMs: 11000, nWpaMs: 12000 });
+    const bpa = bpaWpa([ok(10000), dnf(), ok(11000), ok(13000)]);
+    expect(bpa?.nBpaMs).toBeCloseTo(11333.333, 3);
+    expect(bpa?.nWpaMs).toBe(DNF);
+    expect(bpaWpa(aFour.slice(0, 3))).toBeNull();
+  });
+
+  it("target time for the next solve", () => {
+    expect(targetForNext(aFour, 12000)).toEqual({ kind: "any" });
+    expect(targetForNext(aFour, 10990)).toEqual({ kind: "impossible" });
+    // exact average: (11 + 12 + x) / 3 <= 11.500 -> x <= 11.500
+    expect(targetForNext(aFour, 11500)).toEqual({ kind: "needed", nMaxMs: 11500 });
+    // (11 + 12 + x) / 3 <= 11.400 -> x <= 11.200; 11.201 would give 11.40033
+    expect(targetForNext(aFour, 11400)).toEqual({ kind: "needed", nMaxMs: 11200 });
+    expect(targetForNext(aFour, 11401)).toEqual({ kind: "needed", nMaxMs: 11203 });
+    expect(targetForNext(aFour.slice(1), 11400)).toBeNull();
+  });
+});
+
+describe("isBestSingle (confetti)", () => {
+  it("is true for the best single incl. ties and penalties, never for DNF", () => {
+    // +2 on 7.000 counts as 9.000.
+    const aSolves = [ok(10000), p2(7000), ok(9500)];
+    expect(isBestSingle([...aSolves, ok(8999)], ok(8999))).toBe(true);
+    expect(isBestSingle([...aSolves, ok(9000)], ok(9000))).toBe(true); // tie
+    expect(isBestSingle(aSolves, p2(7000))).toBe(true);
+    expect(isBestSingle(aSolves, ok(9500))).toBe(false);
+    expect(isBestSingle([...aSolves, dnf()], dnf())).toBe(false);
+    expect(isBestSingle([dnf(), ok(12000)], ok(12000))).toBe(true);
+  });
+});

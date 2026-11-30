@@ -1,0 +1,76 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState, type ReactNode } from "react";
+import { ChevronLeftIcon, CubeIcon, FunctionIcon, StackIcon, TimerIcon } from "@/components/Icons";
+import { CalculatorTool } from "@/components/tools/CalculatorTool";
+import { ScrambleGeneratorTool } from "@/components/tools/ScrambleGeneratorTool";
+import { ScrambleOnlyTool } from "@/components/tools/ScrambleOnlyTool";
+import { TimerOnlyTool } from "@/components/tools/TimerOnlyTool";
+
+type ToolId = "timer" | "scramble" | "generator" | "calculator";
+
+const A_TOOLS: { id: ToolId; sName: string; icon: ReactNode; description: ReactNode }[] = [
+  {
+    id: "timer",
+    sName: "Timer Only",
+    icon: <TimerIcon width="22" height="22" />,
+    description: (
+      <>
+        Just a timer. No scrambles are shown. Your solves are <strong>not</strong> recorded and are not saved to a session.
+      </>
+    ),
+  },
+  { id: "scramble", sName: "Scramble Only", icon: <CubeIcon width="22" height="22" />, description: "Displays one scramble at a time. A timer is not shown. Tap to generate the next scramble." },
+  { id: "generator", sName: "Scramble Generator", icon: <StackIcon width="22" height="22" />, description: "Generate multiple scrambles at once, to share, save or use." },
+  { id: "calculator", sName: "Calculator", icon: <FunctionIcon width="22" height="22" />, description: "Simple average and mean calculator." },
+];
+
+/** CubeTime's Tools list (opened from the Sessions tab); each tool opens full screen. */
+export function ToolsScreen() {
+  const [tool, setTool] = useState<ToolId | null>(null);
+  const close = () => setTool(null);
+
+  // The tab bar is hidden (also for focus and screen readers) while a tool covers the screen.
+  const bOpen = tool !== null;
+  useEffect(() => {
+    if (!bOpen) return;
+    const elHtml = document.documentElement;
+    elHtml.dataset.tool = "";
+    return () => {
+      delete elHtml.dataset.tool;
+    };
+  }, [bOpen]);
+
+  // An open tool covers the whole screen; the list is not rendered behind it (focus, screen readers).
+  if (tool === "timer") return <TimerOnlyTool onClose={close} />;
+  if (tool === "scramble") return <ScrambleOnlyTool onClose={close} />;
+  if (tool === "generator") return <ScrambleGeneratorTool onClose={close} />;
+  if (tool === "calculator") return <CalculatorTool onClose={close} />;
+
+  return (
+    <main className="page-pad h-dvh overflow-y-auto">
+      <div className="mx-auto flex max-w-xl flex-col px-4 pt-[env(safe-area-inset-top)] pb-24">
+        <div className="relative flex h-11 items-center justify-center">
+          <Link href="/sessions" className="absolute left-0 flex items-center gap-0.5 text-accent-text">
+            <ChevronLeftIcon />
+            Sessions
+          </Link>
+          <h1 className="text-[17px] font-semibold">Tools</h1>
+        </div>
+        <ul className="mt-3 flex flex-col gap-3">
+          {A_TOOLS.map(({ id, sName, icon, description }) => (
+            <li key={id}>
+              <button type="button" className="flex min-h-[65px] w-full flex-col gap-1 rounded-xl bg-surface p-3 text-left shadow-sm" onClick={() => setTool(id)}>
+                <span className="flex items-center gap-2 text-xl font-semibold">
+                  <span className="text-accent-text">{icon}</span>
+                  {sName}
+                </span>
+                <span className="pt-0.5 text-base text-muted">{description}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </main>
+  );
+}

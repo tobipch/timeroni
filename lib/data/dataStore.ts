@@ -1,0 +1,898 @@
+import { z } from "zod";
+import Dexie from "dexie";
+import type { OutboxEntry, TimeroniDb } from "@/lib/db/database";
+import {
+  defaultSessionSettings,
+  sessionSchema,
+  sessionSettingsSchema,
+  solveSchema,
+  type ErrorLogEntry,
+  type Session,
+  type SessionSettings,
+  type SessionType,
+  type Solve,
+} from "@/lib/db/schema";
+import type { SolveWal } from "@/lib/db/wal";
+import type { ParsedImport } from "@/lib/import/parse";
+import { planImport, type ImportPlan } from "@/lib/import/plan";
+import { validRecord, type WireRecord } from "@/lib/sync/protocol";
+import { A_EVENT_IDS, type EventId } from "@/lib/scramble/events";
+import { nextRoundId } from "@/lib/stats/compsim";
+import type { Penalty } from "@/lib/timer/time";
+
+/*
+ * Local-first data layer. IndexedDB (Dexie) is the source of truth; this class
+ * keeps the active session in memory and applies changes only after the
+ * transaction committed. Solve writes go through a localStorage write-ahead log
+ * and, if IndexedDB fails, stay in a pending queue that is retried until saved.
+ */
+
+export interface QuarantineEntry {
+  sTable: string;
+  sId: string | null;
+  sIssue: string;
+}
+
+export type DataStatus = "loading" | "ready" | "failed";
+
+/** Sync state per device: the account the outbox belongs to and the last server revision seen. */
+export interface SyncState {
+  sUserId: string | null;
+  nLastRev: number;
+}
+
+const syncStateSchema = z.object({ sUserId: z.string().nullable(), nLastRev: z.number().int().min(0) });
+const S_SYNC_META_KEY = "sync";
+const S_DEFAULT_SESSION_KEY = "defaultSessionId";
+
+/** An outbox entry with the record to upload (null: gone or invalid; dropped after the next round). */
+export interface OutboxItem {
+  sKey: string;
+  record: WireRecord | null;
+}
+
+export interface DataSnapshot {
+  status: DataStatus;
+  sFatalError: string | null;
+  /** Non-deleted sessions sorted by sortOrder. */
+  sessions: readonly Session[];
+  deletedSessions: readonly Session[];
+  activeSession: Session | null;
+  /** Active session, non-deleted, newest first. */
+  solves: readonly Solve[];
+  /** Active session, soft-deleted (trash), newest first. */
+  deletedSolves: readonly Solve[];
+  /** Records not yet committed to IndexedDB. */
+  pending: readonly Solve[];
+  quarantine: readonly QuarantineEntry[];
+  sWriteError: string | null;
+  bPersisted: boolean | null;
+}
+
+export interface NewSolveInput {
+  timeMs: number;
+  penalty: Penalty;
+  scramble: string;
+  phasesMs?: number[];
+}
+
+export interface NewSessionInput {
+  name: string;
+  event: EventId;
+  type: SessionType;
+  nPhases?: number;
+}
+
+export interface LegacySettings {
+  event: EventId;
+  settings: SessionSettings;
+}
+
+export interface DataStoreDeps {
+  db: TimeroniDb;
+  wal: SolveWal;
+  now?: () => number;
+  createId?: () => string;
+  schedule?: (fn: () => void, nMs: number) => unknown;
+  /** Phase 1 settings, used once for the first session. */
+  readLegacySettings?: () => Partial<LegacySettings>;
+  readActiveSessionId?: () => string | null;
+  writeActiveSessionId?: (sId: string) => void;
+  requestPersist?: () => Promise<boolean | null>;
+  channel?: BroadcastChannel | null;
+}
+
+export const A_PENDING_RETRY_MS = [1000, 3000, 10000, 30000] as const;
+const N_ERROR_LOG_MAX = 100;
+
+const emptySnapshot: DataSnapshot = {
+  status: "loading",
+  sFatalError: null,
+  sessions: [],
+  deletedSessions: [],
+  activeSession: null,
+  solves: [],
+  deletedSolves: [],
+  pending: [],
+  quarantine: [],
+  sWriteError: null,
+  bPersisted: null,
+};
+
+function messageOf(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  // Dexie appends the inner error on further lines; the first line is enough for the UI.
+  const nNewline = error.message.indexOf("\n");
+  const sMessage = nNewline === -1 ? error.message : error.message.slice(0, nNewline);
+  return error.name && error.name !== "Error" ? `${error.name}: ${sMessage}` : sMessage;
+}
+
+function issuesOf(error: { issues: readonly { message: string }[] }): string {
+  return error.issues.map((issue) => issue.message).join("; ");
+}
+
+function outboxEntries(kind: OutboxEntry["kind"], aRecords: readonly { id: string }[]): OutboxEntry[] {
+  return aRecords.map((r) => ({ key: `${kind}:${r.id}`, kind, id: r.id }));
+}
+
+function byCreatedDesc(a: Solve, b: Solve): number {
+  return b.createdAt - a.createdAt;
+}
+
+export class DataStore {
+  private deps: Required<Omit<DataStoreDeps, "channel">> & { channel: BroadcastChannel | null };
+  private snapshot: DataSnapshot = emptySnapshot;
+  private listeners = new Set<() => void>();
+  private mSessions = new Map<string, Session>();
+  private mSolves = new Map<string, Solve>();
+  private mPending = new Map<string, Solve>();
+  /** Records handed to IndexedDB but not committed yet. */
+  private mInFlight = new Map<string, Solve>();
+  private quarantine: QuarantineEntry[] = [];
+  private loggedQuarantine = new Set<string>();
+  private sActiveId: string | null = null;
+  private nRetry = 0;
+  private bRetryScheduled = false;
+  private bPaused = false;
+  private bReloadWanted = false;
+  private sWriteError: string | null = null;
+  private bPersisted: boolean | null = null;
+  private memoryLog: ErrorLogEntry[] = [];
+  private nLastNow = 0;
+
+  constructor(deps: DataStoreDeps) {
+    this.deps = {
+      now: Date.now,
+      createId: () => crypto.randomUUID(),
+      schedule: (fn, nMs) => setTimeout(fn, nMs),
+      readLegacySettings: () => ({}),
+      readActiveSessionId: () => null,
+      writeActiveSessionId: () => undefined,
+      requestPersist: async () => null,
+      ...deps,
+      channel: deps.channel ?? null,
+    };
+    this.deps.channel?.addEventListener("message", () => this.onRemoteChange());
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getSnapshot = (): DataSnapshot => this.snapshot;
+
+  // ---------------------------------------------------------------- lifecycle
+
+  async init(): Promise<void> {
+    try {
+      await this.deps.db.open();
+      await this.loadSessions();
+      if (this.mSessions.size === 0 || this.visibleSessions().length === 0) await this.createDefaultSession();
+      this.sActiveId = this.pickActiveSessionId(this.deps.readActiveSessionId());
+      await this.replayWal();
+      await this.loadActiveSolves();
+      this.emit("ready");
+    } catch (error: unknown) {
+      const sMessage = messageOf(error);
+      this.logError("storage", `Could not open the database: ${sMessage}`);
+      this.snapshot = { ...this.snapshot, status: "failed", sFatalError: sMessage };
+      this.notify();
+      return;
+    }
+    void this.deps.requestPersist().then((bPersisted) => {
+      this.bPersisted = bPersisted;
+      this.emit();
+    });
+  }
+
+  /** Defers reloads triggered by other tabs (call while a solve is running). */
+  pause(): void {
+    this.bPaused = true;
+  }
+
+  resume(): void {
+    this.bPaused = false;
+    if (this.bReloadWanted) {
+      this.bReloadWanted = false;
+      void this.reloadFromDb();
+    }
+  }
+
+  // ---------------------------------------------------------------- solves
+
+  /**
+   * Saves a new solve in the active session. Resolves with the record and
+   * whether it is committed; uncommitted records are retried automatically.
+   */
+  async addSolve(input: NewSolveInput): Promise<{ solve: Solve; bSaved: boolean } | null> {
+    const session = this.activeSession();
+    if (!session) return null;
+    const nNow = this.now();
+    const solve: Solve = {
+      id: this.deps.createId(),
+      sessionId: session.id,
+      timeMs: input.timeMs,
+      penalty: input.penalty,
+      scramble: input.scramble,
+      event: session.event,
+      ...(input.phasesMs ? { phasesMs: input.phasesMs } : {}),
+      ...(session.type === "compsim"
+        ? { roundId: nextRoundId(this.solvesIncludingUnsaved(session.id), session.event, this.deps.createId) }
+        : {}),
+      createdAt: nNow,
+      updatedAt: nNow,
+      deleted: false,
+    };
+    const bSaved = await this.commitSolves([solve]);
+    return { solve, bSaved };
+  }
+
+  async setPenalty(sId: string, penalty: Penalty): Promise<boolean> {
+    return this.patchSolves([sId], () => ({ penalty }));
+  }
+
+  async setComment(sId: string, sComment: string): Promise<boolean> {
+    const sTrimmed = sComment.trim().slice(0, 500);
+    return this.patchSolves([sId], () => ({ comment: sTrimmed === "" ? undefined : sTrimmed }));
+  }
+
+  async deleteSolves(aIds: readonly string[]): Promise<boolean> {
+    return this.patchSolves(aIds, () => ({ deleted: true }));
+  }
+
+  async restoreSolves(aIds: readonly string[]): Promise<boolean> {
+    return this.patchSolves(aIds, () => ({ deleted: false }));
+  }
+
+  /** Moves solves to another session; comp sim round membership does not carry over. */
+  async moveSolves(aIds: readonly string[], sTargetSessionId: string): Promise<boolean> {
+    if (!this.mSessions.has(sTargetSessionId)) return false;
+    return this.patchSolves(aIds, () => ({ sessionId: sTargetSessionId, roundId: undefined }));
+  }
+
+  /** Permanently removes soft-deleted solves and sessions (and the solves of deleted sessions). */
+  async emptyTrash(): Promise<boolean> {
+    const { db } = this.deps;
+    return this.write("Emptying the trash", async () => {
+      const aDeletedSessionIds = [...this.mSessions.values()].filter((s) => s.deleted).map((s) => s.id);
+      await db.transaction("rw", db.solves, db.sessions, async () => {
+        await db.solves.filter((row: unknown) => isRecordDeleted(row)).delete();
+        for (const sSessionId of aDeletedSessionIds) {
+          await db.solves.where("[sessionId+createdAt]").between([sSessionId, Dexie.minKey], [sSessionId, Dexie.maxKey]).delete();
+        }
+        await db.sessions.bulkDelete(aDeletedSessionIds);
+      });
+      for (const sId of aDeletedSessionIds) this.mSessions.delete(sId);
+      for (const solve of [...this.mSolves.values()]) if (solve.deleted) this.mSolves.delete(solve.id);
+    });
+  }
+
+  /** Retries pending writes now (button in the error banner). */
+  retryPending(): void {
+    this.nRetry = 0;
+    void this.flushPending();
+  }
+
+  dismissWriteError(): void {
+    this.sWriteError = null;
+    this.emit();
+  }
+
+  // ---------------------------------------------------------------- sessions
+
+  async setActiveSession(sId: string): Promise<void> {
+    const session = this.mSessions.get(sId);
+    if (!session || session.deleted || sId === this.sActiveId) return;
+    this.sActiveId = sId;
+    this.deps.writeActiveSessionId(sId);
+    try {
+      await this.loadActiveSolves();
+    } catch (error: unknown) {
+      this.reportWriteError("Loading the session", error);
+    }
+    this.emit();
+  }
+
+  async createSession(input: NewSessionInput): Promise<Session | null> {
+    const parsed = sessionSchema.safeParse(this.buildSession(input));
+    if (!parsed.success) {
+      this.reportWriteError("Creating the session", new Error(issuesOf(parsed.error)));
+      return null;
+    }
+    const session = parsed.data;
+    const bOk = await this.write("Creating the session", async () => {
+      await this.storeSessions([session]);
+      this.mSessions.set(session.id, session);
+    });
+    return bOk ? session : null;
+  }
+
+  async updateSession(
+    sId: string,
+    patch: Partial<Pick<Session, "name" | "event" | "nPhases" | "bPinned">> & { settings?: Partial<SessionSettings> },
+  ): Promise<boolean> {
+    const existing = this.mSessions.get(sId);
+    if (!existing) return false;
+    const next = { ...existing, ...patch, settings: { ...existing.settings, ...patch.settings }, updatedAt: this.now() };
+    const parsed = sessionSchema.safeParse(next);
+    if (!parsed.success) {
+      this.reportWriteError("Updating the session", new Error(issuesOf(parsed.error)));
+      return false;
+    }
+    return this.putSessions([parsed.data], "Updating the session");
+  }
+
+  /** Number of non-deleted solves per session (Sessions tab cards); the active one comes from memory. */
+  async getSolveCounts(): Promise<Record<string, number>> {
+    const mCounts: Record<string, number> = {};
+    for (const session of this.mSessions.values()) {
+      if (session.deleted) continue;
+      mCounts[session.id] =
+        session.id === this.sActiveId
+          ? this.snapshot.solves.length
+          : await this.deps.db.solves
+              .where("[sessionId+createdAt]")
+              .between([session.id, Dexie.minKey], [session.id, Dexie.maxKey])
+              .filter((row: { deleted?: unknown }) => row.deleted !== true)
+              .count();
+    }
+    return mCounts;
+  }
+
+  /**
+   * All valid solves of a session, oldest first, including those in the trash (exports filter them
+   * per format). Invalid rows are skipped (they are listed in the quarantine when the session is open).
+   */
+  async getSessionSolves(sSessionId: string): Promise<Solve[]> {
+    const aRows: unknown[] = await this.deps.db.solves
+      .where("[sessionId+createdAt]")
+      .between([sSessionId, Dexie.minKey], [sSessionId, Dexie.maxKey])
+      .toArray();
+    const aSolves: Solve[] = [];
+    for (const row of aRows) {
+      const parsed = solveSchema.safeParse(row);
+      if (parsed.success) aSolves.push(parsed.data);
+    }
+    return aSolves;
+  }
+
+  /** What importing a parsed file would do (duplicates checked against everything stored). */
+  async planImport(parsed: ParsedImport): Promise<ImportPlan> {
+    const aRows: unknown[] = await this.deps.db.solves.toArray();
+    const aSolves: Solve[] = [];
+    for (const row of aRows) {
+      const solve = solveSchema.safeParse(row);
+      if (solve.success) aSolves.push(solve.data);
+    }
+    return planImport(parsed, [...this.mSessions.values()], aSolves, { nNow: this.now(), createId: this.deps.createId });
+  }
+
+  /** Imports a parsed file in one transaction (all or nothing); null if writing failed. */
+  async importData(parsed: ParsedImport): Promise<ImportPlan | null> {
+    const plan = await this.planImport(parsed);
+    const { db } = this.deps;
+    const bOk = await this.write("Importing", async () => {
+      await db.transaction("rw", db.sessions, db.solves, db.outbox, async () => {
+        await db.sessions.bulkPut(plan.sessions);
+        await db.solves.bulkPut(plan.solves);
+        await db.outbox.bulkPut([...outboxEntries("session", plan.sessions), ...outboxEntries("solve", plan.solves)]);
+      });
+      await this.loadSessions();
+      await this.loadActiveSolves();
+    });
+    return bOk ? plan : null;
+  }
+
+  // ---------------------------------------------------------------- sync
+
+  /** True while a solve runs (pause()): the sync must not apply anything then. */
+  isPaused(): boolean {
+    return this.bPaused;
+  }
+
+  async getSyncState(): Promise<SyncState> {
+    const parsed = syncStateSchema.safeParse((await this.deps.db.meta.get(S_SYNC_META_KEY))?.value);
+    return parsed.success ? parsed.data : { sUserId: null, nLastRev: 0 };
+  }
+
+  async setSyncState(state: SyncState): Promise<void> {
+    await this.deps.db.meta.put({ key: S_SYNC_META_KEY, value: state });
+  }
+
+  async countOutbox(): Promise<number> {
+    return this.deps.db.outbox.count();
+  }
+
+  /** Marks every stored session and solve for upload (first sync of an account on this device). */
+  async markAllDirty(): Promise<void> {
+    const { db } = this.deps;
+    await db.transaction("rw", db.sessions, db.solves, db.outbox, async () => {
+      const aSessionIds = (await db.sessions.toCollection().primaryKeys()) as string[];
+      const aSolveIds = (await db.solves.toCollection().primaryKeys()) as string[];
+      await db.outbox.bulkPut([...outboxEntries("session", aSessionIds.map((id) => ({ id }))), ...outboxEntries("solve", aSolveIds.map((id) => ({ id })))]);
+    });
+  }
+
+  /** Up to nMax outbox entries with their current records (null when the record is gone or invalid). */
+  async readOutbox(nMax: number): Promise<OutboxItem[]> {
+    const { db } = this.deps;
+    const aEntries = await db.outbox.limit(nMax).toArray();
+    const aSessionRows: unknown[] = await db.sessions.bulkGet(aEntries.filter((e) => e.kind === "session").map((e) => e.id));
+    const aSolveRows: unknown[] = await db.solves.bulkGet(aEntries.filter((e) => e.kind === "solve").map((e) => e.id));
+    const mRecords = new Map<string, WireRecord>();
+    for (const row of aSessionRows) {
+      const parsed = sessionSchema.safeParse(row);
+      if (parsed.success) mRecords.set(`session:${parsed.data.id}`, { kind: "session", id: parsed.data.id, updatedAt: parsed.data.updatedAt, deleted: parsed.data.deleted, data: parsed.data });
+    }
+    for (const row of aSolveRows) {
+      const parsed = solveSchema.safeParse(row);
+      if (parsed.success) mRecords.set(`solve:${parsed.data.id}`, { kind: "solve", id: parsed.data.id, updatedAt: parsed.data.updatedAt, deleted: parsed.data.deleted, data: parsed.data });
+    }
+    return aEntries.map((e) => ({ sKey: e.key, record: mRecords.get(e.key) ?? null }));
+  }
+
+  /** After the server confirmed: removes entries whose record has not changed since it was read. */
+  async clearOutbox(aSent: readonly OutboxItem[]): Promise<void> {
+    const { db } = this.deps;
+    const split = (item: OutboxItem) => {
+      const nColon = item.sKey.indexOf(":");
+      return { sKind: item.sKey.slice(0, nColon), sId: item.sKey.slice(nColon + 1) };
+    };
+    await db.transaction("rw", db.sessions, db.solves, db.outbox, async () => {
+      const aSessions: unknown[] = await db.sessions.bulkGet(aSent.filter((x) => split(x).sKind === "session").map((x) => split(x).sId));
+      const aSolves: unknown[] = await db.solves.bulkGet(aSent.filter((x) => split(x).sKind === "solve").map((x) => split(x).sId));
+      const mUpdatedAt = new Map<string, unknown>();
+      for (const [sKind, aRows] of [["session", aSessions], ["solve", aSolves]] as const) {
+        for (const row of aRows) {
+          if (typeof row === "object" && row !== null && "id" in row) mUpdatedAt.set(`${sKind}:${String((row as { id: unknown }).id)}`, (row as { updatedAt?: unknown }).updatedAt);
+        }
+      }
+      // Gone, invalid, or unchanged since it was read: uploaded (or nothing to upload).
+      const aDone = aSent.filter((item) => !mUpdatedAt.has(item.sKey) || item.record === null || mUpdatedAt.get(item.sKey) === item.record.updatedAt);
+      await db.outbox.bulkDelete(aDone.map((item) => item.sKey));
+    });
+  }
+
+
+  /**
+   * Applies records from the server. Records with a local change not uploaded yet are skipped (the
+   * server decides when they are pushed); deleted records that do not exist here are not added.
+   * Returns false if writing failed.
+   */
+  async applyRemote(aRecords: readonly WireRecord[]): Promise<boolean> {
+    const aSessions: Session[] = [];
+    const aSolves: Solve[] = [];
+    for (const raw of aRecords) {
+      if (raw.kind === "settings") continue;
+      const record = validRecord(raw);
+      if (!record) {
+        this.logError("sync", `Invalid ${raw.kind} record ${raw.id} from the server skipped.`);
+        continue;
+      }
+      if (record.kind === "session") aSessions.push(record.data as Session);
+      else aSolves.push(record.data as Solve);
+    }
+    if (aSessions.length === 0 && aSolves.length === 0) return true;
+    const { db } = this.deps;
+    return this.write("Applying synced changes", async () => {
+      await db.transaction("rw", db.sessions, db.solves, db.outbox, async () => {
+        // Bulk reads only: many single awaits inside one transaction let IndexedDB commit it early.
+        const aDirty = await db.outbox.bulkGet([...aSessions.map((x) => `session:${x.id}`), ...aSolves.map((x) => `solve:${x.id}`)]);
+        const dirty = new Set(aDirty.flatMap((e) => (e ? [e.key] : [])));
+        const aLocalSessions = await db.sessions.bulkGet(aSessions.map((x) => x.id));
+        const aLocalSolves = await db.solves.bulkGet(aSolves.map((x) => x.id));
+        // Skipped: records with a local change not uploaded yet, and deletions of records this device never had.
+        const aPutSessions = aSessions.filter((x, i) => !dirty.has(`session:${x.id}`) && (!x.deleted || aLocalSessions[i] !== undefined));
+        const aPutSolves = aSolves.filter((x, i) => !dirty.has(`solve:${x.id}`) && (!x.deleted || aLocalSolves[i] !== undefined));
+        await db.sessions.bulkPut(aPutSessions);
+        await db.solves.bulkPut(aPutSolves);
+      });
+      await this.loadSessions();
+      if (this.mSessions.size === 0 || this.visibleSessions().length === 0) await this.createDefaultSession();
+      this.sActiveId = this.pickActiveSessionId(this.sActiveId);
+      await this.loadActiveSolves();
+    });
+  }
+
+  /**
+   * After the first sync of an account: the "Session 1" this device created for itself is deleted
+   * (soft, so the deletion syncs too) if it is still untouched - no solves, never changed - and the
+   * account brought other sessions. Otherwise every new device would add an empty "Session 1".
+   * Returns true if it was deleted.
+   */
+  async dropUnusedDefaultSession(): Promise<boolean> {
+    const { db } = this.deps;
+    const sId = (await db.meta.get(S_DEFAULT_SESSION_KEY))?.value;
+    if (typeof sId !== "string") return false;
+    await db.meta.delete(S_DEFAULT_SESSION_KEY);
+    const session = this.mSessions.get(sId);
+    if (!session || session.deleted || session.updatedAt !== session.createdAt) return false;
+    if (!this.visibleSessions().some((s) => s.id !== sId)) return false;
+    const nSolves = await db.solves.where("[sessionId+createdAt]").between([sId, Dexie.minKey], [sId, Dexie.maxKey]).count();
+    if (nSolves > 0) return false;
+    return this.deleteSession(sId);
+  }
+
+  /** Soft delete; the last remaining session cannot be deleted. */
+  async deleteSession(sId: string): Promise<boolean> {
+    const existing = this.mSessions.get(sId);
+    if (!existing || existing.deleted || this.visibleSessions().length <= 1) return false;
+    const bOk = await this.putSessions([{ ...existing, deleted: true, updatedAt: this.now() }], "Deleting the session");
+    if (bOk && sId === this.sActiveId) {
+      const next = this.visibleSessions()[0];
+      if (next) await this.setActiveSession(next.id);
+    }
+    return bOk;
+  }
+
+  async restoreSession(sId: string): Promise<boolean> {
+    const existing = this.mSessions.get(sId);
+    if (!existing?.deleted) return false;
+    return this.putSessions([{ ...existing, deleted: false, updatedAt: this.now() }], "Restoring the session");
+  }
+
+  /** Swaps the sort position with the neighbour above (-1) or below (+1). */
+  async moveSession(sId: string, nDirection: -1 | 1): Promise<boolean> {
+    const aVisible = this.visibleSessions();
+    const nIndex = aVisible.findIndex((s) => s.id === sId);
+    const current = aVisible[nIndex];
+    const other = aVisible[nIndex + nDirection];
+    if (!current || !other) return false;
+    const nNow = this.now();
+    return this.putSessions(
+      [
+        { ...current, sortOrder: other.sortOrder, updatedAt: nNow },
+        { ...other, sortOrder: current.sortOrder, updatedAt: nNow },
+      ],
+      "Reordering sessions",
+    );
+  }
+
+  // ---------------------------------------------------------------- error log
+
+  /** Appends to the local error log (last 100 entries). Never throws. */
+  logError(sSource: string, sMessage: string): void {
+    const entry: ErrorLogEntry = { createdAt: this.deps.now(), source: sSource, message: sMessage.slice(0, 1000) };
+    console.error(`[${sSource}] ${sMessage}`);
+    this.memoryLog = [...this.memoryLog, entry].slice(-N_ERROR_LOG_MAX);
+    const { db } = this.deps;
+    if (!db.isOpen()) return;
+    db.transaction("rw", db.errorLog, async () => {
+      await db.errorLog.add(entry);
+      const nCount = await db.errorLog.count();
+      if (nCount > N_ERROR_LOG_MAX) {
+        const aOld = await db.errorLog.orderBy("nId").limit(nCount - N_ERROR_LOG_MAX).primaryKeys();
+        await db.errorLog.bulkDelete(aOld);
+      }
+    }).catch((error: unknown) => {
+      // The log itself failed; the entry is still in memory for this session.
+      console.error("Could not write the error log:", error);
+    });
+  }
+
+  async getErrorLog(): Promise<ErrorLogEntry[]> {
+    try {
+      const aStored = await this.deps.db.errorLog.orderBy("nId").reverse().toArray();
+      return aStored.length > 0 ? aStored : [...this.memoryLog].reverse();
+    } catch (error: unknown) {
+      console.error("Could not read the error log:", error);
+      return [...this.memoryLog].reverse();
+    }
+  }
+
+  async clearErrorLog(): Promise<boolean> {
+    this.memoryLog = [];
+    return this.write("Clearing the error log", async () => {
+      await this.deps.db.errorLog.clear();
+    });
+  }
+
+  // ---------------------------------------------------------------- internals
+
+  private now(): number {
+    // Strictly increasing so updatedAt always orders edits within this tab.
+    const nNow = Math.max(this.deps.now(), this.nLastNow + 1);
+    this.nLastNow = nNow;
+    return nNow;
+  }
+
+  /** Active session's solves including in-flight and pending ones, newest first (for round assignment). */
+  private solvesIncludingUnsaved(sSessionId: string): Solve[] {
+    const aExtra = [...this.mPending.values(), ...this.mInFlight.values()]
+      .filter((s) => s.sessionId === sSessionId && !s.deleted)
+      .sort(byCreatedDesc);
+    if (aExtra.length === 0) return [...this.snapshot.solves];
+    const sExtraIds = new Set(aExtra.map((s) => s.id));
+    return [...aExtra, ...this.snapshot.solves.filter((s) => !sExtraIds.has(s.id))];
+  }
+
+  private activeSession(): Session | null {
+    return (this.sActiveId && this.mSessions.get(this.sActiveId)) || null;
+  }
+
+  private visibleSessions(): Session[] {
+    return [...this.mSessions.values()].filter((s) => !s.deleted).sort((a, b) => a.sortOrder - b.sortOrder);
+  }
+
+  private pickActiveSessionId(sPreferred: string | null): string | null {
+    const preferred = sPreferred ? this.mSessions.get(sPreferred) : undefined;
+    if (preferred && !preferred.deleted) return preferred.id;
+    return this.visibleSessions()[0]?.id ?? null;
+  }
+
+  private buildSession(input: NewSessionInput, settings: SessionSettings = defaultSessionSettings): Session {
+    const nNow = this.now();
+    const nMaxOrder = Math.max(0, ...[...this.mSessions.values()].map((s) => s.sortOrder));
+    return {
+      id: this.deps.createId(),
+      name: input.name.trim(),
+      event: input.event,
+      type: input.type,
+      ...(input.type === "multiphase" ? { nPhases: input.nPhases ?? 2 } : {}),
+      settings,
+      sortOrder: this.mSessions.size === 0 ? 1 : nMaxOrder + 1,
+      createdAt: nNow,
+      updatedAt: nNow,
+      deleted: false,
+    };
+  }
+
+  private async createDefaultSession(): Promise<void> {
+    const legacy = this.deps.readLegacySettings();
+    const parsedSettings = sessionSettingsSchema.safeParse({ ...defaultSessionSettings, ...legacy.settings });
+    const sEvent = legacy.event && A_EVENT_IDS.includes(legacy.event) ? legacy.event : "333";
+    const session = this.buildSession(
+      { name: "Session 1", event: sEvent, type: "standard" },
+      parsedSettings.success ? parsedSettings.data : defaultSessionSettings,
+    );
+    await this.storeSessions([session]);
+    this.mSessions.set(session.id, session);
+    // Remembered so the first sync of an account can drop it again if it stays unused (no duplicates).
+    await this.deps.db.meta.put({ key: S_DEFAULT_SESSION_KEY, value: session.id });
+  }
+
+  private async loadSessions(): Promise<void> {
+    const aRows: unknown[] = await this.deps.db.sessions.toArray();
+    this.mSessions.clear();
+    this.quarantine = this.quarantine.filter((q) => q.sTable !== "sessions");
+    for (const row of aRows) {
+      const parsed = sessionSchema.safeParse(row);
+      if (parsed.success) this.mSessions.set(parsed.data.id, parsed.data);
+      else this.addQuarantine("sessions", row, issuesOf(parsed.error));
+    }
+  }
+
+  private async loadActiveSolves(): Promise<void> {
+    this.mSolves.clear();
+    this.quarantine = this.quarantine.filter((q) => q.sTable !== "solves");
+    const sId = this.sActiveId;
+    if (!sId) return;
+    const aRows: unknown[] = await this.deps.db.solves
+      .where("[sessionId+createdAt]")
+      .between([sId, Dexie.minKey], [sId, Dexie.maxKey])
+      .toArray();
+    for (const row of aRows) {
+      const parsed = solveSchema.safeParse(row);
+      if (parsed.success) this.mSolves.set(parsed.data.id, parsed.data);
+      else this.addQuarantine("solves", row, issuesOf(parsed.error));
+    }
+  }
+
+  private addQuarantine(sTable: string, row: unknown, sIssue: string): void {
+    const rawId = typeof row === "object" && row !== null && "id" in row ? (row as { id: unknown }).id : null;
+    const sId = typeof rawId === "string" ? rawId : null;
+    this.quarantine.push({ sTable, sId, sIssue });
+    const sKey = `${sTable}:${sId ?? sIssue}`;
+    if (this.loggedQuarantine.has(sKey)) return;
+    this.loggedQuarantine.add(sKey);
+    this.logError("data", `Invalid ${sTable} record ${sId ?? "(no id)"} skipped: ${sIssue}`);
+  }
+
+  private async replayWal(): Promise<void> {
+    const { solves, nInvalid } = this.deps.wal.read();
+    if (nInvalid > 0) this.logError("data", `${nInvalid} unreadable entries in the write-ahead log were skipped.`);
+    if (solves.length === 0) return;
+    const { db } = this.deps;
+    const aApplied: Solve[] = [];
+    await db.transaction("rw", db.solves, db.outbox, async () => {
+      for (const logged of solves) {
+        const existing = solveSchema.safeParse(await db.solves.get(logged.id));
+        if (!existing.success || existing.data.updatedAt < logged.updatedAt) {
+          await db.solves.put(logged);
+          aApplied.push(logged);
+        }
+      }
+      await db.outbox.bulkPut(outboxEntries("solve", aApplied));
+    });
+    this.deps.wal.remove(solves);
+    if (aApplied.length > 0) this.logError("storage", `Recovered ${aApplied.length} unsaved change(s) from the last visit.`);
+  }
+
+  private async patchSolves(aIds: readonly string[], patch: (solve: Solve) => Partial<Solve>): Promise<boolean> {
+    const nNow = this.now();
+    const aRecords: Solve[] = [];
+    for (const sId of aIds) {
+      const existing = this.mPending.get(sId) ?? this.mSolves.get(sId);
+      if (!existing) continue;
+      const next: Solve = { ...existing, ...patch(existing), updatedAt: nNow };
+      if (next.comment === undefined) delete next.comment;
+      if (next.roundId === undefined) delete next.roundId;
+      aRecords.push(next);
+    }
+    if (aRecords.length === 0) return false;
+    return this.commitSolves(aRecords);
+  }
+
+  /** WAL first, then one transaction; the cache changes only after the commit. */
+  private async commitSolves(aRecords: readonly Solve[]): Promise<boolean> {
+    for (const record of aRecords) {
+      const parsed = solveSchema.safeParse(record);
+      if (!parsed.success) {
+        // A programming error, not a storage problem: retrying would never succeed.
+        this.reportWriteError("Saving a solve", new Error(`invalid record: ${issuesOf(parsed.error)}`));
+        return false;
+      }
+    }
+    this.deps.wal.put(aRecords);
+    for (const record of aRecords) this.mInFlight.set(record.id, record);
+    const { db } = this.deps;
+    try {
+      await db.transaction("rw", db.solves, db.outbox, async () => {
+        await db.solves.bulkPut([...aRecords]);
+        await db.outbox.bulkPut(outboxEntries("solve", aRecords));
+      });
+    } catch (error: unknown) {
+      this.clearInFlight(aRecords);
+      for (const record of aRecords) this.mPending.set(record.id, record);
+      this.reportWriteError(`Saving ${aRecords.length === 1 ? "a solve" : `${aRecords.length} solves`}`, error);
+      this.scheduleRetry();
+      return false;
+    }
+    this.clearInFlight(aRecords);
+    this.deps.wal.remove(aRecords);
+    for (const record of aRecords) {
+      if (this.mPending.get(record.id)?.updatedAt === record.updatedAt) this.mPending.delete(record.id);
+    }
+    this.applyToCache(aRecords);
+    this.deps.channel?.postMessage({ type: "changed" });
+    this.emit();
+    return true;
+  }
+
+  private clearInFlight(aRecords: readonly Solve[]): void {
+    for (const record of aRecords) {
+      if (this.mInFlight.get(record.id) === record) this.mInFlight.delete(record.id);
+    }
+  }
+
+  private applyToCache(aRecords: readonly Solve[]): void {
+    for (const record of aRecords) {
+      if (record.sessionId === this.sActiveId) this.mSolves.set(record.id, record);
+      else this.mSolves.delete(record.id);
+    }
+  }
+
+  private scheduleRetry(): void {
+    if (this.bRetryScheduled) return;
+    const nDelay = A_PENDING_RETRY_MS[Math.min(this.nRetry, A_PENDING_RETRY_MS.length - 1)] ?? 30000;
+    this.nRetry++;
+    this.bRetryScheduled = true;
+    this.deps.schedule(() => {
+      this.bRetryScheduled = false;
+      void this.flushPending();
+    }, nDelay);
+  }
+
+  private async flushPending(): Promise<void> {
+    const aRecords = [...this.mPending.values()];
+    if (aRecords.length === 0) return;
+    const bOk = await this.commitSolves(aRecords);
+    if (bOk) {
+      this.nRetry = 0;
+      if (this.mPending.size === 0) this.sWriteError = null;
+      this.emit();
+    }
+  }
+
+  private async putSessions(aSessions: readonly Session[], sWhat: string): Promise<boolean> {
+    return this.write(sWhat, async () => {
+      await this.storeSessions(aSessions);
+      for (const session of aSessions) this.mSessions.set(session.id, session);
+    });
+  }
+
+  /** Writes sessions and marks them for upload, in one transaction. */
+  private async storeSessions(aSessions: readonly Session[]): Promise<void> {
+    const { db } = this.deps;
+    await db.transaction("rw", db.sessions, db.outbox, async () => {
+      await db.sessions.bulkPut([...aSessions]);
+      await db.outbox.bulkPut(outboxEntries("session", aSessions));
+    });
+  }
+
+  /** Runs a non-solve write; on failure the change is not applied and the error is shown. */
+  private async write(sWhat: string, fn: () => Promise<void>): Promise<boolean> {
+    try {
+      await fn();
+    } catch (error: unknown) {
+      this.reportWriteError(sWhat, error);
+      return false;
+    }
+    this.deps.channel?.postMessage({ type: "changed" });
+    this.emit();
+    return true;
+  }
+
+  private reportWriteError(sWhat: string, error: unknown): void {
+    this.sWriteError = `${sWhat} failed: ${messageOf(error)}`;
+    this.logError("storage", this.sWriteError);
+    this.emit();
+  }
+
+  private onRemoteChange(): void {
+    if (this.bPaused) {
+      this.bReloadWanted = true;
+      return;
+    }
+    void this.reloadFromDb();
+  }
+
+  private async reloadFromDb(): Promise<void> {
+    try {
+      await this.loadSessions();
+      this.sActiveId = this.pickActiveSessionId(this.sActiveId);
+      await this.loadActiveSolves();
+      this.emit();
+    } catch (error: unknown) {
+      this.reportWriteError("Reloading data", error);
+    }
+  }
+
+  private emit(status?: DataStatus): void {
+    const aAll = [...this.mSolves.values()].sort(byCreatedDesc);
+    const aSessions = [...this.mSessions.values()].sort((a, b) => a.sortOrder - b.sortOrder);
+    this.snapshot = {
+      status: status ?? this.snapshot.status,
+      sFatalError: null,
+      sessions: aSessions.filter((s) => !s.deleted),
+      deletedSessions: aSessions.filter((s) => s.deleted),
+      activeSession: this.activeSession(),
+      solves: aAll.filter((s) => !s.deleted),
+      deletedSolves: aAll.filter((s) => s.deleted),
+      pending: [...this.mPending.values()],
+      quarantine: [...this.quarantine],
+      sWriteError: this.sWriteError,
+      bPersisted: this.bPersisted,
+    };
+    this.notify();
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) listener();
+  }
+}
+
+function isRecordDeleted(row: unknown): boolean {
+  return typeof row === "object" && row !== null && "deleted" in row && (row as { deleted: unknown }).deleted === true;
+}
