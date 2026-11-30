@@ -10,8 +10,8 @@ import { getDataStore, useData } from "@/lib/data/client";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
 import { distribution, trend, windowEntries } from "@/lib/stats/charts";
 import { buildRounds, compsimStats, type Round } from "@/lib/stats/compsim";
-import { accuracyBuckets, computeStats, phaseMeans, rollingWeighted, smoothRates, type AverageKey } from "@/lib/stats/summary";
-import { bestOf } from "@/lib/stats/rolling";
+import { accuracyBuckets, computeStats, phaseMeans, smoothRates, type AverageKey } from "@/lib/stats/summary";
+import { bestStat, currentStat, parseStat, sessionStats, statLabel, type StatSpec } from "@/lib/stats/customAverages";
 import { formatResult } from "@/lib/timer/time";
 import { effectiveMs } from "@/lib/stats/average";
 import { DistributionChart } from "./DistributionChart";
@@ -64,18 +64,15 @@ export function StatsScreen() {
     };
   }, [bTrendSheet, bCompsim, aCompleteRounds, aOldestFirst, nDp]);
   const dist = useMemo(() => distribution(aChartValues), [aChartValues]);
-  // Blindfolded (user choice "C"): success, Wo50 and accuracy instead of AO12 / AO100.
+  // Blindfolded (user choice "C"): success ring and accuracy chart (SUCCESS / WO50 come from the custom stats).
   const bBld = !bCompsim && /bf$/.test(session?.event ?? "");
   const bld = useMemo(() => {
     if (!bBld) return null;
-    const aWo50 = rollingWeighted(stats.values, 50);
     return {
       nSuccess: aOldestFirst.filter((s) => s.penalty !== "dnf").length,
-      nCurrentWo50: aWo50.at(-1) ?? null,
-      bestWo50: bestOf(aWo50),
       aAccuracy: ((a) => (a ? smoothRates(a) : null))(accuracyBuckets(aOldestFirst)),
     };
-  }, [bBld, stats.values, aOldestFirst]);
+  }, [bBld, aOldestFirst]);
   const nPhases = session?.type === "multiphase" ? (session.nPhases ?? 2) : 0;
   const aPhaseMeans = useMemo(() => (nPhases > 0 ? phaseMeans(aOldestFirst, nPhases) : []), [nPhases, aOldestFirst]);
   const detail = sDetailId ? (data.solves.find((s) => s.id === sDetailId) ?? null) : null;
@@ -101,6 +98,31 @@ export function StatsScreen() {
     });
   };
 
+  // Custom stats of the session (lib/stats/customAverages.ts): current values and bests.
+  const aCustom = useMemo(() => {
+    const aIds = sessionStats(session?.stats, /bf$/.test(session?.event ?? ""));
+    return aIds.map((sId) => {
+      const spec = parseStat(sId) as StatSpec;
+      const current = currentStat(spec, data.solves);
+      const best = bestStat(spec, stats.values);
+      const bWindow = spec.kind === "ao" || spec.kind === "mo";
+      const nSize = spec.kind === "ao" || spec.kind === "mo" || spec.kind === "wo" ? spec.nSize : 0;
+      const sCurrent = current.kind === "rate" ? (current.nRate === null ? null : `${(current.nRate * 100).toFixed(2)}%`) : current.nMs === null ? null : formatStat(current.nMs, nDp, spec.kind === "best");
+      const open = (nValue: number | null | undefined, nEnd: number | undefined) =>
+        bWindow && nValue !== null && nValue !== undefined && nEnd !== undefined
+          ? () => setAverage({ sName: statLabel(sId), nValueMs: nValue, nEnd, nSize, bMean: spec.kind === "mo" })
+          : undefined;
+      return {
+        sId,
+        sCurrent,
+        sBest: best ? formatStat(best.nValue, nDp) : null,
+        bHasBest: spec.kind === "ao" || spec.kind === "mo" || spec.kind === "wo",
+        onOpenCurrent: open(current.kind === "time" ? current.nMs : null, aOldestFirst.length - 1),
+        onOpenBest: open(best?.nValue, best?.nIndex),
+      };
+    });
+  }, [session, data.solves, stats.values, nDp, aOldestFirst.length]);
+  const aBests = aCustom.filter((c) => c.bHasBest && c.sId !== "ao5");
   const bestAo5 = stats.averages.ao5.best;
   const aBestAo5 = bestAo5 ? windowEntries(stats.values, bestAo5.nIndex, 5, false) : [];
   const bestSingle = stats.bestSingle ? aOldestFirst[stats.bestSingle.nIndex] : undefined;
@@ -127,18 +149,10 @@ export function StatsScreen() {
             <StatsBlock sTitle="CURRENT STATS" nHeight={160} bTappable sTestId="current-stats">
               {/* Three rows must fit the 160 px block (title 20, rows 3 x 39, padding 16). */}
               <div className="mt-0.5 flex flex-col gap-0.5">
-                <SmallValue sLabel="AO5" sValue={fmt(stats.averages.ao5.nCurrent)} onClick={() => openAverage("ao5", false)} sTestId="current-ao5" />
-                {bld ? (
-                  <>
-                    <SmallValue sLabel="SUCCESS" sValue={stats.nCount === 0 ? null : `${((bld.nSuccess / stats.nCount) * 100).toFixed(2)}%`} sTestId="current-success" />
-                    <SmallValue sLabel="WO50" sValue={fmt(bld.nCurrentWo50)} sTestId="current-wo50" />
-                  </>
-                ) : (
-                  <>
-                    <SmallValue sLabel="AO12" sValue={fmt(stats.averages.ao12.nCurrent)} onClick={() => openAverage("ao12", false)} sTestId="current-ao12" />
-                    <SmallValue sLabel="AO100" sValue={fmt(stats.averages.ao100.nCurrent)} onClick={() => openAverage("ao100", false)} sTestId="current-ao100" />
-                  </>
-                )}
+                {/* The session's custom stats (user request): its first three here, all of them on the timer. */}
+                {aCustom.slice(0, 3).map((c) => (
+                  <SmallValue key={c.sId} sLabel={statLabel(c.sId)} sValue={c.sCurrent} onClick={c.onOpenCurrent} sTestId={`current-${c.sId}`} />
+                ))}
               </div>
             </StatsBlock>
             {bld ? (
@@ -167,15 +181,12 @@ export function StatsScreen() {
                 <BigValue sValue={bestSingle ? formatResult(bestSingle.timeMs, bestSingle.penalty, nDp) : null} sTestId="best-single" />
               </StatsBlock>
               <StatsBlock sTitle="BEST STATS" nHeight={130} bTappable>
-                <div className="mt-1 flex flex-col gap-1">
-                  {bld ? (
-                    <SmallValue sLabel="WO50" sValue={fmt(bld.bestWo50?.nValue)} sTestId="best-wo50" />
-                  ) : (
-                    <>
-                      <SmallValue sLabel="AO12" sValue={fmt(stats.averages.ao12.best?.nValue)} onClick={() => openAverage("ao12", true)} sTestId="best-ao12" />
-                      <SmallValue sLabel="AO100" sValue={fmt(stats.averages.ao100.best?.nValue)} onClick={() => openAverage("ao100", true)} sTestId="best-ao100" />
-                    </>
-                  )}
+                {/* Best of each custom average (AO5 has its own block; mean and rates have no "best"). */}
+                <div className={`mt-1 grid gap-x-3 gap-y-1 ${aBests.length > 2 ? "grid-cols-2" : "grid-cols-1"}`}>
+                  {aBests.slice(0, 4).map((c) => (
+                    <SmallValue key={c.sId} sLabel={statLabel(c.sId)} sValue={c.sBest} onClick={c.onOpenBest} sTestId={`best-${c.sId}`} />
+                  ))}
+                  {aBests.length === 0 && <p className="text-sm text-muted">Add an average to see its best.</p>}
                 </div>
               </StatsBlock>
             </div>

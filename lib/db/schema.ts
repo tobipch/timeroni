@@ -60,6 +60,8 @@ export const sessionSchema = z.object({
   sortOrder: z.number().finite(),
   /** Pinned sessions are listed first in the Sessions tab (CubeTime "Pin"). */
   bPinned: z.boolean().optional(),
+  /** Custom stats (lib/stats/customAverages.ts, up to 5); none = the default for the event. Loose pattern: later ids stay valid. */
+  stats: z.array(z.string().regex(/^[a-z]{2,8}\d{0,4}$/)).max(5).optional(),
   /** Scramble type of new scrambles (lib/scramble/scrambleTypes.ts); none = WCA random state. */
   scrambleType: z.string().regex(/^[a-z0-9_]{1,32}$/).optional(),
   createdAt: z.number().int().min(0),

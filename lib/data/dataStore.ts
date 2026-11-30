@@ -334,13 +334,14 @@ export class DataStore {
 
   async updateSession(
     sId: string,
-    patch: Partial<Pick<Session, "name" | "event" | "nPhases" | "bPinned" | "scrambleType">> & { settings?: Partial<SessionSettings> },
+    patch: Partial<Pick<Session, "name" | "event" | "nPhases" | "bPinned" | "scrambleType" | "stats">> & { settings?: Partial<SessionSettings> },
   ): Promise<boolean> {
     const existing = this.mSessions.get(sId);
     if (!existing) return false;
     const next: Session = { ...existing, ...patch, settings: { ...existing.settings, ...patch.settings }, updatedAt: this.now() };
     // "scrambleType: undefined" in the patch means WCA again: no key at all, so it does not linger.
     if (next.scrambleType === undefined) delete next.scrambleType;
+    if (next.stats === undefined) delete next.stats;
     const parsed = sessionSchema.safeParse(next);
     if (!parsed.success) {
       this.reportWriteError("Updating the session", new Error(issuesOf(parsed.error)));

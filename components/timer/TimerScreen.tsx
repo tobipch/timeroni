@@ -7,6 +7,7 @@ import { ManualEntry } from "@/components/timer/ManualEntry";
 import { PenaltyBar } from "@/components/timer/PenaltyBar";
 import { ScrambleBar } from "@/components/timer/ScrambleBar";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
+import { CustomStatsSheet } from "@/components/session/CustomStatsSheet";
 import { BldMemoLine } from "@/components/timer/BldMemoLine";
 import { RecentAttempts } from "@/components/timer/RecentAttempts";
 import { TimerStats } from "@/components/timer/TimerStats";
@@ -115,6 +116,7 @@ export function TimerScreen() {
   const [bActionsVisible, setActionsVisible] = useState(false);
   const [bConfirmDelete, setConfirmDelete] = useState(false);
   const [bConfirmUnlock, setConfirmUnlock] = useState(false);
+  const [bCustomStats, setCustomStats] = useState(false);
   // CubeTime's zen mode: only the time stays; a close button ends it.
   const [bZen, setZen] = useState(false);
   /** Where the stopping finger was (confetti origin); null for keyboard stops. */
@@ -869,7 +871,13 @@ export function TimerScreen() {
             {settings.bShowStatsOnTimer && (
               <div className={`rounded-xl bg-surface ${bWideStats ? "h-16 w-full" : "h-[120px] w-[min(180px,calc((100vw-48px)/2))]"}`}>
                 <ErrorBoundary name="Statistics" bCompact>
-                  <TimerStats session={session} solves={data.solves} bWide={bWideStats} />
+                  <TimerStats
+                    session={session}
+                    solves={data.solves}
+                    bWide={bWideStats}
+                    onCustomise={session && session.type !== "compsim" ? () => setCustomStats(true) : undefined}
+                  />
+                  {session && session.type !== "compsim" && <CustomStatsSheet session={session} bOpen={bCustomStats} onClose={() => setCustomStats(false)} />}
                 </ErrorBoundary>
               </div>
             )}

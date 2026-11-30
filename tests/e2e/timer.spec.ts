@@ -347,3 +347,23 @@ test("without the scramble image the stats card is one full-width row", async ({
   const [ao5, mean] = await Promise.all([page.getByTestId("stat-ao5").boundingBox(), page.getByTestId("stat-mean").boundingBox()]);
   expect(Math.abs((ao5?.y ?? 0) - (mean?.y ?? 1))).toBeLessThan(2);
 });
+
+test("custom averages: long press the card, add AO67, the card and the Stats tab show it", async ({ page }) => {
+  await seedSolves(page, Array.from({ length: 70 }, (_, i) => 10_000 + i * 10));
+  const card = page.getByTestId("timer-stats");
+  await card.click({ button: "right" });
+  const sheet = page.getByRole("dialog", { name: "Customise averages" });
+  await expect(sheet).toContainText("4 of 5");
+  await sheet.getByLabel("Number of solves").fill("67");
+  await sheet.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(sheet).toContainText("5 of 5");
+  await expect(sheet.getByRole("button", { name: "AO50" })).toBeDisabled();
+  await sheet.getByRole("button", { name: "Move AO67 up" }).click();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByTestId("stat-ao67")).toHaveText(/^1\d\.\d{3}$/);
+  // Added last (AO5 AO12 AO100 MEAN AO67), moved up once: AO67 before MEAN.
+  const aOrder = await card.locator("[data-testid^=stat-]").evaluateAll((a) => a.map((el) => el.getAttribute("data-testid")));
+  expect(aOrder).toEqual(["stat-ao5", "stat-ao12", "stat-ao100", "stat-ao67", "stat-mean"]);
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByTestId("best-ao67")).toHaveText(/^1\d\.\d{3}$/);
+});
