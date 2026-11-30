@@ -118,6 +118,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - **Timer display** (CubeTime): 56 px idle / 70 px running (66 / 88 from 48rem). Grey while no scramble is
   there; then the timer does not start (presses become swipe-only, gestures keep working). New sessions
   have a 0.5 s hold time.
+- **Events**: the 17 WCA events of `lib/scramble/events.ts`, FTO included (user request; cubing.js random
+  state, csTimer id `ftoso`, comp sim Ao5).
 - **cubing.js**: Turbopack cannot bundle its search worker. `scripts/build-cubing.mjs` bundles it with
   esbuild (cubing.js supports esbuild explicitly) into static files that the app loads with a native
   `import()` (`lib/scramble/cubing.ts`). cubing.js itself generates scrambles in a Web Worker.

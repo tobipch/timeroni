@@ -22,6 +22,8 @@ export const A_EVENTS = [
   { id: "pyram", name: "Pyraminx", puzzle: "pyraminx" },
   { id: "skewb", name: "Skewb", puzzle: "skewb" },
   { id: "sq1", name: "Square-1", puzzle: "square1" },
+  // Official WCA event (user request); cubing.js generates random-state scrambles and draws it.
+  { id: "fto", name: "FTO", puzzle: "fto" },
 ] as const satisfies readonly CubeEvent[];
 
 export type EventId = (typeof A_EVENTS)[number]["id"];

@@ -209,6 +209,7 @@ const M_CSTIMER_TYPE: Record<EventId, string> = {
   pyram: "pyrso",
   skewb: "skbso",
   sq1: "sqrs",
+  fto: "ftoso",
 };
 
 /**

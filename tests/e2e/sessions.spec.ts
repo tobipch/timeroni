@@ -244,3 +244,12 @@ test("playground changes the puzzle on the timer; timer only times without scram
   await solveOnce(page);
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
 });
+
+test("FTO (official WCA event): scrambles and the drawing work", async ({ page }) => {
+  await createSession(page, "FTO practice", "Standard", "FTO");
+  await page.getByRole("link", { name: "Timer" }).click();
+  // FTO notation: faces R L U F B D BR BL with optional '.
+  await expect(page.getByTestId("scramble")).toHaveText(/^((BR|BL|[RLUFBD])'? ?){20,}$/, { timeout: 30_000 });
+  await expect(page.getByTestId("session-picker")).toContainText("FTO");
+  await expect(page.locator("twisty-player")).toHaveCount(1);
+});

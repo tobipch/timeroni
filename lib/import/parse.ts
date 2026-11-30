@@ -91,6 +91,8 @@ const M_CSTIMER_EVENT: Record<string, EventId> = {
   skbso: "skewb",
   skbo: "skewb",
   sqrs: "sq1",
+  ftoso: "fto",
+  fto: "fto",
   sq1h: "sq1",
 };
 
