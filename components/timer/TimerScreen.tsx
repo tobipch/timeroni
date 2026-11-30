@@ -550,7 +550,9 @@ export function TimerScreen() {
   const deleteLast = async () => {
     const sId = lastSolveIdRef.current;
     if (!sId || bAwaitingSaveRef.current) return;
-    if (await getDataStore().deleteSolves([sId])) setLastSolveId(null);
+    // Then the solve before it is shown, exactly as it ended (time, +2 or DNF), so it can be edited too.
+    const store = getDataStore();
+    if (await store.deleteSolves([sId])) setLastSolveId(store.getSnapshot().solves[0]?.id ?? null);
   };
   /** Deletes without asking (keyboard, or with the prompt off); right after a stop it waits for the save. */
   const deleteNow = async () => {

@@ -326,7 +326,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   hide it (a tap also hides it). The bar is not shown automatically after a timed solve (as CubeTime);
   after a typed time it is. Comments are edited in the solve detail (Times), not on the timer.
   Keyboard: Backspace/Delete = delete without confirmation (as CubeTime), "+" = new scramble, 1/2/3 = OK/+2/DNF.
-- The timer shows the latest solve of the session after a reload (so swipes/penalties apply to it).
+- The timer shows the latest solve of the session after a reload (so swipes/penalties apply to it), and
+  after a delete on the timer the solve before it, as it ended (time, +2 or DNF; user request).
 - iOS status bar style is "black", not "black-translucent": with translucent, installed iOS apps
   compute the viewport without the status bar and everything anchored at the bottom moves up by
   that height (big gap under the tab bar).

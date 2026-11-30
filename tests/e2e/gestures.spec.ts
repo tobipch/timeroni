@@ -51,6 +51,50 @@ test("swipe left: asks, then deletes the shown solve (kept in the trash)", async
   await expect(page.getByRole("button", { name: "Trash (1)" })).toBeVisible();
 });
 
+test("after a delete the solve before is shown as it ended (+2, DNF)", async ({ page }) => {
+  const bar = page.getByTestId("post-solve");
+  const dialog = page.getByRole("dialog", { name: "Delete solve?" });
+  const time = page.getByTestId("time");
+  const solveWith = async (sPenalty: "+2" | "DNF" | null, nCount: number) => {
+    await startSolve(page);
+    await pointer(page, "pointerdown");
+    await pointer(page, "pointerup");
+    await expectPhase(page, "result");
+    await expect(page.getByTestId("solve-count")).toHaveText(`Solves: ${nCount}`);
+    if (!sPenalty) return;
+    await swipe(page, "down");
+    await bar.getByRole("button", { name: sPenalty }).click();
+    await swipe(page, "up");
+    await expect(bar).toHaveCount(0);
+  };
+  const deleteShown = async () => {
+    await swipe(page, "left");
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await expect(dialog).toBeHidden();
+  };
+
+  await solveWith("+2", 1);
+  const sPlusTwo = await time.textContent();
+  expect(sPlusTwo).toMatch(/\+$/);
+  await solveWith("DNF", 2);
+  await expect(time).toHaveText("DNF");
+  await solveWith(null, 3);
+
+  await deleteShown();
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 2");
+  await expect(time).toHaveText("DNF");
+  await deleteShown();
+  await expect(time).toHaveText(sPlusTwo ?? "");
+  // The shown solve is the real one: a penalty now changes it.
+  await swipe(page, "down");
+  await bar.getByRole("button", { name: "OK" }).click();
+  await expect(time).toHaveText(/^[0-9.:]+$/);
+  await swipe(page, "up");
+  await deleteShown();
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
+  await expect(time).toHaveText("0.000");
+});
+
 test("swipe left right after Cancel opens the dialog again (stale close event)", async ({ page }) => {
   await solve(page);
   const dialog = page.getByRole("dialog", { name: "Delete solve?" });
