@@ -131,8 +131,11 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   (same states as LSLL), cross solved, Roux 2nd block, CMLL, LSE; for 3x3, OH, 3BLD, FMC. UI: the tag
   in the timer pill (grey "WCA" / blue type) opens the "Scramble Type" sheet (`ScrambleTypeSheet`:
   search, group chips, check); a change while the session has solves of another type asks "Switch to
-  X?" (Switch this session / New session for X / Cancel). Still to build from the picks: BLD helper,
-  2GLL, easy cross / xcross, LSE <M,U>, 2-gen <R,U>, domino, half turns, 2x2 (optimal, EG, CLL/EG1/EG2,
+  X?" (Switch this session / New session for X / Cancel). BLD helper (`lib/scramble/bldMemo.ts`,
+  `BldMemoLine`, setting "Show BLD memo letters", default on, 3BLD sessions): own 54-sticker 3D model,
+  centers turned home after wide moves, Speffz letters from buffers UF / UFR, cycle breaks into U / D
+  stickers first, twisted / flipped pieces as two letters, "parity" for an odd edge count; shown under the
+  scramble with hide / show. Still to build from the picks: 2GLL, easy cross / xcross, LSE <M,U>, 2-gen <R,U>, domino, half turns, 2x2 (optimal, EG, CLL/EG1/EG2,
   TCLL, LS), 4x4 (<R,r,U,u>, LL/ELL, edge/center only), big-cube edges, megaminx LSLL/LL/PLL/S2L,
   pyraminx L4E etc., skewb no bar / LL, Square-1 CSP / PLL, FTO L3T etc. and edges / centers / corners.
 - **cubing.js**: Turbopack cannot bundle its search worker. `scripts/build-cubing.mjs` bundles it with

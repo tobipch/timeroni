@@ -7,6 +7,7 @@ import { ManualEntry } from "@/components/timer/ManualEntry";
 import { PenaltyBar } from "@/components/timer/PenaltyBar";
 import { ScrambleBar } from "@/components/timer/ScrambleBar";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
+import { BldMemoLine } from "@/components/timer/BldMemoLine";
 import { RecentAttempts } from "@/components/timer/RecentAttempts";
 import { TimerStats } from "@/components/timer/TimerStats";
 import { Modal } from "@/components/Modal";
@@ -719,6 +720,7 @@ export function TimerScreen() {
         onLockChange={setLocked}
         onRetry={() => queue.retry()}
       />
+      {settings.bShowBldMemo && session?.event === "333bf" && scrambleSlot.status === "ready" && <BldMemoLine sScramble={scrambleSlot.scramble} />}
     </div>
   );
 

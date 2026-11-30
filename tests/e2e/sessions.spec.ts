@@ -290,3 +290,13 @@ test("scramble types: pick PLL in the pill, solves remember it, switching asks f
   await expect(tag).toHaveText("OLL");
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
 });
+
+test("BLD helper: 3BLD scrambles show the Speffz memo, the setting turns it off", async ({ page }) => {
+  await createSession(page, "Blind", "Standard", "3BLD");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 30_000 });
+  await expect(page.getByTestId("bld-memo-edges")).toHaveText(/^([A-X]{2} )*[A-X]{1,2}$|^-$/);
+  await expect(page.getByTestId("bld-memo-corners")).toHaveText(/^([A-X]{2} )*[A-X]{1,2}$|^-$/);
+  await setSetting(page, "Show BLD memo letters", false);
+  await expect(page.getByTestId("bld-memo")).toHaveCount(0);
+});

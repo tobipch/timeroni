@@ -23,6 +23,8 @@ export const settingsSchema = z.object({
   /** "Timer Update": decimals while running, -1 = none ("..."). */
   nTimerUpdate: z.union([z.literal(-1), z.literal(0), z.literal(1), z.literal(2), z.literal(3)]).catch(3),
   bShowScrambleImage: z.boolean().catch(true),
+  /** BLD helper (user pick): Speffz memo letters under 3BLD scrambles. */
+  bShowBldMemo: z.boolean().catch(true),
   bShowStatsOnTimer: z.boolean().catch(true),
   /**
    * "Show Solve Deletion Prompt". CubeTime defaults to off; on here because the user asked for the
@@ -81,6 +83,7 @@ export const A_GENERAL_KEYS = [
   "timerMode",
   "nTimerUpdate",
   "bShowScrambleImage",
+  "bShowBldMemo",
   "bShowStatsOnTimer",
   "bShowZenMode",
   "bPromptDelete",
