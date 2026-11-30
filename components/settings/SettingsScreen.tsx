@@ -189,7 +189,7 @@ export function SettingsScreen() {
             <Toggle bChecked={settings.bShowScrambleImage} onChange={(b) => save({ bShowScrambleImage: b })} />
           </Row>
           <Row sLabel="Show BLD memo letters">
-            <Toggle bChecked={settings.bShowBldMemo} onChange={(b) => save({ bShowBldMemo: b })} />
+            <Toggle bChecked={settings.bShowBldMemoLetters} onChange={(b) => save({ bShowBldMemoLetters: b })} />
           </Row>
           <Row sLabel="Show stats on timer">
             <Toggle bChecked={settings.bShowStatsOnTimer} onChange={(b) => save({ bShowStatsOnTimer: b })} />

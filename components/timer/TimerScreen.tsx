@@ -720,7 +720,7 @@ export function TimerScreen() {
         onLockChange={setLocked}
         onRetry={() => queue.retry()}
       />
-      {settings.bShowBldMemo && session?.event === "333bf" && scrambleSlot.status === "ready" && <BldMemoLine sScramble={scrambleSlot.scramble} />}
+      {settings.bShowBldMemoLetters && session?.event === "333bf" && scrambleSlot.status === "ready" && <BldMemoLine sScramble={scrambleSlot.scramble} />}
     </div>
   );
 

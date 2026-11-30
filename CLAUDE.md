@@ -132,7 +132,7 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   in the timer pill (grey "WCA" / blue type) opens the "Scramble Type" sheet (`ScrambleTypeSheet`:
   search, group chips, check); a change while the session has solves of another type asks "Switch to
   X?" (Switch this session / New session for X / Cancel). BLD helper (`lib/scramble/bldMemo.ts`,
-  `BldMemoLine`, setting "Show BLD memo letters", default on, 3BLD sessions): own 54-sticker 3D model,
+  `BldMemoLine`, setting "Show BLD memo letters" (`bShowBldMemoLetters`), default off (user request), 3BLD sessions): own 54-sticker 3D model,
   centers turned home after wide moves, Speffz letters from buffers UF / UFR, cycle breaks into U / D
   stickers first, twisted / flipped pieces as two letters, "parity" for an odd edge count; shown under the
   scramble with hide / show. 2x2x2 types (`random2x2State`, solved by cubing.js `experimentalSolve2x2x2`,

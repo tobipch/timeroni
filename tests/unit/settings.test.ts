@@ -26,7 +26,7 @@ describe("settings parsing", () => {
       timerMode: "timer",
       nTimerUpdate: 3,
       bShowScrambleImage: true,
-      bShowBldMemo: true,
+      bShowBldMemoLetters: false,
       bShowStatsOnTimer: true,
       bPromptDelete: true,
       bHaptics: true,
