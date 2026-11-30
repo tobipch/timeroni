@@ -369,6 +369,9 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   orange +2 / red DNF, newest right, empty slots grey; 26 px touch target; user request). A tap opens a
   card floating above it (the time never moves): "n/12" + rate, one bar per attempt (height = time,
   fastest 30 %, DNF full height dimmed), a tap on a bar shows its time, a tap on the card closes it.
+  The strip is for BLD events only; other events show 12 bars around a line for the session mean
+  (user choice "A", `MeanBars`, 28 px): faster down in green, slower up in red, length relative to the
+  largest distance of the 12, within 1 % grey, DNF a dimmed full red bar. Footer 176 px (120 wide).
   Calm swipes (user request): a hold from rest is "arming" for its first 200 ms (`N_ARMING_MS`,
   `data-arming`): no red, no 0.000, chrome and tab bar stay; a swipe is recognised before that.
   Without the scramble image (setting off or Timer Only) the stats card is one full-width 64 px row.

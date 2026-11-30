@@ -690,6 +690,7 @@ export function TimerScreen() {
   // Without the scramble image the stats take the full width in one low row (user request).
   const bScrambleImage = settings.bShowScrambleImage && !bTimerOnly;
   const bWideStats = settings.bShowStatsOnTimer && !bScrambleImage;
+  const bBldEvent = /bf$/.test(session?.event ?? "");
   const aPhaseMs = lastSolve?.phasesMs && lastSolve.phasesMs.length > 1 ? phaseDurations(lastSolve.phasesMs) : null;
   const event = getEvent(session?.event ?? "333");
 
@@ -838,8 +839,13 @@ export function TimerScreen() {
             </div>
           )}
 
-          <footer className={`hide-when-active relative z-10 flex flex-col justify-end gap-3 px-4 pb-4 ${bWideStats ? "h-[98px]" : "h-[154px]"}`}>
-            <RecentAttempts solves={data.solves} />
+          {/* BLD: 6 px accuracy strip; other events: 28 px bars around the mean (22 px more). */}
+          <footer
+            className={`hide-when-active relative z-10 flex flex-col justify-end gap-3 px-4 pb-4 ${
+              bWideStats ? (bBldEvent ? "h-[98px]" : "h-[120px]") : bBldEvent ? "h-[154px]" : "h-[176px]"
+            }`}
+          >
+            <RecentAttempts solves={data.solves} bBld={bBldEvent} />
             <div className="flex items-end justify-between gap-3">
             {bScrambleImage ? (
               <div className="flex h-[120px] w-[min(180px,calc((100vw-48px)/2))] items-center justify-center rounded-xl bg-surface p-2">

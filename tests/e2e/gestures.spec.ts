@@ -227,13 +227,13 @@ test("two-finger tap also works when the browser cancels both touches (iOS syste
 
 test("recent attempts strip: 12 slots, newest on the right, DNF in red", async ({ page }) => {
   const strip = page.getByTestId("recent-attempts");
-  await expect(strip.locator("span")).toHaveCount(12);
-  await expect(strip.locator("span[data-penalty]")).toHaveCount(0);
+  await expect(strip.locator("[data-slot]")).toHaveCount(12);
+  await expect(strip.locator("[data-slot][data-penalty]")).toHaveCount(0);
   await solve(page);
-  await expect(strip.locator("span").last()).toHaveAttribute("data-penalty", "none");
+  await expect(strip.locator("[data-slot]").last()).toHaveAttribute("data-penalty", "none");
   await swipe(page, "down");
   await page.getByTestId("post-solve").getByRole("button", { name: "DNF" }).click();
-  await expect(strip.locator("span").last()).toHaveAttribute("data-penalty", "dnf");
+  await expect(strip.locator("[data-slot]").last()).toHaveAttribute("data-penalty", "dnf");
   // A tap opens the card: count, one bar per attempt, a tap on a bar shows its time, a tap on the card closes it.
   await page.getByRole("button", { name: /^Last 1 attempts: 0 successful/ }).click();
   const card = page.getByTestId("recent-attempts-card");
@@ -261,4 +261,21 @@ test("a swipe down leaves the shown result on screen (no hold flash)", async ({ 
   await expect(page.getByTestId("post-solve")).toBeVisible();
   const aSeen = await page.evaluate(() => (window as unknown as { aSeen: string[] }).aSeen);
   expect(aSeen.filter((s) => s !== sTime)).toEqual([]);
+});
+
+test("non-BLD: bars around the mean, faster below in green, slower above", async ({ page }) => {
+  // Two solves: the first slower than the mean of both, the second faster.
+  for (const nHold of [1500, 200]) {
+    await startSolve(page);
+    await page.waitForTimeout(nHold);
+    await pointer(page, "pointerdown");
+    await pointer(page, "pointerup");
+    await expectPhase(page, "result");
+  }
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 2");
+  const slots = page.getByTestId("recent-attempts").locator("[data-slot][data-diff]");
+  await expect(slots).toHaveCount(2);
+  await expect(slots.nth(0)).toHaveAttribute("data-diff", "slower");
+  await expect(slots.nth(1)).toHaveAttribute("data-diff", "faster");
+  await expect(page.getByRole("button", { name: /^Last 2 attempts: 1 faster than the mean/ })).toBeVisible();
 });
