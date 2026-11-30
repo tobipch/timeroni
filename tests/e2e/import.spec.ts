@@ -16,6 +16,12 @@ async function openMenuEntry(page: Page, sEntry: "Export Sessions" | "Import Ses
   await page.getByTestId("import-export-menu").getByRole("link", { name: sEntry }).click();
 }
 
+/** WebKit logs prefetches that a reload cancels as console errors; reload only once the page is idle. */
+async function reloadWhenIdle(page: Page) {
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+}
+
 async function chooseFile(page: Page, sName: string, sContent: string) {
   await page.getByLabel("Import file").setInputFiles({ name: sName, mimeType: "application/json", buffer: Buffer.from(sContent) });
 }
@@ -123,12 +129,12 @@ test("backup reminder: shown after 30 days with solves; Not Now hides it, Back U
     const settings = JSON.parse(localStorage.getItem("timeroni.settings.v1") ?? "{}") as Record<string, unknown>;
     localStorage.setItem("timeroni.settings.v1", JSON.stringify({ ...settings, nBackupReminderAt: 1 }));
   });
-  await page.reload();
+  await reloadWhenIdle(page);
   const reminder = page.getByTestId("backup-reminder");
   await expect(reminder).toContainText("Last backup: never.");
   await reminder.getByRole("button", { name: "Not Now" }).click();
   await expect(reminder).toHaveCount(0);
-  await page.reload();
+  await reloadWhenIdle(page);
   await expect(page.getByRole("heading", { name: "Sessions" })).toBeVisible();
   await expect(page.getByTestId("backup-reminder")).toHaveCount(0);
 
@@ -136,7 +142,7 @@ test("backup reminder: shown after 30 days with solves; Not Now hides it, Back U
     const settings = JSON.parse(localStorage.getItem("timeroni.settings.v1") ?? "{}") as Record<string, unknown>;
     localStorage.setItem("timeroni.settings.v1", JSON.stringify({ ...settings, nBackupReminderAt: 1 }));
   });
-  await page.reload();
+  await reloadWhenIdle(page);
   const pDownload = page.waitForEvent("download");
   await page.getByTestId("backup-reminder").getByRole("button", { name: "Back Up Now" }).click();
   expect((await pDownload).suggestedFilename().replace(/_/g, " ")).toBe("Timeroni Backup.json");
