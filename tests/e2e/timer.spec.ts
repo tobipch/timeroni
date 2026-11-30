@@ -272,3 +272,18 @@ test("dialogs open without a focused button", async ({ page }) => {
   await expect(dialog).toBeVisible();
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("DIALOG");
 });
+
+test("focus ring: none on touch devices, kept for the keyboard elsewhere", async ({ page, isMobile }) => {
+  await seedSolves(page, [9000, 9100, 9200, 9300, 9400]);
+  const ao5 = page.getByTestId("stat-ao5");
+  await ao5.click();
+  await page.getByRole("dialog", { name: "Stats Detail" }).getByRole("button", { name: "Close" }).click();
+  // Focus a button by keyboard and check what the user would see.
+  await page.keyboard.press("Tab");
+  const sOutline = await page.evaluate(() => {
+    const el = document.activeElement;
+    return el && el !== document.body ? getComputedStyle(el).outlineStyle : "no focus";
+  });
+  if (isMobile) expect(sOutline === "none" || sOutline === "no focus").toBe(true);
+  else expect(sOutline).toBe("solid");
+});

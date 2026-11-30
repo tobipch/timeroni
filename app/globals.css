@@ -203,6 +203,15 @@ html[data-font-full] {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
+/* Touch devices (user request): no focus ring anywhere, also not when the browser focuses a button by
+   itself (dialog open, focus returned to the opener on close). Mouse and keyboard keep it (WCAG 2.4.7);
+   the sibling rule covers the switches, which draw the ring of their hidden checkbox (peer-focus-visible). */
+@media (hover: none) and (pointer: coarse) {
+  :focus-visible,
+  :focus-visible ~ * {
+    outline: none !important;
+  }
+}
 
 dialog::backdrop {
   background: rgb(0 0 0 / 0.6);

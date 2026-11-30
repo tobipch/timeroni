@@ -213,6 +213,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   (~300 KB, @font-face "Recursive Full" in globals.css): it is used, and therefore downloaded by the page,
   only while html[data-font-full] is set (casualness > 0 or cursive; pre-paint script + `useAppearance`).
   The service worker precaches it with the other static assets, so it also works offline.
+  Focus ring: accent outline for mouse / keyboard; none at all on touch devices (`(hover: none) and
+  (pointer: coarse)`, user request), also for focus the browser sets itself (dialogs).
   Tab bar: 50 px rounded bar 16 px from the sides, base colour on the timer, overlay0 elsewhere; selected
   tab = filled icon + 32 x 2.25 capsule (gradient on the timer).
 - **UI follows CubeTime's layout** (user request, own code and icons): black (dark) background, session pill
