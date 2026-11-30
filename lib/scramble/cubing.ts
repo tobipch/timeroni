@@ -1,7 +1,7 @@
 import type { randomScrambleForEvent } from "cubing/scramble";
 import type { TwistyPlayer } from "cubing/twisty";
 import { parseScrambleKey } from "./scrambleTypes";
-import { M_SUBSETS, randomSubsetState, type CubeState } from "./subsets";
+import { M_SUBSETS, random2x2State, randomSubsetState, type CubeState, type OrbitState } from "./subsets";
 
 /*
  * cubing.js is bundled separately with esbuild (scripts/build-cubing.mjs) and
@@ -13,6 +13,7 @@ interface ScrambleModule {
   randomScrambleForEvent: typeof randomScrambleForEvent;
   /** scripts/cubing-scramble-entry.ts: scramble for a 3x3x3 state (edges and corners, centers solved). */
   scrambleFor3x3x3State: (data: CubeState) => Promise<string>;
+  scrambleFor2x2x2State: (corners: OrbitState) => Promise<string>;
 }
 interface TwistyModule {
   TwistyPlayer: typeof TwistyPlayer;
@@ -43,8 +44,9 @@ function loadOnce<T>(get: () => Promise<T> | null, set: (p: Promise<T> | null) =
 /** A scramble for a queue key: "333" (WCA random state) or "333:pll" (a subset, lib/scramble/subsets.ts). */
 export async function generateScramble(sKey: string): Promise<string> {
   const mod = await loadOnce(() => pScramble, (p) => (pScramble = p), S_SCRAMBLE_URL);
-  const { sEvent, sType } = parseScrambleKey(sKey);
-  if (sType) return mod.scrambleFor3x3x3State(randomSubsetState(M_SUBSETS[sType]));
+  const { sEvent, type } = parseScrambleKey(sKey);
+  if (type?.kind === "3x3x3") return mod.scrambleFor3x3x3State(randomSubsetState(M_SUBSETS[type.id]));
+  if (type?.kind === "2x2x2") return mod.scrambleFor2x2x2State(random2x2State(type.id));
   const alg = await mod.randomScrambleForEvent(sEvent);
   return alg.toString();
 }

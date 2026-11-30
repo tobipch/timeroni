@@ -1,18 +1,18 @@
 import type { EventId } from "./events";
-import { M_SUBSETS, type SubsetId } from "./subsets";
+import { A_2X2_SUBSETS, M_SUBSETS, type Subset2x2Id, type SubsetId } from "./subsets";
 
 /**
  * Scramble types besides the WCA random state (user picks from csTimer's list; own code). A session
  * stores one (Session.scrambleType, none = WCA); every solve stores the type its scramble had.
  */
 export interface ScrambleType {
-  id: SubsetId;
+  id: SubsetId | Subset2x2Id;
   name: string;
-  group: "3x3x3" | "CFOP" | "Roux";
+  group: "3x3x3" | "CFOP" | "Roux" | "2x2x2";
   sNote?: string;
 }
 
-export const A_SCRAMBLE_TYPES: readonly ScrambleType[] = [
+const A_3X3_TYPES: readonly ScrambleType[] = [
   { id: "edges", name: "Edges only", group: "3x3x3" },
   { id: "corners", name: "Corners only", group: "3x3x3" },
   { id: "pll", name: "PLL", group: "CFOP" },
@@ -28,11 +28,27 @@ export const A_SCRAMBLE_TYPES: readonly ScrambleType[] = [
   { id: "lse", name: "LSE", group: "Roux" },
 ];
 
-/** The 3x3x3 types apply to every 3x3x3 event (3x3, OH, BLD, FMC). */
+const A_2X2_TYPES: readonly ScrambleType[] = [
+  { id: "o222", name: "Optimal", group: "2x2x2", sNote: "shortest scramble for a random state" },
+  { id: "eg", name: "EG", group: "2x2x2", sNote: "CLL, EG1 and EG2" },
+  { id: "cll", name: "CLL", group: "2x2x2" },
+  { id: "eg1", name: "EG1", group: "2x2x2", sNote: "bottom adjacent swap" },
+  { id: "eg2", name: "EG2", group: "2x2x2", sNote: "bottom diagonal swap" },
+  { id: "tcll", name: "TCLL", group: "2x2x2", sNote: "TCLL+ and TCLL-" },
+  { id: "tcllp", name: "TCLL+", group: "2x2x2", sNote: "corner twisted clockwise" },
+  { id: "tclln", name: "TCLL-", group: "2x2x2", sNote: "corner twisted counter-clockwise" },
+  { id: "ls222", name: "LS", group: "2x2x2", sNote: "last slot" },
+];
+
+export const A_SCRAMBLE_TYPES: readonly ScrambleType[] = [...A_3X3_TYPES, ...A_2X2_TYPES];
+
+/** The 3x3x3 types apply to every 3x3x3 event (3x3, OH, BLD, FMC), the 2x2x2 types to 2x2. */
 const A_3X3_EVENTS: readonly EventId[] = ["333", "333oh", "333bf", "333fm"];
 
 export function scrambleTypesFor(event: EventId): readonly ScrambleType[] {
-  return A_3X3_EVENTS.includes(event) ? A_SCRAMBLE_TYPES : [];
+  if (A_3X3_EVENTS.includes(event)) return A_3X3_TYPES;
+  if (event === "222") return A_2X2_TYPES;
+  return [];
 }
 
 export function getScrambleType(sId: string | undefined): ScrambleType | null {
@@ -51,7 +67,13 @@ export function scrambleKey(event: EventId, sType: string | undefined): string {
   return type ? `${event}:${type.id}` : event;
 }
 
-export function parseScrambleKey(sKey: string): { sEvent: string; sType: SubsetId | null } {
+export type ParsedType = { kind: "3x3x3"; id: SubsetId } | { kind: "2x2x2"; id: Subset2x2Id };
+
+export function parseScrambleKey(sKey: string): { sEvent: string; sType: SubsetId | Subset2x2Id | null; type: ParsedType | null } {
   const [sEvent = "", sType] = sKey.split(":");
-  return { sEvent, sType: sType !== undefined && sType in M_SUBSETS ? (sType as SubsetId) : null };
+  if (sType !== undefined && sType in M_SUBSETS) return { sEvent, sType: sType as SubsetId, type: { kind: "3x3x3", id: sType as SubsetId } };
+  if (sType !== undefined && (A_2X2_SUBSETS as readonly string[]).includes(sType)) {
+    return { sEvent, sType: sType as Subset2x2Id, type: { kind: "2x2x2", id: sType as Subset2x2Id } };
+  }
+  return { sEvent, sType: null, type: null };
 }

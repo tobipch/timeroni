@@ -300,3 +300,14 @@ test("BLD helper: 3BLD scrambles show the Speffz memo, the setting turns it off"
   await setSetting(page, "Show BLD memo letters", false);
   await expect(page.getByTestId("bld-memo")).toHaveCount(0);
 });
+
+test("2x2 scramble types: EG in the pill gives 2x2 scrambles", async ({ page }) => {
+  await createSession(page, "Two", "Standard", "2x2");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await page.getByTestId("scramble-type").click();
+  const sheet = page.getByRole("dialog", { name: "Scramble Type" });
+  await expect(sheet.getByRole("button", { name: /^PLL/ })).toHaveCount(0);
+  await sheet.getByRole("button", { name: /^EG2/ }).click();
+  await expect(page.getByTestId("scramble-type")).toHaveText("EG2");
+  await expect(page.getByTestId("scramble")).toHaveText(/^([RLUDFB][2']? ?){3,16}$/, { timeout: 60_000 });
+});

@@ -146,3 +146,47 @@ export function randomSubsetState(spec: SubsetSpec, rand: () => number = Math.ra
   };
   return spec.bOrientOnly || spec.bEdgesSolved ? turnU(state, Math.floor(rand() * 4)) : state;
 }
+
+// ---------- 2x2x2 ----------
+
+/** 2x2x2 subsets: only corners (same slots as the 3x3x3 corners); no parity rule, twist sum 0 mod 3. */
+export const A_2X2_SUBSETS = ["o222", "eg", "cll", "eg1", "eg2", "tcll", "tcllp", "tclln", "ls222"] as const;
+export type Subset2x2Id = (typeof A_2X2_SUBSETS)[number];
+
+/** The four adjacent swaps and two diagonal swaps of the bottom layer (D slots 4 DFR, 5 DLF, 6 DBL, 7 DRB). */
+const A_ADJACENT_SWAPS: readonly [number, number][] = [[4, 5], [5, 6], [6, 7], [7, 4]];
+const A_DIAGONAL_SWAPS: readonly [number, number][] = [[4, 6], [5, 7]];
+
+export function random2x2State(sId: Subset2x2Id, rand: () => number = Math.random): OrbitState {
+  const pick = <T,>(a: readonly T[]): T => a[Math.floor(rand() * a.length)] as T;
+  if (sId === "o222") {
+    return { pieces: permute(8, A_ALL_CORNERS, rand), orientation: orient(8, A_ALL_CORNERS, 3, rand) };
+  }
+  if (sId === "ls222") {
+    // Last slot: the bottom layer solved except the front right corner.
+    const aFree = [...A_U_CORNERS, 4];
+    return { pieces: permute(8, aFree, rand), orientation: orient(8, aFree, 3, rand) };
+  }
+  // CLL / EG / TCLL: the bottom face is one colour; the top layer is random.
+  const pieces = permute(8, A_U_CORNERS, rand);
+  const swap = (aPair: readonly [number, number]) => {
+    const [a, b] = aPair;
+    [pieces[a], pieces[b]] = [pieces[b] as number, pieces[a] as number];
+  };
+  if (sId === "eg1") swap(pick(A_ADJACENT_SWAPS));
+  else if (sId === "eg2") swap(pick(A_DIAGONAL_SWAPS));
+  else if (sId === "eg") {
+    const n = Math.floor(rand() * 3);
+    if (n === 1) swap(pick(A_ADJACENT_SWAPS));
+    if (n === 2) swap(pick(A_DIAGONAL_SWAPS));
+  }
+  const orientation = orient(8, A_U_CORNERS, 3, rand);
+  if (sId === "tcll" || sId === "tcllp" || sId === "tclln") {
+    // One bottom corner (front right) twisted in place: + clockwise (orientation 1), - counter-clockwise.
+    const nTwist = sId === "tcllp" ? 1 : sId === "tclln" ? 2 : 1 + Math.floor(rand() * 2);
+    orientation[4] = nTwist;
+    // The top layer takes the opposite twist so the sum stays 0 mod 3.
+    orientation[0] = ((orientation[0] as number) + 3 - nTwist) % 3;
+  }
+  return { pieces, orientation };
+}

@@ -1,8 +1,8 @@
 import { KPattern } from "cubing/kpuzzle";
-import { cube3x3x3 } from "cubing/puzzles";
-import { experimentalSolve3x3x3IgnoringCenters } from "cubing/search";
+import { cube2x2x2, cube3x3x3 } from "cubing/puzzles";
+import { experimentalSolve2x2x2, experimentalSolve3x3x3IgnoringCenters } from "cubing/search";
 import { describe, expect, it } from "vitest";
-import { M_SUBSETS, permutationParity, randomSubsetState, type SubsetId } from "@/lib/scramble/subsets";
+import { A_2X2_SUBSETS, M_SUBSETS, permutationParity, random2x2State, randomSubsetState, type SubsetId } from "@/lib/scramble/subsets";
 import { seededRandom } from "./support/syncSamples";
 
 const sum = (a: readonly number[]) => a.reduce((n, x) => n + x, 0);
@@ -47,6 +47,40 @@ describe("3x3x3 subset states", () => {
       const scramble = (await experimentalSolve3x3x3IgnoringCenters(pattern)).invert();
       const reached = solved.applyAlg(scramble).patternData;
       expect({ EDGES: reached.EDGES, CORNERS: reached.CORNERS }, sId).toEqual({ EDGES: state.EDGES, CORNERS: state.CORNERS });
+    }
+  }, 120_000);
+});
+
+describe("2x2x2 subset states", () => {
+  const isDown = (n: number) => n >= 4;
+  it("bottom face one colour for CLL / EG; CLL solved, EG1 adjacent, EG2 diagonal swap; twist sums 0 mod 3", () => {
+    const rand = seededRandom(21);
+    for (const sId of A_2X2_SUBSETS) {
+      for (let i = 0; i < 200; i++) {
+        const state = random2x2State(sId, rand);
+        expect(sum(state.orientation) % 3, sId).toBe(0);
+        if (sId === "o222" || sId === "ls222") continue;
+        const aDown = state.pieces.slice(4);
+        expect(aDown.every(isDown), sId).toBe(true);
+        const nMoved = aDown.filter((p, k) => p !== k + 4).length;
+        if (sId === "cll" || sId.startsWith("tcll")) expect(nMoved, sId).toBe(0);
+        if (sId === "eg1" || sId === "eg2") expect(nMoved, sId).toBe(2);
+        if (sId === "eg2") expect([[4, 6], [5, 7]].some(([a, b]) => state.pieces[a as number] === b), sId).toBe(true);
+        if (sId === "eg1") expect([[4, 6], [5, 7]].some(([a, b]) => state.pieces[a as number] === b), sId).toBe(false);
+        if (sId === "tcllp") expect(state.orientation[4]).toBe(1);
+        if (sId === "tclln") expect(state.orientation[4]).toBe(2);
+      }
+    }
+  });
+
+  it("cubing.js 2x2x2 solutions invert to scrambles that produce exactly the state", async () => {
+    const kpuzzle = await cube2x2x2.kpuzzle();
+    const solved = kpuzzle.defaultPattern();
+    const rand = seededRandom(8);
+    for (const sId of A_2X2_SUBSETS) {
+      const corners = random2x2State(sId, rand);
+      const scramble = (await experimentalSolve2x2x2(new KPattern(kpuzzle, { CORNERS: corners }))).invert();
+      expect(solved.applyAlg(scramble).patternData.CORNERS, sId).toEqual(corners);
     }
   }, 120_000);
 });
