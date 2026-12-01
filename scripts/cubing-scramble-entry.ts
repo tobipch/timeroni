@@ -13,8 +13,8 @@ setSearchDebug({
 export { randomScrambleForEvent } from "cubing/scramble";
 
 import { KPattern } from "cubing/kpuzzle";
-import { cube2x2x2, cube3x3x3 } from "cubing/puzzles";
-import { experimentalSolve2x2x2, experimentalSolve3x3x3IgnoringCenters } from "cubing/search";
+import { cube2x2x2, cube3x3x3, puzzles } from "cubing/puzzles";
+import { experimentalSolve2x2x2, experimentalSolve3x3x3IgnoringCenters, solvePyraminx, solveSkewb } from "cubing/search";
 
 /**
  * Subset scrambles (lib/scramble/subsets.ts builds the state): solves a 3x3x3 state given as edge and
@@ -35,4 +35,18 @@ export async function scrambleFor2x2x2State(corners: { pieces: number[]; orienta
   const pattern = new KPattern(kpuzzle, { CORNERS: corners });
   const solution = await experimentalSolve2x2x2(pattern);
   return solution.invert().toString().replace(/2'/g, "2");
+}
+
+/** Pyraminx state (lib/scramble/pyraminx.ts: EDGES, CORNERS = centers, CORNERS2 = tips). */
+export async function scrambleForPyraminxState(data: Record<"EDGES" | "CORNERS" | "CORNERS2", { pieces: number[]; orientation: number[] }>): Promise<string> {
+  const kpuzzle = await (puzzles.pyraminx as NonNullable<typeof puzzles.pyraminx>).kpuzzle();
+  const solution = await solvePyraminx(new KPattern(kpuzzle, data));
+  return solution.invert().toString();
+}
+
+/** Skewb: the state a move sequence reaches (lib/scramble/skewb.ts), solved and inverted. */
+export async function scrambleForSkewbAlg(sAlg: string): Promise<string> {
+  const kpuzzle = await (puzzles.skewb as NonNullable<typeof puzzles.skewb>).kpuzzle();
+  const solution = await solveSkewb(kpuzzle.defaultPattern().applyAlg(sAlg));
+  return solution.invert().toString();
 }

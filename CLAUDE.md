@@ -144,8 +144,14 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   to each other, random AUF; solved by cubing.js). Move subsets (`lib/scramble/moveScrambles.ts`): 2-gen
   <R,U> (25), domino <U,D,R2,L2,F2,B2> (30), half turns (25), LSE <M,U> (20) are random-move scrambles in
   the subset (no same face twice, never three turns on one axis), not random state (a solver per subset
-  would be needed); marked "random moves" in the sheet. Still to build from the picks: 4x4 (<R,r,U,u>, LL/ELL, edge/center only), big-cube edges, megaminx LSLL/LL/PLL/S2L,
-  pyraminx L4E etc., skewb no bar / LL, Square-1 CSP / PLL, FTO L3T etc. and edges / centers / corners.
+  would be needed); marked "random moves" in the sheet. Pyraminx (`lib/scramble/pyraminx.ts`, cubing.js layout: CORNERS = centers, CORNERS2 = tips; solved by
+  cubing.js `solvePyraminx`): L4E (centers + a V of the two back bottom edges solved, AUF random), Top first
+  (U center + its 3 edges solved), 4 tips (every tip twisted), No bar (no edge attached to a center, checked
+  by turning each vertex back by its center's twist). Skewb (`lib/scramble/skewb.ts`, own 30-sticker model,
+  WCA moves R = DRB, U = UBL, L = DLF, B = DBL, tested against cubing.js): a random 25-move walk kept when it
+  fits (No bar: no corner sticker has its face's center colour; Last layer: D layer solved), solved by
+  cubing.js `solveSkewb` and inverted. Still to build from the picks: Square-1 CSP / PLL, 4x4 (<R,r,U,u>,
+  LL/ELL, edge/center only), big-cube edges, megaminx LSLL/LL/PLL/S2L, FTO L3T etc. and edges / centers / corners.
 - **cubing.js**: Turbopack cannot bundle its search worker. `scripts/build-cubing.mjs` bundles it with
   esbuild (cubing.js supports esbuild explicitly) into static files that the app loads with a native
   `import()` (`lib/scramble/cubing.ts`). cubing.js itself generates scrambles in a Web Worker.

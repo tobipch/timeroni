@@ -314,6 +314,23 @@ test("2x2 scramble types: EG in the pill gives 2x2 scrambles", async ({ page }) 
   await expect(page.getByTestId("scramble")).toHaveText(/^([RLUDFB][2']? ?){3,16}$/, { timeout: 60_000 });
 });
 
+test("pyraminx and skewb scramble types give their puzzle's scrambles", async ({ page }) => {
+  test.setTimeout(120_000);
+  await createSession(page, "Pyra", "Standard", "Pyraminx");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await page.getByTestId("scramble-type").click();
+  await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^L4E/ }).click();
+  await expect(page.getByTestId("scramble-type")).toHaveText("L4E");
+  await expect(page.getByTestId("scramble")).toHaveText(/^([ULRBulrb]'? ?){2,20}$/, { timeout: 60_000 });
+
+  await createSession(page, "Skew", "Standard", "Skewb");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await page.getByTestId("scramble-type").click();
+  await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^Last layer/ }).click();
+  await expect(page.getByTestId("scramble-type")).toHaveText("Last layer");
+  await expect(page.getByTestId("scramble")).toHaveText(/^([ULRB]'? ?){2,20}$/, { timeout: 60_000 });
+});
+
 test("easy xcross scramble type gives a 3x3 scramble", async ({ page }) => {
   await page.getByRole("link", { name: "Timer" }).click();
   await page.getByTestId("scramble-type").click();
