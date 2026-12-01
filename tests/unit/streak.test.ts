@@ -30,7 +30,7 @@ describe("streaks", () => {
     expect(currentStreak([], false)).toBe(0);
   });
 
-  it("tiers at 3, 5, 10 and 20", () => {
-    expect([0, 2, 3, 4, 5, 9, 10, 19, 20, 99].map(streakTier)).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
+  it("a new tier every 3, diamond (10) from 30", () => {
+    expect([0, 2, 3, 5, 6, 9, 12, 27, 29, 30, 99].map(streakTier)).toEqual([0, 0, 1, 1, 2, 3, 4, 9, 9, 10, 10]);
   });
 });

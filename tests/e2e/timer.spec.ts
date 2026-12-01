@@ -406,7 +406,7 @@ test("custom averages: long press the card, add AO67, the card and the Stats tab
   await expect(page.getByTestId("best-ao67")).toHaveText(/^1\d\.\d{3}$/);
 });
 
-test("streak badge: from 3 solves faster than the mean, tier changes at 5, a slower solve ends it", async ({ page }) => {
+test("streak badge: from 3 solves faster than the mean, a new tier every 3, a slower solve ends it", async ({ page }) => {
   // Oldest first: six slow solves, then three fast ones (mean ~13.3 s): a streak of 3.
   await seedSolves(page, [16_000, 16_000, 16_000, 16_000, 16_000, 16_000, 9_000, 9_000, 9_000]);
   const badge = page.getByTestId("streak-badge");
@@ -414,12 +414,13 @@ test("streak badge: from 3 solves faster than the mean, tier changes at 5, a slo
   await expect(badge).toContainText("3");
   await badge.click();
   await expect(badge).toContainText(/3 in a row faster than the mean \(\d+\.\d{3}\)/);
-  // Two more fast solves: 5 in a row, tier 2.
-  await seedSolves(page, [9_000, 9_000], 11);
+  // Three more fast solves: 6 in a row, tier 2 (two flames).
+  await seedSolves(page, [9_000, 9_000, 9_000], 12);
   await expect(badge).toHaveAttribute("data-tier", "2");
-  await expect(badge).toContainText("5");
+  await expect(badge).toContainText("6");
+  await expect(badge.locator("svg")).toHaveCount(2);
   // A slow solve ends the streak.
-  await seedSolves(page, [20_000], 12);
+  await seedSolves(page, [20_000], 13);
   await expect(badge).toHaveCount(0);
 });
 
