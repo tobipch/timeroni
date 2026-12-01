@@ -345,7 +345,18 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - **Tools** (package 6c, CubeTime's ToolsList): "Tools" bubble top right in Sessions -> /tools (Sessions tab
   stays selected). Each tool covers the screen (`html[data-tool]` hides the tab bar): Timer Only (same
   machine, global hold / inspection, nothing saved), Scramble Only, Scramble Generator (<= 5000,
-  `lib/scramble/batch.ts`, list shown only when done), Calculator (`lib/stats/calculator.ts`).
+  `lib/scramble/batch.ts`, list shown only when done), Calculator (`lib/stats/calculator.ts`), Versus (user
+  request, approved mock-up; `components/tools/versus/`, `lib/versus/`): two players on one device. Versus
+  sessions (players, any event + scramble type, optional "play to" points) live in localStorage only
+  (`timeroni.versus.v1`, Zod per session, invalid ones skipped and logged; not synced, not exported, not in
+  the normal sessions). Game: two `.timer-root` halves (top turned 180 degrees on a phone, side by side in
+  landscape), each its own machine via `useHalfTimer` (global hold / inspection, pointers by id), the score
+  band in the middle (event, round, close). A round opens with the next queue scramble only when both
+  results of the last one are in; a win is the lower effective time, equal times or two DNFs tie (1 point
+  each); the winner half glows with confetti, crown and "NAME WINS", the loser dims with "+diff", "+1"
+  pops into the score; 2.2 s later the next round. Penalties of a player's last result can be changed
+  until they start again (the score is derived from the rounds). Per half small AO5 / AO12 (BLD: SUCCESS) /
+  MEAN. Reaching the target ends the session with an overlay. `tests/e2e/versus.spec.ts`.
 - **Export** (package 6e, CubeTime's export flow; export half of Phase 5): "Import & Export" bubble top
   left in Sessions -> Export Sessions -> /export: "Select Sessions for Export" (Continue) -> "Select Export Types" (Confirm Export) ->
   "Successfully exported!" / "Oops! Export failed..." (Take me home). Formats: "CSV (generic)" (CubeTime's

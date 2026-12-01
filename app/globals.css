@@ -394,3 +394,67 @@ html[data-tool] :is(.app-nav, .app-banners) {
     transform: scale(0.6);
   }
 }
+
+/* Versus (user request): round celebration per half, score pop, "+1", banners. */
+.versus-half {
+  transition: opacity 300ms ease-out;
+}
+.versus-half[data-outcome="lose"] {
+  opacity: 0.45;
+}
+.versus-half[data-outcome="win"] {
+  background: radial-gradient(ellipse at center, rgb(54 93 235 / 0.42), transparent 70%);
+}
+.versus-half[data-outcome="tie"] {
+  background: radial-gradient(ellipse at center, rgb(245 194 66 / 0.3), transparent 70%);
+}
+.versus-banner {
+  background: linear-gradient(135deg, var(--color-gradient-from), var(--color-gradient-to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.versus-tie-text {
+  color: #f5c242;
+}
+.versus-session-win {
+  backdrop-filter: blur(6px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .versus-half[data-outcome="win"],
+  .versus-half[data-outcome="tie"] {
+    animation: versus-glow 1.1s ease-out;
+  }
+  .versus-banner,
+  .versus-tie-text {
+    animation: streak-pop 420ms cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+  .versus-score-pop {
+    animation: streak-pop 380ms cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+  .versus-plus-one {
+    animation: versus-plus-one 1.4s ease-out forwards;
+  }
+  .versus-session-win {
+    animation: rise-in 300ms ease-out;
+  }
+}
+@keyframes versus-glow {
+  0% {
+    filter: brightness(1.8);
+  }
+}
+@keyframes versus-plus-one {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.6);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(0) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}

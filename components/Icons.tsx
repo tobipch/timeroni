@@ -302,3 +302,13 @@ export function CheckCircleFillIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+/** Versus: two players facing each other, a spark between them. */
+export function VersusIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" {...props}>
+      <path d="M3 6l5 6-5 6M21 6l-5 6 5 6" />
+      <path d="M12.6 7.5l-2 4.5h2.8l-2 4.5" />
+    </Icon>
+  );
+}

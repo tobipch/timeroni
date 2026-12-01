@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronLeftIcon, CubeIcon, FunctionIcon, StackIcon, TimerIcon } from "@/components/Icons";
+import { ChevronLeftIcon, CubeIcon, FunctionIcon, StackIcon, TimerIcon, VersusIcon } from "@/components/Icons";
 import { CalculatorTool } from "@/components/tools/CalculatorTool";
 import { ScrambleGeneratorTool } from "@/components/tools/ScrambleGeneratorTool";
 import { ScrambleOnlyTool } from "@/components/tools/ScrambleOnlyTool";
 import { TimerOnlyTool } from "@/components/tools/TimerOnlyTool";
+import { VersusTool } from "@/components/tools/versus/VersusTool";
 
-type ToolId = "timer" | "scramble" | "generator" | "calculator";
+type ToolId = "timer" | "scramble" | "generator" | "calculator" | "versus";
 
 const A_TOOLS: { id: ToolId; sName: string; icon: ReactNode; description: ReactNode }[] = [
   {
@@ -23,6 +24,7 @@ const A_TOOLS: { id: ToolId; sName: string; icon: ReactNode; description: ReactN
   { id: "scramble", sName: "Scramble Only", icon: <CubeIcon width="22" height="22" />, description: "Displays one scramble at a time. A timer is not shown. Tap to generate the next scramble." },
   { id: "generator", sName: "Scramble Generator", icon: <StackIcon width="22" height="22" />, description: "Generate multiple scrambles at once, to share, save or use." },
   { id: "calculator", sName: "Calculator", icon: <FunctionIcon width="22" height="22" />, description: "Simple average and mean calculator." },
+  { id: "versus", sName: "Versus", icon: <VersusIcon width="22" height="22" />, description: "Two players, one device: the same scramble, a timer each, the score in the middle." },
 ];
 
 /** CubeTime's Tools list (opened from the Sessions tab); each tool opens full screen. */
@@ -46,6 +48,7 @@ export function ToolsScreen() {
   if (tool === "scramble") return <ScrambleOnlyTool onClose={close} />;
   if (tool === "generator") return <ScrambleGeneratorTool onClose={close} />;
   if (tool === "calculator") return <CalculatorTool onClose={close} />;
+  if (tool === "versus") return <VersusTool onClose={close} />;
 
   return (
     <main className="page-pad h-dvh overflow-y-auto">
