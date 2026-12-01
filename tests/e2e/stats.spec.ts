@@ -173,3 +173,33 @@ test("comp sim stats: current and best round, target reached, round results in t
   await expect(detail.getByTestId("stats-detail-average")).toHaveText("11.000");
   await expect(detail.getByTestId("stats-detail-times").getByRole("listitem")).toHaveCount(5);
 });
+
+test("average phases: every phase has its own colour in the bar and the legend", async ({ page }) => {
+  await createSession(page, "Phases", "Multiphase", "3x3", 3);
+  // Seed three-phase solves into the active session.
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("timeroni");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const sessions = await new Promise<{ id: string; name: string }[]>((resolve) => {
+      const request = db.transaction("sessions").objectStore("sessions").getAll();
+      request.onsuccess = () => resolve(request.result as { id: string; name: string }[]);
+    });
+    const sId = sessions.find((s) => s.name === "Phases")?.id ?? "";
+    const tx = db.transaction("solves", "readwrite");
+    for (let i = 0; i < 5; i++) {
+      const n = 1_700_000_000_000 + i * 60_000;
+      tx.objectStore("solves").put({ id: crypto.randomUUID(), sessionId: sId, timeMs: 20_000 + i, penalty: "none", scramble: "R U", event: "333", phasesMs: [4_000, 12_000, 20_000 + i], createdAt: n, updatedAt: n, deleted: false });
+    }
+    await new Promise<void>((resolve) => (tx.oncomplete = () => resolve()));
+  });
+  await page.reload();
+  await page.getByRole("link", { name: "Stats" }).click();
+  const block = page.getByTestId("average-phases");
+  const aColours = await block.locator("[data-phase-segment]").evaluateAll((a) => a.map((el) => getComputedStyle(el).backgroundColor));
+  expect(aColours).toHaveLength(3);
+  expect(new Set(aColours).size).toBe(3);
+  if (process.env.PHASE_SHOT) await block.screenshot({ path: process.env.PHASE_SHOT });
+});

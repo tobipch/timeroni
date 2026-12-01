@@ -17,10 +17,26 @@ import { effectiveMs } from "@/lib/stats/average";
 import { DistributionChart } from "./DistributionChart";
 import { AccuracyChart, SuccessRing } from "./BldBlocks";
 import { CompsimBlocks } from "./CompsimBlocks";
-import { BigValue, NotEnough, SmallValue, StatsBlock, S_GRADIENT, TimeList } from "./StatsBlock";
+import { BigValue, NotEnough, SmallValue, StatsBlock, TimeList } from "./StatsBlock";
 import { StatsDetail, type AverageRef } from "./StatsDetail";
 import { TrendChart } from "./TrendChart";
 import { TrendDetail } from "./TrendDetail";
+
+/**
+ * Phase colours (user request: the phases must be clearly different): accent blue, orange, green,
+ * purple, yellow, pink, teal, red; up to 8 phases. Text colour for the numbered legend dots.
+ */
+const A_PHASE_COLOURS = [
+  { sFill: "#486ddd", sText: "#ffffff" },
+  { sFill: "#ff8d49", sText: "#000000" },
+  { sFill: "#2bc773", sText: "#000000" },
+  { sFill: "#a66cff", sText: "#000000" },
+  { sFill: "#ffe411", sText: "#000000" },
+  { sFill: "#ff5fa2", sText: "#000000" },
+  { sFill: "#2ec4d6", sText: "#000000" },
+  { sFill: "#fe5b5b", sText: "#000000" },
+] as const;
+const phaseColour = (i: number) => A_PHASE_COLOURS[i % A_PHASE_COLOURS.length] as (typeof A_PHASE_COLOURS)[number];
 
 const M_SIZE: Record<AverageKey, number> = { mo3: 3, ao5: 5, ao12: 12, ao50: 50, ao100: 100, ao1000: 1000 };
 
@@ -208,18 +224,19 @@ export function StatsScreen() {
             <StatsBlock sTitle="AVERAGE PHASES" sTestId="average-phases">
               {nPhaseTotal > 0 ? (
                 <div className="flex flex-col gap-2 py-2">
-                  <div className="flex h-2.5 overflow-hidden rounded-full">
+                  <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
                     {aPhaseMeans.map((nMs, i) => (
-                      <span
-                        key={i}
-                        style={{ width: `${((nMs ?? 0) / nPhaseTotal) * 100}%`, opacity: 1 - (i / Math.max(1, nPhases)) * 0.6 }}
-                        className={S_GRADIENT}
-                      />
+                      <span key={i} data-phase-segment={i + 1} style={{ width: `${((nMs ?? 0) / nPhaseTotal) * 100}%`, background: phaseColour(i).sFill }} />
                     ))}
                   </div>
                   {aPhaseMeans.map((nMs, i) => (
                     <p key={i} className="flex items-baseline gap-2">
-                      <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-accent text-[11px] font-bold text-white">{i + 1}</span>
+                      <span
+                        className="flex h-[18px] w-[18px] items-center justify-center rounded-full text-[11px] font-bold"
+                        style={{ background: phaseColour(i).sFill, color: phaseColour(i).sText }}
+                      >
+                        {i + 1}
+                      </span>
                       <span className="font-mono text-base font-medium">{formatStat(nMs, nDp)}</span>
                       <span className="font-mono text-[15px] text-muted">({(((nMs ?? 0) / nPhaseTotal) * 100).toFixed(1)}%)</span>
                     </p>

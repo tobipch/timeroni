@@ -239,7 +239,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - **Stats tab** (package 5, CubeTime's StatsView): title "Stats", pill, then CURRENT STATS (AO5/AO12/AO100,
   160 px) | SOLVE COUNT + SESSION MEAN (75 px each); BEST SINGLE (gradient, opens the solve) + BEST STATS
   (AO12/AO100) | BEST AO5 (215 px, gradient text, its 5 times, trimmed in parentheses); AVERAGE PHASES
-  (multiphase); TIME TREND (last "Time Trend Show" non-DNF singles, smoothed gradient line, optional
+  (multiphase; each phase its own colour in bar and legend dots, blue / orange / green / purple / yellow / pink /
+  teal / red, user request); TIME TREND (last "Time Trend Show" non-DNF singles, smoothed gradient line, optional
   glow / 1.2 s draw-in; tap = "Time Trend" sheet: `TrendDetail`, CubeTime's detailed trend over every solve
   (comp sim: every finished round), scrolled sideways, magnifier zoom 2-100 px per solve, DNFs as grey
   crosses with grey segments, gradient area under the accent line, 6 axis values with 2 d.p.; press and
