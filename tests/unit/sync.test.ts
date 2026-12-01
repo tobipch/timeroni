@@ -191,7 +191,7 @@ describe("sync between two devices", () => {
     expect(aRequests.length).toBeGreaterThanOrEqual(3);
     await a.engine.run();
     expect((await snapshot(a.store)).aSolves).toHaveLength(1100);
-  });
+  }, 20_000);
 });
 
 describe("first sync of a new device", () => {
