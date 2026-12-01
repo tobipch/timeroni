@@ -420,9 +420,10 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
     test session cookie (CI: postgres service, second Playwright run).
 - **Custom stats** (user request, approved mock-ups): `Session.stats` (up to 5 ids, `lib/stats/customAverages.ts`:
   aoN 3-1000 trimmed as CubeTime, moN, woN, mean, best, success; none = default AO5 AO12 AO100 MEAN, BLD AO5
-  SUCCESS WO50 MEAN). Long press / right click on the timer stats card opens "Customise averages"
-  (`CustomStatsSheet`: up / down / remove, preset chips greyed when present, Ao / Mo (/ Wo for BLD) + number,
-  reset). Card layout: 1-2 one row, 3-4 two rows of two, 5 three over two. The Stats tab's CURRENT STATS
+  SUCCESS WO50 MEAN). Long press / right click on the timer stats card, or the "Averages" bubble right of the
+  pill in the Stats tab (not comp sim), opens "Customise averages" (`CustomStatsSheet`: up / down / remove,
+  preset chips greyed when present, Ao / Mo / Wo + number for every event (Wo for all: user request; SUCCESS
+  and WO100 chips for BLD only), reset); the choice is per session. Card layout: 1-2 one row, 3-4 two rows of two, 5 three over two. The Stats tab's CURRENT STATS
   shows the first three, BEST STATS the best window of each Ao / Mo / Wo except AO5 (own block), two
   columns above two entries. Comp sim keeps BPA / WPA / target.
 - **Stats card**: standard AO5 AO12 / AO100 MEAN; blindfolded events (3/4/5BLD, user request) AO5 SUCCESS

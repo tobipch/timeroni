@@ -2,6 +2,7 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { Modal } from "@/components/Modal";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { CustomStatsSheet } from "@/components/session/CustomStatsSheet";
 import { SessionPill } from "@/components/session/SessionPill";
 import { formatStat } from "@/lib/stats/format";
 import { UndoToast } from "@/components/timer/UndoToast";
@@ -49,6 +50,7 @@ export function StatsScreen() {
   const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
   const nDp = settings.nTimesDp;
   const session = data.activeSession;
+  const [bCustomStats, setCustomStats] = useState(false);
   const [average, setAverage] = useState<AverageRef | null>(null);
   const [bTrendSheet, setTrendSheet] = useState(false);
   const [sDetailId, setDetailId] = useState<string | null>(null);
@@ -148,7 +150,18 @@ export function StatsScreen() {
     <main className="page-pad h-dvh overflow-y-auto">
       <div className="mx-auto flex max-w-3xl flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-4">
         <h1 className="pt-6 text-[34px] font-bold">Stats</h1>
-        <SessionPill />
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <SessionPill />
+          </div>
+          {/* The session's own averages (also by long press on the timer's stats card); not for comp sim. */}
+          {session && session.type !== "compsim" && (
+            <button type="button" className="shrink-0 rounded-full bg-surface px-3 py-1.5 text-sm font-medium text-accent-text" onClick={() => setCustomStats(true)}>
+              Averages
+            </button>
+          )}
+        </div>
+        {session && session.type !== "compsim" && <CustomStatsSheet session={session} bOpen={bCustomStats} onClose={() => setCustomStats(false)} />}
 
         <ErrorBoundary name="Statistics">
           {compsim ? (

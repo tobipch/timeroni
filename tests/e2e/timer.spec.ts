@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { consoleProblems, dismissInstallHint, expectPhase, format, openTimer, pointer, setSetting, startSolve, swipe } from "./helpers";
+import { consoleProblems, createSession, dismissInstallHint, expectPhase, format, openTimer, pointer, setSetting, startSolve, swipe } from "./helpers";
 
 test.beforeEach(async ({ page, browserName, isMobile }) => {
   await openTimer(page);
@@ -421,4 +421,23 @@ test("streak badge: from 3 solves faster than the mean, tier changes at 5, a slo
   // A slow solve ends the streak.
   await seedSolves(page, [20_000], 12);
   await expect(badge).toHaveCount(0);
+});
+
+test("custom averages: Weighted of for any event from the Stats tab, chosen per session", async ({ page }) => {
+  await seedSolves(page, Array.from({ length: 20 }, (_, i) => 10_000 + i * 10));
+  await page.getByRole("link", { name: "Stats" }).click();
+  await page.getByRole("button", { name: "Averages", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Customise averages" });
+  await sheet.getByRole("button", { name: "Remove AO100" }).click();
+  await sheet.getByLabel("Kind").selectOption("wo");
+  await sheet.getByLabel("Number of solves").fill("12");
+  await sheet.getByRole("button", { name: "Add", exact: true }).click();
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("link", { name: "Timer" }).click();
+  // Mean of the fastest 6 of the last 12 (10.080 .. 10.130).
+  await expect(page.getByTestId("stat-wo12")).toHaveText("10.105");
+  // Another session keeps its own (default) choice.
+  await createSession(page, "Other", "Standard");
+  await expect(page.getByTestId("stat-ao100")).toBeVisible();
+  await expect(page.getByTestId("stat-wo12")).toHaveCount(0);
 });

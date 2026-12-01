@@ -5,13 +5,14 @@ import type { Session } from "@/lib/db/schema";
 import { getDataStore } from "@/lib/data/client";
 import { N_MAX_CUSTOM_STATS, N_MAX_STAT_SIZE, parseStat, sessionStats, statLabel, statNote, type StatSpec } from "@/lib/stats/customAverages";
 
-const A_PRESETS = ["ao5", "ao12", "ao25", "ao50", "ao100", "ao1000", "mo3", "best", "mean"];
-const A_BLD_PRESETS = ["success", "wo50", "wo100"];
+const A_PRESETS = ["ao5", "ao12", "ao25", "ao50", "ao100", "ao1000", "mo3", "wo50", "best", "mean"];
+/** Weighted of (user request) is offered for every event; the success rate only for BLD. */
+const A_BLD_PRESETS = ["success", "wo100"];
 const S_ICON_BUTTON = "flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-accent-text disabled:opacity-30";
 
 /**
  * "Customise averages" (user-approved mock-up 3): the session's up to 5 stats with up / down / remove,
- * preset chips (greyed out when already in the list), a field for any AoN / MoN (WoN for BLD) and a reset
+ * preset chips (greyed out when already in the list), a field for any AoN / MoN / WoN and a reset
  * to the default. Changes apply at once; Done closes.
  */
 export function CustomStatsSheet({ session, bOpen, onClose }: { session: Session; bOpen: boolean; onClose: () => void }) {
@@ -102,7 +103,7 @@ export function CustomStatsSheet({ session, bOpen, onClose }: { session: Session
           <select aria-label="Kind" className="rounded-lg bg-surface-2 px-2" value={sKind} onChange={(e) => setKind(e.target.value as "ao" | "mo" | "wo")} disabled={bFull}>
             <option value="ao">Ao</option>
             <option value="mo">Mo</option>
-            {bBld && <option value="wo">Wo</option>}
+            <option value="wo">Wo</option>
           </select>
           <input
             aria-label="Number of solves"
