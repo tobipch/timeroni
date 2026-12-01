@@ -5,6 +5,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppNav } from "./AppNav";
 import { DataBanners } from "./DataBanners";
 import { InstallHint } from "./InstallHint";
+import { PageTransition } from "./PageTransition";
 import { useAppearance } from "./useAppearance";
 import { useSessionValuesMigration } from "./useSessionValuesMigration";
 
@@ -19,7 +20,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <DataBanners />
         <InstallHint />
       </ErrorBoundary>
-      {children}
+      <PageTransition>{children}</PageTransition>
       <AppNav />
     </>
   );

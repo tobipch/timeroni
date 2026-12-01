@@ -42,7 +42,7 @@ export function AppNav() {
             {bActive && (
               <span
                 aria-hidden="true"
-                className={`absolute bottom-1 h-[2.25px] w-8 rounded-full md:right-0.5 md:bottom-auto md:h-8 md:w-[2.25px] ${
+                className={`nav-capsule absolute bottom-1 h-[2.25px] w-8 rounded-full md:right-0.5 md:bottom-auto md:h-8 md:w-[2.25px] ${
                   bTimer ? "bg-linear-to-br from-gradient-from to-gradient-to" : "bg-fg"
                 }`}
               />

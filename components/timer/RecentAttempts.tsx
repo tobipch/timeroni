@@ -105,7 +105,7 @@ export function RecentAttempts({ solves, bBld = true }: { solves: readonly Solve
         <div
           role="group"
           aria-label="Last attempts"
-          className="pointer-events-auto absolute inset-x-0 bottom-0 z-20 rounded-[14px] bg-surface px-3 pt-3 pb-2.5 shadow-lg"
+          className="rise-in pointer-events-auto absolute inset-x-0 bottom-0 z-20 rounded-[14px] bg-surface px-3 pt-3 pb-2.5 shadow-lg"
           data-testid="recent-attempts-card"
           onClick={close}
         >

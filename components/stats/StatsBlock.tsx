@@ -34,7 +34,7 @@ export function StatsBlock({ sTitle, nHeight, bColoured = false, bTappable = fal
   );
   const style = nHeight === undefined ? undefined : { height: `${nHeight}px` };
   return onClick ? (
-    <button type="button" className={sClass} style={style} onClick={onClick} data-testid={sTestId}>
+    <button type="button" className={`${sClass} press-give`} style={style} onClick={onClick} data-testid={sTestId}>
       {content}
     </button>
   ) : (
