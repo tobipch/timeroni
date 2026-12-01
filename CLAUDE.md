@@ -159,8 +159,11 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   skipped). Median ~0.1 s, worst ~1.5 s, ~14 slashes; runs in a module worker
   (`scripts/square1-worker-entry.ts` -> `public/vendor/cubing/square1-worker.js`). CSP = every shape equally
   often, pieces and middle random; PLL = cube shape, bottom and middle solved, top permuted (parity included).
-  Still to build from the picks: 4x4 (<R,r,U,u>,
-  LL/ELL, edge/center only), big-cube edges, megaminx LSLL/LL/PLL/S2L, FTO L3T etc. and edges / centers / corners.
+  Megaminx (`lib/scramble/megaminx.ts`, cubing.js layout, piece sets from its move tables): PLL, LL, LSLL
+  (F-R slot: corner 19, edge 2), S2L (D face + its five pairs solved, rest random); solved by cubing.js
+  `solveMegaminx` (~0.1-0.3 s, long face-notation scrambles: U F L BL BR R FR FL DL B DR D). 4x4 <R,r,U,u>:
+  random moves (40), r / u are wide as cubing.js reads them. Still to build from the picks: 4x4 LL/ELL,
+  edge/center only, big-cube edges, FTO L3T etc. and edges / centers / corners.
 - **cubing.js**: Turbopack cannot bundle its search worker. `scripts/build-cubing.mjs` bundles it with
   esbuild (cubing.js supports esbuild explicitly) into static files that the app loads with a native
   `import()` (`lib/scramble/cubing.ts`). cubing.js itself generates scrambles in a Web Worker.

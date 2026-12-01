@@ -8,8 +8,9 @@ const M_ALLOWED: Record<string, RegExp> = {
   domino: /^([UD][2']?|[RLFB]2)$/,
   half: /^[UDRLFB]2$/,
   lsemu: /^[MU][2']?$/,
+  rruu: /^[RrUu][2']?$/,
 };
-const axis = (s: string) => ("UD".includes(s[0] as string) ? 1 : "RLM".includes(s[0] as string) ? 0 : 2);
+const axis = (s: string) => ("UDu".includes(s[0] as string) ? 1 : "RLMr".includes(s[0] as string) ? 0 : 2);
 
 describe("move-subset scrambles", () => {
   it("use only their moves, never the same face twice, never three turns on one axis", () => {

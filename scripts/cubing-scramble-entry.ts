@@ -14,7 +14,7 @@ export { randomScrambleForEvent } from "cubing/scramble";
 
 import { KPattern } from "cubing/kpuzzle";
 import { cube2x2x2, cube3x3x3, puzzles } from "cubing/puzzles";
-import { experimentalSolve2x2x2, experimentalSolve3x3x3IgnoringCenters, solvePyraminx, solveSkewb } from "cubing/search";
+import { experimentalSolve2x2x2, experimentalSolve3x3x3IgnoringCenters, solveMegaminx, solvePyraminx, solveSkewb } from "cubing/search";
 
 /**
  * Subset scrambles (lib/scramble/subsets.ts builds the state): solves a 3x3x3 state given as edge and
@@ -48,5 +48,12 @@ export async function scrambleForPyraminxState(data: Record<"EDGES" | "CORNERS" 
 export async function scrambleForSkewbAlg(sAlg: string): Promise<string> {
   const kpuzzle = await (puzzles.skewb as NonNullable<typeof puzzles.skewb>).kpuzzle();
   const solution = await solveSkewb(kpuzzle.defaultPattern().applyAlg(sAlg));
+  return solution.invert().toString();
+}
+
+/** Megaminx state (lib/scramble/megaminx.ts: CORNERS, EDGES; centers solved). */
+export async function scrambleForMegaminxState(data: Record<"CORNERS" | "EDGES", { pieces: number[]; orientation: number[] }>): Promise<string> {
+  const kpuzzle = await (puzzles.megaminx as NonNullable<typeof puzzles.megaminx>).kpuzzle();
+  const solution = await solveMegaminx(new KPattern(kpuzzle, { ...kpuzzle.defaultPattern().patternData, ...data }));
   return solution.invert().toString();
 }

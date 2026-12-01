@@ -341,6 +341,22 @@ test("square-1 PLL scramble type is solved in a worker and gives a square-1 scra
   await expect(page.getByTestId("scramble")).toHaveText(/^(\(-?\d, -?\d\) )?(\/ (\(-?\d, -?\d\) ?)?)+$/, { timeout: 60_000 });
 });
 
+test("megaminx and 4x4 scramble types give their puzzle's scrambles", async ({ page }) => {
+  test.setTimeout(120_000);
+  await createSession(page, "Minx", "Standard", "Megaminx");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await page.getByTestId("scramble-type").click();
+  await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^PLL/ }).click();
+  await expect(page.getByTestId("scramble-type")).toHaveText("PLL");
+  await expect(page.getByTestId("scramble")).toHaveText(/^((U|F|L|BL|BR|R|FR|FL|DL|B|DR|D)2?'? ?){4,120}$/, { timeout: 60_000 });
+
+  await createSession(page, "Four", "Standard", "4x4");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await page.getByTestId("scramble-type").click();
+  await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^<R, r, U, u>/ }).click();
+  await expect(page.getByTestId("scramble")).toHaveText(/^([RrUu][2']? ?){40}$/, { timeout: 30_000 });
+});
+
 test("easy xcross scramble type gives a 3x3 scramble", async ({ page }) => {
   await page.getByRole("link", { name: "Timer" }).click();
   await page.getByTestId("scramble-type").click();

@@ -4,7 +4,7 @@
  * enough to mix well, never the same face twice in a row, and never three turns on one axis in a row
  * (U D U is just U2 D).
  */
-export const A_MOVE_SUBSETS = ["2gen", "domino", "half", "lsemu"] as const;
+export const A_MOVE_SUBSETS = ["2gen", "domino", "half", "lsemu", "rruu"] as const;
 export type MoveSubsetId = (typeof A_MOVE_SUBSETS)[number];
 
 interface MoveSet {
@@ -34,6 +34,16 @@ const M_MOVE_SETS: Record<MoveSubsetId, MoveSet> = {
     nLength: 25,
   },
   lsemu: { aMoves: [{ sFace: "M", nAxis: 0, aSuffixes: Q }, { sFace: "U", nAxis: 1, aSuffixes: Q }], nLength: 20 },
+  // 4x4x4: r and u are wide moves (Rw, Uw), as cubing.js and csTimer read them.
+  rruu: {
+    aMoves: [
+      { sFace: "R", nAxis: 0, aSuffixes: Q },
+      { sFace: "r", nAxis: 0, aSuffixes: Q },
+      { sFace: "U", nAxis: 1, aSuffixes: Q },
+      { sFace: "u", nAxis: 1, aSuffixes: Q },
+    ],
+    nLength: 40,
+  },
 };
 
 export function moveSubsetScramble(sId: MoveSubsetId, rand: () => number = Math.random): string {

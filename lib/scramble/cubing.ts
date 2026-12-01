@@ -5,6 +5,7 @@ import { moveSubsetScramble } from "./moveScrambles";
 import { randomPyraminxState, type PyraminxState } from "./pyraminx";
 import { randomSkewbWalk } from "./skewb";
 import type { Square1TypeId } from "./square1";
+import { randomMegaminxState, type MegaminxState } from "./megaminx";
 import { easyCrossState, M_SUBSETS, random2gllState, random2x2State, randomSubsetState, type CubeState, type OrbitState } from "./subsets";
 
 /*
@@ -20,6 +21,7 @@ interface ScrambleModule {
   scrambleFor2x2x2State: (corners: OrbitState) => Promise<string>;
   scrambleForPyraminxState: (state: PyraminxState) => Promise<string>;
   scrambleForSkewbAlg: (sAlg: string) => Promise<string>;
+  scrambleForMegaminxState: (state: MegaminxState) => Promise<string>;
 }
 interface TwistyModule {
   TwistyPlayer: typeof TwistyPlayer;
@@ -85,6 +87,7 @@ export async function generateScramble(sKey: string): Promise<string> {
   if (type?.kind === "2x2x2") return mod.scrambleFor2x2x2State(random2x2State(type.id));
   if (type?.kind === "moves") return moveSubsetScramble(type.id);
   if (type?.kind === "pyraminx") return mod.scrambleForPyraminxState(randomPyraminxState(type.id));
+  if (type?.kind === "megaminx") return mod.scrambleForMegaminxState(randomMegaminxState(type.id));
   if (type?.kind === "square1") return square1Scramble(type.id);
   if (type?.kind === "skewb") return mod.scrambleForSkewbAlg(randomSkewbWalk(type.id));
   if (type?.kind === "2gll") return mod.scrambleFor3x3x3State(random2gllState());
