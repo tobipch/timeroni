@@ -119,10 +119,10 @@ test("stats page in CubeTime's layout: blocks, Stats Detail, trend, distribution
   await expect(trendSheet.getByTestId("trend-dnf")).toHaveCount(1);
   await trendSheet.getByRole("button", { name: "Zoom in" }).click();
   const scroller = trendSheet.getByTestId("trend-detail-scroll");
-  await scroller.focus();
-  await page.keyboard.press("ArrowLeft");
+  // locator.press focuses the scroller itself (the sheet may still be sliding in).
+  await scroller.press("ArrowLeft");
   await expect(trendSheet.getByTestId("trend-card")).toContainText("13.500+");
-  await page.keyboard.press("ArrowLeft");
+  await scroller.press("ArrowLeft");
   await expect(trendSheet.getByTestId("trend-card")).toContainText("DNF");
   await trendSheet.getByTestId("trend-card").click();
   await expect(page.getByTestId("solve-detail")).toContainText("DNF");

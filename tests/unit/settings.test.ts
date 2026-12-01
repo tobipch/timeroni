@@ -148,3 +148,19 @@ describe("appearance", () => {
     }
   });
 });
+
+describe("settings with object values", () => {
+  it("an unrelated update keeps bldScrambleSpec (same reference) and does not mark the synced settings dirty", async () => {
+    const { getSettings, updateSettings } = await import("@/lib/settings/settings");
+    updateSettings({ bSettingsDirty: false }, { bRemote: true });
+    const before = getSettings();
+    updateSettings({ bInstallHintDismissed: !before.bInstallHintDismissed });
+    const after = getSettings();
+    expect(after.bldScrambleSpec).toBe(before.bldScrambleSpec);
+    expect(after.bSettingsDirty).toBe(false);
+    expect(after.nSettingsUpdatedAt).toBe(before.nSettingsUpdatedAt);
+    // A real change of the spec still counts.
+    updateSettings({ bldScrambleSpec: { ...before.bldScrambleSpec, parity: "odd" } });
+    expect(getSettings().bSettingsDirty).toBe(true);
+  });
+});

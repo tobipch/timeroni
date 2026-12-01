@@ -29,7 +29,8 @@ export class ScrambleQueue {
   private bPaused = false;
   private listeners = new Set<() => void>();
 
-  constructor(generate: Generate, eventId: string, schedule: (fn: () => void, nMs: number) => unknown = setTimeout) {
+  // Wrapped: called as this.schedule(), a bare setTimeout would get the queue as `this`, which Safari rejects.
+  constructor(generate: Generate, eventId: string, schedule: (fn: () => void, nMs: number) => unknown = (fn, nMs) => setTimeout(fn, nMs)) {
     this.generate = generate;
     this.schedule = schedule;
     this.eventId = eventId;

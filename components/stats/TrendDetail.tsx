@@ -52,7 +52,11 @@ export function TrendDetail({ aPoints, aLabels, onOpen }: Props) {
     const el = elScroll.current;
     if (!el) return;
     const nAnchor = anchorRef.current;
+    // A programmatic scroll: its scroll event (next frame) must not clear a selection made meanwhile.
+    selectingRef.current = true;
     el.scrollLeft = nAnchor === null ? el.scrollWidth : N_PAD + nAnchor * nInterval - el.clientWidth / 2;
+    const nRaf = requestAnimationFrame(() => (selectingRef.current = false));
+    return () => cancelAnimationFrame(nRaf);
   }, [nInterval]);
 
   useEffect(() => {

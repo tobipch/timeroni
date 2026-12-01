@@ -108,6 +108,12 @@ export function subscribeSettings(listener: () => void): () => void {
 export function updateSettings(patch: Partial<Settings>, options: { bRemote?: boolean } = {}): boolean {
   const before = getSettings();
   let next = parseSettings({ ...before, ...patch });
+  // Object values (bldScrambleSpec) are new objects after every parse: an unchanged one keeps its old
+  // reference, so it neither counts as a change (sync) nor re-runs effects that depend on it.
+  for (const sKey of Object.keys(next) as (keyof Settings)[]) {
+    const value = next[sKey];
+    if (typeof value === "object" && value !== null && JSON.stringify(value) === JSON.stringify(before[sKey])) next = { ...next, [sKey]: before[sKey] };
+  }
   if (!options.bRemote && A_SYNCED_KEYS.some((sKey) => next[sKey] !== before[sKey])) {
     next = { ...next, nSettingsUpdatedAt: Math.max(Date.now(), before.nSettingsUpdatedAt + 1), bSettingsDirty: true };
   }
