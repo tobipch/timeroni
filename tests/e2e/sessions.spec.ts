@@ -355,6 +355,11 @@ test("megaminx and 4x4 scramble types give their puzzle's scrambles", async ({ p
   await page.getByTestId("scramble-type").click();
   await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^<R, r, U, u>/ }).click();
   await expect(page.getByTestId("scramble")).toHaveText(/^([RrUu][2']? ?){40}$/, { timeout: 30_000 });
+
+  await page.getByTestId("scramble-type").click();
+  await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^ELL/ }).click();
+  await expect(page.getByTestId("scramble-type")).toHaveText("ELL");
+  await expect(page.getByTestId("scramble")).toHaveText(/^([RLUDFB]w?[2']? ?){4,80}$/, { timeout: 60_000 });
 });
 
 test("FTO L3T scramble type is solved in the worker and gives an FTO scramble", async ({ page }) => {

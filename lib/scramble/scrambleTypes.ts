@@ -5,6 +5,7 @@ import { A_SKEWB_TYPES, type SkewbTypeId } from "./skewb";
 import { A_SQUARE1_TYPES, type Square1TypeId } from "./square1";
 import { A_MEGAMINX_TYPES, type MegaminxTypeId } from "./megaminx";
 import { A_FTO_TYPES, type FtoTypeId } from "./fto";
+import { A_4X4_LL_TYPES, type BigCubeTypeId } from "./bigCube";
 import { A_2X2_SUBSETS, M_SUBSETS, type Subset2x2Id, type SubsetId } from "./subsets";
 
 /**
@@ -12,7 +13,7 @@ import { A_2X2_SUBSETS, M_SUBSETS, type Subset2x2Id, type SubsetId } from "./sub
  * stores one (Session.scrambleType, none = WCA); every solve stores the type its scramble had.
  */
 export interface ScrambleType {
-  id: SubsetId | Subset2x2Id | EasyId | MoveSubsetId | "2gll" | PyraminxTypeId | SkewbTypeId | Square1TypeId | MegaminxTypeId | FtoTypeId;
+  id: SubsetId | Subset2x2Id | EasyId | MoveSubsetId | "2gll" | PyraminxTypeId | SkewbTypeId | Square1TypeId | MegaminxTypeId | FtoTypeId | BigCubeTypeId;
   name: string;
   group: "3x3x3" | "CFOP" | "Roux" | "Subsets" | "2x2x2" | "Pyraminx" | "Skewb" | "Square-1" | "Megaminx" | "4x4x4" | "FTO";
   sNote?: string;
@@ -85,7 +86,11 @@ const A_FTO_SCRAMBLE_TYPES: readonly ScrambleType[] = [
   { id: "ftocorn", name: "Corners only", group: "FTO" },
 ];
 
-const A_4X4_TYPES: readonly ScrambleType[] = [{ id: "rruu", name: "<R, r, U, u>", group: "4x4x4", sNote: "random moves" }];
+const A_4X4_TYPES: readonly ScrambleType[] = [
+  { id: "444ll", name: "Last layer", group: "4x4x4", sNote: "3x3 last layer plus OLL / PLL parity" },
+  { id: "444ell", name: "ELL", group: "4x4x4", sNote: "last-layer edges, parity included" },
+  { id: "rruu", name: "<R, r, U, u>", group: "4x4x4", sNote: "random moves" },
+];
 
 export const A_SCRAMBLE_TYPES: readonly ScrambleType[] = [
   ...A_3X3_TYPES,
@@ -143,7 +148,8 @@ export type ParsedType =
   | { kind: "skewb"; id: SkewbTypeId }
   | { kind: "square1"; id: Square1TypeId }
   | { kind: "megaminx"; id: MegaminxTypeId }
-  | { kind: "fto"; id: FtoTypeId };
+  | { kind: "fto"; id: FtoTypeId }
+  | { kind: "bigll"; id: BigCubeTypeId };
 
 export function parseScrambleKey(sKey: string): { sEvent: string; sType: ScrambleType["id"] | null; type: ParsedType | null } {
   const [sEvent = "", sType] = sKey.split(":");
@@ -152,6 +158,7 @@ export function parseScrambleKey(sKey: string): { sEvent: string; sType: Scrambl
   if (sType !== undefined && (A_SQUARE1_TYPES as readonly string[]).includes(sType)) return { sEvent, sType: sType as Square1TypeId, type: { kind: "square1", id: sType as Square1TypeId } };
   if (sType !== undefined && (A_MEGAMINX_TYPES as readonly string[]).includes(sType)) return { sEvent, sType: sType as MegaminxTypeId, type: { kind: "megaminx", id: sType as MegaminxTypeId } };
   if (sType !== undefined && (A_FTO_TYPES as readonly string[]).includes(sType)) return { sEvent, sType: sType as FtoTypeId, type: { kind: "fto", id: sType as FtoTypeId } };
+  if (sType !== undefined && (A_4X4_LL_TYPES as readonly string[]).includes(sType)) return { sEvent, sType: sType as BigCubeTypeId, type: { kind: "bigll", id: sType as BigCubeTypeId } };
   if (sType === "2gll") return { sEvent, sType, type: { kind: "2gll", id: "2gll" } };
   if (sType !== undefined && (A_MOVE_SUBSETS as readonly string[]).includes(sType)) return { sEvent, sType: sType as MoveSubsetId, type: { kind: "moves", id: sType as MoveSubsetId } };
   if (sType !== undefined && (A_EASY_TYPES as readonly string[]).includes(sType)) return { sEvent, sType: sType as EasyId, type: { kind: "easy", id: sType as EasyId } };

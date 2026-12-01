@@ -7,6 +7,7 @@ import { randomSkewbWalk } from "./skewb";
 import type { Square1TypeId } from "./square1";
 import { randomMegaminxState, type MegaminxState } from "./megaminx";
 import type { FtoTypeId } from "./fto";
+import { M_3X3_PART, parityPrefix } from "./bigCube";
 import { easyCrossState, M_SUBSETS, random2gllState, random2x2State, randomSubsetState, type CubeState, type OrbitState } from "./subsets";
 
 /*
@@ -88,6 +89,10 @@ export async function generateScramble(sKey: string): Promise<string> {
   if (type?.kind === "2x2x2") return mod.scrambleFor2x2x2State(random2x2State(type.id));
   if (type?.kind === "moves") return moveSubsetScramble(type.id);
   if (type?.kind === "pyraminx") return mod.scrambleForPyraminxState(randomPyraminxState(type.id));
+  if (type?.kind === "bigll") {
+    const s3x3 = await mod.scrambleFor3x3x3State(randomSubsetState(M_3X3_PART[type.id]));
+    return `${parityPrefix()} ${s3x3}`.trim();
+  }
   if (type?.kind === "fto") return workerScramble("fto", type.id);
   if (type?.kind === "megaminx") return mod.scrambleForMegaminxState(randomMegaminxState(type.id));
   if (type?.kind === "square1") return workerScramble("square1", type.id);

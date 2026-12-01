@@ -166,9 +166,12 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   read from csTimer): L3T (corners 0-2, uf centers 0 1 2 3 7 11), L4T (corners 0-3, uf 0 1 2 3 6 7 9 11), edges /
   centers / corners only; solved in the solver worker by Chen Shuang's FTO solver (MIT, copied from cubing.js
   0.66.1 into `scripts/vendor/fto-cs0x7f.ts` with its notice, plus small exports; lint-ignored), which may
-  end in a whole-puzzle rotation (equivalent for practice); up to ~7 s for corners only. TPR-4x4x4-Solver
-  (cs0x7f) is dual GPLv3 / MIT, so it could be ported for 4x4 LL / ELL (20 MB tables, seconds of init).
-  Still to build from the picks: 4x4 LL/ELL, edge/center only, big-cube edges.
+  end in a whole-puzzle rotation (equivalent for practice); up to ~7 s for corners only. 4x4 LL / ELL
+  (`lib/scramble/bigCube.ts`): a reduced 4x4 last layer = 3x3 LL (ELL: edges only) plus independent OLL parity
+  / PLL parity (each 1/2, conjugated by a random U turn so corners stay; WCA moves, 2R = Rw R'), then the 3x3
+  part from cubing.js; tested on cubing.js's 4x4 (only last-layer pieces move, centers keep their colours).
+  TPR-4x4x4-Solver (cs0x7f, dual GPLv3 / MIT) was considered for full 4x4 states but is too heavy for the
+  browser (20 MB tables, seconds of init). Still to build from the picks: 4x4 edge / center only, big-cube edges.
 - **cubing.js**: Turbopack cannot bundle its search worker. `scripts/build-cubing.mjs` bundles it with
   esbuild (cubing.js supports esbuild explicitly) into static files that the app loads with a native
   `import()` (`lib/scramble/cubing.ts`). cubing.js itself generates scrambles in a Web Worker.
