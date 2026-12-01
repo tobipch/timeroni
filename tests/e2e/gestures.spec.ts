@@ -178,7 +178,7 @@ test("penalty right after the stop goes to the new solve, not the previous one",
   await expect(items.nth(1)).not.toContainText("+");
 });
 
-test("two-finger tap sets DNF on the shown solve, never starts the timer", async ({ page }) => {
+test("two-finger tap toggles DNF on the shown solve, never starts the timer", async ({ page }) => {
   await solve(page);
   const sTime = await page.getByTestId("time").textContent();
   const twoFingerTap = (nHoldMs: number) =>
@@ -207,6 +207,11 @@ test("two-finger tap sets DNF on the shown solve, never starts the timer", async
   await page.waitForTimeout(300);
   await expect(page.getByTestId("timer-root")).not.toHaveAttribute("data-phase", /running|holding|ready|inspecting/);
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
+
+  // The same gesture again makes the solve valid (toggle, user request).
+  await twoFingerTap(60);
+  await expect(page.getByTestId("time")).toHaveText(sTime ?? "");
+  await expect(page.getByTestId("dnf-time")).toHaveCount(0);
 });
 
 test("two-finger tap also works when the browser cancels both touches (iOS system gesture)", async ({ page }) => {

@@ -419,7 +419,7 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   Keyboard: Backspace/Delete = delete without confirmation (as CubeTime), "+" = new scramble, 1/2/3 = OK/+2/DNF.
   Two-finger tap (user request, quick DNF for BLD): a second touch within 250 ms of the first while the
   timer stands still aborts the hold; both lifted within 500 ms of the first touch, each moved < 15 px ->
-  the shown solve becomes DNF with a "confirm" haptic (iOS Safari has no vibrate(): `triggerHaptic`
+  the shown solve toggles DNF / OK (user request; an inspection DNF has no time and stays DNF) with a "confirm" haptic (iOS Safari has no vibrate(): `triggerHaptic`
   falls back to clicking a hidden `<input type="checkbox" switch>`, which ticks on iOS 18+; only for
   "confirm", the timer's own haptics are unchanged). iOS Safari ignores touch-action for pinch zoom and
   cancels both touches: the surface prevents multi-touch touchstart / gesturestart, and a pointercancel

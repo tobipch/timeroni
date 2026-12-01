@@ -685,8 +685,12 @@ export function TimerScreen() {
       dnf: () => {
         const sId = lastSolveIdRef.current;
         if (!sId || bAwaitingSaveRef.current) return;
+        // A toggle (user request): a DNF becomes OK again. An inspection DNF has no time, so it stays.
+        const store = getDataStore();
+        const solve = store.getSnapshot().solves.find((x) => x.id === sId);
+        if (solve?.penalty === "dnf" && solve.timeMs === 0) return;
         triggerHaptic("confirm");
-        void getDataStore().setPenalty(sId, "dnf");
+        void store.setPenalty(sId, solve?.penalty === "dnf" ? "none" : "dnf");
       },
       deleteNow: () => void deleteNow(),
       hideActions: () => setActionsVisible(false),
