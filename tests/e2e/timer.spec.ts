@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { consoleProblems, expectPhase, format, openTimer, pointer, setSetting, startSolve, swipe } from "./helpers";
+import { consoleProblems, dismissInstallHint, expectPhase, format, openTimer, pointer, setSetting, startSolve, swipe } from "./helpers";
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, browserName, isMobile }) => {
   await openTimer(page);
+  await dismissInstallHint(page, browserName === "webkit" && isMobile);
 });
 
 test.afterEach(async ({ page }) => {

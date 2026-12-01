@@ -130,3 +130,14 @@ export function format(nMs: number): string {
   const nWhole = Math.floor(nMs);
   return `${Math.floor(nWhole / 1000)}.${String(nWhole % 1000).padStart(3, "0")}`;
 }
+
+/**
+ * The iOS install hint (WebKit on phones only) floats above the bottom cards and takes their taps;
+ * specs that tap the cards dismiss it first.
+ */
+export async function dismissInstallHint(page: Page, bIosPhone: boolean): Promise<void> {
+  if (!bIosPhone) return;
+  const hint = page.getByTestId("install-hint");
+  await hint.getByRole("button", { name: "Dismiss" }).click();
+  await expect(hint).toHaveCount(0);
+}
