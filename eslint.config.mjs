@@ -13,5 +13,5 @@ export default defineConfig([
       "prefer-const": "error",
     },
   },
-  globalIgnores(["public/vendor/**", ".next/**", "out/**", "coverage/**", "playwright-report/**", "test-results/**", "next-env.d.ts"]),
+  globalIgnores(["public/vendor/**", "scripts/vendor/**", ".next/**", "out/**", "coverage/**", "playwright-report/**", "test-results/**", "next-env.d.ts"]),
 ]);

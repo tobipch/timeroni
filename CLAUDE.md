@@ -157,13 +157,18 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   can solve; phase 2 = IDA* over corner / edge places, layer offsets 0-2 and middle (two distance tables);
   phase 2 gets a node budget, failed attempts restart with 1-3 random slashes (starts already tried are
   skipped). Median ~0.1 s, worst ~1.5 s, ~14 slashes; runs in a module worker
-  (`scripts/square1-worker-entry.ts` -> `public/vendor/cubing/square1-worker.js`). CSP = every shape equally
+  (`scripts/solver-worker-entry.ts` -> `public/vendor/cubing/solver-worker.js`, also used for FTO). CSP = every shape equally
   often, pieces and middle random; PLL = cube shape, bottom and middle solved, top permuted (parity included).
   Megaminx (`lib/scramble/megaminx.ts`, cubing.js layout, piece sets from its move tables): PLL, LL, LSLL
   (F-R slot: corner 19, edge 2), S2L (D face + its five pairs solved, rest random); solved by cubing.js
   `solveMegaminx` (~0.1-0.3 s, long face-notation scrambles: U F L BL BR R FR FL DL B DR D). 4x4 <R,r,U,u>:
-  random moves (40), r / u are wide as cubing.js reads them. Still to build from the picks: 4x4 LL/ELL,
-  edge/center only, big-cube edges, FTO L3T etc. and edges / centers / corners.
+  random moves (40), r / u are wide as cubing.js reads them. FTO (`lib/scramble/fto.ts`, own state code, behaviour
+  read from csTimer): L3T (corners 0-2, uf centers 0 1 2 3 7 11), L4T (corners 0-3, uf 0 1 2 3 6 7 9 11), edges /
+  centers / corners only; solved in the solver worker by Chen Shuang's FTO solver (MIT, copied from cubing.js
+  0.66.1 into `scripts/vendor/fto-cs0x7f.ts` with its notice, plus small exports; lint-ignored), which may
+  end in a whole-puzzle rotation (equivalent for practice); up to ~7 s for corners only. TPR-4x4x4-Solver
+  (cs0x7f) is dual GPLv3 / MIT, so it could be ported for 4x4 LL / ELL (20 MB tables, seconds of init).
+  Still to build from the picks: 4x4 LL/ELL, edge/center only, big-cube edges.
 - **cubing.js**: Turbopack cannot bundle its search worker. `scripts/build-cubing.mjs` bundles it with
   esbuild (cubing.js supports esbuild explicitly) into static files that the app loads with a native
   `import()` (`lib/scramble/cubing.ts`). cubing.js itself generates scrambles in a Web Worker.
