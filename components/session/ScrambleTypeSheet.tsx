@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Modal } from "@/components/Modal";
+import { BldSpecSheet } from "@/components/session/BldSpecSheet";
 import type { Session } from "@/lib/db/schema";
 import { getDataStore, useData } from "@/lib/data/client";
 import { getEvent } from "@/lib/scramble/events";
@@ -18,6 +19,7 @@ export function ScrambleTypeSheet({ session, bOpen, onClose }: { session: Sessio
   const [sQuery, setQuery] = useState("");
   const [sGroup, setGroup] = useState<string | null>(null);
   const [pending, setPending] = useState<{ type: ScrambleType | null; nOther: number } | null>(null);
+  const [bBldSpec, setBldSpec] = useState(false);
   const current = effectiveScrambleType(session.event, session.scrambleType);
   const aTypes = scrambleTypesFor(session.event);
   const aGroups = [...new Set(aTypes.map((t) => t.group))];
@@ -31,10 +33,14 @@ export function ScrambleTypeSheet({ session, bOpen, onClose }: { session: Sessio
   };
   const apply = (type: ScrambleType | null) => {
     void getDataStore().updateSession(session.id, { scrambleType: type?.id });
-    close();
+    // The BLD helper is only useful with its conditions: show them right away.
+    if (type?.id === "bldspec") {
+      setPending(null);
+      setBldSpec(true);
+    } else close();
   };
   const choose = (type: ScrambleType | null) => {
-    if ((type?.id ?? null) === (current?.id ?? null)) return close();
+    if ((type?.id ?? null) === (current?.id ?? null)) return type?.id === "bldspec" ? setBldSpec(true) : close();
     // Solves of another type in this session would mix in its averages: ask first.
     const nOther = data.solves.filter((s) => (s.scrambleType ?? null) !== (type?.id ?? null)).length;
     if (nOther > 0) setPending({ type, nOther });
@@ -76,7 +82,7 @@ export function ScrambleTypeSheet({ session, bOpen, onClose }: { session: Sessio
   return (
     <>
       {/* Handing over to the question closes this dialog too: that close must not drop the question. */}
-      <Modal sTitle="Scramble Type" bOpen={bOpen && !pending} onClose={() => (pending ? undefined : close())}>
+      <Modal sTitle="Scramble Type" bOpen={bOpen && !pending && !bBldSpec} onClose={() => (pending || bBldSpec ? undefined : close())}>
         <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto" data-testid="scramble-type-sheet">
           <input aria-label="Search scramble types" placeholder="Search..." className="rounded-lg bg-surface-2 px-3 py-2" value={sQuery} onChange={(e) => setQuery(e.target.value)} />
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Groups">
@@ -106,12 +112,24 @@ export function ScrambleTypeSheet({ session, bOpen, onClose }: { session: Sessio
                 <section key={g}>
                   <h3 className="mb-1 text-xs font-semibold text-muted">{g.toUpperCase()}</h3>
                   <ul className="overflow-hidden rounded-lg">{aInGroup.map((t, i) => row(t, i === aInGroup.length - 1))}</ul>
+                  {g === "BLD" && (
+                    <button type="button" className="mt-1.5 w-full rounded-lg bg-surface-2 px-3 py-2 text-left text-accent-text" onClick={() => setBldSpec(true)}>
+                      Configure BLD helper...
+                    </button>
+                  )}
                 </section>
               );
             })}
           {aShown.length === 0 && sQuery && <p className="text-sm text-muted">No scramble type matches.</p>}
         </div>
       </Modal>
+      <BldSpecSheet
+        bOpen={bOpen && bBldSpec}
+        onClose={() => {
+          setBldSpec(false);
+          close();
+        }}
+      />
       <Modal sTitle={`Switch to ${pending?.type ? pending.type.name : "WCA"}?`} bOpen={pending !== null} onClose={close}>
         <p className="mb-4 text-muted">
           This session already has {pending?.nOther} solve{pending?.nOther === 1 ? "" : "s"} of another scramble type. Its averages would mix both types.

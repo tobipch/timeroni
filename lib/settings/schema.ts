@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bldSpecSchema } from "../scramble/bldScrambles";
 
 /*
  * The settings model without React (also used by server code, e.g. the sync API). Data from
@@ -28,6 +29,8 @@ export const settingsSchema = z.object({
    * key was renamed from bShowBldMemo so the "on" stored by the first version does not linger.
    */
   bShowBldMemoLetters: z.boolean().catch(false),
+  /** BLD helper scrambles (csTimer's tool): the conditions of the "BLD helper" scramble type. */
+  bldScrambleSpec: bldSpecSchema,
   bShowStatsOnTimer: z.boolean().catch(true),
   /**
    * "Show Solve Deletion Prompt". CubeTime defaults to off; on here because the user asked for the
@@ -109,5 +112,5 @@ export const A_APPEARANCE_KEYS = [
 ] as const satisfies readonly (keyof Settings)[];
 
 /** Settings that follow the user to other devices (General and Appearance; not device state). */
-export const A_SYNCED_KEYS = [...A_GENERAL_KEYS, ...A_APPEARANCE_KEYS] as const;
+export const A_SYNCED_KEYS = [...A_GENERAL_KEYS, ...A_APPEARANCE_KEYS, "bldScrambleSpec"] as const;
 

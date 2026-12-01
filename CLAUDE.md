@@ -135,7 +135,15 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   `BldMemoLine`, setting "Show BLD memo letters" (`bShowBldMemoLetters`), default off (user request), 3BLD sessions): own 54-sticker 3D model,
   centers turned home after wide moves, Speffz letters from buffers UF / UFR, cycle breaks into U / D
   stickers first, twisted / flipped pieces as two letters, "parity" for an odd edge count; shown under the
-  scramble with hide / show. 2x2x2 types (`random2x2State`, solved by cubing.js `experimentalSolve2x2x2`,
+  scramble with hide / show. BLD helper scramble type (`bldspec`, user request: csTimer's "BLD helper"
+  tool, own code; `lib/scramble/bldScrambles.ts`, sheet `BldSpecSheet` from the Scramble Type sheet, global
+  synced setting `bldScrambleSpec`): per corners / edges buffer piece + state (any / solved / twisted in place
+  / in a cycle / combinations), fixed pieces (solved or twisted), ranges for twisted pieces in place, extra
+  cycles and targets (cycle with the buffer: length - 1 letters, others length + 1), parity any / even / odd.
+  States are uniform among all that fit: each piece type is counted exactly by cycle structure (home pieces,
+  twisted ones, cycle type of the rest; brute-force tested, matches csTimer's example 2.044e10) and drawn by
+  weight; the queue key carries the spec as JSON ("333bf:bldspec:<json>") so a change refills the queue; a
+  solved state becomes "U U'" as in csTimer. 2x2x2 types (`random2x2State`, solved by cubing.js `experimentalSolve2x2x2`,
   which returned shortest solutions in every probe): Optimal, EG (all), CLL, EG1 (bottom adjacent swap),
   EG2 (diagonal swap), TCLL / TCLL+ (front right bottom corner orientation 1 = clockwise) / TCLL-, LS.
   Easy cross (2-4 random turns from solved place the cross, everything else random: cross solvable in at

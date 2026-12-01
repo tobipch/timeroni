@@ -6,6 +6,7 @@ import { A_SQUARE1_TYPES, type Square1TypeId } from "./square1";
 import { A_MEGAMINX_TYPES, type MegaminxTypeId } from "./megaminx";
 import { A_FTO_TYPES, type FtoTypeId } from "./fto";
 import { A_4X4_LL_TYPES, type BigCubeTypeId } from "./bigCube";
+import { bldSpecSchema, type BldSpec } from "./bldScrambles";
 import { A_2X2_SUBSETS, M_SUBSETS, type Subset2x2Id, type SubsetId } from "./subsets";
 
 /**
@@ -13,15 +14,16 @@ import { A_2X2_SUBSETS, M_SUBSETS, type Subset2x2Id, type SubsetId } from "./sub
  * stores one (Session.scrambleType, none = WCA); every solve stores the type its scramble had.
  */
 export interface ScrambleType {
-  id: SubsetId | Subset2x2Id | EasyId | MoveSubsetId | "2gll" | PyraminxTypeId | SkewbTypeId | Square1TypeId | MegaminxTypeId | FtoTypeId | BigCubeTypeId;
+  id: SubsetId | Subset2x2Id | EasyId | MoveSubsetId | "2gll" | PyraminxTypeId | SkewbTypeId | Square1TypeId | MegaminxTypeId | FtoTypeId | BigCubeTypeId | "bldspec";
   name: string;
-  group: "3x3x3" | "CFOP" | "Roux" | "Subsets" | "2x2x2" | "Pyraminx" | "Skewb" | "Square-1" | "Megaminx" | "4x4x4" | "FTO";
+  group: "3x3x3" | "BLD" | "CFOP" | "Roux" | "Subsets" | "2x2x2" | "Pyraminx" | "Skewb" | "Square-1" | "Megaminx" | "4x4x4" | "FTO";
   sNote?: string;
 }
 
 const A_3X3_TYPES: readonly ScrambleType[] = [
   { id: "edges", name: "Edges only", group: "3x3x3" },
   { id: "corners", name: "Corners only", group: "3x3x3" },
+  { id: "bldspec", name: "BLD helper", group: "BLD", sNote: "your buffer, fixed pieces, targets, parity" },
   { id: "pll", name: "PLL", group: "CFOP" },
   { id: "oll", name: "OLL", group: "CFOP" },
   { id: "ll", name: "Last layer", group: "CFOP" },
@@ -128,9 +130,13 @@ export function effectiveScrambleType(event: EventId, sType: string | undefined)
   return type && scrambleTypesFor(event).includes(type) ? type : null;
 }
 
-/** Key of the scramble queue: "333" (WCA) or "333:pll". */
-export function scrambleKey(event: EventId, sType: string | undefined): string {
+/**
+ * Key of the scramble queue: "333" (WCA) or "333:pll". The BLD helper carries its conditions as a third
+ * part ("333bf:bldspec:<json>"), so changing them refills the queue.
+ */
+export function scrambleKey(event: EventId, sType: string | undefined, bldSpec?: BldSpec): string {
   const type = effectiveScrambleType(event, sType);
+  if (type?.id === "bldspec") return `${event}:bldspec:${encodeURIComponent(JSON.stringify(bldSpec ?? bldSpecSchema.parse({})))}`;
   return type ? `${event}:${type.id}` : event;
 }
 
@@ -149,10 +155,21 @@ export type ParsedType =
   | { kind: "square1"; id: Square1TypeId }
   | { kind: "megaminx"; id: MegaminxTypeId }
   | { kind: "fto"; id: FtoTypeId }
-  | { kind: "bigll"; id: BigCubeTypeId };
+  | { kind: "bigll"; id: BigCubeTypeId }
+  | { kind: "bld"; id: "bldspec"; spec: BldSpec };
 
 export function parseScrambleKey(sKey: string): { sEvent: string; sType: ScrambleType["id"] | null; type: ParsedType | null } {
-  const [sEvent = "", sType] = sKey.split(":");
+  const [sEvent = "", sType, sExtra] = sKey.split(":");
+  if (sType === "bldspec") {
+    let raw: unknown = undefined;
+    try {
+      raw = JSON.parse(decodeURIComponent(sExtra ?? ""));
+    } catch {
+      // A broken key (cannot come from scrambleKey) falls back to the default conditions.
+      raw = undefined;
+    }
+    return { sEvent, sType, type: { kind: "bld", id: "bldspec", spec: bldSpecSchema.parse(raw) } };
+  }
   if (sType !== undefined && (A_PYRAMINX_TYPES as readonly string[]).includes(sType)) return { sEvent, sType: sType as PyraminxTypeId, type: { kind: "pyraminx", id: sType as PyraminxTypeId } };
   if (sType !== undefined && (A_SKEWB_TYPES as readonly string[]).includes(sType)) return { sEvent, sType: sType as SkewbTypeId, type: { kind: "skewb", id: sType as SkewbTypeId } };
   if (sType !== undefined && (A_SQUARE1_TYPES as readonly string[]).includes(sType)) return { sEvent, sType: sType as Square1TypeId, type: { kind: "square1", id: sType as Square1TypeId } };

@@ -1,3 +1,4 @@
+import { defaultBldSpec } from "@/lib/scramble/bldScrambles";
 import { describe, expect, it, vi } from "vitest";
 import {
   A_APPEARANCE_KEYS,
@@ -27,6 +28,7 @@ describe("settings parsing", () => {
       nTimerUpdate: 3,
       bShowScrambleImage: true,
       bShowBldMemoLetters: false,
+      bldScrambleSpec: defaultBldSpec,
       bShowStatsOnTimer: true,
       bPromptDelete: true,
       bHaptics: true,

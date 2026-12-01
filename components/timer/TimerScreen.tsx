@@ -245,8 +245,8 @@ export function TimerScreen() {
   const sScrambleType = session?.type === "compsim" ? undefined : session?.scrambleType;
   useEffect(() => {
     // Timer Only sessions have no scrambles: nothing is generated.
-    if (sEvent && !bTimerOnly) queue.setEvent(scrambleKey(sEvent, sScrambleType));
-  }, [queue, sEvent, bTimerOnly, sScrambleType]);
+    if (sEvent && !bTimerOnly) queue.setEvent(scrambleKey(sEvent, sScrambleType, settings.bldScrambleSpec));
+  }, [queue, sEvent, bTimerOnly, sScrambleType, settings.bldScrambleSpec]);
 
   const saveSolve = useCallback(
     async (result: { nTimeMs: number; penalty: Penalty; phasesMs: number[] | null }) => {

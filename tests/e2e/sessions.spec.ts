@@ -372,6 +372,24 @@ test("FTO L3T scramble type is solved in the worker and gives an FTO scramble", 
   await expect(page.getByTestId("scramble")).toHaveText(/^((U|F|BR|BL|D|B|R|L)'? ?){4,40}$/, { timeout: 60_000 });
 });
 
+test("BLD helper: corners all solved gives scrambles whose memo has edges only", async ({ page }) => {
+  test.setTimeout(120_000);
+  await createSession(page, "Blind helper", "Standard", "3BLD");
+  await setSetting(page, "Show BLD memo letters", true);
+  await page.getByRole("link", { name: "Timer" }).click();
+  await page.getByTestId("scramble-type").click();
+  await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^BLD helper/ }).click();
+  const sheet = page.getByRole("dialog", { name: "BLD helper" });
+  await expect(sheet.getByTestId("bld-count")).toHaveText(/^Matching states: 4\.325e\+19 \(100\.0 % of all\)$/);
+  await sheet.getByTestId("bld-corners").getByRole("button", { name: "All solved" }).click();
+  // Corners solved: 1 corner state times every edge state with even parity (12! / 2 * 2^11).
+  await expect(sheet.getByTestId("bld-count")).toHaveText(/^Matching states: 4\.905e\+11/);
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByTestId("scramble-type")).toHaveText("BLD helper");
+  await expect(page.getByTestId("bld-memo-corners")).toHaveText("-", { timeout: 60_000 });
+  await expect(page.getByTestId("bld-memo-edges")).toHaveText(/^([A-X]{2} )*[A-X]{1,2}$/);
+});
+
 test("easy xcross scramble type gives a 3x3 scramble", async ({ page }) => {
   await page.getByRole("link", { name: "Timer" }).click();
   await page.getByTestId("scramble-type").click();
