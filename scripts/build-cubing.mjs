@@ -8,7 +8,7 @@ import { rm } from "node:fs/promises";
 const sOutDir = "public/vendor/cubing";
 await rm(sOutDir, { recursive: true, force: true });
 await build({
-  entryPoints: { scramble: "scripts/cubing-scramble-entry.ts", twisty: "scripts/cubing-twisty-entry.ts" },
+  entryPoints: { scramble: "scripts/cubing-scramble-entry.ts", twisty: "scripts/cubing-twisty-entry.ts", "square1-worker": "scripts/square1-worker-entry.ts" },
   bundle: true,
   splitting: true,
   format: "esm",

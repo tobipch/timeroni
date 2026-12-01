@@ -150,7 +150,16 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   by turning each vertex back by its center's twist). Skewb (`lib/scramble/skewb.ts`, own 30-sticker model,
   WCA moves R = DRB, U = UBL, L = DLF, B = DBL, tested against cubing.js): a random 25-move walk kept when it
   fits (No bar: no corner sticker has its face's center colour; Last layer: D layer solved), solved by
-  cubing.js `solveSkewb` and inverted. Still to build from the picks: Square-1 CSP / PLL, 4x4 (<R,r,U,u>,
+  cubing.js `solveSkewb` and inverted. Square-1 (`lib/scramble/square1.ts`, own two-phase solver, approach
+  read from sq12phase (GPL, no code taken); cubing.js's generic search hangs on deep Square-1 states): units as
+  cubing.js (top corners 0-1 / 3-4 / 6-7 / 9-10, bottom edges 12 / 15 / 18 / 21, checked against cubing.js
+  scrambles); phase 1 = exact table over (top shape, bottom shape, reading parity) to a square shape phase 2
+  can solve; phase 2 = IDA* over corner / edge places, layer offsets 0-2 and middle (two distance tables);
+  phase 2 gets a node budget, failed attempts restart with 1-3 random slashes (starts already tried are
+  skipped). Median ~0.1 s, worst ~1.5 s, ~14 slashes; runs in a module worker
+  (`scripts/square1-worker-entry.ts` -> `public/vendor/cubing/square1-worker.js`). CSP = every shape equally
+  often, pieces and middle random; PLL = cube shape, bottom and middle solved, top permuted (parity included).
+  Still to build from the picks: 4x4 (<R,r,U,u>,
   LL/ELL, edge/center only), big-cube edges, megaminx LSLL/LL/PLL/S2L, FTO L3T etc. and edges / centers / corners.
 - **cubing.js**: Turbopack cannot bundle its search worker. `scripts/build-cubing.mjs` bundles it with
   esbuild (cubing.js supports esbuild explicitly) into static files that the app loads with a native

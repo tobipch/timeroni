@@ -331,6 +331,16 @@ test("pyraminx and skewb scramble types give their puzzle's scrambles", async ({
   await expect(page.getByTestId("scramble")).toHaveText(/^([ULRB]'? ?){2,20}$/, { timeout: 60_000 });
 });
 
+test("square-1 PLL scramble type is solved in a worker and gives a square-1 scramble", async ({ page }) => {
+  test.setTimeout(120_000);
+  await createSession(page, "Square", "Standard", "Square-1");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await page.getByTestId("scramble-type").click();
+  await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^PLL/ }).click();
+  await expect(page.getByTestId("scramble-type")).toHaveText("PLL");
+  await expect(page.getByTestId("scramble")).toHaveText(/^(\(-?\d, -?\d\) )?(\/ (\(-?\d, -?\d\) ?)?)+$/, { timeout: 60_000 });
+});
+
 test("easy xcross scramble type gives a 3x3 scramble", async ({ page }) => {
   await page.getByRole("link", { name: "Timer" }).click();
   await page.getByTestId("scramble-type").click();

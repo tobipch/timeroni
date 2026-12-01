@@ -4,6 +4,7 @@ import { parseScrambleKey } from "./scrambleTypes";
 import { moveSubsetScramble } from "./moveScrambles";
 import { randomPyraminxState, type PyraminxState } from "./pyraminx";
 import { randomSkewbWalk } from "./skewb";
+import type { Square1TypeId } from "./square1";
 import { easyCrossState, M_SUBSETS, random2gllState, random2x2State, randomSubsetState, type CubeState, type OrbitState } from "./subsets";
 
 /*
@@ -46,6 +47,36 @@ function loadOnce<T>(get: () => Promise<T> | null, set: (p: Promise<T> | null) =
   return p;
 }
 
+const S_SQUARE1_WORKER_URL = "/vendor/cubing/square1-worker.js";
+let worker: Worker | null = null;
+let nNextRequest = 0;
+const M_PENDING = new Map<number, { resolve: (s: string) => void; reject: (e: Error) => void }>();
+
+/** Square-1 types: the own solver runs in a module worker (lib/scramble/square1.ts, up to ~1.5 s). */
+function square1Scramble(sType: Square1TypeId): Promise<string> {
+  if (!worker) {
+    const created = new Worker(S_SQUARE1_WORKER_URL, { type: "module" });
+    created.onmessage = (event: MessageEvent<{ nId: number; sScramble?: string; sError?: string }>) => {
+      const pending = M_PENDING.get(event.data.nId);
+      M_PENDING.delete(event.data.nId);
+      if (event.data.sScramble !== undefined) pending?.resolve(event.data.sScramble);
+      else pending?.reject(new Error(event.data.sError ?? "Square-1 worker failed"));
+    };
+    created.onerror = (event) => {
+      // A broken worker fails every open request; the next request starts a new one.
+      for (const pending of M_PENDING.values()) pending.reject(new Error(event.message || "Square-1 worker failed"));
+      M_PENDING.clear();
+      worker = null;
+    };
+    worker = created;
+  }
+  const nId = nNextRequest++;
+  return new Promise((resolve, reject) => {
+    M_PENDING.set(nId, { resolve, reject });
+    worker?.postMessage({ nId, sType });
+  });
+}
+
 /** A scramble for a queue key: "333" (WCA random state) or "333:pll" (a subset, lib/scramble/subsets.ts). */
 export async function generateScramble(sKey: string): Promise<string> {
   const mod = await loadOnce(() => pScramble, (p) => (pScramble = p), S_SCRAMBLE_URL);
@@ -54,6 +85,7 @@ export async function generateScramble(sKey: string): Promise<string> {
   if (type?.kind === "2x2x2") return mod.scrambleFor2x2x2State(random2x2State(type.id));
   if (type?.kind === "moves") return moveSubsetScramble(type.id);
   if (type?.kind === "pyraminx") return mod.scrambleForPyraminxState(randomPyraminxState(type.id));
+  if (type?.kind === "square1") return square1Scramble(type.id);
   if (type?.kind === "skewb") return mod.scrambleForSkewbAlg(randomSkewbWalk(type.id));
   if (type?.kind === "2gll") return mod.scrambleFor3x3x3State(random2gllState());
   if (type?.kind === "easy") {
