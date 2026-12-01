@@ -46,6 +46,8 @@ test("long press: lock keeps the scramble across solves; swipe right asks to unl
   // The long press opens the menu only, not the sheet.
   await expect(page.getByRole("dialog", { name: "Scramble", exact: true })).toBeHidden();
   await menu.getByRole("button", { name: "Lock Scramble" }).click();
+  // The menu fades out (sheet motion) before it is gone.
+  await expect(menu).toBeHidden();
   await expect(page.getByRole("button", { name: "Unlock scramble" })).toBeVisible();
 
   await solve(page);

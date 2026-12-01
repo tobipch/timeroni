@@ -278,9 +278,11 @@ html[data-tool] :is(.app-nav, .app-banners) {
       overlay 180ms allow-discrete,
       display 180ms allow-discrete;
   }
+  /* While it fades out, a closed dialog takes no taps. */
   dialog:not([open]) {
     opacity: 0;
     transform: translateY(14px) scale(0.98);
+    pointer-events: none;
   }
   @starting-style {
     dialog[open] {

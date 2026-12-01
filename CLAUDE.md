@@ -276,6 +276,10 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - **CSP** (production only, dev needs eval): static policy, no nonces so pages stay static and precachable.
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'` (Next bootstrap, cubing.js WASM), everything else
   `'self'`, `object-src 'none'`, `frame-ancestors 'none'`; img-src also allows the WCA avatar hosts.
+- **Motion** (tester request, `app/globals.css`, only without reduced motion): dialogs slide in / out
+  (@starting-style, allow-discrete; closed dialogs take no taps while fading), pages fade in after a tab change
+  (`PageTransition`, opacity only so fixed layouts stay intact, not on the first load), the nav capsule grows,
+  `rise-in` for the penalty bar / undo toast / attempts card, `press-give` on tappable stats blocks.
 - **Design system** (CubeTime palette, `app/globals.css`): Tailwind colours are CSS variables redefined per
   theme (bg = base, surface = overlay0 cards, surface-2 = overlay1 groups, muted = grey; red/green/orange/
   yellow and the gradient #91B0FF -> #365DEB; `accent` = fill behind white text, `accent-text` = accent-coloured
