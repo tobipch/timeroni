@@ -31,14 +31,18 @@ export interface SolveResult {
 
 type Pointers = readonly string[];
 
+/**
+ * bArmed (idle / result, inspection on): a single finger is down and inspection starts when it is lifted
+ * (as CubeTime; user request). A second finger, a cancel or a blur disarms it.
+ */
 export type TimerState =
-  | { phase: "idle"; pointers: Pointers }
+  | { phase: "idle"; pointers: Pointers; bArmed?: boolean }
   | { phase: "inspecting"; pointers: Pointers; nInspectionStart: number }
   | { phase: "holding"; pointers: Pointers; nHoldStart: number; nInspectionStart: number | null }
   | { phase: "ready"; pointers: Pointers; nInspectionStart: number | null }
   | { phase: "running"; pointers: Pointers; nStart: number; inspectionPenalty: Penalty; splits: readonly number[] }
   | { phase: "stopped"; pointers: Pointers; result: SolveResult }
-  | { phase: "result"; pointers: Pointers; result: SolveResult };
+  | { phase: "result"; pointers: Pointers; result: SolveResult; bArmed?: boolean };
 
 export type TimerPhase = TimerState["phase"];
 
@@ -89,17 +93,23 @@ function startRunning(t: number, nInspectionStart: number | null): TimerState {
 }
 
 /** Idle and result behave the same: a press with no finger down starts a new attempt. */
-function fromRest(state: TimerState, event: TimerEvent, config: TimerConfig): TimerState {
+function fromRest(state: Extract<TimerState, { phase: "idle" | "result" }>, event: TimerEvent, config: TimerConfig): TimerState {
+  const rest = { ...state };
+  delete rest.bArmed;
   switch (event.type) {
     case "press":
-      if (state.pointers.length > 0) return { ...state, pointers: withPointer(state.pointers, event.id) };
-      if (config.bInspection) return { phase: "inspecting", pointers: [event.id], nInspectionStart: event.t };
+      if (state.pointers.length > 0) return { ...rest, pointers: withPointer(state.pointers, event.id) };
+      // With inspection the press only arms it: inspection starts at the release.
+      if (config.bInspection) return { ...rest, pointers: [event.id], bArmed: true };
       return beginHold(event.t, event.id, null, config);
     case "release":
+      if (!state.pointers.includes(event.id)) return state;
+      if (state.bArmed && state.pointers.length === 1) return { phase: "inspecting", pointers: [], nInspectionStart: event.t };
+      return { ...rest, pointers: withoutPointer(state.pointers, event.id) };
     case "cancel":
-      return state.pointers.includes(event.id) ? { ...state, pointers: withoutPointer(state.pointers, event.id) } : state;
+      return state.pointers.includes(event.id) ? { ...rest, pointers: withoutPointer(state.pointers, event.id) } : state;
     case "blur":
-      return state.pointers.length > 0 ? { ...state, pointers: [] } : state;
+      return state.pointers.length > 0 ? { ...rest, pointers: [] } : state;
     case "reset":
       return state.phase === "idle" && state.pointers.length === 0 ? state : initialTimerState;
     case "tick":

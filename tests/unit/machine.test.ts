@@ -30,7 +30,7 @@ const sReady = run([press(1000), tick(1300)]);
 const sRunning = run([press(1000), tick(1300), release(1400)]);
 const sStopped = run([press(1000), tick(1300), release(1400), press(11400)]);
 const sResult = run([press(1000), tick(1300), release(1400), press(11400), release(11500)]);
-const sInspecting = run([press(0), release(100)], cfgInsp);
+const sInspecting = run([press(-100), release(0)], cfgInsp);
 
 describe("happy path without inspection", () => {
   it("idle -> holding -> ready -> running -> stopped -> result", () => {
@@ -77,8 +77,22 @@ describe("idle", () => {
       nInspectionStart: null,
     });
   });
-  it("press with inspection enabled starts inspection", () => {
-    expect(transition(sIdle, press(5), cfgInsp)).toEqual({ phase: "inspecting", pointers: ["a"], nInspectionStart: 5 });
+  it("press with inspection enabled arms it; the release starts inspection (as CubeTime)", () => {
+    const sArmed = transition(sIdle, press(5), cfgInsp);
+    expect(sArmed).toEqual({ phase: "idle", pointers: ["a"], bArmed: true });
+    expect(transition(sArmed, release(900), cfgInsp)).toEqual({ phase: "inspecting", pointers: [], nInspectionStart: 900 });
+  });
+  it("a cancel, a blur or a second finger disarms: no inspection", () => {
+    const sArmed = transition(sIdle, press(5), cfgInsp);
+    expect(transition(sArmed, cancel(), cfgInsp)).toEqual({ phase: "idle", pointers: [] });
+    expect(transition(sArmed, blur, cfgInsp)).toEqual({ phase: "idle", pointers: [] });
+    const sTwo = transition(sArmed, press(10, "b"), cfgInsp);
+    expect(sTwo).toEqual({ phase: "idle", pointers: ["a", "b"] });
+    expect(run([release(20, "b"), release(30)], cfgInsp, sTwo)).toEqual({ phase: "idle", pointers: [] });
+  });
+  it("arming also works from a result", () => {
+    const sResultInsp: TimerState = { phase: "result", pointers: [], result: { nTimeMs: 1, penalty: "none", nStartTs: 0, nStopTs: 1, phasesMs: null } };
+    expect(run([press(5), release(50)], cfgInsp, sResultInsp)).toEqual({ phase: "inspecting", pointers: [], nInspectionStart: 50 });
   });
   it("ignores tick, unknown release/cancel, blur and reset", () => {
     for (const e of [tick(1), release(1, "x"), cancel("x"), blur, reset]) expect(transition(sIdle, e, cfg)).toBe(sIdle);
@@ -242,7 +256,7 @@ describe("inspection", () => {
     expect(transition(sRdy, press(3400, "b"), cfgInsp).phase).toBe("inspecting");
   });
   it("inspection ignores unknown pointers and tracks extra pointers while one is down", () => {
-    const sDown = run([press(0)], cfgInsp);
+    const sDown: TimerState = { phase: "inspecting", pointers: ["a"], nInspectionStart: 0 };
     expect(transition(sDown, press(50, "b"), cfgInsp)).toEqual({ phase: "inspecting", pointers: ["a", "b"], nInspectionStart: 0 });
     expect(transition(sDown, cancel(), cfgInsp)).toEqual({ phase: "inspecting", pointers: [], nInspectionStart: 0 });
     expect(transition(sDown, blur, cfgInsp)).toEqual({ phase: "inspecting", pointers: [], nInspectionStart: 0 });

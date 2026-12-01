@@ -111,7 +111,10 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   The display (rAF writing a Text node via ref) never influences the result.
 - **No React work during a solve**: the phase is written to `data-phase` on the root element and CSS hides
   the chrome. React state changes only after the stop (solve recorded, scramble advanced, queue resumed).
-- **Inspection**: first press starts it (WCA 15 s). <=15000 ms none, <=17000 ms +2, beyond: the attempt
+- **Inspection**: starts at the release of the first tap (as CubeTime, tester request; the press only arms it,
+  `bArmed` on the idle / result state; a second finger, cancel, swipe or blur disarms) (WCA 15 s). Leaving
+  the app (visibility hidden) during inspection drops the attempt instead of a background 0.000 DNF. Only
+  the timer field starts attempts: the scramble area and the footer take their own touches (pointer-events). <=15000 ms none, <=17000 ms +2, beyond: the attempt
   ends immediately as DNF (raw time 0). Alerts at 8/12 s: voice or beep optional. As in CubeTime: colour
   yellow from 8 s, orange from 12 s, red from 15 s; "[+2]" next to the time after 15 s; counting down shows
   15 ... 0 and then "-"; "Cancel" under the time (setting "Show Cancel Inspection", default on).

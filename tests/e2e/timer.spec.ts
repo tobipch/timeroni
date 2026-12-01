@@ -138,12 +138,15 @@ test('penalty bar "+": type a time in timer mode', async ({ page }) => {
   await expect(page.getByTestId("time")).toHaveText("14.345+");
 });
 
-test("inspection: tap starts inspection, hold-to-start follows", async ({ page }) => {
+test("inspection: starts at the release of a tap (as CubeTime), hold-to-start follows", async ({ page }) => {
   await setSetting(page, "Use Inspection", true);
 
   await pointer(page, "pointerdown");
-  await expectPhase(page, "inspecting");
+  // The press only arms it; nothing starts until the finger lifts.
+  await page.waitForTimeout(300);
+  await expectPhase(page, "idle");
   await pointer(page, "pointerup");
+  await expectPhase(page, "inspecting");
   await expect(page.getByTestId("time")).toHaveText("0");
   await expect(page.getByTestId("time")).toHaveText("1", { timeout: 3000 });
   await startSolve(page);
@@ -151,6 +154,40 @@ test("inspection: tap starts inspection, hold-to-start follows", async ({ page }
   await pointer(page, "pointerup");
   await expectPhase(page, "result");
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
+});
+
+test("inspection: a cancelled press, presses on the cards or the scramble and leaving the app start nothing", async ({ page }) => {
+  await setSetting(page, "Use Inspection", true);
+  // A press the browser cancels (system gesture, app switch) never starts inspection.
+  await pointer(page, "pointerdown");
+  await pointer(page, "pointercancel");
+  await page.waitForTimeout(200);
+  await expectPhase(page, "idle");
+  // Real clicks (hit-tested) on empty spots beside the scramble and in the footer (they used to reach
+  // the timer field) start nothing: only the timer field does.
+  const scramble = await page.getByTestId("scramble-area").boundingBox();
+  const footer = await page.locator("footer").boundingBox();
+  if (!scramble || !footer) throw new Error("layout missing");
+  for (const [nX, nY] of [
+    [scramble.x + 3, scramble.y + scramble.height / 2],
+    [footer.x + 3, footer.y + footer.height - 4],
+  ] as const) {
+    await page.mouse.click(nX, nY);
+    await page.waitForTimeout(150);
+    await expectPhase(page, "idle");
+  }
+  // Leaving the app during inspection drops it instead of ending as a 0.000 DNF.
+  await pointer(page, "pointerdown");
+  await pointer(page, "pointerup");
+  await expectPhase(page, "inspecting");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expectPhase(page, "idle");
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
 });
 
 test("inspection: Cancel under the time ends the inspection", async ({ page }) => {

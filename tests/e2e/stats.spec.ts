@@ -198,6 +198,7 @@ test("average phases: every phase has its own colour in the bar and the legend",
   await page.reload();
   await page.getByRole("link", { name: "Stats" }).click();
   const block = page.getByTestId("average-phases");
+  await expect(block.locator("[data-phase-segment]")).toHaveCount(3);
   const aColours = await block.locator("[data-phase-segment]").evaluateAll((a) => a.map((el) => getComputedStyle(el).backgroundColor));
   expect(aColours).toHaveLength(3);
   expect(new Set(aColours).size).toBe(3);

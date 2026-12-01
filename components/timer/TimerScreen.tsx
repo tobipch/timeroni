@@ -484,8 +484,10 @@ export function TimerScreen() {
       unlockAudio();
       dispatch({ type: "press", t: eventTime(e), id: sId });
       const next = machineRef.current;
+      // With inspection the press only arms it (the phase stays at rest until the release).
+      const bArmed = (next.phase === "idle" || next.phase === "result") && next.bArmed === true;
       swipe =
-        bAtRest && next.pointers.length === 1 && ["holding", "ready", "inspecting"].includes(next.phase)
+        bAtRest && next.pointers.length === 1 && (bArmed || ["holding", "ready", "inspecting"].includes(next.phase))
           ? { sId, nX0: e.clientX, nY0: e.clientY, nT0: e.timeStamp, bActive: false, bPressed: true }
           : null;
     };
@@ -582,8 +584,11 @@ export function TimerScreen() {
 
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
-        // Releases are not delivered while hidden; drop all pointers (aborts a hold).
-        dispatch({ type: "blur" });
+        // Releases are not delivered while hidden; drop all pointers (aborts a hold). An inspection
+        // running when the app is left is dropped too, instead of ending as a 0.000 DNF in the
+        // background (tester report: switching apps on iOS).
+        if (inspectionStartOf(machineRef.current) !== null) dispatch({ type: "reset" });
+        else dispatch({ type: "blur" });
         return;
       }
       void requestWakeLock();
@@ -842,7 +847,8 @@ export function TimerScreen() {
             </div>
           ) : (
             <div className="relative z-10 min-h-0 flex-1">
-              <div className="hide-when-active absolute inset-x-0 top-0 bottom-[calc(50%+clamp(2rem,8vw,4.5rem))] flex items-center justify-center overflow-hidden">
+              {/* The scramble area takes its own touches: only the timer field starts an attempt (tester request). */}
+              <div className="hide-when-active pointer-events-auto absolute inset-x-0 top-0 bottom-[calc(50%+clamp(2rem,8vw,4.5rem))] flex items-center justify-center overflow-hidden" data-testid="scramble-area">
                 {!bTimerOnly && scrambleElement}
               </div>
               <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">{timeElement}</div>
@@ -854,7 +860,7 @@ export function TimerScreen() {
 
           {/* BLD: 6 px accuracy strip; other events: 28 px bars around the mean (22 px more). */}
           <footer
-            className={`hide-when-active relative z-10 flex flex-col justify-end gap-3 px-4 pb-4 ${
+            className={`hide-when-active pointer-events-auto relative z-10 flex flex-col justify-end gap-3 px-4 pb-4 ${
               bWideStats ? (bBldEvent ? "h-[98px]" : "h-[120px]") : bBldEvent ? "h-[154px]" : "h-[176px]"
             }`}
           >
