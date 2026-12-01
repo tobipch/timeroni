@@ -345,3 +345,52 @@ html[data-tool] :is(.app-nav, .app-banners) {
     transform: translateY(6px);
   }
 }
+
+/* Streak badge tiers (user choice "A"): text, background, glow and the flame's two colours. */
+.streak-1 {
+  --flame-a: #ff8d49;
+  --flame-b: #ffd166;
+  color: #ff8d49;
+  background: rgb(255 141 73 / 0.16);
+}
+.streak-2 {
+  --flame-a: #ff5b1f;
+  --flame-b: #ffcc33;
+  color: #ffa04d;
+  background: rgb(255 110 30 / 0.24);
+  box-shadow: 0 0 14px rgb(255 140 40 / 0.55);
+}
+.streak-3 {
+  --flame-a: #3d7bff;
+  --flame-b: #bfe0ff;
+  color: #8fbcff;
+  background: rgb(61 123 255 / 0.22);
+  box-shadow: 0 0 16px rgb(80 140 255 / 0.6);
+}
+.streak-4 {
+  --flame-a: #ffffff;
+  --flame-b: #ffe9a8;
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--color-gradient-from), var(--color-gradient-to));
+  box-shadow: 0 0 18px rgb(120 150 255 / 0.8);
+}
+/* Light theme: darker text on the tinted backgrounds (contrast). */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) .streak-1 { color: #b4480f; }
+  :root:not([data-theme="dark"]) .streak-2 { color: #a63f06; }
+  :root:not([data-theme="dark"]) .streak-3 { color: #1f4fbf; }
+}
+:root[data-theme="light"] .streak-1 { color: #b4480f; }
+:root[data-theme="light"] .streak-2 { color: #a63f06; }
+:root[data-theme="light"] .streak-3 { color: #1f4fbf; }
+@media (prefers-reduced-motion: no-preference) {
+  .streak {
+    animation: streak-pop 360ms cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+}
+@keyframes streak-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}

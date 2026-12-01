@@ -5,6 +5,7 @@ import { DNF, effectiveMs } from "@/lib/stats/average";
 import { sessionMean } from "@/lib/stats/summary";
 import { usePrecision } from "@/lib/settings/settings";
 import { formatMs, formatResult } from "@/lib/timer/time";
+import { StreakBadge } from "./StreakBadge";
 
 const N_ATTEMPTS = 12;
 
@@ -83,6 +84,7 @@ export function RecentAttempts({ solves, bBld = true }: { solves: readonly Solve
 
   return (
     <div className="relative">
+      {!bOpen && <StreakBadge solves={solves} bBld={bBld} />}
       <button
         type="button"
         aria-label={`${sLabel}. Show details`}
