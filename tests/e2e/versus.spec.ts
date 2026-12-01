@@ -41,6 +41,9 @@ test("versus: two players, same scramble, score, celebration, session to 2 point
   await page.getByRole("button", { name: /^Versus/ }).click();
   await page.getByRole("button", { name: "+ New Versus Session" }).click();
   const form = page.getByRole("dialog", { name: "New Versus Session" });
+  // Fields under 16 px make iOS zoom in (and stay zoomed after the form closes).
+  const aSizes = await form.locator("input, select").evaluateAll((a) => a.map((el) => parseFloat(getComputedStyle(el).fontSize)));
+  for (const n of aSizes) expect(n).toBeGreaterThanOrEqual(16);
   await form.getByLabel("Player 1 (top)").fill("Ann");
   await form.getByLabel("Player 2 (bottom)").fill("Bob");
   await form.getByLabel("Play to (points, optional)").fill("2");

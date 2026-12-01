@@ -1,4 +1,17 @@
 @import "tailwindcss";
+
+/*
+ * iOS zooms the page in when a field below 16 px gets focus, and the zoom stays after the form closes
+ * (the versus game was cut off at the sides). Fields that inherit a smaller size from their label get
+ * 16 px; in the base layer, after preflight, so an explicit text size on a field still wins.
+ */
+@layer base {
+  input,
+  select,
+  textarea {
+    font-size: max(1rem, 1em);
+  }
+}
 /* Puzzle icons (cubing/icons, MIT): a 9.5 KB icon font with one glyph per event. */
 @import "@cubing/icons/css";
 

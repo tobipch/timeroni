@@ -292,6 +292,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   (~300 KB, @font-face "Recursive Full" in globals.css): it is used, and therefore downloaded by the page,
   only while html[data-font-full] is set (casualness > 0 or cursive; pre-paint script + `useAppearance`).
   The service worker precaches it with the other static assets, so it also works offline.
+  Fields are at least 16 px (`@layer base` rule `max(1rem, 1em)`): iOS zooms in on smaller fields and stays
+  zoomed after the form closes (the versus game was cut off at the sides).
   Focus ring: accent outline for mouse / keyboard; none at all on touch devices (`(hover: none) and
   (pointer: coarse)`, user request), also for focus the browser sets itself (dialogs).
   Tab bar: 50 px rounded bar 16 px from the sides, base colour on the timer, overlay0 elsewhere; selected
@@ -353,8 +355,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   landscape), each its own machine via `useHalfTimer` (global hold / inspection, pointers by id), the score
   band in the middle (event, round, close). A round opens with the next queue scramble only when both
   results of the last one are in; a win is the lower effective time, equal times or two DNFs tie (1 point
-  each); the winner half glows with confetti, crown and "NAME WINS", the loser dims with "+diff", "+1"
-  pops into the score; 2.2 s later the next round. Penalties of a player's last result can be changed
+  each); the winner half glows with confetti, an own SVG crown and "NAME WINS", the loser dims with "+diff", "+1"
+  pops beside the score (outside: left of player 1's, right of player 2's); 2.2 s later the next round. Penalties of a player's last result can be changed
   until they start again (the score is derived from the rounds). Per half small AO5 / AO12 (BLD: SUCCESS) /
   MEAN. Reaching the target ends the session with an overlay. `tests/e2e/versus.spec.ts`.
 - **Export** (package 6e, CubeTime's export flow; export half of Phase 5): "Import & Export" bubble top

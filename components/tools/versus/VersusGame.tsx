@@ -18,6 +18,22 @@ import { useHalfTimer } from "./useHalfTimer";
 /** How long a decided round is celebrated before the next scramble shows. */
 const N_CELEBRATE_MS = 2200;
 
+/** Own crown (no emoji / font glyph: iOS draws those differently), gold gradient. */
+function Crown({ nSize }: { nSize: number }) {
+  return (
+    <svg aria-hidden="true" width={nSize} height={nSize} viewBox="0 0 24 24" className="versus-crown shrink-0">
+      <defs>
+        <linearGradient id="versus-crown-gold" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffe27a" />
+          <stop offset="1" stopColor="#f5a400" />
+        </linearGradient>
+      </defs>
+      <path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5L3 8z" fill="url(#versus-crown-gold)" stroke="#b37400" strokeWidth="0.8" strokeLinejoin="round" />
+      <rect x="5" y="19" width="14" height="2" rx="0.8" fill="url(#versus-crown-gold)" />
+    </svg>
+  );
+}
+
 interface Celebration {
   sRoundId: string;
   outcome: RoundOutcome;
@@ -77,9 +93,9 @@ function VersusHalf({ session, nPlayer, sScramble, bCanStart, sWaiting, lastResu
           {formatMs(0, nDp)}
         </div>
         {sOutcome === "win" && (
-          <p className="versus-banner text-xl font-black tracking-wide" data-testid={`versus-banner-${nPlayer}`}>
-            <span aria-hidden="true">&#9819; </span>
-            {sName.toUpperCase()} WINS
+          <p className="flex items-center gap-2" data-testid={`versus-banner-${nPlayer}`}>
+            <Crown nSize={22} />
+            <span className="versus-banner text-xl font-black tracking-wide">{sName.toUpperCase()} WINS</span>
           </p>
         )}
         {sOutcome === "lose" && celebration?.nDiffMs !== null && celebration?.nDiffMs !== undefined && (
@@ -223,12 +239,12 @@ export function VersusGame({ session, onClose }: { session: VersusSession; onClo
         <p className="flex items-center gap-3 font-mono text-[40px] leading-none font-black landscape:flex-col landscape:gap-1" aria-label={`Score ${nA} to ${nB}`} data-testid="versus-score">
           <span key={`a${nA}`} className={`versus-score-pop relative ${nPlusOne === 0 || nPlusOne === "tie" ? "text-gradient-from" : ""}`}>
             {nA}
-            {(nPlusOne === 0 || nPlusOne === "tie") && <span className="versus-plus-one absolute -top-3 -right-5 text-sm text-ready">+1</span>}
+            {(nPlusOne === 0 || nPlusOne === "tie") && <span className="versus-plus-one absolute top-1/2 right-full mr-1.5 -translate-y-1/2 text-base text-ready">+1</span>}
           </span>
           <span className="text-[28px] text-muted landscape:hidden">:</span>
           <span key={`b${nB}`} className={`versus-score-pop relative ${nPlusOne === 1 || nPlusOne === "tie" ? "text-gradient-from" : ""}`}>
             {nB}
-            {(nPlusOne === 1 || nPlusOne === "tie") && <span className="versus-plus-one absolute -top-3 -right-5 text-sm text-ready">+1</span>}
+            {(nPlusOne === 1 || nPlusOne === "tie") && <span className="versus-plus-one absolute top-1/2 left-full ml-1.5 -translate-y-1/2 text-base text-ready">+1</span>}
           </span>
         </p>
         <span className="absolute right-3 rounded-md bg-surface px-2 py-1 text-[11px] text-muted landscape:static landscape:mt-2" data-testid="versus-round">
@@ -249,9 +265,7 @@ function SessionWin({ session, winner, nA, nB, onClose }: { session: VersusSessi
   const sName = winner === "tie" ? null : session.players[winner as 0 | 1] || `Player ${(winner as number) + 1}`;
   return (
     <div className="versus-session-win absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-bg/85 px-6 text-center" role="dialog" aria-label="Session over" data-testid="versus-session-win">
-      <span aria-hidden="true" className="text-5xl">
-        &#9819;
-      </span>
+      <Crown nSize={56} />
       <p className="versus-banner text-3xl font-black">{sName ? `${sName.toUpperCase()} WINS THE SESSION` : "A DRAW!"}</p>
       <p className="font-mono text-4xl font-black">
         {nA} : {nB}

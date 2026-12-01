@@ -55,7 +55,7 @@ export function CalculatorTool({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-bg" data-testid="calculator">
       <ToolHeader sName="Calculator" icon={<FunctionIcon />} onClose={onClose}>
-        <select aria-label="Calculator type" className="bg-transparent text-[15px] text-accent-text" value={kind} onChange={(e) => setKind(e.target.value as CalculatorKind)}>
+        <select aria-label="Calculator type" className="bg-transparent text-base text-accent-text" value={kind} onChange={(e) => setKind(e.target.value as CalculatorKind)}>
           <option value="average">Average</option>
           <option value="mean">Mean</option>
         </select>
