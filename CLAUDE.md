@@ -171,7 +171,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   / PLL parity (each 1/2, conjugated by a random U turn so corners stay; WCA moves, 2R = Rw R'), then the 3x3
   part from cubing.js; tested on cubing.js's 4x4 (only last-layer pieces move, centers keep their colours).
   TPR-4x4x4-Solver (cs0x7f, dual GPLv3 / MIT) was considered for full 4x4 states but is too heavy for the
-  browser (20 MB tables, seconds of init). Still to build from the picks: 4x4 edge / center only, big-cube edges.
+  browser (20 MB tables, seconds of init). Dropped by the user: 4x4 edges / centers only and big-cube edges
+  (no JS solver for big-cube states; commutator scrambles would be 80-150 moves).
 - **cubing.js**: Turbopack cannot bundle its search worker. `scripts/build-cubing.mjs` bundles it with
   esbuild (cubing.js supports esbuild explicitly) into static files that the app loads with a native
   `import()` (`lib/scramble/cubing.ts`). cubing.js itself generates scrambles in a Web Worker.
