@@ -103,7 +103,7 @@ function DetailBody({ solve, commitRef, onClose, onDeleted }: BodyProps) {
   const bCanShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   return (
-    <div className="flex max-h-[75vh] flex-col gap-3 overflow-y-auto" data-testid="solve-detail">
+    <div className="flex max-h-[75vh] flex-col gap-3 overflow-y-auto overscroll-contain *:shrink-0" data-testid="solve-detail">
       <div className={S_CARD}>
         <p className="flex items-baseline gap-2">
           <span className="font-mono text-[34px] leading-tight font-bold tabular-nums" data-testid="detail-time">

@@ -149,7 +149,7 @@ export function BldSpecSheet({ bOpen, onClose }: { bOpen: boolean; onClose: () =
 
   return (
     <Modal sTitle="BLD helper" bOpen={bOpen} onClose={onClose}>
-      <div className="flex max-h-[75vh] flex-col gap-3 overflow-y-auto" data-testid="bld-spec-sheet">
+      <div className="flex max-h-[75vh] flex-col gap-3 overflow-y-auto overscroll-contain *:shrink-0" data-testid="bld-spec-sheet">
         <p className={`text-sm ${nStates === 0 ? "font-semibold text-holding" : "text-muted"}`} role="status" data-testid="bld-count">
           {nStates === 0 ? "No cube state meets these conditions." : `Matching states: ${nStates.toExponential(3)} (${formatShare(nProbability)} of all)`}
         </p>

@@ -441,3 +441,17 @@ test("custom averages: Weighted of for any event from the Stats tab, chosen per 
   await expect(page.getByTestId("stat-ao100")).toBeVisible();
   await expect(page.getByTestId("stat-wo12")).toHaveCount(0);
 });
+
+test("customise averages: with five entries no row is squeezed and the sheet scrolls to the end", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.getByTestId("timer-stats").click({ button: "right" });
+  const sheet = page.getByRole("dialog", { name: "Customise averages" });
+  await sheet.getByRole("button", { name: "WO50" }).click();
+  await expect(sheet).toContainText("5 of 5");
+  const aHeights = await sheet.getByRole("list", { name: "Shown stats" }).locator("li").evaluateAll((a) => a.map((el) => el.getBoundingClientRect().height));
+  expect(aHeights).toHaveLength(5);
+  for (const n of aHeights) expect(n).toBeGreaterThanOrEqual(47);
+  const reset = sheet.getByRole("button", { name: /^Back to / });
+  await reset.scrollIntoViewIfNeeded();
+  await expect(reset).toBeInViewport();
+});

@@ -83,7 +83,7 @@ export function ScrambleTypeSheet({ session, bOpen, onClose }: { session: Sessio
     <>
       {/* Handing over to the question closes this dialog too: that close must not drop the question. */}
       <Modal sTitle="Scramble Type" bOpen={bOpen && !pending && !bBldSpec} onClose={() => (pending || bBldSpec ? undefined : close())}>
-        <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto" data-testid="scramble-type-sheet">
+        <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto overscroll-contain *:shrink-0" data-testid="scramble-type-sheet">
           <input aria-label="Search scramble types" placeholder="Search..." className="rounded-lg bg-surface-2 px-3 py-2" value={sQuery} onChange={(e) => setQuery(e.target.value)} />
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Groups">
             {[null, ...aGroups].map((g) => (

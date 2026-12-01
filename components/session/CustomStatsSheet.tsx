@@ -51,14 +51,14 @@ export function CustomStatsSheet({ session, bOpen, onClose }: { session: Session
 
   return (
     <Modal sTitle="Customise averages" bOpen={bOpen} onClose={onClose}>
-      <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto" data-testid="custom-stats-sheet">
+      <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto overscroll-contain *:shrink-0" data-testid="custom-stats-sheet">
         <p className="text-sm text-muted">
           For this session &middot; {aIds.length} of {N_MAX_CUSTOM_STATS}
         </p>
         <ul className="overflow-hidden rounded-lg" aria-label="Shown stats">
           {aIds.map((sId, i) => (
             <li key={sId} className="flex min-h-[48px] items-center gap-2 border-b border-surface bg-surface-2 px-3 last:border-b-0">
-              <span className="w-16 shrink-0 font-mono font-bold">{statLabel(sId)}</span>
+              <span className="w-[5.5rem] shrink-0 font-mono font-bold">{statLabel(sId)}</span>
               <span className="min-w-0 flex-1 truncate text-xs text-muted">{statNote(parseStat(sId) as StatSpec)}</span>
               <button type="button" aria-label={`Move ${statLabel(sId)} up`} className={S_ICON_BUTTON} disabled={i === 0} onClick={() => move(i, -1)}>
                 &#8593;

@@ -85,7 +85,7 @@ export function StatsDetail({ average, aSolvesOldestFirst, event, onClose, onSel
         onClose();
       }}
     >
-      <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto" data-testid="stats-detail">
+      <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto overscroll-contain *:shrink-0" data-testid="stats-detail">
         <div className="rounded-lg bg-surface-2 p-3">
           <p className="font-mono text-[34px] leading-tight font-bold tabular-nums" data-testid="stats-detail-average">
             {sAverage}
