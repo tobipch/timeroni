@@ -1,0 +1,228 @@
+import { describe, expect, it } from "vitest";
+import { langIndex, M_MP_TEXTS } from "@/lib/prestige/i18n";
+import { mpRequestSchema, mpResponseSchema, nameSchema } from "@/lib/prestige/protocol";
+import { averageOf, formatMpTime, isMarokanner, isWiise, kindOf, N_MP_DNF, roundedSeconds, roundInfo, rosterKey, segment, segmentStats, sumOf, type MpRound } from "@/lib/prestige/rules";
+import { A_MP_LEVELS, journey, M_EVENTS, M_LEVELS, seededRandom, stageDef, stageParams, storyState, type MpLevel, type MpStory } from "@/lib/prestige/story";
+
+const e = (ms: number, pid = "a") => ({ pid, name: pid, ms });
+const round = (n: number, aMs: number[], roster = "x"): MpRound => ({ n, roster, entries: aMs.map((ms, i) => e(ms, `p${i}`)) });
+
+describe("rules", () => {
+  it("rounds half up to whole seconds, DNF has none", () => {
+    expect(roundedSeconds(9490)).toBe(9);
+    expect(roundedSeconds(9499)).toBe(9);
+    expect(roundedSeconds(9500)).toBe(10);
+    expect(roundedSeconds(N_MP_DNF)).toBeNull();
+  });
+
+  it("names Wiise and Marokanner for every second", () => {
+    expect(kindOf(9500)).toBe("w0");
+    expect(kindOf(12590)).toBe("w");
+    expect(kindOf(9499)).toBe("m0");
+    expect(kindOf(31400)).toBe("m");
+    expect(kindOf(9600)).toBeNull();
+    expect(kindOf(9390)).toBeNull();
+    expect(kindOf(N_MP_DNF)).toBe("ws");
+    expect(isWiise(9550)).toBe(true);
+    expect(isWiise(N_MP_DNF)).toBe(false);
+    expect(isMarokanner(9450)).toBe(true);
+    expect(isMarokanner(9550)).toBe(false);
+    expect(isMarokanner(N_MP_DNF)).toBe(false);
+  });
+
+  it("sums rounded times; one DNF is West Sahara", () => {
+    expect(sumOf([e(9490), e(9500)])).toBe(19);
+    expect(sumOf([e(9490), e(N_MP_DNF)])).toBeNull();
+    expect(averageOf([e(9490), e(10500)])).toBe(10);
+    expect(averageOf([e(N_MP_DNF)])).toBeNull();
+    expect(averageOf([])).toBeNull();
+  });
+
+  it("keeps Root and PB per line-up", () => {
+    expect(rosterKey(["b", "a"])).toBe("a,b");
+    const aRounds = [round(1, [10000], "a"), round(2, [9000], "b"), round(3, [N_MP_DNF], "b"), round(4, [11000], "b"), round(5, [8000], "b")];
+    expect(segment(aRounds, "b").map((r) => r.n)).toEqual([2, 3, 4, 5]);
+    expect(segment(aRounds, "c")).toEqual([]);
+    expect(segmentStats(segment(aRounds, "b"))).toEqual({ nRoot: 9, nPb: 8 });
+    expect(segmentStats([])).toEqual({ nRoot: null, nPb: null });
+  });
+
+  it("tells what a round meant", () => {
+    const aRounds = [round(1, [10000]), round(2, [N_MP_DNF]), round(3, [11000]), round(4, [10000]), round(5, [9000]), round(6, [12000])];
+    expect(aRounds.map((_, i) => roundInfo(aRounds, i)?.event)).toEqual(["rootPlanted", "ws", null, "root", "pb", null]);
+    expect(roundInfo(aRounds, 4)?.before).toEqual({ nRoot: 10, nPb: 10 });
+    expect(roundInfo(aRounds, 4)?.after).toEqual({ nRoot: 10, nPb: 9 });
+    expect(roundInfo(aRounds, 9)).toBeNull();
+    // The first non-DNF sum is the Root, even after a West Sahara.
+    expect(roundInfo([round(1, [N_MP_DNF]), round(2, [9000])], 1)?.event).toBe("rootPlanted");
+  });
+
+  it("formats times with two decimals, truncated", () => {
+    expect(formatMpTime(9499)).toBe("9.49");
+    expect(formatMpTime(65432)).toBe("1:05.43");
+    expect(formatMpTime(N_MP_DNF)).toBe("DNF");
+  });
+});
+
+describe("story", () => {
+  it("builds the same random journey from the same seed, always with a rest stop", () => {
+    expect(journey(42, 10)).toEqual(journey(42, 10));
+    for (let nSeed = 0; nSeed < 300; nSeed++) {
+      const a = journey(nSeed, 8);
+      expect(a).toHaveLength(10);
+      expect(a[0]).toBe("start");
+      expect(a[9]).toBe("end");
+      expect(a.some((k) => k === "night" || k === "tents")).toBe(true);
+    }
+    expect(seededRandom(1)()).toBe(seededRandom(1)());
+  });
+
+  it("scales challenges with the group", () => {
+    const aPrev = [round(1, [10000, 11000, 12000, 13000, N_MP_DNF])];
+    const c = stageParams(aPrev, 10, 50, M_LEVELS.medium);
+    expect(c.nRef).toBe(12);
+    expect(c.nNeed).toBe(5);
+    expect(c.nAllowed).toBe(1);
+    expect(c.nS).toBe(6);
+    expect(c.nB).toBe(11);
+    expect(c.nA).toBe(11.6);
+    expect(c.nT).toBe(12);
+    const empty = stageParams([], 1, null, M_LEVELS.easy);
+    expect([empty.nRef, empty.nT, empty.nA, empty.nNeed, empty.nAllowed]).toEqual([12, 12, 12.4, 1, 0]);
+  });
+
+  it("every event has texts in both languages and a water rule", () => {
+    const c = stageParams([], 4, 40, M_LEVELS.hard);
+    const cNoRoot = stageParams([], 4, null, M_LEVELS.hard);
+    const cOne = stageParams([], 1, null, M_LEVELS.hard);
+    const good = round(1, [9000, 9440, 9420, 10100]);
+    const ws = round(1, [9000, N_MP_DNF, 9420, 9550]);
+    const slow = round(1, [20550, 25510, 26520, 30530]);
+    const allDnf = round(1, [N_MP_DNF]);
+    for (const key of [...Object.keys(M_EVENTS), "start", "end"] as const) {
+      const def = stageDef(key as keyof typeof M_EVENTS);
+      for (const params of [c, cNoRoot, cOne]) {
+        const [sDe, sEn] = def.challenge(params);
+        expect(typeof sDe).toBe("string");
+        expect(typeof sEn).toBe("string");
+      }
+      expect(def.title).toHaveLength(2);
+      for (const r of [good, ws, slow, allDnf]) for (const bPb of [true, false]) expect(Number.isInteger(def.run(r, c, bPb))).toBe(true);
+    }
+    expect(M_EVENTS.storm.run(good, c, false)).toBe(0);
+    expect(M_EVENTS.storm.run(slow, c, false)).toBe(-3);
+    expect(M_EVENTS.carpet.run(good, c, false)).toBe(1);
+    expect(M_EVENTS.oasis.run(good, c, false)).toBe(1);
+    expect(M_EVENTS.kasbah.run(slow, c, false)).toBe(-2);
+    expect(M_EVENTS.pass.run(slow, c, false)).toBe(-2);
+    expect(M_EVENTS.pass.run(good, c, false)).toBe(0);
+    expect(M_EVENTS.souk.run(good, c, false)).toBe(2);
+    expect(M_EVENTS.cross.run(good, c, false)).toBe(1);
+    expect(M_EVENTS.cross.run(round(1, [9010]), c, false)).toBe(-1);
+    expect(M_EVENTS.cross.run(allDnf, c, false)).toBe(-1);
+    expect(M_EVENTS.wish.run(good, c, true)).toBe(2);
+    expect(M_EVENTS.dune.run(good, c, false)).toBe(1);
+    expect(M_EVENTS.dune.run(ws, c, false)).toBe(0);
+    expect(M_EVENTS.dune.run(round(1, [9000, 20000]), c, false)).toBe(0);
+    expect(M_EVENTS.quicksand.run(ws, c, false)).toBe(-1);
+    expect(M_EVENTS.well.run(good, c, false)).toBe(1);
+    expect(M_EVENTS.djinn.run(round(1, [9000, 9000]), c, false)).toBe(1);
+    expect(M_EVENTS.echo.run(round(1, [10000, 10000, 10000, 10000]), c, false)).toBe(1);
+    expect(M_EVENTS.echo.run(good, cNoRoot, false)).toBe(0);
+  });
+
+  it("is off without a story", () => {
+    expect(storyState([], null, 1)).toBeNull();
+    expect(storyState([], { bOn: false, nStart: 1, nSeed: 1, level: "easy" }, 1)).toBeNull();
+  });
+
+  it("walks the journey: water, compasses, Root power, game over", () => {
+    const story: MpStory = { bOn: true, nStart: 2, nSeed: 7, level: "easy" };
+    const fresh = storyState([round(1, [10000])], story, 1);
+    expect(fresh?.nIndex).toBe(0);
+    expect(fresh?.stage).toBe("start");
+    expect(fresh?.nWater).toBe(2);
+    expect(fresh?.nCompass).toBe(0);
+    // Ten players get compasses: the first West Sahara is forgiven.
+    const aBig = (n: number, bDnf: boolean) => round(n, Array.from({ length: 10 }, (_, i) => (bDnf && i === 0 ? N_MP_DNF : 10000 + i * 7)));
+    const big = storyState([aBig(1, false), aBig(2, true)], { ...story, nStart: 1, level: "extreme" }, 10);
+    expect(big?.aLog[1]?.aExtra).toEqual([{ type: "compass" }]);
+    // One player: a West Sahara costs water, and the Root hit brings some back.
+    const solo = storyState([round(1, [10000]), round(2, [N_MP_DNF]), round(3, [10000])], { ...story, nStart: 1 }, 1);
+    expect(solo?.aLog[1]?.aExtra[0]).toEqual({ type: "ws", nDelta: -1 });
+    expect(solo?.aLog[2]?.aExtra.some((x) => x.type === "root")).toBe(true);
+    // Running dry ends the journey.
+    const aDry = Array.from({ length: 30 }, (_, i) => round(i + 1, [N_MP_DNF]));
+    const over = storyState(aDry, { ...story, nStart: 1, level: "hard" }, 1);
+    expect(over?.bOver).toBe(true);
+    expect(over?.bWon).toBe(false);
+    expect(over?.aLog.length).toBeLessThan(30);
+  });
+
+  it("quicksand: West Sahara costs one more, a compass forgives it all", () => {
+    // Find a seed whose first event is quicksand.
+    let nSeed = 0;
+    while (journey(nSeed, 10)[1] !== "quicksand") nSeed++;
+    const story: MpStory = { bOn: true, nStart: 1, nSeed, level: "medium" };
+    const solo = storyState([round(1, [10000]), round(2, [N_MP_DNF])], story, 1);
+    expect(solo?.aLog[1]).toEqual({ stage: "quicksand", nDelta: -2, aExtra: [{ type: "ws", nDelta: -2 }] });
+    const aTen = (n: number, bDnf: boolean) => round(n, Array.from({ length: 10 }, (_, i) => (bDnf && i === 0 ? N_MP_DNF : 10000)));
+    const big = storyState([aTen(1, false), aTen(2, true)], story, 10);
+    expect(big?.aLog[1]).toEqual({ stage: "quicksand", nDelta: 0, aExtra: [{ type: "compass" }] });
+  });
+
+  it("reaches the sea and the win rates match the levels (1 to 10 players)", () => {
+    const random = seededRandom(123);
+    const gauss = () => Math.sqrt(-2 * Math.log(random() || 1e-9)) * Math.cos(2 * Math.PI * random());
+    const M_RANGE: Record<MpLevel, [number, number]> = { easy: [0.78, 0.96], medium: [0.48, 0.76], hard: [0.16, 0.4], extreme: [0.01, 0.14] };
+    for (const level of A_MP_LEVELS) {
+      for (const nPlayers of [1, 6, 10]) {
+        const nGames = 300;
+        let nWon = 0;
+        for (let g = 0; g < nGames; g++) {
+          const aRounds: MpRound[] = [];
+          const story: MpStory = { bOn: true, nStart: 1, nSeed: Math.floor(random() * 2 ** 31), level };
+          for (let n = 1; n < 40; n++) {
+            aRounds.push(round(n, Array.from({ length: nPlayers }, () => (random() < 0.03 ? N_MP_DNF : Math.max(6000, Math.round((10.4 + gauss() * 1.1) * 1000))))));
+            const state = storyState(aRounds, story, nPlayers);
+            if (state?.bOver || state?.bWon) {
+              if (state.bWon) nWon++;
+              break;
+            }
+          }
+        }
+        const nRate = nWon / nGames;
+        expect(nRate, `${level} with ${nPlayers}`).toBeGreaterThanOrEqual(M_RANGE[level][0]);
+        expect(nRate, `${level} with ${nPlayers}`).toBeLessThanOrEqual(M_RANGE[level][1]);
+      }
+    }
+  });
+});
+
+describe("texts", () => {
+  it("has every text in both languages", () => {
+    expect(Object.keys(M_MP_TEXTS.en).sort()).toEqual(Object.keys(M_MP_TEXTS.de).sort());
+    for (const lang of ["de", "en"] as const) {
+      const t = M_MP_TEXTS[lang];
+      for (const value of Object.values(t)) if (typeof value === "function") expect((value as (a: number, b: number) => string)(1, 2)).toMatch(/\S/);
+      expect(t.rules).toHaveLength(7);
+    }
+    expect(langIndex("de")).toBe(0);
+    expect(langIndex("en")).toBe(1);
+  });
+});
+
+describe("protocol", () => {
+  const auth = { pid: "abcdefghijklmnop", token: "a".repeat(40) };
+  it("validates requests", () => {
+    expect(mpRequestSchema.safeParse({ action: "create", ...auth, name: "  Tobi\u0007  P " }).data).toMatchObject({ name: "Tobi P" });
+    expect(mpRequestSchema.safeParse({ action: "create", ...auth, name: "   " }).success).toBe(false);
+    expect(mpRequestSchema.safeParse({ action: "join", ...auth, code: "ABIO", name: "x" }).success).toBe(false);
+    expect(mpRequestSchema.safeParse({ action: "poll", ...auth, code: "ABCD" }).data).toMatchObject({ nSinceRound: 0, nVersion: 0 });
+    expect(mpRequestSchema.safeParse({ action: "submit", ...auth, code: "ABCD", nRound: 1, ms: -1 }).success).toBe(true);
+    expect(mpRequestSchema.safeParse({ action: "submit", ...auth, code: "ABCD", nRound: 1, ms: 0 }).success).toBe(false);
+    expect(mpRequestSchema.safeParse({ action: "story", ...auth, code: "ABCD", bOn: true, level: "nightmare" }).success).toBe(false);
+    expect(nameSchema.safeParse("x".repeat(21)).success).toBe(false);
+    expect(mpResponseSchema.safeParse({ bUnchanged: true, nVersion: 3 }).success).toBe(true);
+  });
+});

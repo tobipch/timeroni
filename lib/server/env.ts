@@ -8,3 +8,8 @@ export function databaseUrl(): string | null {
 export function isSyncConfigured(): boolean {
   return Boolean(process.env.AUTH_WCA_ID && process.env.AUTH_WCA_SECRET && process.env.AUTH_SECRET && process.env.DATABASE_URL);
 }
+
+/** Manchester Prestige rooms need only the database (no sign-in). */
+export function isPrestigeConfigured(): boolean {
+  return Boolean(process.env.DATABASE_URL);
+}

@@ -1,14 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronLeftIcon, CubeIcon, FunctionIcon, StackIcon, TimerIcon, VersusIcon } from "@/components/Icons";
+import { CamelIcon, ChevronLeftIcon, CubeIcon, FunctionIcon, StackIcon, TimerIcon, VersusIcon } from "@/components/Icons";
 import { CalculatorTool } from "@/components/tools/CalculatorTool";
 import { ScrambleGeneratorTool } from "@/components/tools/ScrambleGeneratorTool";
 import { ScrambleOnlyTool } from "@/components/tools/ScrambleOnlyTool";
 import { TimerOnlyTool } from "@/components/tools/TimerOnlyTool";
 import { VersusTool } from "@/components/tools/versus/VersusTool";
+import { PrestigeTool } from "@/components/tools/prestige/PrestigeTool";
 
-type ToolId = "timer" | "scramble" | "generator" | "calculator" | "versus";
+type ToolId = "timer" | "scramble" | "generator" | "calculator" | "versus" | "prestige";
 
 const A_TOOLS: { id: ToolId; sName: string; icon: ReactNode; description: ReactNode }[] = [
   {
@@ -25,6 +26,12 @@ const A_TOOLS: { id: ToolId; sName: string; icon: ReactNode; description: ReactN
   { id: "generator", sName: "Scramble Generator", icon: <StackIcon width="22" height="22" />, description: "Generate multiple scrambles at once, to share, save or use." },
   { id: "calculator", sName: "Calculator", icon: <FunctionIcon width="22" height="22" />, description: "Simple average and mean calculator." },
   { id: "versus", sName: "Versus", icon: <VersusIcon width="22" height="22" />, description: "Two players, one device: the same scramble, a timer each, the score in the middle." },
+  {
+    id: "prestige",
+    sName: "Manchester Prestige",
+    icon: <CamelIcon width="22" height="22" />,
+    description: "Everyone solves at the same time on their own device. Times rounded to whole seconds, one sum for the group, a story through the desert.",
+  },
 ];
 
 /** CubeTime's Tools list (opened from the Sessions tab); each tool opens full screen. */
@@ -49,6 +56,7 @@ export function ToolsScreen() {
   if (tool === "generator") return <ScrambleGeneratorTool onClose={close} />;
   if (tool === "calculator") return <CalculatorTool onClose={close} />;
   if (tool === "versus") return <VersusTool onClose={close} />;
+  if (tool === "prestige") return <PrestigeTool onClose={close} />;
 
   return (
     <main className="page-pad h-dvh overflow-y-auto">

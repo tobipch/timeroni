@@ -1,0 +1,97 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { consoleProblems, openTimer } from "./helpers";
+
+const bDb = Boolean(process.env.E2E_DATABASE_URL);
+
+async function openPrestige(page: Page): Promise<void> {
+  await openTimer(page);
+  await page.goto("/tools");
+  await page.getByRole("button", { name: /Manchester Prestige/ }).click();
+  await expect(page.getByTestId("prestige")).toBeVisible();
+}
+
+async function device(browser: Browser, sName: string): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
+  await openPrestige(page);
+  await page.getByRole("button", { name: "English" }).click();
+  await page.getByLabel("Your name").fill(sName);
+  return page;
+}
+
+/** A press or release on the player's timer (synthetic touch). */
+async function touch(page: Page, type: "pointerdown" | "pointerup"): Promise<void> {
+  await page.evaluate((sType) => {
+    const el = document.querySelector("[data-testid=mp-surface]");
+    if (!el) throw new Error("prestige surface missing");
+    el.dispatchEvent(new PointerEvent(sType, { pointerId: 7, pointerType: "touch", isPrimary: true, button: 0, bubbles: true, cancelable: true }));
+  }, type);
+}
+
+test("without the server the lobby says the game is not available", async ({ page }) => {
+  test.skip(bDb, "runs without a database");
+  await openPrestige(page);
+  // Swiss German first, English on request.
+  await expect(page.getByRole("button", { name: "Raum erstelle" })).toBeVisible();
+  await page.getByRole("button", { name: "English" }).click();
+  await page.getByLabel("Your name").fill("Tobi");
+  await page.getByRole("button", { name: "Create room" }).click();
+  await expect(page.getByTestId("mp-problem")).toHaveText(/not available/);
+  // The only console message is the failed request (503).
+  expect(consoleProblems(page).filter((s) => !/503/.test(s))).toEqual([]);
+});
+
+test("two devices play a room: rounded sum, Root, story, leave", async ({ browser }) => {
+  test.skip(!bDb, "needs E2E_DATABASE_URL (Postgres) for the rooms");
+  test.setTimeout(90_000);
+  const a = await device(browser, "Anna");
+  await a.getByRole("button", { name: "Create room" }).click();
+  const sCode = (await a.getByTestId("mp-code").textContent()) ?? "";
+  expect(sCode).toMatch(/^[A-Z]{4}$/);
+
+  const b = await device(browser, "Ben");
+  await b.getByLabel("Or room code").fill(sCode);
+  await b.getByRole("button", { name: "Join" }).click();
+  await expect(b.getByTestId("mp-players").getByRole("listitem")).toHaveCount(2);
+  await expect(a.getByTestId("mp-players").getByRole("listitem")).toHaveCount(2, { timeout: 10_000 });
+
+  // A times a solve with the timer (hold, release, stop), sets +2 and sends it.
+  await expect(a.getByTestId("mp-scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+  await touch(a, "pointerdown");
+  await expect(a.getByTestId("mp-timer")).toHaveAttribute("data-phase", "ready");
+  await touch(a, "pointerup");
+  await expect(a.getByTestId("mp-timer")).toHaveAttribute("data-phase", "running");
+  await touch(a, "pointerdown");
+  await touch(a, "pointerup");
+  await expect(a.getByTestId("mp-pending")).toBeVisible();
+  await a.getByRole("button", { name: "Redo" }).click();
+  await expect(a.getByTestId("mp-pending")).toHaveCount(0);
+  // Typed instead: 9.49 is a marokannest Marokanner, rounded 9.
+  await a.getByLabel("Enter time").fill("9.49");
+  await a.getByRole("button", { name: "Send" }).click();
+  await expect(a.getByTestId("mp-sent")).toHaveText("Waiting for Ben...");
+
+  await b.getByLabel("Enter time").fill("10.50");
+  await b.getByRole("button", { name: "Send" }).click();
+  // 9 + 11: the first sum is the Root.
+  for (const page of [a, b]) {
+    await expect(page.getByTestId("mp-sum")).toHaveText("20", { timeout: 10_000 });
+    await expect(page.getByTestId("mp-root")).toHaveText("20");
+    await expect(page.getByTestId("mp-result")).toContainText("the marokannest Marokanner");
+    await expect(page.getByTestId("mp-result")).toContainText("the wiisest Wiise");
+    await expect(page.getByTestId("mp-round")).toHaveText(/Round 2/);
+  }
+  await expect(b.getByTestId("mp-fx")).toHaveAttribute("data-kind", "rootPlanted");
+
+  // Story mode for everyone, Swiss German on one device only.
+  await a.getByTestId("mp-story-toggle").click();
+  await expect(a.getByTestId("mp-stage-title")).toHaveText("Setting off at dawn");
+  await b.getByRole("button", { name: "Schwiizerd\u00fctsch" }).click();
+  await expect(b.getByTestId("mp-stage-title")).toHaveText("Ufbruch i de D\u00e4mmerig", { timeout: 10_000 });
+
+  // A leave is seen by the other device; Root and PB start over for the new line-up.
+  await b.getByRole("button", { name: "Verlah" }).click();
+  await expect(b.getByRole("button", { name: "Raum erstelle" })).toBeVisible();
+  await expect(a.getByTestId("mp-players").getByRole("listitem")).toHaveCount(1, { timeout: 10_000 });
+  await expect(a.getByTestId("mp-root")).toHaveText("-");
+  expect(consoleProblems(a)).toEqual([]);
+});

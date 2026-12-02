@@ -38,9 +38,69 @@ export const syncRecords = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.kind, t.id] }), index("sync_records_user_rev").on(t.userId, t.rev)],
 );
 
-/** Fixed-window request counter per user (rate limiting of /api/sync across server instances). */
+/** Fixed-window request counter per user (rate limiting of /api/sync across server instances; Manchester Prestige devices as "mp:<pid>"). */
 export const rateLimits = pgTable("rate_limits", {
   userId: text("user_id").primaryKey(),
   windowStart: bigint("window_start", { mode: "number" }).notNull(),
   count: integer("count").notNull(),
 });
+
+/**
+ * Manchester Prestige rooms (Tools, user request): no account needed. A room has a 4-letter code, the
+ * open round and the story settings; version grows with every change (polling clients skip unchanged
+ * states). Rooms untouched for 7 days are deleted (with their members, results and rounds).
+ */
+export const mpRooms = pgTable("mp_rooms", {
+  createdAt: bigint("created_at", { mode: "number" }).notNull(),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+  code: text("code").primaryKey(),
+  round: integer("round").notNull(),
+  version: integer("version").notNull(),
+  story: json("story"),
+});
+
+/** Players of a room: a device's random id, its name and sha256 of its secret token. */
+export const mpMembers = pgTable(
+  "mp_members",
+  {
+    lastSeen: bigint("last_seen", { mode: "number" }).notNull(),
+    joinedAt: bigint("joined_at", { mode: "number" }).notNull(),
+    room: text("room")
+      .notNull()
+      .references(() => mpRooms.code, { onDelete: "cascade" }),
+    pid: text("pid").notNull(),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    since: integer("since").notNull(),
+    active: boolean("active").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.room, t.pid] })],
+);
+
+/** Results of the open round (removed once the round is complete). */
+export const mpResults = pgTable(
+  "mp_results",
+  {
+    room: text("room")
+      .notNull()
+      .references(() => mpRooms.code, { onDelete: "cascade" }),
+    round: integer("round").notNull(),
+    pid: text("pid").notNull(),
+    ms: integer("ms").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.room, t.round, t.pid] })],
+);
+
+/** Finished rounds: the roster key and every player's name and time. */
+export const mpRounds = pgTable(
+  "mp_rounds",
+  {
+    room: text("room")
+      .notNull()
+      .references(() => mpRooms.code, { onDelete: "cascade" }),
+    n: integer("n").notNull(),
+    roster: text("roster").notNull(),
+    entries: json("entries").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.room, t.n] })],
+);

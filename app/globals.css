@@ -470,3 +470,127 @@ html[data-tool] :is(.app-nav, .app-banners) {
     transform: scale(0.3);
   }
 }
+
+/* Manchester Prestige (Tools): desert scenes, name tags and the round effects (sand, roots, PB). */
+.mp-scene {
+  background: #1b2440;
+}
+.mp-scene-art svg {
+  display: block;
+  width: 100%;
+  height: 190px;
+}
+.mp-scene-text {
+  background: linear-gradient(#0000, #0008 30%), #1b2440;
+}
+.mp-tag-w {
+  background: #fbe0c8;
+  color: #9a3d1d;
+}
+.mp-tag-m {
+  background: #d6efe3;
+  color: #1c6b4c;
+}
+:root[data-theme="dark"] .mp-tag-w {
+  background: #4a2a14;
+  color: #f0a27c;
+}
+:root[data-theme="dark"] .mp-tag-m {
+  background: #173d2e;
+  color: #7fdcb5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mp-tag-w {
+    background: #4a2a14;
+    color: #f0a27c;
+  }
+  :root:not([data-theme="light"]) .mp-tag-m {
+    background: #173d2e;
+    color: #7fdcb5;
+  }
+}
+.mp-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  animation: mp-fade 3.2s ease-out forwards;
+}
+.mp-fx-ws {
+  background: linear-gradient(100deg, #c9853f 0%, #e9b872 45%, #c9853f 100%);
+  background-size: 300% 100%;
+  animation-name: mp-sweep;
+  animation-duration: 2.6s;
+}
+.mp-fx-root,
+.mp-fx-rootPlanted {
+  background: radial-gradient(circle at 50% 60%, #2d5a3c 0%, #0f1d14 75%);
+}
+.mp-fx-pb {
+  background: #000a;
+}
+.mp-fx-pb b {
+  color: #e0a526;
+}
+.mp-roots path {
+  fill: none;
+  stroke: #c99a55;
+  stroke-linecap: round;
+  stroke-dasharray: 600;
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mp-roots path {
+    stroke-dashoffset: 600;
+    animation: mp-grow 1.6s ease-out forwards;
+  }
+  .storm-band {
+    animation: mp-drift 2.5s ease-in-out infinite alternate;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mp-fx-ws {
+    animation-name: mp-fade;
+  }
+}
+@keyframes mp-sweep {
+  0% {
+    opacity: 0;
+    background-position: 100% 0;
+  }
+  12%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    background-position: 0 0;
+  }
+}
+@keyframes mp-fade {
+  0% {
+    opacity: 0;
+  }
+  10%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes mp-grow {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes mp-drift {
+  from {
+    transform: translateX(-60px);
+  }
+  to {
+    transform: translateX(60px);
+  }
+}

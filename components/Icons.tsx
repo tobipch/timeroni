@@ -328,3 +328,14 @@ export function CrownIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+/** Manchester Prestige (Tools): a camel. */
+export function CamelIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" {...props}>
+      <path d="M2.5 19v-5.5c0-2 1.2-3.5 3-3.5 1 0 1.6-2.5 3.3-2.5s2 2.5 3 2.5 1.4-2.5 3-2.5 2.2 2.5 2.2 4.5" />
+      <path d="M17 12l1.5-5.5c.3-1 1.6-1.2 2.3-.5l.7.8" />
+      <path d="M5 19v-4.5M8 19v-4M14 19v-4M17 19v-6" />
+    </Icon>
+  );
+}

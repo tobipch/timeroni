@@ -122,7 +122,7 @@ export const N_RATE_WINDOW_MS = 60_000;
 export const N_RATE_MAX = 60;
 
 /** Counts a request in the user's current one-minute window; false when the limit is exceeded. */
-export async function takeRateLimit(db: Db, sUserId: string, nNow: number): Promise<boolean> {
+export async function takeRateLimit(db: Db, sUserId: string, nNow: number, nMax: number = N_RATE_MAX): Promise<boolean> {
   const nWindow = nNow - (nNow % N_RATE_WINDOW_MS);
   const aRows = await db
     .insert(schema.rateLimits)
@@ -135,5 +135,5 @@ export async function takeRateLimit(db: Db, sUserId: string, nNow: number): Prom
       },
     })
     .returning({ count: schema.rateLimits.count });
-  return (aRows[0]?.count ?? 1) <= N_RATE_MAX;
+  return (aRows[0]?.count ?? 1) <= nMax;
 }

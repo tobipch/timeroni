@@ -26,7 +26,7 @@ the closest free icons; the Recursive font (SIL OFL) is allowed.
 | `node scripts/generate-icons.mjs` | Re-render the PNG icons from `scripts/icon.svg` |
 | `npm run db:generate` | New SQL migration in `drizzle/` after changing `lib/server/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations to `DATABASE_URL` (also runs before every `npm run build`; skipped without it) |
-| `E2E_DATABASE_URL=postgres://... npx playwright test tests/e2e/sync.spec.ts` | Sync E2E against a real Postgres |
+| `E2E_DATABASE_URL=postgres://... npx playwright test tests/e2e/sync.spec.ts tests/e2e/prestige.spec.ts` | Sync and Manchester Prestige E2E against a real Postgres |
 
 CI (`.github/workflows/ci.yml`): lint, typecheck, unit tests with coverage, build, E2E (Chromium + WebKit) and
 Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update after phases 4 and 7).
@@ -53,7 +53,8 @@ components/stats/     StatsScreen (CubeTime blocks), CompsimBlocks, StatsBlock, 
                       TrendDetail (sheet: all solves, zoom, DNF marks, selectable points),
                       StatsDetail (average sheet)
 components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, TimerOnlyTool, ScrambleOnlyTool,
-                      ScrambleGeneratorTool, CalculatorTool
+                      ScrambleGeneratorTool, CalculatorTool; versus/ (Versus), prestige/ (Manchester Prestige: PrestigeTool
+                      lobby, PrestigeRoom, PrestigeTimer, StoryCard, art.ts scenes, usePrestigeRoom polling)
 components/export/    ExportScreen (/export: pick sessions, pick formats, result), ImportScreen (/import: file,
                       preview, result), FlowResult (shared end screen)
 lib/timer/            machine.ts (pure state machine incl. multiphase), time.ts, inspection.ts, manualEntry.ts,
@@ -70,7 +71,10 @@ lib/export/           formats.ts (CSV, ODS, csTimer JSON, Timeroni backup), zip.
 lib/import/           parse.ts (Timeroni backup / csTimer JSON, Zod, size limits), plan.ts (duplicates, targets)
 lib/sync/             protocol.ts (wire format + version, Zod, merge rule), compactSolve.ts (server storage format), engine.ts (push/pull rounds, lock, backoff,
                       status), settingsSync.ts, client.ts (browser wiring, triggers, account), account.ts
-lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), env.ts,
+lib/prestige/         Manchester Prestige: rules.ts (rounding, Wiise / Marokanner, sum, Root / PB segments),
+                      story.ts (levels, events, seeded journey, storyState), i18n.ts (Swiss German / English),
+                      protocol.ts (Zod wire format), client.ts (device identity, API calls, state merge)
+lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (rooms), env.ts,
                       db/schema.ts (Drizzle), db/client.ts (postgres.js); migrations in drizzle/
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator)
 lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
@@ -359,6 +363,31 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   pops beside the score (outside: left of player 1's, right of player 2's); 2.2 s later the next round. Penalties of a player's last result can be changed
   until they start again (the score is derived from the rounds). Per half small AO5 / AO12 (BLD: SUCCESS) /
   MEAN. Reaching the target ends the session with an overlay. `tests/e2e/versus.spec.ts`.
+- **Manchester Prestige** (Tools, user request, approved prototype v3, variant A: own API + Postgres with
+  polling): several players on their own devices solve a 3x3 at the same time (own cubing.js scramble per
+  device and round). Times are rounded half up to whole seconds (+2 included), the group's sum counts, the
+  average is sum / players; x.50-x.59 "a Wiise" (x.50 "the wiisest"), x.40-x.49 "Marokanner" (x.49 "the
+  marokannest"), any DNF makes the group's round "West Sahara". The first sum of a line-up is the Root (hitting
+  it again: roots animation, "ROOT!", confetti), the lowest the PB (confetti); a join or leave (other roster
+  key) starts both over. No sign-in: a device keeps a random player id + secret token in localStorage
+  (`timeroni.prestige.v1`, also name, language, last room); the server stores sha256 of the token. Tables
+  `mp_rooms` (code of 4 letters without I / O, open round, story json, version), `mp_members` (since =
+  round joined, active, last_seen), `mp_results` (open round only), `mp_rounds` (roster, entries), migration
+  0002; rooms untouched 7 days are deleted on the next create. `/api/prestige` (needs only DATABASE_URL,
+  else 503 and the lobby says so): one POST with a Zod action union (create, join, poll, submit, leave =
+  also kick, story), each in a transaction with the room row locked; a round closes once every active
+  member with since <= round has a result (first answer counts); players silent for 90 s are set
+  inactive; every change bumps the version, a poll with the current version gets `{bUnchanged}`; rounds
+  after `nSinceRound` only. Rate limit 150 / minute per device (`rate_limits` key `mp:<pid>`). The client
+  polls every 2 s while visible (backoff on errors) and holds updates back while an attempt runs. Timer:
+  the main machine via `useHalfTimer` (hold, inspection, Space), result with OK / +2 / DNF, Redo, Send, or
+  a typed time. Story mode (`lib/prestige/story.ts`): random seeded journey (start, 8-14 events, the sea),
+  challenges scaled with the player count, water, compasses for big groups (absorb West Saharas), four
+  levels (easy ~88 %, medium ~62 %, hard ~28 %, extreme ~6 % win rate, simulated in the unit test for 1, 6
+  and 10 players). Own SVG scenes (no people). Texts Swiss German (default) / English, switched in the tool
+  only; game names stay proper nouns. Non-ASCII letters in the texts are written as \u escapes (ASCII rule).
+  Tests: `prestige.test.ts`, `prestigeServer.test.ts` (PGlite), `tests/e2e/prestige.spec.ts` (two devices,
+  needs E2E_DATABASE_URL; without it only the "not available" lobby).
 - **Export** (package 6e, CubeTime's export flow; export half of Phase 5): "Import & Export" bubble top
   left in Sessions -> Export Sessions -> /export: "Select Sessions for Export" (Continue) -> "Select Export Types" (Confirm Export) ->
   "Successfully exported!" / "Oops! Export failed..." (Take me home). Formats: "CSV (generic)" (CubeTime's
@@ -524,4 +553,4 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - Phase 6 (WCA login and sync): done and live (env variables set, Neon in Frankfurt, functions fra1).
 - Phase 7 (settings and polish): in progress. Done: Gradient (accent) setting, font settings (preview,
   casualness, cursive), detailed time trend, no duplicate "Session 1" on new devices, accessibility
-  check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`).
+  check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`), Manchester Prestige tool.
