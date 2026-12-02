@@ -446,6 +446,14 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   Long values (minutes, over an hour) shrink to fit, as CubeTime's scaling text: `fitFontSize`
   (`components/fitText.ts`, mono width = character count x 0.62 em against the nearest `@container`),
   used by the stats card, the Stats tab blocks (`BigValue`, `SmallValue`, `TimeList`) and comp sim.
+- **Best stats on the timer** (user request, approved prototype "Best-Stat-Prototyp", combination of mock-ups B,
+  D and F): every AoN / MoN / WoN cell of the stats card (not MEAN, BEST, SUCCESS, comp sim) gets a 2 px
+  proximity line under the value (`lib/stats/bestProximity.ts`, best from `bestStat`): distance = current / best
+  - 1, scaled x sqrt(N / 5) so AO100 is not always "close"; fill 1 - distance / 35 %, fully opaque up to 10 %,
+  then fading to 0.25 at 35 %. At the best (ties count) the line is full in the gradient, label and value use
+  the gradient text and an own SVG crown (`CrownIcon`, gradient from the theme) sits above the label. A best
+  single (`isBestSingle`, never DNF) puts a larger crown above the time (hidden during an attempt). Crowns pop
+  in (`best-crown`, not with reduced motion). Cells without a best keep a faint empty track.
 - **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than half the
   "Gesture Activation Distance" (default 50 px) turns a press into a swipe (aborts the hold / just-started
   inspection, never starts the timer); at release the dominant axis >= the distance decides. Without the

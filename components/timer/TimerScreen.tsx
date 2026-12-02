@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { CloseIcon, LockIcon, MoonStarsIcon, SpinnerIcon } from "@/components/Icons";
+import { CloseIcon, LockIcon, MoonStarsIcon, SpinnerIcon, CrownIcon } from "@/components/Icons";
 import { SessionPill } from "@/components/session/SessionPill";
 import { ManualEntry } from "@/components/timer/ManualEntry";
 import { PenaltyBar } from "@/components/timer/PenaltyBar";
@@ -711,8 +711,20 @@ export function TimerScreen() {
   const aPhaseMs = lastSolve?.phasesMs && lastSolve.phasesMs.length > 1 ? phaseDurations(lastSolve.phasesMs) : null;
   const event = getEvent(session?.event ?? "333");
 
+  // Best single of the session (ties count, never a DNF, as the confetti): a crown above the time.
+  const bBestSingle = lastSolve !== null && lastSolve.penalty !== "dnf" && isBestSingle(data.solves, lastSolve);
   const timeElement = (
     <div className="relative">
+      {bBestSingle && (
+        <CrownIcon
+          key={lastSolve.id}
+          width="27"
+          height="18"
+          // Overlaps the empty top of the line box (leading-none), so the crown sits close to the digits.
+          className="best-crown hide-when-active pointer-events-none absolute bottom-full left-1/2 -mb-1 -translate-x-1/2"
+          data-testid="best-single-crown"
+        />
+      )}
       <div ref={elTime} data-testid="time" className="time-display leading-none">
         0.000
       </div>

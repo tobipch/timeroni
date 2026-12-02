@@ -35,6 +35,25 @@ test("timer stats card: ao5 and mean", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Stats Detail" }).getByTestId("stats-detail-average")).toHaveText("12.000");
 });
 
+test("timer stats card: crown and proximity line at a best average, crown at a best single", async ({ page }) => {
+  await enterTimes(page, ["1000", "1000", "1000", "1000", "1000"]);
+  // The first ao5 is the best so far, and 10.000 is the best single (ties count).
+  await expect(page.getByTestId("crown-stat-ao5")).toBeVisible();
+  await expect(page.getByTestId("best-single-crown")).toBeVisible();
+  await expect(page.getByTestId("crown-stat-mean")).toHaveCount(0);
+  // Slower: ao5 11.667 is 16.7 % above the best: no crowns, the line fades.
+  await enterTimes(page, ["1500", "1500"]);
+  await expect(page.getByTestId("stat-ao5")).toHaveText("11.667");
+  await expect(page.getByTestId("crown-stat-ao5")).toHaveCount(0);
+  await expect(page.getByTestId("best-single-crown")).toHaveCount(0);
+  const nOpacity = Number(await page.getByTestId("proximity-stat-ao5").evaluate((el) => getComputedStyle(el).opacity));
+  expect(nOpacity).toBeLessThan(1);
+  expect(nOpacity).toBeGreaterThanOrEqual(0.25);
+  // A new best single gets the crown again.
+  await enterTimes(page, ["900"]);
+  await expect(page.getByTestId("best-single-crown")).toBeVisible();
+});
+
 test("Times Displayed To: 2 d.p. truncates singles and rounds averages", async ({ page }) => {
   await enterTimes(page, ["10.005", "10.006", "10.007", "10.008", "10.009"]);
   await expect(page.getByTestId("time")).toHaveText("10.009");

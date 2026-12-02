@@ -312,3 +312,19 @@ export function VersusIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+/** Best stat / best single (timer): crown in the accent gradient (follows the Gradient setting). */
+export function CrownIcon(props: SVGProps<SVGSVGElement>) {
+  const sId = `crown-${useId().replace(/:/g, "")}`;
+  return (
+    <svg viewBox="0 0 24 16" aria-hidden="true" {...props}>
+      <defs>
+        <linearGradient id={sId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" style={{ stopColor: "var(--color-gradient-from)" }} />
+          <stop offset="1" style={{ stopColor: "var(--color-gradient-to)" }} />
+        </linearGradient>
+      </defs>
+      <path d="M1.5 4.2 7 9 12 1.5 17 9l5.5-4.8L20.4 15H3.6Z" fill={`url(#${sId})`} stroke={`url(#${sId})`} strokeWidth="1" strokeLinejoin="round" />
+    </svg>
+  );
+}

@@ -457,3 +457,16 @@ html[data-tool] :is(.app-nav, .app-banners) {
     transform: translateY(-14px);
   }
 }
+
+/* Best stat / best single crown (timer, user request): pops in when a new best appears. */
+@media (prefers-reduced-motion: no-preference) {
+  .best-crown {
+    animation: best-crown-pop 450ms cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+}
+@keyframes best-crown-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}

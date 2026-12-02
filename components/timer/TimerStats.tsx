@@ -8,7 +8,11 @@ import type { Session, Solve } from "@/lib/db/schema";
 import { formatStat } from "@/lib/stats/format";
 import { buildRounds } from "@/lib/stats/compsim";
 import { bpaWpa, targetForNext } from "@/lib/stats/prediction";
-import { currentStat, parseStat, sessionStats, statLabel, type StatSpec } from "@/lib/stats/customAverages";
+import { bestStat, currentStat, parseStat, sessionStats, statLabel, type StatSpec } from "@/lib/stats/customAverages";
+import { effectiveMs } from "@/lib/stats/average";
+import { bestProximity, type BestProximity } from "@/lib/stats/bestProximity";
+import { CrownIcon } from "@/components/Icons";
+import { S_GRADIENT, S_GRADIENT_TEXT } from "@/components/stats/StatsBlock";
 import { usePrecision } from "@/lib/settings/settings";
 import { formatMs } from "@/lib/timer/time";
 
@@ -21,25 +25,64 @@ interface Cell {
 /**
  * Label 13 medium, value mono 22 bold; placeholders ("-", "...") grey, as in CubeTime. Like CubeTime's
  * scaling text, a value that does not fit (1:04.65, over an hour) shrinks to the cell width.
+ * With `bLine` (standard sessions, user request) a 2 px proximity line sits under the value: filled by how
+ * close the current AoN / MoN / WoN is to the session's best, fully opaque within 10 %, fading beyond.
+ * At the best, a crown sits above the label and label and value use the accent gradient.
  */
-function StatCell({ cell, bWide = false, onClick, sClassName = "" }: { cell: Cell; bWide?: boolean; onClick?: () => void; sClassName?: string }) {
+function StatCell({
+  cell,
+  bWide = false,
+  onClick,
+  sClassName = "",
+  bLine = false,
+  proximity = null,
+}: {
+  cell: Cell;
+  bWide?: boolean;
+  onClick?: () => void;
+  sClassName?: string;
+  bLine?: boolean;
+  proximity?: BestProximity | null;
+}) {
   const bPlaceholder = cell.sValue === "-" || cell.sValue === "...";
   const Tag = onClick && !bPlaceholder ? "button" : "div";
   const nMaxPx = bWide && !bPlaceholder && /[a-z]/i.test(cell.sValue) && cell.sValue !== "DNF" ? 17 : 22;
+  const bBest = proximity?.bBest === true && !bPlaceholder;
   return (
     <Tag
       {...(Tag === "button" ? { type: "button" as const, onClick } : {})}
       className={`@container flex min-w-0 flex-col items-center justify-center ${bWide ? "col-span-2" : ""} ${Tag === "button" ? "pointer-events-auto" : ""} ${sClassName}`}
+      data-best={bBest ? "" : undefined}
     >
-      <span className="text-[13px] font-medium whitespace-nowrap text-muted">{cell.sLabel}</span>
+      <span className={`relative text-[13px] font-medium whitespace-nowrap ${bLine ? "leading-4" : ""} ${bBest ? S_GRADIENT_TEXT : "text-muted"}`}>
+        {bBest && (
+          // Keyed by the value: a new best pops the crown again.
+          <CrownIcon key={cell.sValue} width="13" height="9" className="best-crown absolute bottom-full left-1/2 mb-px -translate-x-1/2" data-testid={`crown-${cell.sTestId}`} />
+        )}
+        {cell.sLabel}
+      </span>
       <span
         // Fixed line box: labels stay on one line whatever size each value shrinks to.
-        className={`flex h-7 items-center font-mono font-bold whitespace-nowrap tabular-nums ${bPlaceholder ? "text-muted" : ""}`}
+        className={`flex ${bLine ? "h-6" : "h-7"} items-center font-mono font-bold whitespace-nowrap tabular-nums ${bPlaceholder ? "text-muted" : bBest ? S_GRADIENT_TEXT : ""}`}
         style={{ fontSize: fitFontSize(cell.sValue, nMaxPx) }}
         data-testid={cell.sTestId}
       >
         {cell.sValue}
       </span>
+      {bBest && <span className="sr-only">personal best</span>}
+      {bLine && (
+        <span
+          className="mt-0.5 block h-0.5 w-[68%] overflow-hidden rounded-full bg-muted/25 transition-opacity duration-300"
+          style={{ opacity: proximity ? proximity.nOpacity : 0.35 }}
+          data-testid={`proximity-${cell.sTestId}`}
+          aria-hidden="true"
+        >
+          <span
+            className={`block h-full rounded-full transition-[width] duration-300 ${bBest ? S_GRADIENT : "bg-accent-text"}`}
+            style={{ width: `${proximity && !bPlaceholder ? proximity.nFill * 100 : 0}%` }}
+          />
+        </span>
+      )}
     </Tag>
   );
 }
@@ -72,6 +115,17 @@ export function TimerStats({ session, solves, bWide = false, onCustomise }: Prop
   const aOldestFirst = useMemo(() => [...solves].reverse(), [solves]);
   const [average, setAverage] = useState<AverageRef | null>(null);
   const [sDetailId, setDetailId] = useState<string | null>(null);
+  // Best window per stat (AoN / MoN / WoN; null for the others), recomputed only when the solves change.
+  const bBldSession = session !== null && /bf$/.test(session.event);
+  const sStatIds = sessionStats(session?.stats, bBldSession).join(",");
+  const aBestMs = useMemo(() => {
+    if (session?.type === "compsim") return [];
+    const aValues = aOldestFirst.map(effectiveMs);
+    return sStatIds.split(",").map((sId) => {
+      const spec = parseStat(sId);
+      return spec ? (bestStat(spec, aValues)?.nValue ?? null) : null;
+    });
+  }, [aOldestFirst, sStatIds, session?.type]);
   const round = useMemo(() => (session?.type === "compsim" ? (buildRounds(solves)[0] ?? null) : null), [session, solves]);
 
   if (session?.type === "compsim") {
@@ -94,9 +148,8 @@ export function TimerStats({ session, solves, bWide = false, onCustomise }: Prop
 
   // Custom stats (user request): the session's own list (up to 5), else the default for the event
   // (BLD: AO5 SUCCESS / WO50 MEAN, since AO12 / AO100 say little at BLD accuracy).
-  const bBld = session !== null && /bf$/.test(session.event);
-  const aIds = sessionStats(session?.stats, bBld);
-  const cells = aIds.map((sId) => {
+  const aIds = sStatIds.split(",");
+  const cells = aIds.map((sId, nIndex) => {
     const spec = parseStat(sId) as StatSpec;
     const value = currentStat(spec, solves);
     const sValue = value.kind === "rate" ? (value.nRate === null ? "-" : `${(value.nRate * 100).toFixed(2)}%`) : formatStat(value.nMs, nDp, spec.kind === "best");
@@ -105,7 +158,9 @@ export function TimerStats({ session, solves, bWide = false, onCustomise }: Prop
       (spec.kind === "ao" || spec.kind === "mo") && value.kind === "time" && value.nMs !== null
         ? () => setAverage({ sName: statLabel(sId), nValueMs: value.nMs as number, nEnd: solves.length - 1, nSize: spec.nSize, bMean: spec.kind === "mo" })
         : undefined;
-    return { cell: { sLabel: statLabel(sId), sValue, sTestId: `stat-${sId}` }, onClick };
+    const nBestMs = aBestMs[nIndex] ?? null;
+    const proximity = value.kind === "time" && "nSize" in spec ? bestProximity(value.nMs, nBestMs, spec.nSize) : null;
+    return { cell: { sLabel: statLabel(sId), sValue, sTestId: `stat-${sId}` }, onClick, proximity };
   });
   // 1-2 values: one row; 3-4: two rows of two; 5: three on top, two below (approved mock-up 2).
   const nCount = cells.length;
@@ -131,10 +186,10 @@ export function TimerStats({ session, solves, bWide = false, onCustomise }: Prop
         }}
       >
         <div className={bWide ? sGrid : sStandardGrid} data-testid="timer-stats">
-          {cells.map(({ cell, onClick }, i) => (
+          {cells.map(({ cell, onClick, proximity }, i) => (
             <Fragment key={cell.sTestId}>
               {!bWide && nCount > 2 && i === nTop && <div className={`${nCount === 5 ? "col-span-6" : "col-span-2"} mx-2 h-px bg-surface-2`} />}
-              <StatCell cell={cell} onClick={onClick} sClassName={span(i)} />
+              <StatCell cell={cell} onClick={onClick} sClassName={span(i)} bLine proximity={proximity} />
             </Fragment>
           ))}
         </div>
