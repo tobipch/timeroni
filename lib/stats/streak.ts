@@ -3,8 +3,8 @@ import { DNF, effectiveMs } from "./average";
 import { sessionMean } from "./summary";
 
 /**
- * Streaks (tester idea, user choice "A"): the newest solves in a row that are "green" in the bars above
- * the cards: faster than the session mean by more than 1 % (the bars' grey band does not count). BLD:
+ * Streaks (tester idea, user choice "A"): the newest solves in a row that are faster than the session mean.
+ * Also within the bars' grey 1 % band (user request: a time just under the mean keeps the streak alive). BLD:
  * successes in a row. A new tier every 3 (user choice, variant 2): 1-3 flames, then frames of bronze,
  * silver, gold, platinum, emerald, ruby and diamond (30+).
  */
@@ -24,7 +24,7 @@ export function currentStreak(solvesNewestFirst: readonly Solve[], bBld: boolean
   const nMean = sessionMean(solvesNewestFirst.map(effectiveMs));
   if (nMean === null || nMean === DNF) return 0;
   for (const s of solvesNewestFirst) {
-    if (s.penalty === "dnf" || effectiveMs(s) - nMean >= -nMean * 0.01) break;
+    if (s.penalty === "dnf" || effectiveMs(s) >= nMean) break;
     n++;
   }
   return n;

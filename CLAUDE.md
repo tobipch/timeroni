@@ -522,8 +522,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   `data-arming`): no red, no 0.000, chrome and tab bar stay; a swipe is recognised before that.
   Without the scramble image (setting off or Timer Only) the stats card is one full-width 64 px row.
   Streak badge (tester idea, user choice "A" of four mock-ups, tiers from variant 2 of a second set;
-  `lib/stats/streak.ts`, `StreakBadge` in `RecentAttempts`): the newest solves in a row that are green in the
-  bars (faster than the session mean by more than 1 %; BLD: successes); from 3 a pill floats above the bars,
+  `lib/stats/streak.ts`, `StreakBadge` in `RecentAttempts`): the newest solves in a row that are faster than the
+  session mean (also inside the bars' grey 1 % band, user request; BLD: successes); from 3 a pill floats above the bars,
   right (absolute, layout never moves); a new tier every 3 (`streakTier`, max 10 from 30): 1 / 2 / 3 flames
   in orange with growing glow, then frames of bronze, silver, gold, platinum, emerald, ruby, diamond (with a
   sparkle) (`.streak-t1..10` in globals.css, own SVG flame); pops when a tier is reached; a tap shows

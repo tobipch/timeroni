@@ -7,15 +7,17 @@ const solve = (timeMs: number, penalty: Solve["penalty"] = "none"): Solve =>
   ({ id: `s${nId++}`, sessionId: "x", timeMs, penalty, scramble: "", event: "333", createdAt: 0, updatedAt: 0, deleted: false }) as Solve;
 
 describe("streaks", () => {
-  it("counts the newest solves faster than the mean by more than 1 %", () => {
+  it("counts the newest solves faster than the mean, also just under it", () => {
     // Mean of 10, 10, 10, 14, 16 (+ the newest) ... newest first: 9, 9, 9.95 (inside 1 %), ...
     const a = [solve(9000), solve(9000), solve(9950), solve(10000), solve(14000), solve(16000)];
     // Mean = 11325; 9000 and 9000 are green, 9950 too (12 % faster); 10000 green; 14000 stops.
     expect(currentStreak(a, false)).toBe(4);
-    // Within 1 % of the mean breaks the streak.
-    const b = [solve(9000), solve(10000), solve(10050)];
-    // Mean 9683; 9000 green, 10000 slower: 1.
-    expect(currentStreak(b, false)).toBe(1);
+    // Mean 9683: 9000 faster, 10000 slower: 1.
+    expect(currentStreak([solve(9000), solve(10000), solve(10050)], false)).toBe(1);
+    // Within 1 % under the mean (grey in the bars) keeps the streak alive: mean 10000, 9950 counts.
+    expect(currentStreak([solve(9000), solve(9950), solve(9000), solve(12100)], false)).toBe(3);
+    // Exactly the mean breaks it.
+    expect(currentStreak([solve(9000), solve(10000), solve(11000)], false)).toBe(1);
   });
 
   it("+2 counts with its penalty, a DNF breaks the streak", () => {
