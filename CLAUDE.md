@@ -26,7 +26,7 @@ the closest free icons; the Recursive font (SIL OFL) is allowed.
 | `node scripts/generate-icons.mjs` | Re-render the PNG icons from `scripts/icon.svg` |
 | `npm run db:generate` | New SQL migration in `drizzle/` after changing `lib/server/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations to `DATABASE_URL` (also runs before every `npm run build`; skipped without it) |
-| `E2E_DATABASE_URL=postgres://... npx playwright test tests/e2e/sync.spec.ts tests/e2e/prestige.spec.ts` | Sync and Manchester Prestige E2E against a real Postgres |
+| `E2E_DATABASE_URL=postgres://... npx playwright test tests/e2e/sync.spec.ts tests/e2e/prestige.spec.ts tests/e2e/battle.spec.ts` | Sync, Manchester Prestige and Cube Battle E2E against a real Postgres |
 
 CI (`.github/workflows/ci.yml`): lint, typecheck, unit tests with coverage, build, E2E (Chromium + WebKit) and
 Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update after phases 4 and 7).
@@ -53,8 +53,9 @@ components/stats/     StatsScreen (CubeTime blocks), CompsimBlocks, StatsBlock, 
                       TrendDetail (sheet: all solves, zoom, DNF marks, selectable points),
                       StatsDetail (average sheet)
 components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, TimerOnlyTool, ScrambleOnlyTool,
-                      ScrambleGeneratorTool, CalculatorTool; versus/ (Versus), prestige/ (Manchester Prestige: PrestigeTool
-                      lobby, PrestigeRoom, PrestigeTimer, StoryCard, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts /
+                      ScrambleGeneratorTool, CalculatorTool, RoomTimer (timer of the rooms tools); versus/ (Versus),
+                      battle/ (Cube Battle: BattleTool lobby, BattleRoom, useBattleRoom polling), prestige/ (Manchester Prestige: PrestigeTool
+                      lobby, PrestigeRoom, StoryCard, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts /
                       fxArt.ts scenes, sound.ts, usePrestigeRoom polling)
 components/export/    ExportScreen (/export: pick sessions, pick formats, result), ImportScreen (/import: file,
                       preview, result), FlowResult (shared end screen)
@@ -75,7 +76,10 @@ lib/sync/             protocol.ts (wire format + version, Zod, merge rule), comp
 lib/prestige/         Manchester Prestige: rules.ts (rounding, Wiise / Marokanner, sum, Root / PB segments),
                       story.ts (levels, events, seeded journey, storyState), secret.ts (secret journey), i18n.ts (Swiss German / English),
                       protocol.ts (Zod wire format), client.ts (device identity, API calls, state merge)
-lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (rooms), env.ts,
+lib/battle/           Cube Battle: rules.ts (winners, ranking, standings), protocol.ts (Zod wire format), client.ts
+                      (device identity, API calls, state merge)
+lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (rooms),
+                      battle.ts (Cube Battle rooms), env.ts,
                       db/schema.ts (Drizzle), db/client.ts (postgres.js); migrations in drizzle/
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator)
 lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
@@ -364,6 +368,22 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   pops beside the score (outside: left of player 1's, right of player 2's); 2.2 s later the next round. Penalties of a player's last result can be changed
   until they start again (the score is derived from the rounds). Per half small AO5 / AO12 (BLD: SUCCESS) /
   MEAN. Reaching the target ends the session with an overlay. `tests/e2e/versus.spec.ts`.
+- **Cube Battle** (Tools, user request, approved prototype "Cube Battle"): Versus over rooms, each player on
+  their own device. Same model as Manchester Prestige (own API `/api/battle`, Postgres, 2 s polling, device id +
+  token in localStorage `timeroni.battle.v1`, 4-letter codes, 90 s inactivity, 7-day cleanup, rate limit
+  `cb:<pid>`, needs only DATABASE_URL). Tables `cb_rooms` (event, open round's scramble, last event-switch
+  notice), `cb_members`, `cb_results`, `cb_rounds` (event, scramble, entries), migration 0003. Same scramble
+  for everyone: while the open round has none, the first active player's device generates a WCA random-state
+  scramble (cubing.js) and sends it (action `scramble`); the others step in after 3 s; the server keeps the
+  first one for that round and event. Results only after the scramble; the round closes when every required
+  player has one. Any player switches the event for everyone (chips with puzzle icons, confirm "Switch
+  everyone to X?"): the next round starts at once without the open results; the others get the notice
+  "X switched to Y". Fastest time wins the round (ties: every tied player; all DNF: nobody); round card with
+  crown and gap to the winner, confetti for an own win; standings = wins over every event, then wins, Ao5
+  (last five) and mean of the current event; last 10 rounds. Times in the "Times Displayed To" precision. The
+  timer is `RoomTimer` (shared with Prestige: global hold / inspection, full screen while running, OK / +2 /
+  DNF, Redo, Send, typed time). English only. Tests: `battle.test.ts`, `battleServer.test.ts` (PGlite),
+  `tests/e2e/battle.spec.ts` (two devices, needs E2E_DATABASE_URL).
 - **Manchester Prestige** (Tools, user request, approved prototype v3, variant A: own API + Postgres with
   polling): several players on their own devices solve a 3x3 at the same time (own cubing.js scramble per
   device and round). Times are rounded half up to whole seconds (+2 included), the group's sum counts, the
@@ -380,8 +400,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   member with since <= round has a result (first answer counts); players silent for 90 s are set
   inactive; every change bumps the version, a poll with the current version gets `{bUnchanged}`; rounds
   after `nSinceRound` only. Rate limit 150 / minute per device (`rate_limits` key `mp:<pid>`). The client
-  polls every 2 s while visible (backoff on errors) and holds updates back while an attempt runs. Timer:
-  the main machine via `useHalfTimer` (hold, inspection, Space), result with OK / +2 / DNF, Redo, Send, or
+  polls every 2 s while visible (backoff on errors) and holds updates back while an attempt runs. Timer
+  (`RoomTimer`, shared with Cube Battle): the main machine via `useHalfTimer` (hold, inspection, Space), result with OK / +2 / DNF, Redo, Send, or
   a typed time. Story mode (`lib/prestige/story.ts`): random seeded journey (start, 8-14 events, the sea),
   challenges scaled with the player count, water, compasses for big groups (absorb West Saharas), four
   levels (easy ~88 %, medium ~62 %, hard ~28 %, extreme ~6 % win rate, simulated in the unit test for 1, 6
@@ -564,4 +584,4 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - Phase 6 (WCA login and sync): done and live (env variables set, Neon in Frankfurt, functions fra1).
 - Phase 7 (settings and polish): in progress. Done: Gradient (accent) setting, font settings (preview,
   casualness, cursive), detailed time trend, no duplicate "Session 1" on new devices, accessibility
-  check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`), Manchester Prestige tool.
+  check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`), Manchester Prestige tool, Cube Battle tool.

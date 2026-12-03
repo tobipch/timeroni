@@ -50,7 +50,7 @@ jobs:
         env:
           CI: "true"
       # Second run: the app server with a database and auth settings, for the sync and Manchester Prestige tests.
-      - run: npx playwright test tests/e2e/sync.spec.ts tests/e2e/prestige.spec.ts --trace off
+      - run: npx playwright test tests/e2e/sync.spec.ts tests/e2e/prestige.spec.ts tests/e2e/battle.spec.ts --trace off
         env:
           CI: "true"
           E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres

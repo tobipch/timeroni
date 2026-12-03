@@ -339,3 +339,14 @@ export function CamelIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+/** Cube Battle (Tools): two cubes, the right one tilted. */
+export function BattleIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" {...props}>
+      <rect x="2" y="8" width="9" height="9" rx="2" />
+      <rect x="13.5" y="5" width="9" height="9" rx="2" transform="rotate(14 18 9.5)" />
+      <path d="M6.5 8v9M2 12.5h9" />
+    </Icon>
+  );
+}

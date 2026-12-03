@@ -10,7 +10,7 @@ import { triggerHaptic } from "@/lib/platform/haptics";
 import { generateScramble } from "@/lib/scramble/cubing";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
 import { MpFinale, MpLegend, MpToast } from "./PrestigeFx";
-import { PrestigeTimer } from "./PrestigeTimer";
+import { RoomTimer } from "@/components/tools/RoomTimer";
 import { playSound } from "./sound";
 import { LangToggle, Rules } from "./parts";
 import { StoryCard } from "./StoryCard";
@@ -290,8 +290,15 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
             {t.roundScr(state.nRound)}
           </p>
           {bRequired ? (
-            <PrestigeTimer
+            <RoomTimer
               t={t}
+              formatTime={formatMpTime}
+              hint={(nMs) => {
+                const nRounded = roundedSeconds(nMs);
+                const kind = kindOf(nMs);
+                return `${nRounded === null ? "West Sahara" : t.rounded(nRounded)}${kind && kind !== "ws" ? ` \u00b7 ${t.kinds[kind]}` : ""}`;
+              }}
+              sTestPrefix="mp"
               sScramble={slot.status === "ready" ? slot.scramble : null}
               bCanStart={state.nMyMs === null}
               nMyMs={state.nMyMs}

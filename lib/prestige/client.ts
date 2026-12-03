@@ -21,7 +21,7 @@ const identitySchema = z.object({
 });
 export type MpIdentity = z.infer<typeof identitySchema>;
 
-function randomId(nBytes: number): string {
+export function randomId(nBytes: number): string {
   const a = new Uint8Array(nBytes);
   crypto.getRandomValues(a);
   return btoa(String.fromCharCode(...a))
@@ -59,10 +59,11 @@ export function saveIdentity(identity: MpIdentity): void {
 
 export type MpCallResult = { bOk: true; response: MpResponse } | { bOk: false; code: MpErrorCode | "offline" };
 
-export async function callPrestige(request: MpRequest): Promise<MpCallResult> {
+/** POST to a rooms API (Manchester Prestige, Cube Battle): the parsed answer or an error code. */
+export async function postRoomApi<T>(sUrl: string, request: unknown, schema: z.ZodType<T>): Promise<{ bOk: true; response: T } | { bOk: false; code: MpErrorCode | "offline" }> {
   let res: Response;
   try {
-    res = await fetch("/api/prestige", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), cache: "no-store" });
+    res = await fetch(sUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), cache: "no-store" });
   } catch {
     // Network error: the caller retries.
     return { bOk: false, code: "offline" };
@@ -78,9 +79,11 @@ export async function callPrestige(request: MpRequest): Promise<MpCallResult> {
     const parsed = z.object({ error: z.enum(["invalid", "room", "auth", "rate", "unavailable", "server"]) }).safeParse(body);
     return { bOk: false, code: parsed.success ? parsed.data.error : "server" };
   }
-  const parsed = mpResponseSchema.safeParse(body);
+  const parsed = schema.safeParse(body);
   return parsed.success ? { bOk: true, response: parsed.data } : { bOk: false, code: "server" };
 }
+
+export const callPrestige = (request: MpRequest): Promise<MpCallResult> => postRoomApi("/api/prestige", request, mpResponseSchema);
 
 /** A new answer on top of the state the client has: rounds after nSinceRound are added. */
 export function mergeState(current: MpRoomState | null, response: MpResponse): MpRoomState | null {

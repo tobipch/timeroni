@@ -1,15 +1,16 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { CamelIcon, ChevronLeftIcon, CubeIcon, FunctionIcon, StackIcon, TimerIcon, VersusIcon } from "@/components/Icons";
+import { BattleIcon, CamelIcon, ChevronLeftIcon, CubeIcon, FunctionIcon, StackIcon, TimerIcon, VersusIcon } from "@/components/Icons";
 import { CalculatorTool } from "@/components/tools/CalculatorTool";
 import { ScrambleGeneratorTool } from "@/components/tools/ScrambleGeneratorTool";
 import { ScrambleOnlyTool } from "@/components/tools/ScrambleOnlyTool";
 import { TimerOnlyTool } from "@/components/tools/TimerOnlyTool";
 import { VersusTool } from "@/components/tools/versus/VersusTool";
 import { PrestigeTool } from "@/components/tools/prestige/PrestigeTool";
+import { BattleTool } from "@/components/tools/battle/BattleTool";
 
-type ToolId = "timer" | "scramble" | "generator" | "calculator" | "versus" | "prestige";
+type ToolId = "timer" | "scramble" | "generator" | "calculator" | "versus" | "battle" | "prestige";
 
 const A_TOOLS: { id: ToolId; sName: string; icon: ReactNode; description: ReactNode }[] = [
   {
@@ -26,6 +27,12 @@ const A_TOOLS: { id: ToolId; sName: string; icon: ReactNode; description: ReactN
   { id: "generator", sName: "Scramble Generator", icon: <StackIcon width="22" height="22" />, description: "Generate multiple scrambles at once, to share, save or use." },
   { id: "calculator", sName: "Calculator", icon: <FunctionIcon width="22" height="22" />, description: "Simple average and mean calculator." },
   { id: "versus", sName: "Versus", icon: <VersusIcon width="22" height="22" />, description: "Two players, one device: the same scramble, a timer each, the score in the middle." },
+  {
+    id: "battle",
+    sName: "Cube Battle",
+    icon: <BattleIcon width="22" height="22" />,
+    description: "Battle friends on their own devices in a room: the same scramble for everyone, the fastest time wins, switch events any time.",
+  },
   {
     id: "prestige",
     sName: "Manchester Prestige",
@@ -56,6 +63,7 @@ export function ToolsScreen() {
   if (tool === "generator") return <ScrambleGeneratorTool onClose={close} />;
   if (tool === "calculator") return <CalculatorTool onClose={close} />;
   if (tool === "versus") return <VersusTool onClose={close} />;
+  if (tool === "battle") return <BattleTool onClose={close} />;
   if (tool === "prestige") return <PrestigeTool onClose={close} />;
 
   return (

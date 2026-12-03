@@ -1,0 +1,102 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { consoleProblems, openTimer } from "./helpers";
+
+const bDb = Boolean(process.env.E2E_DATABASE_URL);
+
+async function openBattle(page: Page): Promise<void> {
+  await openTimer(page);
+  await page.goto("/tools");
+  await page.getByRole("button", { name: /Cube Battle/ }).click();
+  await expect(page.getByTestId("battle")).toBeVisible();
+}
+
+async function device(browser: Browser, sName: string): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
+  await openBattle(page);
+  await page.getByLabel("Your name").fill(sName);
+  return page;
+}
+
+/** A press or release on the player's timer (synthetic touch). */
+async function touch(page: Page, type: "pointerdown" | "pointerup"): Promise<void> {
+  await page.evaluate((sType) => {
+    const el = document.querySelector("[data-testid=cb-surface]");
+    if (!el) throw new Error("battle surface missing");
+    el.dispatchEvent(new PointerEvent(sType, { pointerId: 7, pointerType: "touch", isPrimary: true, button: 0, bubbles: true, cancelable: true }));
+  }, type);
+}
+
+test("without the server the lobby says Cube Battle is not available", async ({ page }) => {
+  test.skip(bDb, "runs without a database");
+  await openBattle(page);
+  await page.getByLabel("Your name").fill("Tobi");
+  await page.getByRole("button", { name: "Create room" }).click();
+  await expect(page.getByTestId("cb-problem")).toHaveText(/not available/);
+  expect(consoleProblems(page).filter((s) => !/503/.test(s))).toEqual([]);
+});
+
+test("two devices battle: same scramble, winner, event switch for everyone", async ({ browser }) => {
+  test.skip(!bDb, "needs E2E_DATABASE_URL (Postgres) for the rooms");
+  test.setTimeout(90_000);
+  const a = await device(browser, "Anna");
+  await a.getByRole("button", { name: "Create room" }).click();
+  const sCode = (await a.getByTestId("cb-code").textContent()) ?? "";
+  expect(sCode).toMatch(/^[A-Z]{4}$/);
+
+  const b = await device(browser, "Ben");
+  await b.getByLabel("Or room code").fill(sCode);
+  await b.getByRole("button", { name: "Join" }).click();
+  await expect(a.getByTestId("cb-players").getByRole("listitem")).toHaveCount(2, { timeout: 10_000 });
+
+  // Both devices show the scramble the server stored.
+  await expect(a.getByTestId("cb-scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+  const sScramble = (await a.getByTestId("cb-scramble").textContent()) ?? "";
+  expect(sScramble.split(" ").length).toBeGreaterThan(10);
+  await expect(b.getByTestId("cb-scramble")).toHaveText(sScramble, { timeout: 10_000 });
+
+  // Anna times a solve (it covers the whole screen while running), then types 12.50 instead.
+  await touch(a, "pointerdown");
+  await expect(a.getByTestId("cb-timer")).toHaveAttribute("data-phase", "ready");
+  await touch(a, "pointerup");
+  await expect(a.getByTestId("cb-timer")).toHaveCSS("position", "fixed");
+  await touch(a, "pointerdown");
+  await touch(a, "pointerup");
+  await expect(a.getByTestId("cb-pending")).toBeVisible();
+  await a.getByRole("button", { name: "Redo" }).click();
+  await a.getByLabel("Enter time").fill("12.50");
+  await a.getByRole("button", { name: "Send" }).click();
+  await expect(a.getByTestId("cb-sent")).toHaveText("Sent. Waiting for Ben...");
+  await expect(b.getByTestId("cb-players")).toContainText("done", { timeout: 10_000 });
+
+  await b.getByLabel("Enter time").fill("9.87");
+  await b.getByRole("button", { name: "Send" }).click();
+  for (const page of [a, b]) {
+    const result = page.getByTestId("cb-result");
+    await expect(result).toContainText("Round 1", { timeout: 10_000 });
+    await expect(result.locator("[data-winner]")).toContainText("Ben");
+    await expect(result).toContainText("+2.630");
+    await expect(page.getByTestId("cb-round")).toHaveText(/Round 2/);
+  }
+  await expect(a.getByTestId("cb-standings").locator("tbody tr").first()).toContainText("Ben");
+
+  // Ben switches everyone to 2x2: Anna sees a notice and the new round with a 2x2 scramble.
+  await b.getByTestId("cb-events").getByRole("button", { name: "2x2" }).click();
+  await b.getByRole("button", { name: "Switch", exact: true }).click();
+  await expect(b.getByTestId("cb-round")).toHaveText(/Round 3 . 2x2/);
+  await expect(a.getByTestId("cb-notice")).toHaveText("Ben switched to 2x2", { timeout: 10_000 });
+  await expect(a.getByTestId("cb-events").getByRole("button", { name: "2x2" })).toHaveAttribute("aria-pressed", "true");
+  await expect(a.getByTestId("cb-scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+  const s2x2 = (await a.getByTestId("cb-scramble").textContent()) ?? "";
+  // A 2x2 scramble: short, no wide moves or D / B turns as in the 3x3 one.
+  expect(s2x2).not.toBe(sScramble);
+  expect(s2x2.split(" ").length).toBeLessThan(15);
+  await expect(b.getByTestId("cb-scramble")).toHaveText(s2x2, { timeout: 10_000 });
+
+  // A leave is seen by the other device.
+  await b.getByRole("button", { name: "Leave" }).click();
+  await expect(b.getByRole("button", { name: "Create room" })).toBeVisible();
+  await expect(a.getByTestId("cb-players").getByRole("listitem")).toHaveCount(1, { timeout: 10_000 });
+
+  expect(consoleProblems(a)).toEqual([]);
+  expect(consoleProblems(b)).toEqual([]);
+});

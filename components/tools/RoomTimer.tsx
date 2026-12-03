@@ -1,14 +1,32 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useHalfTimer } from "@/components/tools/versus/useHalfTimer";
-import type { MpTexts } from "@/lib/prestige/i18n";
-import { formatMpTime, kindOf, N_MP_DNF, roundedSeconds } from "@/lib/prestige/rules";
+import { N_MP_DNF } from "@/lib/prestige/rules";
 import type { SolveResult } from "@/lib/timer/machine";
 import { parseManualTime } from "@/lib/timer/manualEntry";
 import type { Penalty } from "@/lib/timer/time";
 
+/** The texts the timer shows (Manchester Prestige has two languages, Cube Battle English only). */
+export interface RoomTimerTexts {
+  scrambleLoading: string;
+  running: string;
+  tapStart: string;
+  waitingFor: (sNames: string) => string;
+  sent: string;
+  redo: string;
+  send: string;
+  typed: string;
+  typedPh: string;
+}
+
 interface Props {
-  t: MpTexts;
+  t: RoomTimerTexts;
+  /** A result as shown (Prestige: hundredths, Cube Battle: the "Times Displayed To" setting). */
+  formatTime: (nMs: number) => string;
+  /** A line under a result (Prestige: the rounded seconds and the name of the time). */
+  hint?: (nMs: number) => string;
+  /** Prefix of the test ids ("mp", "cb"). */
+  sTestPrefix: string;
   sScramble: string | null;
   /** The player still owes a result for the open round. */
   bCanStart: boolean;
@@ -28,10 +46,10 @@ const effectiveMs = (nTimeMs: number, penalty: Penalty): number => (penalty === 
 const A_ACTIVE = new Set(["inspecting", "holding", "ready", "running", "stopped"]);
 
 /**
- * The player's own timer: the main timer's machine (hold time, inspection from the settings) on a
+ * The player's own timer in a rooms tool (Manchester Prestige, Cube Battle): the main timer's machine (hold time, inspection from the settings) on a
  * touch area, Space on a keyboard, or a typed time. A result is sent only on "Send" (penalty, redo).
  */
-export function PrestigeTimer({ t, sScramble, bCanStart, nMyMs, aWaitingFor, nRound, onSubmit, onActive, onOwnResult }: Props) {
+export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanStart, nMyMs, aWaitingFor, nRound, onSubmit, onActive, onOwnResult }: Props) {
   const elRoot = useRef<HTMLDivElement>(null);
   const elSurface = useRef<HTMLDivElement>(null);
   const elTime = useRef<HTMLDivElement>(null);
@@ -57,7 +75,7 @@ export function PrestigeTimer({ t, sScramble, bCanStart, nMyMs, aWaitingFor, nRo
   }
 
   const nPendingMs = pending ? effectiveMs(pending.nTimeMs, pending.penalty) : null;
-  const sRest = nPendingMs !== null ? formatMpTime(nPendingMs) : nMyMs !== null ? formatMpTime(nMyMs) : "0.00";
+  const sRest = nPendingMs !== null ? formatTime(nPendingMs) : nMyMs !== null ? formatTime(nMyMs) : formatTime(0);
   const timer = useHalfTimer(elRoot, elSurface, elTime, {
     canStart: () => bStartableRef.current,
     onResult: (result) => {
@@ -114,38 +132,35 @@ export function PrestigeTimer({ t, sScramble, bCanStart, nMyMs, aWaitingFor, nRo
   };
 
   const shownMs = nPendingMs ?? nMyMs;
-  const kind = shownMs !== null ? kindOf(shownMs) : null;
-  const nRounded = shownMs !== null ? roundedSeconds(shownMs) : null;
 
   return (
     <div className="flex flex-col gap-2">
       {/* While an attempt runs the box covers the whole screen (CSS on data-phase), so a stop can land anywhere. */}
-      <div ref={elRoot} className="mp-timer timer-root relative overflow-hidden rounded-xl bg-surface-2" style={{ padding: 0 }} data-phase="idle" data-testid="mp-timer">
-        <div ref={elSurface} className="absolute inset-0" aria-hidden="true" data-testid="mp-surface" />
+      <div ref={elRoot} className="mp-timer timer-root relative overflow-hidden rounded-xl bg-surface-2" style={{ padding: 0 }} data-phase="idle" data-testid={`${sTestPrefix}-timer`}>
+        <div ref={elSurface} className="absolute inset-0" aria-hidden="true" data-testid={`${sTestPrefix}-surface`} />
         <div className="mp-timer-body pointer-events-none relative flex min-h-[200px] flex-col items-center justify-center gap-2 px-4 py-4">
-          <p className="hide-when-active text-center font-mono text-[15px] leading-snug font-semibold" data-testid="mp-scramble">
+          <p className="hide-when-active text-center font-mono text-[15px] leading-snug font-semibold whitespace-pre-line" data-testid={`${sTestPrefix}-scramble`}>
             {sScramble ?? t.scrambleLoading}
           </p>
-          <div ref={elTime} className="time-display leading-none" data-testid="mp-time">
-            0.00
+          <div ref={elTime} className="time-display leading-none" data-testid={`${sTestPrefix}-time`}>
+            {formatTime(0)}
           </div>
           <p className="mp-run-hint text-[15px] text-muted">{t.running}</p>
-          {shownMs !== null && (
-            <p className="hide-when-active text-sm text-muted" data-testid="mp-time-hint">
-              {nRounded === null ? "West Sahara" : t.rounded(nRounded)}
-              {kind && kind !== "ws" ? ` \u00b7 ${t.kinds[kind]}` : ""}
+          {shownMs !== null && hint && (
+            <p className="hide-when-active text-sm text-muted" data-testid={`${sTestPrefix}-time-hint`}>
+              {hint(shownMs)}
             </p>
           )}
           {shownMs === null && bCanStart && <p className="hide-when-active text-sm text-muted">{t.tapStart}</p>}
           {nMyMs !== null && pending === null && (
-            <p className="hide-when-active text-sm text-muted" data-testid="mp-sent">
+            <p className="hide-when-active text-sm text-muted" data-testid={`${sTestPrefix}-sent`}>
               {aWaitingFor.length ? t.waitingFor(aWaitingFor.join(", ")) : t.sent}
             </p>
           )}
         </div>
       </div>
       {pending !== null && (
-        <div className="flex flex-col gap-2" data-testid="mp-pending">
+        <div className="flex flex-col gap-2" data-testid={`${sTestPrefix}-pending`}>
           <div className="flex gap-2" role="group" aria-label="Penalty">
             {(["none", "plus2", "dnf"] as const).map((p) => (
               <button

@@ -104,3 +104,64 @@ export const mpRounds = pgTable(
   },
   (t) => [primaryKey({ columns: [t.room, t.n] })],
 );
+
+/**
+ * Cube Battle rooms (Tools, user request): like Manchester Prestige rooms, plus the room's event, the open
+ * round's scramble (the first device to send one sets it) and the last event switch (notice).
+ */
+export const cbRooms = pgTable("cb_rooms", {
+  createdAt: bigint("created_at", { mode: "number" }).notNull(),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+  code: text("code").primaryKey(),
+  round: integer("round").notNull(),
+  version: integer("version").notNull(),
+  event: text("event").notNull(),
+  scramble: text("scramble"),
+  notice: json("notice"),
+});
+
+export const cbMembers = pgTable(
+  "cb_members",
+  {
+    lastSeen: bigint("last_seen", { mode: "number" }).notNull(),
+    joinedAt: bigint("joined_at", { mode: "number" }).notNull(),
+    room: text("room")
+      .notNull()
+      .references(() => cbRooms.code, { onDelete: "cascade" }),
+    pid: text("pid").notNull(),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    since: integer("since").notNull(),
+    active: boolean("active").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.room, t.pid] })],
+);
+
+/** Results of the open round (removed once the round is complete or the event changes). */
+export const cbResults = pgTable(
+  "cb_results",
+  {
+    room: text("room")
+      .notNull()
+      .references(() => cbRooms.code, { onDelete: "cascade" }),
+    round: integer("round").notNull(),
+    pid: text("pid").notNull(),
+    ms: integer("ms").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.room, t.round, t.pid] })],
+);
+
+/** Finished rounds: event, scramble and every player's name and time. */
+export const cbRounds = pgTable(
+  "cb_rounds",
+  {
+    room: text("room")
+      .notNull()
+      .references(() => cbRooms.code, { onDelete: "cascade" }),
+    n: integer("n").notNull(),
+    event: text("event").notNull(),
+    scramble: text("scramble").notNull(),
+    entries: json("entries").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.room, t.n] })],
+);
