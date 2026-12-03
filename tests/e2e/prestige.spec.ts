@@ -27,6 +27,12 @@ async function touch(page: Page, type: "pointerdown" | "pointerup"): Promise<voi
   }, type);
 }
 
+/** Closes the full-screen legends (x.50 / x.49) that are showing or queued. */
+async function closeLegends(page: Page): Promise<void> {
+  const legend = page.getByTestId("mp-legend");
+  for (let i = 0; i < 4 && (await legend.isVisible()); i++) await legend.click();
+}
+
 test("without the server the lobby says the game is not available", async ({ page }) => {
   test.skip(bDb, "runs without a database");
   await openPrestige(page);
@@ -60,15 +66,21 @@ test("two devices play a room: rounded sum, Root, story, leave", async ({ browse
   await expect(a.getByTestId("mp-timer")).toHaveAttribute("data-phase", "ready");
   await touch(a, "pointerup");
   await expect(a.getByTestId("mp-timer")).toHaveAttribute("data-phase", "running");
+  // While running the timer covers the whole screen.
+  await expect(a.getByTestId("mp-timer")).toHaveCSS("position", "fixed");
   await touch(a, "pointerdown");
   await touch(a, "pointerup");
   await expect(a.getByTestId("mp-pending")).toBeVisible();
+  await expect(a.getByTestId("mp-timer")).not.toHaveCSS("position", "fixed");
   await a.getByRole("button", { name: "Redo" }).click();
   await expect(a.getByTestId("mp-pending")).toHaveCount(0);
   // Typed instead: 9.49 is a marokannest Marokanner, rounded 9.
   await a.getByLabel("Enter time").fill("9.49");
   await a.getByRole("button", { name: "Send" }).click();
   await expect(a.getByTestId("mp-sent")).toHaveText("Waiting for Ben...");
+  // x.49 on the own screen: the full-screen legend.
+  await expect(a.getByTestId("mp-legend")).toHaveAttribute("data-kind", "m0");
+  await a.getByTestId("mp-legend").click();
 
   await b.getByLabel("Enter time").fill("10.50");
   await b.getByRole("button", { name: "Send" }).click();
@@ -80,7 +92,14 @@ test("two devices play a room: rounded sum, Root, story, leave", async ({ browse
     await expect(page.getByTestId("mp-result")).toContainText("the wiisest Wiise");
     await expect(page.getByTestId("mp-round")).toHaveText(/Round 2/);
   }
+  // Ben sees his own legend, then Anna's, then the Root.
+  await expect(b.getByTestId("mp-legend")).toHaveAttribute("data-kind", "w0");
+  await expect(b.getByTestId("mp-legend")).toContainText("Your time");
+  await b.getByTestId("mp-legend").click();
+  await expect(b.getByTestId("mp-legend")).toContainText("Anna got");
+  await b.getByTestId("mp-legend").click();
   await expect(b.getByTestId("mp-fx")).toHaveAttribute("data-kind", "rootPlanted");
+  await closeLegends(a);
 
   // Story mode for everyone, Swiss German on one device only.
   await a.getByTestId("mp-story-toggle").click();
@@ -93,5 +112,11 @@ test("two devices play a room: rounded sum, Root, story, leave", async ({ browse
   await expect(b.getByRole("button", { name: "Raum erstelle" })).toBeVisible();
   await expect(a.getByTestId("mp-players").getByRole("listitem")).toHaveCount(1, { timeout: 10_000 });
   await expect(a.getByTestId("mp-root")).toHaveText("-");
+  // A normal Wiise: a small popup on the own screen only (Anna is alone now).
+  await expect(a.getByTestId("mp-scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+  await a.getByLabel("Enter time").fill("9.53");
+  await a.getByRole("button", { name: "Send" }).click();
+  await expect(a.getByTestId("mp-toast")).toHaveAttribute("data-kind", "w");
+
   expect(consoleProblems(a)).toEqual([]);
 });

@@ -7,6 +7,8 @@ interface Props {
   t: MpTexts;
   lang: MpLang;
   story: StoryState;
+  /** The secret journey is unlocked on this device (its level button shows). */
+  bSecretOpen: boolean;
   onLevel: (level: MpLevel) => void;
   onRestart: () => void;
 }
@@ -27,13 +29,22 @@ function Scene({ sArt }: { sArt: string }) {
 }
 
 /** Story mode (prototype v3): the current stage with its scene, challenge, water, compasses and log. */
-export function StoryCard({ t, lang, story, onLevel, onRestart }: Props) {
+export function StoryCard({ t, lang, story, bSecretOpen, onLevel, onRestart }: Props) {
   const nL = langIndex(lang);
   const bPick = story.nIndex === 0 || story.bOver || story.bWon;
+  const bSecret = story.level === "secret";
+  const aLevels: MpLevel[] = bSecretOpen || bSecret ? [...A_MP_LEVELS, "secret"] : [...A_MP_LEVELS];
+  const sSection = `mp-scene overflow-hidden rounded-2xl text-white${bSecret ? " mp-scene-secret" : ""}`;
   const levels = (
     <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label={t.difficulty}>
-      {A_MP_LEVELS.map((level) => (
-        <button key={level} type="button" aria-pressed={level === story.level} className={`rounded-full px-3 py-1 text-[13px] font-bold ${level === story.level ? "bg-[#e9b872] text-[#2a1a0e]" : "bg-white/15 text-white"}`} onClick={() => onLevel(level)}>
+      {aLevels.map((level) => (
+        <button
+          key={level}
+          type="button"
+          aria-pressed={level === story.level}
+          className={`rounded-full px-3 py-1 text-[13px] font-bold ${level === "secret" ? "mp-level-secret" : ""} ${level === story.level ? "bg-[#e9b872] text-[#2a1a0e]" : "bg-white/15 text-white"}`}
+          onClick={() => onLevel(level)}
+        >
           {t.levels[level]}
         </button>
       ))}
@@ -54,11 +65,11 @@ export function StoryCard({ t, lang, story, onLevel, onRestart }: Props) {
 
   if (story.bOver) {
     return (
-      <section className="mp-scene overflow-hidden rounded-2xl text-white" data-testid="mp-story">
-        <Scene sArt="night" />
+      <section className={sSection} data-testid="mp-story">
+        <Scene sArt={bSecret ? "nebel" : "night"} />
         <div className="mp-scene-text px-3.5 pt-3 pb-3.5">
-          <h3 className="text-xl font-bold">{t.overT}</h3>
-          <p className="mt-1">{t.overP}</p>
+          <h3 className="text-xl font-bold">{bSecret ? t.overSecretT : t.overT}</h3>
+          <p className="mt-1">{bSecret ? t.overSecretP : t.overP}</p>
           {levels}
           <button type="button" className="mt-2.5 rounded-lg bg-[#e9b872] px-4 py-2 font-semibold text-[#2a1a0e]" onClick={onRestart}>
             {t.restart}
@@ -70,11 +81,16 @@ export function StoryCard({ t, lang, story, onLevel, onRestart }: Props) {
   }
   const def = stageDef(story.stage);
   return (
-    <section className="mp-scene overflow-hidden rounded-2xl text-white" data-testid="mp-story">
+    <section className={sSection} data-testid="mp-story">
       <Scene sArt={def.sArt} />
       <div className="mp-scene-text px-3.5 pt-3 pb-3.5">
         <p className="text-xs font-bold tracking-wide opacity-75">
           {t.stage(Math.min(story.nIndex + 1, story.aStages.length), story.aStages.length)}{" \u00b7 "}{t.levels[story.level]}
+          {def.nAct !== undefined && (
+            <span className="block" data-testid="mp-act">
+              {t.acts[def.nAct - 1]}
+            </span>
+          )}
         </p>
         <h3 className="text-xl font-bold" data-testid="mp-stage-title">
           {def.title[nL]}

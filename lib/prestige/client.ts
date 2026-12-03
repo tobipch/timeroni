@@ -14,6 +14,10 @@ const identitySchema = z.object({
   name: z.string().catch(""),
   lang: z.enum(["de", "en"]).catch("de"),
   room: codeSchema.nullable().catch(null),
+  /** Sounds of the effects (switch in the room). */
+  bSound: z.boolean().catch(true),
+  /** The secret journey is unlocked on this device (a won hard or extreme journey). */
+  bSecret: z.boolean().catch(false),
 });
 export type MpIdentity = z.infer<typeof identitySchema>;
 
@@ -27,7 +31,7 @@ function randomId(nBytes: number): string {
 }
 
 function fresh(): MpIdentity {
-  return { pid: randomId(12), token: randomId(32), name: "", lang: "de", room: null };
+  return { pid: randomId(12), token: randomId(32), name: "", lang: "de", room: null, bSound: true, bSecret: false };
 }
 
 export function loadIdentity(): MpIdentity {

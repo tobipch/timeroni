@@ -20,6 +20,8 @@ interface Props {
   onSubmit: (nMs: number) => Promise<boolean>;
   /** An attempt runs (true) or stopped (false). */
   onActive: (bActive: boolean) => void;
+  /** An own result is known (after a stop or a typed time): the room shows its popup or legend. */
+  onOwnResult: (nMs: number) => void;
 }
 
 const effectiveMs = (nTimeMs: number, penalty: Penalty): number => (penalty === "dnf" ? N_MP_DNF : nTimeMs + (penalty === "plus2" ? 2000 : 0));
@@ -29,7 +31,7 @@ const A_ACTIVE = new Set(["inspecting", "holding", "ready", "running", "stopped"
  * The player's own timer: the main timer's machine (hold time, inspection from the settings) on a
  * touch area, Space on a keyboard, or a typed time. A result is sent only on "Send" (penalty, redo).
  */
-export function PrestigeTimer({ t, sScramble, bCanStart, nMyMs, aWaitingFor, nRound, onSubmit, onActive }: Props) {
+export function PrestigeTimer({ t, sScramble, bCanStart, nMyMs, aWaitingFor, nRound, onSubmit, onActive, onOwnResult }: Props) {
   const elRoot = useRef<HTMLDivElement>(null);
   const elSurface = useRef<HTMLDivElement>(null);
   const elTime = useRef<HTMLDivElement>(null);
@@ -40,9 +42,11 @@ export function PrestigeTimer({ t, sScramble, bCanStart, nMyMs, aWaitingFor, nRo
   const bStartableRef = useRef(bStartable);
   const phaseRef = useRef("idle");
   const onActiveRef = useRef(onActive);
+  const onOwnResultRef = useRef(onOwnResult);
   useEffect(() => {
     bStartableRef.current = bStartable;
     onActiveRef.current = onActive;
+    onOwnResultRef.current = onOwnResult;
   });
 
   // A new round: nothing pending from the last one.
@@ -56,7 +60,10 @@ export function PrestigeTimer({ t, sScramble, bCanStart, nMyMs, aWaitingFor, nRo
   const sRest = nPendingMs !== null ? formatMpTime(nPendingMs) : nMyMs !== null ? formatMpTime(nMyMs) : "0.00";
   const timer = useHalfTimer(elRoot, elSurface, elTime, {
     canStart: () => bStartableRef.current,
-    onResult: (result) => setPending(result),
+    onResult: (result) => {
+      setPending(result);
+      if (result.penalty !== "dnf") onOwnResultRef.current(effectiveMs(result.nTimeMs, result.penalty));
+    },
     onPhase: (phase) => {
       const bWas = A_ACTIVE.has(phaseRef.current);
       phaseRef.current = phase;
@@ -101,7 +108,9 @@ export function PrestigeTimer({ t, sScramble, bCanStart, nMyMs, aWaitingFor, nRo
     e.preventDefault();
     const parsed = parseManualTime(sTyped);
     if (!parsed) return;
-    void send(effectiveMs(parsed.nTimeMs, parsed.penalty));
+    const nMs = effectiveMs(parsed.nTimeMs, parsed.penalty);
+    if (parsed.penalty !== "dnf") onOwnResult(nMs);
+    void send(nMs);
   };
 
   const shownMs = nPendingMs ?? nMyMs;
@@ -110,15 +119,17 @@ export function PrestigeTimer({ t, sScramble, bCanStart, nMyMs, aWaitingFor, nRo
 
   return (
     <div className="flex flex-col gap-2">
-      <div ref={elRoot} className="timer-root relative overflow-hidden rounded-xl bg-surface-2" style={{ padding: 0 }} data-phase="idle" data-testid="mp-timer">
+      {/* While an attempt runs the box covers the whole screen (CSS on data-phase), so a stop can land anywhere. */}
+      <div ref={elRoot} className="mp-timer timer-root relative overflow-hidden rounded-xl bg-surface-2" style={{ padding: 0 }} data-phase="idle" data-testid="mp-timer">
         <div ref={elSurface} className="absolute inset-0" aria-hidden="true" data-testid="mp-surface" />
-        <div className="pointer-events-none relative flex min-h-[200px] flex-col items-center justify-center gap-2 px-4 py-4">
+        <div className="mp-timer-body pointer-events-none relative flex min-h-[200px] flex-col items-center justify-center gap-2 px-4 py-4">
           <p className="hide-when-active text-center font-mono text-[15px] leading-snug font-semibold" data-testid="mp-scramble">
             {sScramble ?? t.scrambleLoading}
           </p>
           <div ref={elTime} className="time-display leading-none" data-testid="mp-time">
             0.00
           </div>
+          <p className="mp-run-hint text-[15px] text-muted">{t.running}</p>
           {shownMs !== null && (
             <p className="hide-when-active text-sm text-muted" data-testid="mp-time-hint">
               {nRounded === null ? "West Sahara" : t.rounded(nRounded)}

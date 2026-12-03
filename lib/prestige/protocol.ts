@@ -27,7 +27,7 @@ export const nameSchema = z
 /** A result: DNF or up to one hour (+2 included). */
 export const N_MS_MAX = 3_600_000;
 export const msSchema = z.union([z.literal(N_MP_DNF), z.number().int().min(1).max(N_MS_MAX)]);
-export const levelSchema = z.enum(["easy", "medium", "hard", "extreme"]) satisfies z.ZodType<MpLevel>;
+export const levelSchema = z.enum(["easy", "medium", "hard", "extreme", "secret"]) satisfies z.ZodType<MpLevel>;
 
 const auth = { pid: pidSchema, token: tokenSchema };
 const inRoom = { ...auth, code: codeSchema };

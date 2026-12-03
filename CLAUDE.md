@@ -54,7 +54,8 @@ components/stats/     StatsScreen (CubeTime blocks), CompsimBlocks, StatsBlock, 
                       StatsDetail (average sheet)
 components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, TimerOnlyTool, ScrambleOnlyTool,
                       ScrambleGeneratorTool, CalculatorTool; versus/ (Versus), prestige/ (Manchester Prestige: PrestigeTool
-                      lobby, PrestigeRoom, PrestigeTimer, StoryCard, art.ts scenes, usePrestigeRoom polling)
+                      lobby, PrestigeRoom, PrestigeTimer, StoryCard, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts /
+                      fxArt.ts scenes, sound.ts, usePrestigeRoom polling)
 components/export/    ExportScreen (/export: pick sessions, pick formats, result), ImportScreen (/import: file,
                       preview, result), FlowResult (shared end screen)
 lib/timer/            machine.ts (pure state machine incl. multiphase), time.ts, inspection.ts, manualEntry.ts,
@@ -72,7 +73,7 @@ lib/import/           parse.ts (Timeroni backup / csTimer JSON, Zod, size limits
 lib/sync/             protocol.ts (wire format + version, Zod, merge rule), compactSolve.ts (server storage format), engine.ts (push/pull rounds, lock, backoff,
                       status), settingsSync.ts, client.ts (browser wiring, triggers, account), account.ts
 lib/prestige/         Manchester Prestige: rules.ts (rounding, Wiise / Marokanner, sum, Root / PB segments),
-                      story.ts (levels, events, seeded journey, storyState), i18n.ts (Swiss German / English),
+                      story.ts (levels, events, seeded journey, storyState), secret.ts (secret journey), i18n.ts (Swiss German / English),
                       protocol.ts (Zod wire format), client.ts (device identity, API calls, state merge)
 lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (rooms), env.ts,
                       db/schema.ts (Drizzle), db/client.ts (postgres.js); migrations in drizzle/
@@ -384,7 +385,17 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   a typed time. Story mode (`lib/prestige/story.ts`): random seeded journey (start, 8-14 events, the sea),
   challenges scaled with the player count, water, compasses for big groups (absorb West Saharas), four
   levels (easy ~88 %, medium ~62 %, hard ~28 %, extreme ~6 % win rate, simulated in the unit test for 1, 6
-  and 10 players). Own SVG scenes (no people). Texts Swiss German (default) / English, switched in the tool
+  and 10 players). Own SVG scenes. Prototypes v4/v5 (user request): an own x.40-x.48 / x.51-x.59 shows a small
+  popup on the own screen only (`MpToast`); x.50 / x.49 (own, or another player's when the round closes) a
+  full-screen legend (`MpLegend`: owl / lamp, rounding flip, confetti); queue: legends, then West Sahara /
+  Root / PB, then the finale (`MpFinale`, once per journey: sea or Schoppernau, fireworks, stars, numbers).
+  Sounds: own Web Audio synth (`sound.ts`), switch in the room (identity `bSound`). The timer box covers the
+  whole screen while inspecting / running / stopped (CSS on data-phase). Secret level (`secret`): a won hard or
+  extreme journey unlocks it on the device (identity `bSecret`, button in the finale, level chip from then on).
+  The secret journey follows Stiller Has "Walliselle" (act 1) and "Vo Mello bis ge Schoppernau" (act 2): short
+  allusions only, retold in own words (no lyric lines); stages in the songs' order, fixed: aarau, lucas
+  (Lucas Hart, Skewb), oensinge (Karl Jenkins), gletsch (Ioannis Papadopoulos: brown beard, Greek flag,
+  yoghurt), rhy, mellau; the others are drawn (at least one rest); ~17-29 % win rate. Texts Swiss German (default) / English, switched in the tool
   only; game names stay proper nouns. Non-ASCII letters in the texts are written as \u escapes (ASCII rule).
   Tests: `prestige.test.ts`, `prestigeServer.test.ts` (PGlite), `tests/e2e/prestige.spec.ts` (two devices,
   needs E2E_DATABASE_URL; without it only the "not available" lobby).

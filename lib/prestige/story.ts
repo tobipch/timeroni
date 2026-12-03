@@ -1,4 +1,5 @@
-import { averageOf, isMarokanner, isWiise, N_MP_DNF, roundedSeconds, segment, segmentStats, sumOf, type MpRound } from "@/lib/prestige/rules";
+import { averageOf, countUnder as under, fastestMs as fastest, isMarokanner, isWiise, N_MP_DNF, roundedSeconds, segment, segmentStats, sumOf, type MpRound } from "@/lib/prestige/rules";
+import { M_SECRET_EVENTS, SECRET_END, SECRET_START, secretJourney, type SecretKey } from "@/lib/prestige/secret";
 
 /**
  * Story mode of Manchester Prestige (user request, approved prototype v3): a random journey through the
@@ -7,8 +8,12 @@ import { averageOf, isMarokanner, isWiise, N_MP_DNF, roundedSeconds, segment, se
  * computes the same journey.
  */
 
-export type MpLevel = "easy" | "medium" | "hard" | "extreme";
+/** "secret" is unlocked by winning hard or extreme (the secret journey, lib/prestige/secret.ts). */
+export type MpLevel = "easy" | "medium" | "hard" | "extreme" | "secret";
+/** The levels everyone sees; the secret one only once it is unlocked on the device. */
 export const A_MP_LEVELS: readonly MpLevel[] = ["easy", "medium", "hard", "extreme"];
+/** Winning one of these unlocks the secret journey. */
+export const isUnlockLevel = (level: MpLevel): boolean => level === "hard" || level === "extreme";
 
 export interface MpStory {
   bOn: boolean;
@@ -42,6 +47,8 @@ export const M_LEVELS: Record<MpLevel, Level> = {
   medium: { nWater: 1, nQ: 0.5, nDA: 0.1, nHaz: 2, nPen: 1, nWs: 1, nRest: 1, nRootBonus: 1, nPicks: 10, nCap: 3 },
   hard: { nWater: 1, nQ: 0.5, nDA: 0, nHaz: 3, nPen: 2, nWs: 2, nRest: 1, nRootBonus: 0, nPicks: 11, nCap: 3 },
   extreme: { nWater: 1, nQ: 0.47, nDA: -0.2, nHaz: 3, nPen: 2, nWs: 2, nRest: 1, nRootBonus: 0, nPicks: 14, nCap: 2 },
+  // Between hard and extreme (~17 % with 1-3 players, up to ~28 % with 6).
+  secret: { nWater: 1, nQ: 0.5, nDA: 0, nHaz: 2, nPen: 2, nWs: 2, nRest: 1, nRootBonus: 0, nPicks: 12, nCap: 3 },
 };
 
 /** Thresholds of a stage, from the group's last rounds and the player count. */
@@ -88,12 +95,6 @@ export function stageParams(aPrev: readonly MpRound[], nPlayers: number, nRoot: 
   };
 }
 
-const under = (round: MpRound, nT: number): number => round.entries.filter((e) => e.ms !== N_MP_DNF && e.ms < nT * 1000).length;
-const fastest = (round: MpRound): number | null => {
-  const a = round.entries.filter((e) => e.ms !== N_MP_DNF).map((e) => e.ms);
-  return a.length ? Math.min(...a) : null;
-};
-
 /** Swiss German / English pair. */
 export type Texts = readonly [string, string];
 
@@ -105,10 +106,16 @@ export interface StageDef {
   challenge: (c: StageParams) => Texts;
   /** Water change of the round; bPb = the round set a new PB. */
   run: (round: MpRound, c: StageParams, bPb: boolean) => number;
+  /** A West Sahara costs one more water here (and the stage's own -1 is forgiven by a compass). */
+  bQuicksand?: boolean;
+  /** Act of the secret journey (1 = "Walliselle", 2 = "Vo Mello bis ge Schoppernau"). */
+  nAct?: 1 | 2;
 }
 
 export type EventKey = "storm" | "scorpion" | "carpet" | "oasis" | "kasbah" | "pass" | "souk" | "night" | "tents" | "cross" | "wish" | "dune" | "quicksand" | "well" | "djinn" | "echo";
-export type StageKey = EventKey | "start" | "end";
+export type StageKey = EventKey | SecretKey | "start" | "end" | "secretStart" | "secretEnd";
+
+export const isEndStage = (key: StageKey): boolean => key === "end" || key === "secretEnd";
 
 /** The random events (the order matters: the seeded shuffle runs over it). */
 export const M_EVENTS: Record<EventKey, StageDef> = {
@@ -214,6 +221,7 @@ export const M_EVENTS: Record<EventKey, StageDef> = {
   },
   quicksand: {
     sArt: "quicksand",
+    bQuicksand: true,
     title: ["Triibsand", "Quicksand"],
     text: ["De Bode gitt noh. Jetz bloss kei DNF.", "The ground gives way. No DNF now."],
     challenge: (c) => [`Bi West Sahara -${c.nWs + 1} Wasser statt -${c.nWs}. Ohni DNF: +1.`, `West Sahara costs -${c.nWs + 1} water instead of -${c.nWs}. No DNF: +1.`],
@@ -272,7 +280,9 @@ export const END_STAGE: StageDef = {
 export function stageDef(key: StageKey): StageDef {
   if (key === "start") return START_STAGE;
   if (key === "end") return END_STAGE;
-  return M_EVENTS[key];
+  if (key === "secretStart") return SECRET_START;
+  if (key === "secretEnd") return SECRET_END;
+  return key in M_EVENTS ? M_EVENTS[key as EventKey] : M_SECRET_EVENTS[key as SecretKey];
 }
 
 /** mulberry32: small seeded random numbers (the same journey on every device). */
@@ -286,9 +296,10 @@ export function seededRandom(nSeed: number): () => number {
   };
 }
 
-/** Start, nPicks random events (at least one rest stop), the sea. */
-export function journey(nSeed: number, nPicks: number): StageKey[] {
+/** Start, nPicks random events (at least one rest stop), the sea; the secret journey for the secret level. */
+export function journey(nSeed: number, nPicks: number, level: MpLevel = "easy"): StageKey[] {
   const random = seededRandom(nSeed);
+  if (level === "secret") return ["secretStart", ...secretJourney(random, nPicks), "secretEnd"];
   const aKeys = Object.keys(M_EVENTS) as EventKey[];
   for (let i = aKeys.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
@@ -332,7 +343,7 @@ const N_DNF_RATE = 0.03;
 export function storyState(aRounds: readonly MpRound[], story: MpStory | null, nPlayersNow: number): StoryState | null {
   if (!story || !story.bOn) return null;
   const level = M_LEVELS[story.level];
-  const aStages = journey(story.nSeed, level.nPicks);
+  const aStages = journey(story.nSeed, level.nPicks, story.level);
   const aPrev = aRounds.filter((r) => r.n < story.nStart);
   const aStory = aRounds.filter((r) => r.n >= story.nStart);
   const nP0 = aStory[0]?.entries.length ?? nPlayersNow;
@@ -342,7 +353,7 @@ export function storyState(aRounds: readonly MpRound[], story: MpStory | null, n
   const aLog: LogEntry[] = [];
   for (const round of aStory) {
     const key = aStages[nIndex];
-    if (key === undefined || key === "end" || nWater <= 0) break;
+    if (key === undefined || isEndStage(key) || nWater <= 0) break;
     const aSegment = segment(
       aRounds.filter((r) => r.n <= round.n),
       round.roster,
@@ -352,16 +363,17 @@ export function storyState(aRounds: readonly MpRound[], story: MpStory | null, n
     const bRoot = nSum !== null && before.nRoot !== null && nSum === before.nRoot;
     const bPb = nSum !== null && before.nPb !== null && nSum < before.nPb;
     const params = stageParams(aPrev, round.entries.length, before.nRoot, level);
-    let nDelta = stageDef(key).run(round, params, bPb);
+    const def = stageDef(key);
+    let nDelta = def.run(round, params, bPb);
     const aExtra: LogExtra[] = [];
     if (nSum === null && nCompass > 0) {
       nCompass--;
       // The quicksand's -1 is forgiven too.
-      if (key === "quicksand") nDelta += 1;
+      if (def.bQuicksand) nDelta += 1;
       aExtra.push({ type: "compass" });
     } else if (nSum === null) {
-      const nWs = -(level.nWs + (key === "quicksand" ? 1 : 0));
-      nDelta = key === "quicksand" ? nWs : nDelta + nWs;
+      const nWs = -(level.nWs + (def.bQuicksand ? 1 : 0));
+      nDelta = def.bQuicksand ? nWs : nDelta + nWs;
       aExtra.push({ type: "ws", nDelta: nWs });
     }
     if (bRoot && level.nRootBonus) {
@@ -386,7 +398,7 @@ export function storyState(aRounds: readonly MpRound[], story: MpStory | null, n
     nCompass,
     aLog,
     bOver: nWater <= 0,
-    bWon: stage === "end" && nWater > 0,
+    bWon: isEndStage(stage) && nWater > 0,
     params: stageParams(aPrev, nPlayersNow, nRootNow, level),
   };
 }

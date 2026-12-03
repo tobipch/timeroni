@@ -594,3 +594,405 @@ html[data-tool] :is(.app-nav, .app-banners) {
     transform: translateX(60px);
   }
 }
+
+/* Manchester Prestige v4/v5 (approved prototypes): full-screen timer, own popup, legends, finale, secret journey. */
+.mp-run-hint {
+  display: none;
+}
+.mp-timer:is([data-phase="inspecting"], [data-phase="running"], [data-phase="stopped"]) {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  border-radius: 0;
+}
+.mp-timer:is([data-phase="inspecting"], [data-phase="running"], [data-phase="stopped"]) .mp-timer-body {
+  height: 100%;
+}
+.mp-timer:is([data-phase="running"], [data-phase="stopped"]) .time-display {
+  font-size: clamp(76px, 24vw, 168px);
+}
+.mp-timer[data-phase="running"] .mp-run-hint {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  text-align: center;
+}
+.mp-toast {
+  position: fixed;
+  left: 50%;
+  top: max(16px, env(safe-area-inset-top));
+  z-index: 65;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 16px 10px 10px;
+  border-radius: 99px;
+  box-shadow: 0 10px 30px #0005;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.mp-toast-w {
+  background: #fbe0c8;
+  color: #8e3714;
+}
+.mp-toast-m {
+  background: #d6efe3;
+  color: #145a40;
+}
+.mp-toast-icon svg {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+.mp-legend {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  color: #fff;
+  cursor: pointer;
+}
+.mp-legend-w0 {
+  background: radial-gradient(circle at 50% 45%, #ffe27a 0%, #e0a526 30%, #7a3d0c 85%);
+}
+.mp-legend-m0 {
+  background: radial-gradient(circle at 50% 40%, #1f6f63 0%, #0b2b3a 55%, #070e1c 100%);
+}
+.mp-rays {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 220vmax;
+  height: 220vmax;
+  margin: -110vmax 0 0 -110vmax;
+  background: repeating-conic-gradient(#fff3 0 6deg, #fff0 6deg 18deg);
+}
+.mp-zellige,
+.mp-lanterns,
+.mp-carpet {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.mp-emblem {
+  display: block;
+}
+.mp-zellige svg {
+  position: absolute;
+  inset: -20%;
+  width: 140%;
+  height: 140%;
+  opacity: 0.22;
+}
+.mp-legend .lantern {
+  position: absolute;
+  top: -10px;
+  transform-origin: 50% 0;
+}
+.mp-carpet svg {
+  position: absolute;
+  top: 16%;
+  left: -40%;
+  width: 44vw;
+  max-width: 260px;
+}
+.mp-legend-msg {
+  position: relative;
+  padding: 0 18px;
+  text-align: center;
+  text-shadow: 0 3px 18px #0009;
+}
+.mp-emblem svg {
+  display: block;
+  width: min(46vw, 210px);
+  margin: 0 auto;
+}
+.mp-legend-msg small {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+.mp-legend-msg b {
+  display: block;
+  margin-top: 4px;
+  font-size: clamp(34px, 10vw, 64px);
+  font-weight: 900;
+  line-height: 1.02;
+}
+.mp-letter {
+  display: inline-block;
+}
+.mp-flip {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  align-items: baseline;
+  margin-top: 14px;
+  font-size: 30px;
+  font-weight: 800;
+}
+.mp-flip-from {
+  opacity: 0.75;
+}
+.mp-flip-to {
+  font-size: 64px;
+}
+.mp-legend-w0 .mp-flip-to {
+  color: #fff7d1;
+}
+.mp-legend-m0 .mp-flip-to {
+  color: #9ff0cf;
+}
+.mp-legend-msg p {
+  max-width: 30ch;
+  margin: 12px auto 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.mp-tap-close {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  text-align: center;
+  font-size: 13px;
+  opacity: 0.7;
+}
+.mp-finale {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow-y: auto;
+  background: #0b1a2e;
+  color: #fff;
+}
+.mp-finale-alp {
+  background: #10241c;
+}
+.mp-fin-scene {
+  position: relative;
+  height: min(58vh, 440px);
+  overflow: hidden;
+}
+.mp-fin-scene svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mp-fin-text {
+  position: relative;
+  max-width: 520px;
+  margin: -56px auto 0;
+  padding: 0 16px calc(env(safe-area-inset-bottom) + 40px);
+  text-align: center;
+}
+.mp-fin-title {
+  margin: 0;
+  font-size: clamp(40px, 12vw, 96px);
+  font-weight: 900;
+  line-height: 0.95;
+  text-shadow: 0 6px 30px #0008;
+}
+.mp-stars {
+  margin-top: 6px;
+  color: #ffd75e;
+  font-size: 40px;
+  letter-spacing: 6px;
+}
+.mp-stars span {
+  display: inline-block;
+}
+.mp-stars .mp-star-off {
+  color: #ffffff30;
+}
+.mp-secret-box {
+  margin-top: 18px;
+  padding: 14px;
+  border: 1px solid #ffffff30;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #1d3b2f, #2b2147);
+  text-align: left;
+}
+.mp-scene-secret,
+.mp-scene-secret .mp-scene-text {
+  background-color: #17302a;
+}
+.mp-scene-secret .mp-scene-text {
+  background: linear-gradient(#0000, #0009 30%), #17302a;
+}
+.mp-level-secret[aria-pressed="false"] {
+  background: linear-gradient(135deg, #2c6b4f, #5a3d8a);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mp-timer:is([data-phase="inspecting"], [data-phase="running"]) {
+    animation: mp-full-in 0.2s ease-out;
+  }
+  .mp-toast {
+    animation: mp-toast 2.8s cubic-bezier(0.2, 1.3, 0.4, 1) forwards;
+  }
+  .mp-legend,
+  .mp-finale {
+    animation: mp-fade-in 0.4s ease-out;
+  }
+  .mp-rays {
+    animation: mp-spin 14s linear infinite;
+  }
+  .mp-zellige svg {
+    animation: mp-spin 40s linear infinite;
+  }
+  .mp-legend .lantern {
+    animation:
+      mp-drop 1s cubic-bezier(0.2, 1.4, 0.4, 1) both,
+      mp-swing 2.6s 1s ease-in-out infinite alternate;
+  }
+  .mp-carpet svg {
+    animation: mp-fly 4.2s 0.4s ease-in-out forwards;
+  }
+  .mp-emblem svg {
+    animation: mp-emblem 1s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  }
+  .mp-letter,
+  .mp-stars span {
+    animation: mp-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  }
+  .mp-flip-from {
+    animation: mp-strike 1.6s 0.9s forwards;
+  }
+  .mp-flip-to {
+    animation: mp-pop 0.6s 1.5s cubic-bezier(0.2, 1.8, 0.4, 1) both;
+  }
+  .mp-secret-box {
+    animation: mp-fade-in 1s 2.2s both;
+  }
+  .mp-fin-scene .wave {
+    animation: mp-wave 6s linear infinite;
+  }
+  .mp-fin-scene .wave2 {
+    animation: mp-wave 9s linear infinite reverse;
+  }
+  .mp-fin-scene .bob {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: mp-bob 2.4s ease-in-out infinite alternate;
+  }
+  .mp-fin-scene .sunrise {
+    animation: mp-sunrise 3s ease-out both;
+  }
+  .mp-fin-scene .gull {
+    animation: mp-gull 8s linear infinite;
+  }
+}
+@keyframes mp-full-in {
+  from {
+    clip-path: inset(38% 8% 38% 8% round 18px);
+    opacity: 0.7;
+  }
+  to {
+    clip-path: inset(0 round 0);
+  }
+}
+@keyframes mp-toast {
+  0% {
+    transform: translate(-50%, -140%) scale(0.7);
+  }
+  12% {
+    transform: translate(-50%, 0) scale(1);
+  }
+  85% {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -40%);
+    opacity: 0;
+  }
+}
+@keyframes mp-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes mp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes mp-pop {
+  from {
+    transform: scale(0) rotate(-12deg);
+    opacity: 0;
+  }
+}
+@keyframes mp-emblem {
+  from {
+    transform: scale(0.2) rotate(-30deg);
+    opacity: 0;
+  }
+}
+@keyframes mp-strike {
+  to {
+    text-decoration: line-through;
+    opacity: 0.45;
+  }
+}
+@keyframes mp-drop {
+  from {
+    transform: translateY(-120%);
+  }
+}
+@keyframes mp-swing {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg);
+  }
+}
+@keyframes mp-fly {
+  0% {
+    transform: translate(0, 0) rotate(-6deg);
+  }
+  50% {
+    transform: translate(90vw, -30px) rotate(4deg);
+  }
+  100% {
+    transform: translate(185vw, 10px) rotate(-4deg);
+  }
+}
+@keyframes mp-wave {
+  to {
+    transform: translateX(-180px);
+  }
+}
+@keyframes mp-bob {
+  from {
+    transform: translateY(-3px) rotate(-3deg);
+  }
+  to {
+    transform: translateY(3px) rotate(3deg);
+  }
+}
+@keyframes mp-sunrise {
+  from {
+    transform: translateY(60px);
+  }
+}
+@keyframes mp-gull {
+  from {
+    transform: translateX(-80px);
+  }
+  to {
+    transform: translateX(440px);
+  }
+}

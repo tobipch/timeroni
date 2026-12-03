@@ -65,6 +65,15 @@ export function averageOf(aEntries: readonly MpEntry[]): number | null {
   return nSum === null || aEntries.length === 0 ? null : nSum / aEntries.length;
 }
 
+/** How many results of the round are under nT seconds (raw time). */
+export const countUnder = (round: Pick<MpRound, "entries">, nT: number): number => round.entries.filter((e) => e.ms !== N_MP_DNF && e.ms < nT * 1000).length;
+
+/** The round's fastest result (null if every one is a DNF). */
+export function fastestMs(round: Pick<MpRound, "entries">): number | null {
+  const a = round.entries.filter((e) => e.ms !== N_MP_DNF).map((e) => e.ms);
+  return a.length ? Math.min(...a) : null;
+}
+
 export const rosterKey = (aPids: readonly string[]): string => [...aPids].sort().join(",");
 
 /** Root and PB live in the trailing run of rounds with the same players: a join or a leave starts over. */

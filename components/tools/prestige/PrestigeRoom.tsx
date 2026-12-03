@@ -4,12 +4,14 @@ import { lastRoundOf, type MpIdentity } from "@/lib/prestige/client";
 import type { MpLang, MpTexts } from "@/lib/prestige/i18n";
 import type { MpRoomState } from "@/lib/prestige/protocol";
 import { averageOf, formatMpTime, kindOf, roundedSeconds, roundInfo, rosterKey, segment, segmentStats, sumOf, type MpKind, type MpRound } from "@/lib/prestige/rules";
-import { storyState } from "@/lib/prestige/story";
+import { isUnlockLevel, storyState, type MpLevel } from "@/lib/prestige/story";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { generateScramble } from "@/lib/scramble/cubing";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
+import { MpFinale, MpLegend, MpToast } from "./PrestigeFx";
 import { PrestigeTimer } from "./PrestigeTimer";
+import { playSound } from "./sound";
 import { LangToggle, Rules } from "./parts";
 import { StoryCard } from "./StoryCard";
 import { usePrestigeRoom, type MpProblem } from "./usePrestigeRoom";
@@ -20,6 +22,8 @@ interface Props {
   t: MpTexts;
   lang: MpLang;
   onLang: (lang: MpLang) => void;
+  /** Device settings of the tool (sound, the unlocked secret journey). */
+  onIdentity: (patch: Partial<Pick<MpIdentity, "bSound" | "bSecret">>) => void;
   /** The room is gone, the player left, or the device lost its place. */
   onExit: (problem: MpProblem | null) => void;
 }
@@ -31,6 +35,10 @@ interface Fx {
   nSum: number | null;
   nBefore: number | null;
 }
+
+/** What is shown one after the other: x.50 / x.49 legends, then West Sahara / Root / PB, then the finale. */
+type Moment = { type: "legend"; nKey: number; kind: "w0" | "m0"; nMs: number; sName: string | null } | { type: "fx"; nKey: number; fx: Fx } | { type: "finale"; nKey: number };
+let nMomentKey = 0;
 
 const S_CARD = "rounded-xl bg-surface p-3.5 shadow-sm";
 const M_TAG: Record<MpKind, string> = { ws: "bg-holding text-white", w0: "mp-tag-w", w: "mp-tag-w", m0: "mp-tag-m", m: "mp-tag-m" };
@@ -114,7 +122,7 @@ function Stat({ sLabel, sValue, bHighlight = false, sTestId }: { sLabel: string;
 }
 
 /** A joined Manchester Prestige room. */
-export function PrestigeRoom({ identity, initial, t, lang, onLang, onExit }: Props) {
+export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, onExit }: Props) {
   const room = usePrestigeRoom(identity, initial, onExit);
   const { state } = room;
   const [queue] = useState(() => new ScrambleQueue(generateScramble, "333"));
@@ -141,25 +149,83 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onExit }: Pro
   const stats = segmentStats(aSegment);
   const story = storyState(state.rounds, state.story, aRequired.length);
 
-  // A new round arrived: West Sahara, Root or PB get their moment (not for rounds that were there on entry).
+  // A new round arrived: other players' legends, then West Sahara / Root / PB, then the finale once per
+  // journey (not for rounds that were there on entry).
   const nLast = lastRoundOf(state);
   const [nFxRound, setFxRound] = useState(nLast);
-  const [fx, setFx] = useState<Fx | null>(null);
+  const [aMoments, setMoments] = useState<Moment[]>([]);
+  const [nFinaleSeed, setFinaleSeed] = useState<number | null>(story?.bWon ? (state.story?.nSeed ?? null) : null);
   if (nLast > nFxRound) {
     setFxRound(nLast);
+    const aNew: Moment[] = [];
+    const round = state.rounds[state.rounds.length - 1];
+    for (const entry of round?.entries ?? []) {
+      const kind = kindOf(entry.ms);
+      if (entry.pid !== identity.pid && (kind === "w0" || kind === "m0")) aNew.push({ type: "legend", nKey: ++nMomentKey, kind, nMs: entry.ms, sName: entry.name });
+    }
     const info = roundInfo(state.rounds, state.rounds.length - 1);
-    const kind = info?.event ?? null;
-    setFx(kind ? { kind, nRound: nLast, nSum: info?.nSum ?? null, nBefore: info?.before.nPb ?? null } : null);
+    if (info?.event) aNew.push({ type: "fx", nKey: ++nMomentKey, fx: { kind: info.event, nRound: nLast, nSum: info.nSum, nBefore: info.before.nPb } });
+    if (story?.bWon && state.story && nFinaleSeed !== state.story.nSeed) {
+      setFinaleSeed(state.story.nSeed);
+      aNew.push({ type: "finale", nKey: ++nMomentKey });
+    }
+    if (aNew.length) setMoments((a) => [...a, ...aNew]);
   }
+  const moment = aMoments[0] ?? null;
+  const next = () => setMoments((a) => a.slice(1));
+  const sound = (name: Parameters<typeof playSound>[0]) => {
+    if (identity.bSound) playSound(name);
+  };
+  const soundRef = useRef(sound);
   useEffect(() => {
-    if (!fx) return;
-    if (fx.kind === "root" || fx.kind === "pb") {
+    soundRef.current = sound;
+  });
+  useEffect(() => {
+    if (!moment) return;
+    if (moment.type === "legend") {
+      soundRef.current(moment.kind);
+      triggerHaptic("success");
+      return;
+    }
+    if (moment.type === "finale") {
+      soundRef.current("fin");
+      triggerHaptic("success");
+      return;
+    }
+    const { kind } = moment.fx;
+    if (kind === "root" || kind === "pb") {
       launchConfetti(window.innerWidth / 2, window.innerHeight * 0.55);
       triggerHaptic("success");
     }
-    const nTimeout = window.setTimeout(() => setFx(null), 3300);
+    const nTimeout = window.setTimeout(() => setMoments((a) => a.slice(1)), 3300);
     return () => window.clearTimeout(nTimeout);
-  }, [fx]);
+  }, [moment]);
+  // Winning hard or extreme unlocks the secret journey on this device.
+  const bUnlock = moment?.type === "finale" && story !== null && isUnlockLevel(story.level) && !identity.bSecret;
+  useEffect(() => {
+    if (bUnlock) onIdentity({ bSecret: true });
+  }, [bUnlock, onIdentity]);
+
+  // The own result: a small popup for a Wiise / Marokanner, the legend for x.50 / x.49.
+  const [toast, setToast] = useState<{ nKey: number; kind: "w" | "m"; nMs: number } | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const nTimeout = window.setTimeout(() => setToast(null), 2900);
+    return () => window.clearTimeout(nTimeout);
+  }, [toast]);
+  const onOwnResult = (nMs: number) => {
+    const kind = kindOf(nMs);
+    if (kind === "w0" || kind === "m0") setMoments((a) => [{ type: "legend", nKey: ++nMomentKey, kind, nMs, sName: null }, ...a]);
+    else if (kind === "w" || kind === "m") {
+      sound(kind);
+      setToast({ nKey: ++nMomentKey, kind, nMs });
+    }
+  };
+  const startSecret = () => {
+    next();
+    void room.setStory(true, "secret");
+  };
+  const setLevel = (level: MpLevel) => void room.setStory(true, level);
 
   const copyCode = async () => {
     try {
@@ -190,6 +256,9 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onExit }: Pro
         <div className="flex flex-col items-end gap-1.5">
           <LangToggle lang={lang} onLang={onLang} />
           <div className="flex gap-1.5">
+            <button type="button" className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-semibold" aria-pressed={identity.bSound} onClick={() => onIdentity({ bSound: !identity.bSound })}>
+              {identity.bSound ? "\u{1F50A}" : "\u{1F507}"} {t.sound}
+            </button>
             {bMeActive && (
               <button type="button" className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-semibold" onClick={() => void room.setStory(!state.story?.bOn)} data-testid="mp-story-toggle">
                 {state.story?.bOn ? t.storyOff : t.storyOn}
@@ -214,7 +283,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onExit }: Pro
           </button>
         </section>
       )}
-      {story && <StoryCard t={t} lang={lang} story={story} onLevel={(level) => void room.setStory(true, level)} onRestart={() => void room.setStory(true)} />}
+      {story && <StoryCard t={t} lang={lang} story={story} bSecretOpen={identity.bSecret} onLevel={setLevel} onRestart={() => void room.setStory(true)} />}
       {bMeActive && (
         <section className={S_CARD}>
           <p className="mb-2 text-[13px] text-muted" data-testid="mp-round">
@@ -230,6 +299,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onExit }: Pro
               nRound={state.nRound}
               onSubmit={room.submit}
               onActive={room.setPaused}
+              onOwnResult={onOwnResult}
             />
           ) : (
             <p>{t.nextRound}</p>
@@ -296,7 +366,10 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onExit }: Pro
         </section>
       )}
       <Rules t={t} />
-      {fx && <FxOverlay key={fx.nRound} fx={fx} t={t} />}
+      {moment?.type === "fx" && <FxOverlay key={moment.nKey} fx={moment.fx} t={t} />}
+      {moment?.type === "legend" && <MpLegend key={moment.nKey} kind={moment.kind} nMs={moment.nMs} sName={moment.sName} t={t} onClose={next} />}
+      {moment?.type === "finale" && story && <MpFinale key={moment.nKey} t={t} story={story} nRoot={stats.nRoot} nPb={stats.nPb} onSecret={startSecret} onClose={next} />}
+      {toast && <MpToast key={toast.nKey} kind={toast.kind} nMs={toast.nMs} t={t} />}
     </div>
   );
 }

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { langIndex, M_MP_TEXTS } from "@/lib/prestige/i18n";
 import { mpRequestSchema, mpResponseSchema, nameSchema } from "@/lib/prestige/protocol";
 import { averageOf, formatMpTime, isMarokanner, isWiise, kindOf, N_MP_DNF, roundedSeconds, roundInfo, rosterKey, segment, segmentStats, sumOf, type MpRound } from "@/lib/prestige/rules";
-import { A_MP_LEVELS, journey, M_EVENTS, M_LEVELS, seededRandom, stageDef, stageParams, storyState, type MpLevel, type MpStory } from "@/lib/prestige/story";
+import { A_MP_LEVELS, isUnlockLevel, journey, M_EVENTS, M_LEVELS, seededRandom, stageDef, stageParams, storyState, type EventKey, type MpLevel, type MpStory } from "@/lib/prestige/story";
+import { M_SECRET_EVENTS, type SecretKey } from "@/lib/prestige/secret";
+import { sceneSvg } from "@/components/tools/prestige/art";
 
 const e = (ms: number, pid = "a") => ({ pid, name: pid, ms });
 const round = (n: number, aMs: number[], roster = "x"): MpRound => ({ n, roster, entries: aMs.map((ms, i) => e(ms, `p${i}`)) });
@@ -174,8 +176,8 @@ describe("story", () => {
   it("reaches the sea and the win rates match the levels (1 to 10 players)", () => {
     const random = seededRandom(123);
     const gauss = () => Math.sqrt(-2 * Math.log(random() || 1e-9)) * Math.cos(2 * Math.PI * random());
-    const M_RANGE: Record<MpLevel, [number, number]> = { easy: [0.78, 0.96], medium: [0.48, 0.76], hard: [0.16, 0.4], extreme: [0.01, 0.14] };
-    for (const level of A_MP_LEVELS) {
+    const M_RANGE: Record<MpLevel, [number, number]> = { easy: [0.78, 0.96], medium: [0.48, 0.76], hard: [0.16, 0.4], extreme: [0.01, 0.14], secret: [0.07, 0.4] };
+    for (const level of [...A_MP_LEVELS, "secret"] as const) {
       for (const nPlayers of [1, 6, 10]) {
         const nGames = 300;
         let nWon = 0;
@@ -224,5 +226,82 @@ describe("protocol", () => {
     expect(mpRequestSchema.safeParse({ action: "story", ...auth, code: "ABCD", bOn: true, level: "nightmare" }).success).toBe(false);
     expect(nameSchema.safeParse("x".repeat(21)).success).toBe(false);
     expect(mpResponseSchema.safeParse({ bUnchanged: true, nVersion: 3 }).success).toBe(true);
+  });
+});
+
+describe("secret journey", () => {
+  const aSecretKeys = Object.keys(M_SECRET_EVENTS) as SecretKey[];
+
+  it("keeps the songs' order, the fixed stages and a rest", () => {
+    expect(isUnlockLevel("hard") && isUnlockLevel("extreme")).toBe(true);
+    expect(isUnlockLevel("medium") || isUnlockLevel("secret")).toBe(false);
+    for (let nSeed = 0; nSeed < 200; nSeed++) {
+      const a = journey(nSeed, M_LEVELS.secret.nPicks, "secret");
+      expect(a).toHaveLength(M_LEVELS.secret.nPicks + 2);
+      expect(a[0]).toBe("secretStart");
+      expect(a[a.length - 1]).toBe("secretEnd");
+      const aMiddle = a.slice(1, -1) as SecretKey[];
+      expect(aMiddle).toEqual([...aMiddle].sort((x, y) => aSecretKeys.indexOf(x) - aSecretKeys.indexOf(y)));
+      for (const k of ["aarau", "lucas", "oensinge", "gletsch", "rhy", "mellau"] as const) expect(aMiddle).toContain(k);
+      expect(aMiddle.some((k) => k === "schaffhuse" || k === "stadl")).toBe(true);
+    }
+    // Only the fixed stages fit: a rest is added anyway.
+    expect(journey(5, 6, "secret").filter((k) => k === "schaffhuse" || k === "stadl")).toHaveLength(1);
+    // Act 1 is "Walliselle", act 2 the way home.
+    expect(stageDef("aarau").nAct).toBe(1);
+    expect(stageDef("secretEnd").nAct).toBe(2);
+  });
+
+  it("every stage has a scene and texts in both languages", () => {
+    for (const key of [...aSecretKeys, ...(Object.keys(M_EVENTS) as EventKey[]), "start", "end", "secretStart", "secretEnd"] as const) {
+      const def = stageDef(key);
+      expect(sceneSvg(def.sArt), key).toMatch(/^<svg[\s\S]*<\/svg>$/);
+      expect(def.title[0] && def.title[1] && def.text[0] && def.text[1], key).toBeTruthy();
+    }
+    expect(sceneSvg("nowhere")).toMatch(/^<svg/);
+  });
+
+  it("challenges and outcomes of the stages", () => {
+    const c = stageParams([round(1, [9000, 10000, 11000, 12000])], 4, 40, M_LEVELS.secret);
+    const cNoRoot = { ...c, nRoot: null, nAllowed: 0 };
+    for (const k of aSecretKeys) {
+      for (const params of [c, cNoRoot]) expect(M_SECRET_EVENTS[k].challenge(params)[1].length, k).toBeGreaterThan(0);
+    }
+    const run = (k: SecretKey, aMs: number[], params = c) => M_SECRET_EVENTS[k].run(round(5, aMs), params, false);
+    const fast = [8000, 8000, 9000, 9000];
+    const slow = [14000, 15000, 16000, 17000];
+    const dnf = [N_MP_DNF, 9000, 9000, 9000];
+    expect([run("aarau", fast), run("aarau", slow)]).toEqual([0, -c.nHaz]);
+    expect([run("olte", [10000, 10000, 10000, 10000]), run("olte", slow), run("olte", fast, cNoRoot)]).toEqual([1, 0, 0]);
+    expect([run("lucas", fast), run("lucas", slow), run("lucas", [N_MP_DNF, N_MP_DNF])]).toEqual([2, 0, 0]);
+    expect([run("hunzenschwil", [9400, 9410, 9420, 9000]), run("hunzenschwil", fast)]).toEqual([2, 0]);
+    expect([run("oensinge", fast), run("oensinge", [9500, 9000])]).toEqual([1, -1]);
+    expect([run("koellike", fast), run("blaase", dnf)]).toEqual([1, -1]);
+    expect([run("zofinge", [10000, 11000]), run("zofinge", [8000, 20000]), run("zofinge", dnf)]).toEqual([1, 0, 0]);
+    expect([run("muhe", fast), run("muhe", slow), run("muhe", dnf)]).toEqual([0, -c.nPen, -c.nPen]);
+    expect([run("duerrenroth", fast), run("duerrenroth", slow)]).toEqual([1, 0]);
+    expect([run("gletsch", [10000, 10000, 10000, 10000]), run("gletsch", slow), run("gletsch", fast, cNoRoot)]).toEqual([1, -1, 0]);
+    expect([run("luzaern", slow), run("rhy", fast), run("mellau", slow)]).toEqual([-c.nHaz, 0, -c.nHaz]);
+    expect([run("schaffhuse", slow), run("stadl", dnf)]).toEqual([c.nRest, c.nRest]);
+    const cOne = { ...c, nAllowed: 1 };
+    expect([run("moudi", [9500, 9000], cOne), run("moudi", [9500, 9550], cOne), run("egg", [9500], cNoRoot)]).toEqual([0, -c.nPen, -c.nPen]);
+    expect([run("rolex", [11600, 9000]), run("rolex", fast)]).toEqual([2, 0]);
+    expect([run("clio", fast), run("clio", slow)]).toEqual([1, 0]);
+  });
+
+  it("a story on the secret level ends in Schoppernau", () => {
+    // A solo player getting faster every round wins some journeys (the Root stages can still cost water).
+    const aWon = Array.from({ length: 30 }, (_, nSeed) => {
+      const story: MpStory = { bOn: true, nStart: 1, nSeed, level: "secret" };
+      const aRounds: MpRound[] = [];
+      let state = storyState(aRounds, story, 1);
+      for (let n = 1; state && !state.bWon && !state.bOver; n++) {
+        aRounds.push(round(n, [10000 - n * 150]));
+        state = storyState(aRounds, story, 1);
+      }
+      return state;
+    }).filter((state) => state?.bWon);
+    expect(aWon.length).toBeGreaterThan(0);
+    expect(aWon[0]?.stage).toBe("secretEnd");
   });
 });
