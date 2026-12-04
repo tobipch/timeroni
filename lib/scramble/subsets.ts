@@ -197,7 +197,7 @@ export function random2x2State(sId: Subset2x2Id, rand: () => number = Math.rando
  * cubing.js's 3x3x3 move tables (kpuzzle definition): after a move, slot i holds what slot perm[i] held,
  * with orientation + delta[i].
  */
-const M_MOVE_TABLES: Record<string, { E: [number[], number[]]; C: [number[], number[]] }> = {
+export const M_MOVE_TABLES: Record<string, { E: [number[], number[]]; C: [number[], number[]] }> = {
   U: { E: [[1, 2, 3, 0, 4, 5, 6, 7, 8, 9, 10, 11], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], C: [[1, 2, 3, 0, 4, 5, 6, 7], [0, 0, 0, 0, 0, 0, 0, 0]] },
   R: { E: [[0, 8, 2, 3, 4, 10, 6, 7, 5, 9, 1, 11], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]], C: [[4, 0, 2, 3, 7, 5, 6, 1], [2, 1, 0, 0, 1, 0, 0, 2]] },
   F: { E: [[9, 1, 2, 3, 8, 5, 6, 7, 0, 4, 10, 11], [1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0]], C: [[3, 1, 2, 5, 0, 4, 6, 7], [1, 0, 0, 2, 2, 1, 0, 0]] },

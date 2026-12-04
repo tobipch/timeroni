@@ -16,6 +16,9 @@ import { getDataStore, useData } from "@/lib/data/client";
 import type { Session, Solve } from "@/lib/db/schema";
 import { playInspectionAlert, unlockAudio } from "@/lib/platform/audio";
 import { launchConfetti } from "@/lib/platform/confetti";
+import { checkGoals, type GoalNews } from "@/lib/goals/client";
+import { setShownScramble } from "@/lib/scramble/shownScramble";
+import { GoalToast } from "./GoalToast";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { releaseWakeLock, requestWakeLock } from "@/lib/platform/wakeLock";
 import { generateScramble } from "@/lib/scramble/cubing";
@@ -101,6 +104,10 @@ export function TimerScreen() {
   const session = data.activeSession;
   const [queue] = useState(() => new ScrambleQueue(generateScramble, "333"));
   const scrambleSlot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
+  // The Solver tool starts from the scramble shown here.
+  useEffect(() => {
+    if (scrambleSlot.status === "ready") setShownScramble({ sKey: scrambleSlot.eventId, sScramble: scrambleSlot.scramble });
+  }, [scrambleSlot]);
 
   const [sLastSolveId, setLastSolveIdState] = useState<string | null>(null);
   /** Mirror of sLastSolveId that is current immediately (gestures must not wait for a render). */
@@ -116,6 +123,8 @@ export function TimerScreen() {
   const [bActionsVisible, setActionsVisible] = useState(false);
   const [bConfirmDelete, setConfirmDelete] = useState(false);
   const [bConfirmUnlock, setConfirmUnlock] = useState(false);
+  const [goalNews, setGoalNews] = useState<GoalNews | null>(null);
+  const dismissGoalNews = useCallback(() => setGoalNews(null), []);
   const [bCustomStats, setCustomStats] = useState(false);
   // CubeTime's zen mode: only the time stays; a close button ends it.
   const [bZen, setZen] = useState(false);
@@ -290,6 +299,16 @@ export function TimerScreen() {
         triggerHaptic("success");
       }
       stopPointRef.current = null;
+      // Goals tool: a pop-up when this solve reaches a goal of its session (once per goal and day).
+      if (saved) {
+        checkGoals(saved.solve.sessionId)
+          .then((news) => {
+            if (!news) return;
+            setGoalNews(news);
+            triggerHaptic("success");
+          })
+          .catch((error: unknown) => getDataStore().logError("Goals", String(error)));
+      }
     },
     [queue, setLastSolveId, setTimeText],
   );
@@ -921,6 +940,7 @@ export function TimerScreen() {
           </button>
         )}
 
+        {goalNews && <GoalToast news={goalNews} onDismiss={dismissGoalNews} />}
         <div ref={elLive} className="sr-only-live" aria-live="polite" role="status" />
       </div>
 

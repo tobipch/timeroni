@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consoleProblems, format, openTimer } from "./helpers";
+import { consoleProblems, expectPhase, format, openTimer, pointer, startSolve } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await openTimer(page);
@@ -103,4 +103,106 @@ test("calculator: average with trimmed times, penalties, edit and mean", async (
   await tool.getByRole("button", { name: "Start Over" }).click();
   await expect(tool.getByTestId("calculator-solve")).toHaveCount(0);
   await expect(tool.getByText("SOLVE 1")).toBeVisible();
+});
+
+async function solveOnTimer(page: Page, nCount: number) {
+  await startSolve(page);
+  await pointer(page, "pointerdown");
+  await pointer(page, "pointerup");
+  await expectPhase(page, "result");
+  await expect(page.getByTestId("solve-count")).toHaveText(`Solves: ${nCount}`);
+}
+
+test("goals: a daily goal counts the linked session and pops up on the timer; daily stats show the day", async ({ page }) => {
+  await page.getByRole("button", { name: /^Goals/ }).click();
+  const tool = page.getByTestId("goals");
+  await expect(tool).toContainText("No goals yet");
+  await tool.getByRole("button", { name: "+ Goal" }).click();
+  const form = page.getByTestId("goal-form");
+  await form.getByLabel("NUMBER OF SOLVES").fill("2");
+  // The active session is linked already.
+  await expect(form.getByRole("checkbox")).toBeChecked();
+  await form.getByRole("button", { name: "Save Goal" }).click();
+  await expect(tool.getByTestId("goal")).toContainText("2 solves");
+  await expect(tool.getByTestId("goal-value")).toHaveText("0 / 2");
+  await expect(tool.getByTestId("goals-today")).toHaveText("TODAY · 0 OF 1 DONE");
+  await tool.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("link", { name: "Timer" }).click();
+  await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+  await solveOnTimer(page, 1);
+  await expect(page.getByTestId("goal-toast")).toHaveCount(0);
+  await solveOnTimer(page, 2);
+  const toast = page.getByTestId("goal-toast");
+  await expect(toast).toContainText("Goal reached: 2 solves");
+  await toast.click();
+  await expect(toast).toHaveCount(0);
+  // Announced once a day only.
+  await solveOnTimer(page, 3);
+  await page.waitForTimeout(300);
+  await expect(toast).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Sessions" }).click();
+  await page.getByRole("link", { name: "Tools" }).click();
+  await page.getByRole("button", { name: /^Goals/ }).click();
+  await expect(page.getByTestId("goal-value")).toHaveText("Done");
+  await expect(page.getByTestId("goals-today")).toHaveText("TODAY · 1 OF 1 DONE");
+  await page.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByTestId("daily-streak")).toHaveText("1");
+  await expect(page.getByTestId("daily-day-count")).toContainText("3 solves");
+  await page.getByTestId("daily").getByRole("button", { name: "All sessions" }).click();
+  await expect(page.getByTestId("daily-day-count")).toContainText("3 solves");
+});
+
+test("solver: shortest crosses for every colour of a typed scramble", async ({ page }) => {
+  await page.getByRole("button", { name: /^Solver/ }).click();
+  const tool = page.getByTestId("solver");
+  await tool.getByLabel("SCRAMBLE").fill("R U");
+  await expect(tool.getByTestId("solver-row")).toHaveCount(6);
+  await expect(tool.getByTestId("solver-results")).toHaveAttribute("aria-busy", "false");
+  await tool.getByRole("button", { name: "White", exact: true }).click();
+  await expect(tool.getByTestId("solver-row")).toHaveCount(1);
+  // White is on top: turn it down (x2, so U is now called D), then undo U and R.
+  await expect(tool.getByTestId("solver-solution")).toHaveText("x2 D' R'");
+  await tool.getByLabel("SCRAMBLE").fill("Rw U");
+  await expect(tool.getByRole("alert")).toContainText("Only face turns");
+  await tool.getByRole("button", { name: "2x2", exact: true }).click();
+  await tool.getByLabel("SCRAMBLE").fill("R U R'");
+  await tool.getByRole("button", { name: "Layer", exact: true }).click();
+  await expect(tool.getByTestId("solver-row")).toHaveCount(1);
+});
+
+test("alg trainer: pick cases, a set-up scramble, the case is shown after the stop", async ({ page }) => {
+  await page.getByRole("button", { name: /^Alg Trainer/ }).click();
+  const tool = page.getByTestId("alg-trainer");
+  await tool.getByRole("button", { name: "None" }).click();
+  await expect(tool.getByTestId("alg-selected-count")).toHaveText("0 OF 21 CASES");
+  await expect(tool.getByRole("button", { name: "Start" })).toBeDisabled();
+  await tool.getByRole("button", { name: "T perm" }).click();
+  await expect(tool.getByTestId("alg-selected-count")).toHaveText("1 OF 21 CASES");
+  await tool.getByRole("button", { name: "Start" }).click();
+  await expect(tool.getByTestId("alg-scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+
+  const touch = (sType: "pointerdown" | "pointerup") =>
+    page.evaluate((sType) => {
+      const el = document.querySelector("[data-testid=alg-surface]");
+      if (!el) throw new Error("alg trainer surface missing");
+      el.dispatchEvent(new PointerEvent(sType, { pointerId: 7, pointerType: "touch", isPrimary: true, button: 0, bubbles: true, cancelable: true }));
+    }, sType);
+  const timer = tool.getByTestId("alg-timer");
+  await touch("pointerdown");
+  await expect(timer).toHaveAttribute("data-phase", "ready");
+  await touch("pointerup");
+  // No inspection in the trainer, whatever the setting.
+  await expect(timer).toHaveAttribute("data-phase", "running");
+  await page.waitForTimeout(200);
+  await touch("pointerdown");
+  await touch("pointerup");
+  await expect(timer).toHaveAttribute("data-phase", "result");
+  await expect(tool.getByTestId("alg-reveal-name")).toHaveText("T perm");
+
+  await tool.getByRole("button", { name: /Cases/ }).click();
+  await expect(tool.getByRole("button", { name: "T perm" })).toContainText("(1)");
 });

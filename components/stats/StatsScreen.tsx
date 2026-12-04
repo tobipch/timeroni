@@ -16,6 +16,7 @@ import { bestStat, currentStat, parseStat, sessionStats, statLabel, type StatSpe
 import { formatResult } from "@/lib/timer/time";
 import { effectiveMs } from "@/lib/stats/average";
 import { DistributionChart } from "./DistributionChart";
+import { DailyBlock } from "./DailyBlock";
 import { AccuracyChart, SuccessRing } from "./BldBlocks";
 import { CompsimBlocks } from "./CompsimBlocks";
 import { BigValue, NotEnough, SmallValue, StatsBlock, TimeList } from "./StatsBlock";
@@ -293,6 +294,8 @@ export function StatsScreen() {
               <NotEnough />
             )}
           </StatsBlock>
+
+          <DailyBlock aSessionSolves={data.solves} nDp={nDp} nDayStartHour={settings.nDayStartHour} />
         </ErrorBoundary>
       </div>
 

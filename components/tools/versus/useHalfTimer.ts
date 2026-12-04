@@ -7,9 +7,9 @@ import { crossedWarning, formatInspection, inspectionStage } from "@/lib/timer/i
 import { initialTimerState, inspectionStartOf, transition, type SolveResult, type TimerConfig, type TimerEvent, type TimerState } from "@/lib/timer/machine";
 import { formatMs, formatResult, formatRunning } from "@/lib/timer/time";
 
-const timerConfig = (): TimerConfig => {
+const timerConfig = (bNoInspection = false): TimerConfig => {
   const settings = getSettings();
-  return { nHoldMs: settings.nHoldMs, bInspection: settings.bInspection, nPhases: 1 };
+  return { nHoldMs: settings.nHoldMs, bInspection: settings.bInspection && !bNoInspection, nPhases: 1 };
 };
 
 interface Options {
@@ -20,6 +20,8 @@ interface Options {
   onPhase?: (phase: TimerState["phase"]) => void;
   /** What the display shows at rest: the half's last result (after a reload or a penalty change). */
   sRestText: string;
+  /** Never inspect, whatever the setting (Alg Trainer: the case is set up, timing starts at once). */
+  bNoInspection?: boolean;
 }
 
 /**
@@ -93,7 +95,7 @@ export function useHalfTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
           nHoldTimeout = window.setTimeout(() => {
             nHoldTimeout = null;
             dispatch({ type: "tick", t: performance.now() });
-          }, timerConfig().nHoldMs);
+          }, timerConfig(optionsRef.current.bNoInspection).nHoldMs);
           break;
         case "ready":
           if (inspectionStartOf(next) === null) setText(formatMs(0, nDp));
@@ -129,7 +131,7 @@ export function useHalfTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
     };
     function dispatch(event: TimerEvent) {
       const prev = stateRef.current;
-      const next = transition(prev, event, timerConfig());
+      const next = transition(prev, event, timerConfig(optionsRef.current.bNoInspection));
       if (next === prev) return;
       stateRef.current = next;
       if (next.phase !== prev.phase) onPhaseChange(prev, next);

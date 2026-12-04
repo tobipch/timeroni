@@ -48,6 +48,8 @@ describe("settings parsing", () => {
       bGraphGlow: true,
       bGraphAnimation: true,
       nTimesDp: 3,
+      nDayStartHour: 0,
+      goals: [],
       bShowZenMode: false,
       bShowConfetti: true,
       bOverrideAppearance: false,
@@ -68,6 +70,12 @@ describe("settings parsing", () => {
     expect(s.inspectionAlert).toBe("voice");
     expect(s.timerMode).toBe("timer");
     expect(s).not.toHaveProperty("extra");
+  });
+  it("keeps valid goals and drops invalid ones one by one", () => {
+    const goal = { id: "g1", type: "solves", nCount: 30, event: "fto", aSessionIds: ["s1"] };
+    expect(parseSettings({ goals: [goal, { id: "bad", type: "nope" }, 5] }).goals).toEqual([goal]);
+    expect(parseSettings({ goals: "nope" }).goals).toEqual([]);
+    expect(parseSettings({ nDayStartHour: 9 }).nDayStartHour).toBe(6);
   });
   it("migrates 'Hide time while solving' to Timer Update: None", () => {
     expect(parseSettings({ bHideTimeWhileRunning: true }).nTimerUpdate).toBe(-1);

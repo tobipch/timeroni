@@ -583,3 +583,27 @@ describe("concurrent adds", () => {
     expect(second?.roundId).toBe(first?.roundId);
   });
 });
+
+describe("solves across sessions", () => {
+  it("reads solves since a moment from the active and other sessions, skipping deleted ones", async () => {
+    const { store, db } = await ready();
+    const first = store.getSnapshot().activeSession;
+    const a = (await store.addSolve(input))?.solve as Solve;
+    const b = (await store.addSolve({ ...input, timeMs: 9000 }))?.solve as Solve;
+    await store.deleteSolves([a.id]);
+    const other = await store.createSession({ name: "Other", event: "222", type: "standard" });
+    await store.setActiveSession(other?.id ?? "");
+    const c = (await store.addSolve(input))?.solve as Solve;
+    const gone = await store.createSession({ name: "Gone", event: "333", type: "standard" });
+    await store.setActiveSession(gone?.id ?? "");
+    await store.addSolve(input);
+    await store.setActiveSession(other?.id ?? "");
+    await store.deleteSession(gone?.id ?? "");
+    await db.solves.put({ ...b, id: "broken", timeMs: -5 } as Solve);
+
+    const aIds = [first?.id ?? "", other?.id ?? "", gone?.id ?? "", "missing", first?.id ?? ""];
+    expect((await store.getSolvesSince(aIds, 0)).map((s) => s.id).sort()).toEqual([b.id, c.id].sort());
+    expect((await store.getSolvesSince(aIds, c.createdAt)).map((s) => s.id)).toEqual([c.id]);
+    expect((await store.getAllSolves()).map((s) => s.id).sort()).toEqual([b.id, c.id].sort());
+  });
+});

@@ -51,9 +51,10 @@ components/settings/  SettingsScreen (Account card, CubeTime cards General / App
                       storage status and error log), AccountCard (WCA sign-in, sync status)
 components/stats/     StatsScreen (CubeTime blocks), CompsimBlocks, StatsBlock, TrendChart + DistributionChart (SVG/CSS),
                       TrendDetail (sheet: all solves, zoom, DNF marks, selectable points),
-                      StatsDetail (average sheet)
+                      StatsDetail (average sheet), DailyBlock (heatmap, streak, day, last 7 days)
 components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, TimerOnlyTool, ScrambleOnlyTool,
-                      ScrambleGeneratorTool, CalculatorTool, RoomTimer (timer of the rooms tools); versus/ (Versus),
+                      ScrambleGeneratorTool, CalculatorTool, RoomTimer (timer of the rooms tools); goals/ (GoalsTool),
+                      solver/ (SolverTool), algs/ (AlgTrainerTool, PllDiagram); versus/ (Versus),
                       battle/ (Cube Battle: BattleTool lobby, BattleRoom, useBattleRoom polling), prestige/ (Manchester Prestige: PrestigeTool
                       lobby, PrestigeRoom, StoryCard, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts /
                       fxArt.ts scenes, sound.ts, usePrestigeRoom polling)
@@ -65,7 +66,12 @@ lib/stats/            average.ts (aoN, mean, trimming), rolling.ts (all windows,
                       charts.ts also has the detailed-trend helpers (trendScale, trendY, visible range, zoom),
                       summary.ts (session stats, quick stats, BLD, phases, isBestSingle), prediction.ts
                       (BPA/WPA, target), charts.ts (window trimming, distribution, trend, smooth path),
-                      shareText.ts (Copy Average text), compsim.ts (rounds, compsimStats), calculator.ts (Tools)
+                      shareText.ts (Copy Average text), compsim.ts (rounds, compsimStats), calculator.ts (Tools),
+                      daily.ts (day keys with day start, day summaries, streak, heatmap)
+lib/goals/            goals.ts (Zod model in the settings, progress, titles), client.ts (today's solves, announce once)
+lib/solver/           firstSteps.ts (optimal cross / xcross / xxcross / eocross / first block / 2x2x2 / 2x2x3 /
+                      eoline, 2x2 face / layer; tables + IDA*)
+lib/algs/             pll.ts (21 PLL cases, case states, diagram stickers), trainer.ts (device state, weighted pick)
 lib/db/               schema.ts (Zod model), database.ts (Dexie schema versions), wal.ts (write-ahead log)
 lib/data/             dataStore.ts (local-first data layer), client.ts (singleton + useData hook)
 lib/export/           formats.ts (CSV, ODS, csTimer JSON, Timeroni backup), zip.ts (stored zip), run.ts,
@@ -382,6 +388,29 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   pops beside the score (outside: left of player 1's, right of player 2's); 2.2 s later the next round. Penalties of a player's last result can be changed
   until they start again (the score is derived from the rounds). Per half small AO5 / AO12 (BLD: SUCCESS) /
   MEAN. Reaching the target ends the session with an overlay. `tests/e2e/versus.spec.ts`.
+- **Goals** (Tools, user request, approved prototype "Timeroni Tools" without its 30-day calendar / challenge
+  grouping): daily goals (`settings.goals`, synced, Zod per goal, max 20): N solves, AoN sub X (3-100), single
+  sub X, mean sub X over at least N solves, N minutes solving; each has an event and linked sessions (same
+  event or playground; only solves of the goal's event count). Progress from today's solves
+  (`DataStore.getSolvesSince`, day from "Day Starts At" `nDayStartHour` 0-6 h, General). After a saved solve
+  the timer checks the goals of that session (`checkGoals`) and shows `GoalToast` (top, 5 s, tap closes,
+  success haptic); each goal is announced once per day (localStorage `timeroni.goals.v1`). No system
+  notifications and no goal ring on the timer (not chosen).
+- **Daily stats** (Stats tab, after TIME DISTRIBUTION, `DailyBlock`): practice streak (ends today or yesterday),
+  16-week heatmap (Monday rows, tap selects a day), the day's count / minutes / MEAN / BEST SINGLE / BEST AO5 /
+  AO12, LAST 7 DAYS bars; "All sessions" (`getAllSolves`) shows counts and minutes only (events mix).
+- **Solver** (Tools): optimal (HTM, face turns only) first steps for each colour as bottom (rotation from
+  white top / green front, then y variants): 3x3 Cross, XCross, XXCross (adjacent or diagonal pairs), EOCross,
+  First block (Roux), 2x2x2, 2x2x3, EOLine; 2x2 Face, Layer. Own coordinates on cubing.js's move tables
+  (`M_MOVE_TABLES`), BFS distance tables (cached, index based) and IDA*; verified against cubing.js's
+  kpuzzle in `solver.test.ts`. Worst ~400 ms (XXCross, 6 colours), so it runs on the main thread colour by
+  colour. Scramble from the timer (`lib/scramble/shownScramble.ts`, sessionStorage), typed or new.
+- **Alg Trainer** (Tools, PLL only for now; more sets / events later): pick cases (groups, diagrams with
+  yellow top / green front and recent mean), options Random AUF and weighting (mean squared, untried =
+  slowest, never the same case twice). Each attempt: a random-state scramble of the case state
+  (`scrambleForState`, cubing.js) with random pre / post AUF, timer via `useHalfTimer` with `bNoInspection`,
+  the case + algorithm revealed after the stop. Times device only (localStorage `timeroni.algtrainer.v1`,
+  50 per case). Recognition-only mode not built.
 - **Cube Battle** (Tools, user request, approved prototype "Cube Battle"): Versus over rooms, each player on
   their own device. Same model as Manchester Prestige (own API `/api/battle`, Postgres, 2 s polling, device id +
   token in localStorage `timeroni.battle.v1`, 4-letter codes, 90 s inactivity, 7-day cleanup, rate limit
@@ -599,4 +628,4 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - Phase 7 (settings and polish): in progress. Done: Gradient (accent) setting, font settings (preview,
   casualness, cursive), detailed time trend, no duplicate "Session 1" on new devices, accessibility
   check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`), Manchester Prestige tool, Cube Battle tool,
-  theme presets and background image.
+  theme presets and background image, Goals / Solver / Alg Trainer (PLL) tools and daily stats.

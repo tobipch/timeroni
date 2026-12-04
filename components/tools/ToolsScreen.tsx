@@ -1,7 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { BattleIcon, CamelIcon, ChevronLeftIcon, CubeIcon, FunctionIcon, StackIcon, TimerIcon, VersusIcon } from "@/components/Icons";
+import { BattleIcon, CamelIcon, ChevronLeftIcon, CubeIcon, FunctionIcon, GridIcon, StackIcon, TargetIcon, TimerIcon, VersusIcon, WrenchIcon } from "@/components/Icons";
+import { AlgTrainerTool } from "@/components/tools/algs/AlgTrainerTool";
+import { GoalsTool } from "@/components/tools/goals/GoalsTool";
+import { SolverTool } from "@/components/tools/solver/SolverTool";
 import { CalculatorTool } from "@/components/tools/CalculatorTool";
 import { ScrambleGeneratorTool } from "@/components/tools/ScrambleGeneratorTool";
 import { ScrambleOnlyTool } from "@/components/tools/ScrambleOnlyTool";
@@ -10,7 +13,7 @@ import { VersusTool } from "@/components/tools/versus/VersusTool";
 import { PrestigeTool } from "@/components/tools/prestige/PrestigeTool";
 import { BattleTool } from "@/components/tools/battle/BattleTool";
 
-type ToolId = "timer" | "scramble" | "generator" | "calculator" | "versus" | "battle" | "prestige";
+type ToolId = "timer" | "scramble" | "generator" | "calculator" | "goals" | "solver" | "algs" | "versus" | "battle" | "prestige";
 
 const A_TOOLS: { id: ToolId; sName: string; icon: ReactNode; description: ReactNode }[] = [
   {
@@ -26,6 +29,9 @@ const A_TOOLS: { id: ToolId; sName: string; icon: ReactNode; description: ReactN
   { id: "scramble", sName: "Scramble Only", icon: <CubeIcon width="22" height="22" />, description: "Displays one scramble at a time. A timer is not shown. Tap to generate the next scramble." },
   { id: "generator", sName: "Scramble Generator", icon: <StackIcon width="22" height="22" />, description: "Generate multiple scrambles at once, to share, save or use." },
   { id: "calculator", sName: "Calculator", icon: <FunctionIcon width="22" height="22" />, description: "Simple average and mean calculator." },
+  { id: "goals", sName: "Goals", icon: <TargetIcon width="22" height="22" />, description: "Daily goals like 30 FTO solves or a sub-12 OH average, counted from the sessions you link. A popup tells you when one is reached." },
+  { id: "solver", sName: "Solver", icon: <WrenchIcon width="22" height="22" />, description: "The shortest cross, XCross, first block and more for every colour (3x3), or the first face and layer (2x2)." },
+  { id: "algs", sName: "Alg Trainer", icon: <GridIcon width="22" height="22" />, description: "Drill the PLL cases you pick: each scramble sets one up, the case and its algorithm are shown after the stop." },
   { id: "versus", sName: "Versus", icon: <VersusIcon width="22" height="22" />, description: "Two players, one device: the same scramble, a timer each, the score in the middle." },
   {
     id: "battle",
@@ -62,6 +68,9 @@ export function ToolsScreen() {
   if (tool === "scramble") return <ScrambleOnlyTool onClose={close} />;
   if (tool === "generator") return <ScrambleGeneratorTool onClose={close} />;
   if (tool === "calculator") return <CalculatorTool onClose={close} />;
+  if (tool === "goals") return <GoalsTool onClose={close} />;
+  if (tool === "solver") return <SolverTool onClose={close} />;
+  if (tool === "algs") return <AlgTrainerTool onClose={close} />;
   if (tool === "versus") return <VersusTool onClose={close} />;
   if (tool === "battle") return <BattleTool onClose={close} />;
   if (tool === "prestige") return <PrestigeTool onClose={close} />;

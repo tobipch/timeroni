@@ -1,0 +1,73 @@
+import { z } from "zod";
+import { A_PLL_NAMES } from "./pll";
+
+/*
+ * Alg Trainer state (device only, localStorage; not synced): the chosen cases, options and the last times
+ * per case. Times are kept apart from the normal sessions.
+ */
+
+const S_KEY = "timeroni.algtrainer.v1";
+export const N_TIMES_KEPT = 50;
+/** Mean over this many of a case's newest times (picker, weighting). */
+export const N_RECENT = 12;
+
+const trainerSchema = z.object({
+  aSelected: z.array(z.string().max(16)).max(500).catch([...A_PLL_NAMES]),
+  bAuf: z.boolean().catch(true),
+  bWeighted: z.boolean().catch(true),
+  mTimes: z.record(z.string().max(16), z.array(z.number().int().min(0).max(3_600_000)).max(N_TIMES_KEPT)).catch({}),
+});
+export type TrainerState = z.infer<typeof trainerSchema>;
+
+export function parseTrainer(raw: unknown): TrainerState {
+  return trainerSchema.parse(typeof raw === "object" && raw !== null ? raw : {});
+}
+
+export function loadTrainer(): TrainerState {
+  try {
+    return parseTrainer(JSON.parse(localStorage.getItem(S_KEY) ?? "{}"));
+  } catch (error) {
+    // Broken JSON or blocked storage: start with the defaults (the next save replaces it).
+    console.warn("Alg Trainer: stored state not readable", error);
+    return parseTrainer({});
+  }
+}
+
+export function saveTrainer(state: TrainerState): void {
+  try {
+    localStorage.setItem(S_KEY, JSON.stringify(state));
+  } catch (error) {
+    console.warn("Alg Trainer: state not saved", error);
+  }
+}
+
+/** Newest first; at most N_TIMES_KEPT. */
+export function addTime(state: TrainerState, sCase: string, nMs: number): TrainerState {
+  return { ...state, mTimes: { ...state.mTimes, [sCase]: [nMs, ...(state.mTimes[sCase] ?? [])].slice(0, N_TIMES_KEPT) } };
+}
+
+export function recentMean(aTimes: readonly number[] | undefined): number | null {
+  if (!aTimes || aTimes.length === 0) return null;
+  const aRecent = aTimes.slice(0, N_RECENT);
+  return aRecent.reduce((a, b) => a + b, 0) / aRecent.length;
+}
+
+/**
+ * The next case: uniform, or weighted by the case's recent mean (slower cases come more often; cases
+ * without times count as the slowest). Never the same case twice in a row when there is a choice.
+ */
+export function pickCase(state: TrainerState, sPrevious: string | null, rand: () => number = Math.random): string | null {
+  const aPool = state.aSelected.filter((s) => A_PLL_NAMES.includes(s));
+  if (aPool.length === 0) return null;
+  const aChoices = aPool.length > 1 ? aPool.filter((s) => s !== sPrevious) : aPool;
+  if (!state.bWeighted) return aChoices[Math.floor(rand() * aChoices.length)] ?? null;
+  const aMeans = aChoices.map((s) => recentMean(state.mTimes[s]));
+  const nSlowest = Math.max(1000, ...aMeans.map((n) => n ?? 0));
+  const aWeights = aMeans.map((n) => (n ?? nSlowest) ** 2);
+  let nRest = rand() * aWeights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < aChoices.length; i++) {
+    nRest -= aWeights[i] as number;
+    if (nRest < 0) return aChoices[i] ?? null;
+  }
+  return aChoices[aChoices.length - 1] ?? null;
+}

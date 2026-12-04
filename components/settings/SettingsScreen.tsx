@@ -214,6 +214,20 @@ export function SettingsScreen() {
               <option value="3">3 d.p.</option>
             </select>
           </Row>
+          <Row sLabel="Day Starts At">
+            <select
+              aria-label="Day Starts At"
+              className={S_SELECT}
+              value={settings.nDayStartHour}
+              onChange={(e) => save({ nDayStartHour: Math.min(6, Math.max(0, Number(e.target.value))) })}
+            >
+              {[0, 1, 2, 3, 4, 5, 6].map((n) => (
+                <option key={n} value={n}>
+                  {n === 0 ? "Midnight" : `${n}:00`}
+                </option>
+              ))}
+            </select>
+          </Row>
           <Row sLabel="Time Trend Show">
             <select
               aria-label="Time Trend Show"

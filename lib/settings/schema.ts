@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { bldSpecSchema } from "../scramble/bldScrambles";
 import { A_THEME_IDS } from "./themes";
+import { goalsSchema } from "../goals/goals";
 
 /*
  * The settings model without React (also used by server code, e.g. the sync API). Data from
@@ -65,6 +66,10 @@ export const settingsSchema = z.object({
   bGraphAnimation: z.boolean().catch(true),
   /** "Times Displayed To" (CubeTime): decimal places for times; raw times are stored in ms. */
   nTimesDp: z.union([z.literal(2), z.literal(3)]).catch(3),
+  /** "Day Starts At" (hours after midnight): daily stats and goals count a late session to the day before. */
+  nDayStartHour: z.number().int().transform(clamp(0, 6)).catch(0),
+  /** Goals tool (lib/goals/goals.ts); synced, not part of a reset. */
+  goals: goalsSchema,
   /** CubeTime "Show zen mode button" (default off) and "Show Confetti" (default on). */
   bShowZenMode: z.boolean().catch(false),
   bShowConfetti: z.boolean().catch(true),
@@ -109,6 +114,7 @@ export const A_GENERAL_KEYS = [
   "nGestureDistance",
   "nTimesDp",
   "nTimeTrendShow",
+  "nDayStartHour",
 ] as const satisfies readonly (keyof Settings)[];
 export const A_APPEARANCE_KEYS = [
   "themePreset",
@@ -128,5 +134,5 @@ export const A_APPEARANCE_KEYS = [
 export const A_BACKGROUND_KEYS = ["nBgDim", "nBgBlur", "nBgCardOpacity", "bgScope"] as const satisfies readonly (keyof Settings)[];
 
 /** Settings that follow the user to other devices (General and Appearance; not device state). */
-export const A_SYNCED_KEYS = [...A_GENERAL_KEYS, ...A_APPEARANCE_KEYS, "bldScrambleSpec"] as const;
+export const A_SYNCED_KEYS = [...A_GENERAL_KEYS, ...A_APPEARANCE_KEYS, "bldScrambleSpec", "goals"] as const;
 

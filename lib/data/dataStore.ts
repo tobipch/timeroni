@@ -384,6 +384,34 @@ export class DataStore {
     return aSolves;
   }
 
+  /**
+   * Non-deleted solves of the given sessions created at or after nSince (any order): goals count today's
+   * solves of their linked sessions. The active session comes from memory (it may hold unsaved changes).
+   */
+  async getSolvesSince(aSessionIds: readonly string[], nSince: number): Promise<Solve[]> {
+    const aOut: Solve[] = [];
+    for (const sId of new Set(aSessionIds)) {
+      const session = this.mSessions.get(sId);
+      if (!session || session.deleted) continue;
+      if (sId === this.sActiveId) {
+        aOut.push(...this.snapshot.solves.filter((s) => s.createdAt >= nSince));
+        continue;
+      }
+      const aRows: unknown[] = await this.deps.db.solves.where("[sessionId+createdAt]").between([sId, nSince], [sId, Dexie.maxKey]).toArray();
+      for (const row of aRows) {
+        const parsed = solveSchema.safeParse(row);
+        if (parsed.success && !parsed.data.deleted) aOut.push(parsed.data);
+      }
+    }
+    return aOut;
+  }
+
+  /** Non-deleted solves of every non-deleted session (daily stats over all sessions). */
+  async getAllSolves(): Promise<Solve[]> {
+    const aIds = [...this.mSessions.values()].filter((s) => !s.deleted).map((s) => s.id);
+    return this.getSolvesSince(aIds, 0);
+  }
+
   /** What importing a parsed file would do (duplicates checked against everything stored). */
   async planImport(parsed: ParsedImport): Promise<ImportPlan> {
     const aRows: unknown[] = await this.deps.db.solves.toArray();
