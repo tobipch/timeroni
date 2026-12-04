@@ -22,49 +22,50 @@
  * bg = base, surface = overlay0 (cards), surface-2 = overlay1 (groups), muted = grey, fg = text.
  */
 @theme {
-  --color-bg: #000000;
-  --color-surface: #1e1f21;
-  --color-surface-2: #121314;
+  --color-bg: var(--p-dark-bg, #000000);
+  --color-surface: var(--p-dark-surface, #1e1f21);
+  --color-surface-2: var(--p-dark-surface-2, #121314);
   --color-indent-0: #050505;
   --color-indent-1: #070708;
   --color-fg: #ffffff;
   --color-muted: #909296;
   /* CubeTime's #4d74ea, nudged to WCAG AA (4.5:1): accent = fill behind white text, accent-text = text. */
-  --color-accent: #486ddd;
-  --color-accent-text: #5f82ec;
+  --color-accent: var(--p-dark-accent, #486ddd);
+  --color-accent-text: var(--p-dark-accent-text, #5f82ec);
   --color-holding: #fe5b5b;
   --color-ready: #2bc773;
   --color-warn-8: #ffe411;
   --color-warn-12: #ff8d49;
-  --color-gradient-from: #91b0ff;
-  --color-gradient-to: #365deb;
+  /* Theme presets (lib/settings/themes.ts) set --p-* on <html>; the original colours are the fallbacks. */
+  --color-gradient-from: var(--p-g1, #91b0ff);
+  --color-gradient-to: var(--p-g2, #365deb);
   --font-mono: var(--font-recursive), ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --color-bg: #f0f2fa;
-    --color-surface: #ffffff;
-    --color-surface-2: #f8f9fd;
+    --color-bg: var(--p-light-bg, #f0f2fa);
+    --color-surface: var(--p-light-surface, #ffffff);
+    --color-surface-2: var(--p-light-surface-2, #f8f9fd);
     --color-indent-0: #d8dae1;
     --color-indent-1: #e4e6ee;
     --color-fg: #000000;
     --color-muted: #656669;
-    --color-accent: #496ddf;
-    --color-accent-text: #405fc3;
+    --color-accent: var(--p-light-accent, #496ddf);
+    --color-accent-text: var(--p-light-accent-text, #405fc3);
     color-scheme: light;
   }
 }
 :root[data-theme="light"] {
-  --color-bg: #f0f2fa;
-  --color-surface: #ffffff;
-  --color-surface-2: #f8f9fd;
+  --color-bg: var(--p-light-bg, #f0f2fa);
+  --color-surface: var(--p-light-surface, #ffffff);
+  --color-surface-2: var(--p-light-surface-2, #f8f9fd);
   --color-indent-0: #d8dae1;
   --color-indent-1: #e4e6ee;
   --color-fg: #000000;
   --color-muted: #656669;
-  --color-accent: #496ddf;
-  --color-accent-text: #405fc3;
+  --color-accent: var(--p-light-accent, #496ddf);
+  --color-accent-text: var(--p-light-accent-text, #405fc3);
   color-scheme: light;
 }
 :root {
@@ -84,6 +85,45 @@
   .bg-surface {
     box-shadow: var(--card-shadow);
   }
+}
+
+/*
+ * Background image (Settings > Appearance): a fixed layer under the page (BackgroundLayer). While it shows,
+ * the body is transparent, cards and the tab bar are translucent ("Card Opacity") and the timer's text gets
+ * a soft shadow in the background colour so it stays readable on any picture.
+ */
+.bg-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bg-layer-img {
+  position: absolute;
+  /* Beyond the edges so a blur does not fade them. */
+  inset: -40px;
+  background-size: cover;
+  background-position: center;
+}
+.bg-layer-dim {
+  position: absolute;
+  inset: 0;
+  background: var(--color-bg);
+  opacity: var(--bg-dim, 0.45);
+}
+html[data-bg-on] body {
+  background: transparent;
+}
+html[data-bg-on] .bg-surface,
+html[data-bg-on] .app-nav {
+  background-color: color-mix(in srgb, var(--color-surface) var(--bg-card-opacity, 70%), transparent);
+}
+html[data-bg-on] .bg-surface-2 {
+  background-color: color-mix(in srgb, var(--color-surface-2) var(--bg-card-opacity, 70%), transparent);
+}
+html[data-bg-on] .timer-root {
+  text-shadow: 0 1px 10px color-mix(in srgb, var(--color-bg) 85%, transparent);
 }
 
 html,

@@ -2,11 +2,11 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { currentGradient } from "@/lib/settings/gradient";
 import { getServerSettings, getSettings, subscribeSettings, themeOf } from "@/lib/settings/settings";
+import { A_THEME_PROPERTY_NAMES, themeBackground, themeProperties } from "@/lib/settings/themes";
 
 /** How often a dynamic gradient checks the clock (it changes at full hours). */
 const N_GRADIENT_CHECK_MS = 60_000;
 
-const M_THEME_COLOR = { light: "#f0f2fa", dark: "#000000" } as const;
 
 /** Keeps html[data-theme] and the theme-color metas in sync with the appearance settings. */
 export function useAppearance() {
@@ -27,6 +27,13 @@ export function useAppearance() {
     if (nFontCasual > 0 || bFontCursive) elRoot.dataset.fontFull = "";
     else delete elRoot.dataset.fontFull;
   }, [nFontCasual, bFontCursive]);
+  const themePreset = settings.themePreset;
+  useEffect(() => {
+    // Theme preset: its colours as --p-* custom properties (globals.css falls back to the original look).
+    const elRoot = document.documentElement;
+    for (const sName of A_THEME_PROPERTY_NAMES) elRoot.style.removeProperty(sName);
+    for (const [sName, sValue] of Object.entries(themeProperties(themePreset))) elRoot.style.setProperty(sName, sValue);
+  }, [themePreset]);
   const bStaticGradient = settings.bStaticGradient;
   useEffect(() => {
     // CubeTime "Gradient": static = the theme's blue gradient; dynamic = follows the time of day.
@@ -52,7 +59,7 @@ export function useAppearance() {
     for (const elMeta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
       // Without an override each meta keeps the colour of its own media query.
       const sMedia = elMeta.media.includes("light") ? "light" : "dark";
-      elMeta.content = M_THEME_COLOR[theme ?? sMedia];
+      elMeta.content = themeBackground(themePreset, theme ?? sMedia);
     }
-  }, [theme]);
+  }, [theme, themePreset]);
 }

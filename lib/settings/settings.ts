@@ -14,6 +14,7 @@ import { A_SYNCED_KEYS, defaultSettings, parseSettings, type Settings } from "./
 
 export {
   A_APPEARANCE_KEYS,
+  A_BACKGROUND_KEYS,
   A_GENERAL_KEYS,
   A_SYNCED_KEYS,
   defaultSettings,

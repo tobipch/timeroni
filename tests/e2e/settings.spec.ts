@@ -108,3 +108,57 @@ test("Font Casualness and Cursive Font use the full Recursive file, loaded only 
   await expect(page.locator("html")).not.toHaveAttribute("data-font-full", /.*/);
   expect(aFonts.some((s) => s.includes("full"))).toBe(true);
 });
+
+/** A small PNG made in the page (no fixture file): a red / blue split. */
+async function pngBuffer(page: import("@playwright/test").Page): Promise<Buffer> {
+  const sBase64 = await page.evaluate(() => {
+    const el = document.createElement("canvas");
+    el.width = 120;
+    el.height = 80;
+    const ctx = el.getContext("2d");
+    if (!ctx) throw new Error("no canvas");
+    ctx.fillStyle = "#d52b1e";
+    ctx.fillRect(0, 0, 60, 80);
+    ctx.fillStyle = "#1e40d5";
+    ctx.fillRect(60, 0, 60, 80);
+    return el.toDataURL("image/png").split(",")[1] ?? "";
+  });
+  return Buffer.from(sBase64, "base64");
+}
+
+test("Theme presets recolour the app (also before the first paint); a background image shows behind the timer", async ({ page }) => {
+  await page.getByRole("link", { name: "Settings" }).click();
+  const html = page.locator("html");
+  await page.getByTestId("theme-presets").getByRole("radio", { name: /Swisscubing/ }).click();
+  await expect(page.getByTestId("theme-presets").getByRole("radio", { name: /Swisscubing/ })).toHaveAttribute("aria-checked", "true");
+  const accent = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-gradient-to").trim());
+  await expect.poll(accent).toBe("#d52b1e");
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect.poll(accent).toBe("#d52b1e");
+
+  // Background image: chosen here, shown on the timer only (default), with translucent cards.
+  await page.getByTestId("bg-file").setInputFiles({ name: "bg.png", mimeType: "image/png", buffer: await pngBuffer(page) });
+  await expect(page.getByRole("button", { name: "Remove Image" })).toBeVisible();
+  await expect(page.getByTestId("bg-layer")).toHaveCount(0);
+  await page.getByRole("link", { name: "Timer" }).click();
+  await expect(page.getByTestId("bg-layer")).toBeVisible();
+  await expect(html).toHaveAttribute("data-bg-on", "");
+  // After a reload the stored picture comes back.
+  await page.reload();
+  await expect(page.getByTestId("bg-layer")).toBeVisible();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByTestId("bg-layer")).toHaveCount(0);
+  await page.getByLabel("Show On").selectOption("all");
+  await expect(page.getByTestId("bg-layer")).toBeVisible();
+  await page.getByRole("button", { name: "Remove Image" }).click();
+  await expect(page.getByTestId("bg-layer")).toHaveCount(0);
+  await expect(html).not.toHaveAttribute("data-bg-on", /.*/);
+
+  // A file that is not a picture is refused.
+  await page.getByTestId("bg-file").setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
+  await expect(page.getByText("That file is not a picture.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Reset Appearance Settings" }).click();
+  await expect.poll(accent).toBe("#365deb");
+});

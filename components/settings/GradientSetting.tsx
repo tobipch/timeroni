@@ -25,11 +25,11 @@ export function GradientSetting({ bStatic, onChange }: { bStatic: boolean; onCha
           <path d="M9 5l7 7-7 7" />
         </svg>
       </button>
-      <p className="text-sm text-muted">The gradient of the statistics, charts and the timer tab. Static keeps the blue gradient; Dynamic changes it through the day.</p>
+      <p className="text-sm text-muted">The gradient of the statistics, charts and the timer tab. Static keeps the theme gradient; Dynamic changes it through the day.</p>
       {bOpen && (
         <div className="mt-3 grid grid-cols-2 gap-4" role="radiogroup" aria-label="Gradient">
           {[
-            { sLabel: "STATIC GRADIENT", bValue: true, sBackground: `linear-gradient(to bottom right, ${STATIC_GRADIENT[0]}, ${STATIC_GRADIENT[1]})` },
+            { sLabel: "STATIC GRADIENT", bValue: true, sBackground: `linear-gradient(to bottom right, var(--p-g1, ${STATIC_GRADIENT[0]}), var(--p-g2, ${STATIC_GRADIENT[1]}))` },
             { sLabel: "DYNAMIC GRADIENT", bValue: false, sBackground: `linear-gradient(115deg, ${sStripes})` },
           ].map(({ sLabel, bValue, sBackground }) => (
             <button key={sLabel} type="button" role="radio" aria-checked={bStatic === bValue} className="flex flex-col items-center gap-1" onClick={() => onChange(bValue)}>

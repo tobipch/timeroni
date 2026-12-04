@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { bldSpecSchema } from "../scramble/bldScrambles";
+import { A_THEME_IDS } from "./themes";
 
 /*
  * The settings model without React (also used by server code, e.g. the sync API). Data from
@@ -49,6 +50,17 @@ export const settingsSchema = z.object({
   bFontCursive: z.boolean().catch(false),
   /** CubeTime "Gradient": static blue (default) or dynamic (changes with the time of day). */
   bStaticGradient: z.boolean().catch(true),
+  /** Theme preset (user request): colours of gradient, accent and (Swisscubing) background, lib/settings/themes.ts. */
+  themePreset: z.enum(A_THEME_IDS).catch("timeroni"),
+  /**
+   * Background image (user request, as csTimer): the picture itself is in IndexedDB on this device
+   * (lib/platform/backgroundImage.ts); these are its display options, device state (not synced).
+   */
+  bBgImage: z.boolean().catch(false),
+  nBgDim: z.number().int().transform(clamp(0, 85)).catch(45),
+  nBgBlur: z.number().int().transform(clamp(0, 24)).catch(4),
+  nBgCardOpacity: z.number().int().transform(clamp(20, 100)).catch(70),
+  bgScope: z.enum(["timer", "all"]).catch("timer"),
   bGraphGlow: z.boolean().catch(true),
   bGraphAnimation: z.boolean().catch(true),
   /** "Times Displayed To" (CubeTime): decimal places for times; raw times are stored in ms. */
@@ -99,6 +111,7 @@ export const A_GENERAL_KEYS = [
   "nTimeTrendShow",
 ] as const satisfies readonly (keyof Settings)[];
 export const A_APPEARANCE_KEYS = [
+  "themePreset",
   "bStaticGradient",
   "bShowConfetti",
   "bOverrideAppearance",
@@ -110,6 +123,9 @@ export const A_APPEARANCE_KEYS = [
   "bGraphGlow",
   "bGraphAnimation",
 ] as const satisfies readonly (keyof Settings)[];
+
+/** Display options of the background image (device state; "Remove Image" / its own reset). */
+export const A_BACKGROUND_KEYS = ["nBgDim", "nBgBlur", "nBgCardOpacity", "bgScope"] as const satisfies readonly (keyof Settings)[];
 
 /** Settings that follow the user to other devices (General and Appearance; not device state). */
 export const A_SYNCED_KEYS = [...A_GENERAL_KEYS, ...A_APPEARANCE_KEYS, "bldScrambleSpec"] as const;

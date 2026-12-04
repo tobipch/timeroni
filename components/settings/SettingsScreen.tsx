@@ -3,7 +3,9 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AccountCard } from "./AccountCard";
 import { FontPreview } from "./FontPreview";
+import { BackgroundSetting } from "./BackgroundSetting";
 import { GradientSetting } from "./GradientSetting";
+import { ThemeSetting } from "./ThemeSetting";
 import { DisplayInfo } from "./DisplayInfo";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { ErrorLogEntry } from "@/lib/db/schema";
@@ -240,6 +242,7 @@ export function SettingsScreen() {
         </Section>
 
         <Section sTitle="Appearance">
+          <ThemeSetting value={settings.themePreset} onChange={(id) => save({ themePreset: id })} />
           <GradientSetting bStatic={settings.bStaticGradient} onChange={(b) => save({ bStaticGradient: b })} />
           <Row sLabel="Graph Glow">
             <Toggle bChecked={settings.bGraphGlow} onChange={(b) => save({ bGraphGlow: b })} />
@@ -276,6 +279,10 @@ export function SettingsScreen() {
           <button type="button" className={S_RESET} onClick={() => save(defaultsFor(A_APPEARANCE_KEYS))}>
             Reset Appearance Settings
           </button>
+        </Section>
+
+        <Section sTitle="Background Image">
+          <BackgroundSetting settings={settings} save={save} />
         </Section>
 
         <Section sTitle="Help & About Us">

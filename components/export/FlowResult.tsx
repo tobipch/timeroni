@@ -5,8 +5,8 @@ import { STATIC_GRADIENT } from "@/lib/settings/gradient";
 export function FlowResult({ sTitle, sDetail, sTestId }: { sTitle: string; sDetail: string | null; sTestId: string }) {
   return (
     <main className="page-pad relative flex h-dvh flex-col items-center justify-center gap-8 px-4" data-testid={sTestId}>
-      {/* Always the static gradient here (as in CubeTime), whatever the Gradient setting. */}
-      <div aria-hidden="true" className="absolute inset-0 opacity-65" style={{ background: `linear-gradient(to bottom right, ${STATIC_GRADIENT[0]}, ${STATIC_GRADIENT[1]})` }} />
+      {/* Always the static gradient here (as in CubeTime), whatever the Gradient setting; the theme preset's one. */}
+      <div aria-hidden="true" className="absolute inset-0 opacity-65" style={{ background: `linear-gradient(to bottom right, var(--p-g1, ${STATIC_GRADIENT[0]}), var(--p-g2, ${STATIC_GRADIENT[1]}))` }} />
       <div role="status" className="relative flex flex-col items-center gap-2 text-center text-white">
         <p className="text-[22px] font-semibold">{sTitle}</p>
         {sDetail !== null && <p className="font-medium">{sDetail}</p>}

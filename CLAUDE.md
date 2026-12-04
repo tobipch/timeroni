@@ -307,6 +307,20 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   (pointer: coarse)`, user request), also for focus the browser sets itself (dialogs).
   Tab bar: 50 px rounded bar 16 px from the sides, base colour on the timer, overlay0 elsewhere; selected
   tab = filled icon + 32 x 2.25 capsule (gradient on the timer).
+- **Theme presets** (user request, approved prototype "Timeroni Themes"; `lib/settings/themes.ts`,
+  `ThemeSetting` first in Appearance): Timeroni (original), Swisscubing (red gradient, also tints bg / cards),
+  Matcha, Sunset, Lavender, Ocean, Sakura, Graphite. A preset sets custom properties on html (`--p-g1/2`,
+  `--p-dark-*`, `--p-light-*` for accent, accent-text, bg, surface, surface-2); globals.css reads them with the
+  original colours as fallbacks, so light / dark stays pure CSS. Applied pre-paint (themeScript) and by
+  `useAppearance` (also the theme-color metas, `themeBackground`). Setting `themePreset` is synced (appearance
+  key). A dynamic gradient still overrides the preset gradient. Every preset passes AA (`themes.test.ts`).
+- **Background image** (user request, as csTimer; `lib/platform/backgroundImage.ts`, `BackgroundSetting`,
+  `components/shell/BackgroundLayer.tsx`): one picture in its own IndexedDB (`timeroni-media` / `files` /
+  `background`), scaled to <= 2048 px, JPEG 0.85 (EXIF rotation applied; files > 40 MB or not images refused).
+  Device only: not synced, not exported; its settings (`bBgImage`, `nBgDim`, `nBgBlur`, `nBgCardOpacity`,
+  `bgScope` timer / all) are not in `A_SYNCED_KEYS` and have their own reset (`A_BACKGROUND_KEYS`). The layer
+  is fixed behind the page and sets `html[data-bg-on]`: body transparent, cards and tab bar translucent
+  (color-mix with `--bg-card-opacity`), text shadow on the timer.
 - **UI follows CubeTime's layout** (user request, own code and icons): black (dark) background, session pill
   top left (links to the Sessions tab), scramble centred in the upper half, bold time in the centre,
   two bottom cards (scramble image, stats 2x2). Icon-only tab bar: Timer, Times, Stats, Sessions, Settings.
@@ -584,4 +598,5 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - Phase 6 (WCA login and sync): done and live (env variables set, Neon in Frankfurt, functions fra1).
 - Phase 7 (settings and polish): in progress. Done: Gradient (accent) setting, font settings (preview,
   casualness, cursive), detailed time trend, no duplicate "Session 1" on new devices, accessibility
-  check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`), Manchester Prestige tool, Cube Battle tool.
+  check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`), Manchester Prestige tool, Cube Battle tool,
+  theme presets and background image.

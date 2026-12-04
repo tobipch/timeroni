@@ -38,6 +38,12 @@ describe("settings parsing", () => {
       nFontWeight: 516,
       nFontCasual: 0,
       bFontCursive: false,
+      themePreset: "timeroni",
+      bBgImage: false,
+      nBgDim: 45,
+      nBgBlur: 4,
+      nBgCardOpacity: 70,
+      bgScope: "timer",
       bStaticGradient: true,
       bGraphGlow: true,
       bGraphAnimation: true,
@@ -70,6 +76,7 @@ describe("settings parsing", () => {
   });
   it("reset groups and session values", () => {
     expect(defaultsFor(A_APPEARANCE_KEYS)).toEqual({
+      themePreset: "timeroni",
       bStaticGradient: true,
       bShowConfetti: true,
       bOverrideAppearance: false,
