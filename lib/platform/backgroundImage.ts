@@ -50,13 +50,28 @@ async function run<T>(sMode: IDBTransactionMode, fn: (store: IDBObjectStore) => 
   }
 }
 
+/**
+ * Stored as bytes + type, not as a Blob: WebKit (Safari, also older iOS) fails the whole transaction when a
+ * Blob is put into IndexedDB in some contexts; an ArrayBuffer works everywhere.
+ */
+interface StoredPicture {
+  sType: string;
+  data: ArrayBuffer;
+}
+
+function isStoredPicture(value: unknown): value is StoredPicture {
+  return typeof value === "object" && value !== null && "data" in value && value.data instanceof ArrayBuffer && "sType" in value && typeof value.sType === "string";
+}
+
 export async function loadBackground(): Promise<Blob | null> {
   const value: unknown = await run("readonly", (store) => store.get(S_KEY));
+  if (isStoredPicture(value)) return new Blob([value.data], { type: value.sType });
   return value instanceof Blob ? value : null;
 }
 
 export async function saveBackground(blob: Blob): Promise<void> {
-  await run("readwrite", (store) => store.put(blob, S_KEY));
+  const picture: StoredPicture = { sType: blob.type || "image/jpeg", data: await blob.arrayBuffer() };
+  await run("readwrite", (store) => store.put(picture, S_KEY));
   notify();
 }
 

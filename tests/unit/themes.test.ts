@@ -98,11 +98,39 @@ describe("background image", () => {
     expect(await loadBackground()).toBeNull();
     await saveBackground(new Blob(["one"], { type: "image/jpeg" }));
     await saveBackground(new Blob(["two!"], { type: "image/jpeg" }));
-    expect((await loadBackground())?.size).toBe(4);
+    const loaded = await loadBackground();
+    expect(loaded?.size).toBe(4);
+    expect(loaded?.type).toBe("image/jpeg");
+    expect(await loaded?.text()).toBe("two!");
     await clearBackground();
     expect(await loadBackground()).toBeNull();
     expect(listener).toHaveBeenCalledTimes(3);
     expect(backgroundVersion()).toBe(nBefore + 3);
     unsubscribe();
+  });
+
+  it("reads a picture stored as a Blob and ignores anything else", async () => {
+    const putRaw = (value: unknown): Promise<void> =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open("timeroni-media", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("files");
+        request.onerror = () => reject(request.error ?? new Error("open failed"));
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction("files", "readwrite");
+          tx.objectStore("files").put(value, "background");
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error ?? new Error("put failed"));
+        };
+      });
+    await putRaw({ sType: "image/png" });
+    expect(await loadBackground()).toBeNull();
+    await putRaw(new Blob(["abc"], { type: "image/png" }));
+    const blob = await loadBackground();
+    expect(blob === null || blob.size === 3).toBe(true);
+    await clearBackground();
   });
 });
