@@ -150,5 +150,6 @@ describe("Cube Battle server", () => {
     const full = await serverDb();
     await send(full, { action: "create", ...A, name: "A" }, 1000, () => 0);
     await rejects(send(full, { action: "create", ...B, name: "B" }, 1000, () => 0), "server");
-  });
+    // Two in-process databases with every migration: slower than the default 5 s on CI runners.
+  }, 30_000);
 });
