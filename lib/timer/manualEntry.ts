@@ -15,10 +15,11 @@ function fromParts(nMinutes: number, nSeconds: number, nFractionMs: number): num
 
 /**
  * Parses typed times: "1234" -> 12.34, "12345" -> 1:23.45, "12.34", "1:23.45",
- * "1:23", a trailing "+" for +2, or "DNF". Returns null for invalid input.
+ * "1:23" (also with a decimal comma), a trailing "+" for +2, or "DNF". Returns null for invalid input.
  */
 export function parseManualTime(sInput: string): ManualTime | null {
-  let sText = sInput.trim().toLowerCase().replace(/\s+/g, "");
+  // A decimal comma ("12,50", the decimal key of many keyboards) is read as a point.
+  let sText = sInput.trim().toLowerCase().replace(/\s+/g, "").replace(/,/g, ".");
   if (sText === "dnf") return { nTimeMs: 0, penalty: "dnf" };
   let penalty: Penalty = "none";
   if (sText.endsWith("+")) {

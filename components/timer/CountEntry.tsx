@@ -14,7 +14,7 @@ import { N_MS_PER_MOVE } from "@/lib/timer/time";
 /*
  * FMC and MultiBLD on the timer tab (user request, approved prototype "FMC and MultiBLD"): no stopwatch,
  * the result is entered (move count / solved and attempted cubes and the time). Each has an optional clock:
- * FMC counts 60 minutes down, MultiBLD counts up to its limit (10 minutes per cube, at most 60).
+ * FMC counts 60 minutes down, MultiBLD counts up to its limit (10 minutes per cube, at most 100).
  */
 
 const S_BIG = "h-[68px] rounded-[14px] border border-black/10 bg-surface text-center font-mono font-bold dark:border-white/15";

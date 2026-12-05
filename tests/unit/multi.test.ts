@@ -27,11 +27,12 @@ describe("MultiBLD rules (WCA 9f12c, H1b)", () => {
     expect(multiPenalty({ solved: 2, attempted: 2 })).toBe("none");
   });
 
-  it("the time limit is 10 minutes per cube, at most 60 minutes", () => {
+  it("the time limit is 10 minutes per cube, at most 100 minutes", () => {
     expect(multiTimeLimitMs(2)).toBe(20 * N_MIN);
     expect(multiTimeLimitMs(5)).toBe(50 * N_MIN);
     expect(multiTimeLimitMs(6)).toBe(60 * N_MIN);
-    expect(multiTimeLimitMs(40)).toBe(60 * N_MIN);
+    expect(multiTimeLimitMs(10)).toBe(100 * N_MIN);
+    expect(multiTimeLimitMs(40)).toBe(100 * N_MIN);
   });
 
   it("ranks by points, then time, then fewer unsolved cubes; DNFs last", () => {
@@ -54,6 +55,8 @@ describe("MultiBLD rules (WCA 9f12c, H1b)", () => {
     expect(parseMultiTime("52:10")).toBe(3_130_000);
     expect(parseMultiTime(" 5210 ")).toBe(3_130_000);
     expect(parseMultiTime("45")).toBe(45_000);
+    expect(parseMultiTime("100:00")).toBe(100 * N_MIN);
+    expect(parseMultiTime("10000")).toBe(100 * N_MIN);
     expect(parseMultiTime("52:70")).toBeNull();
     expect(parseMultiTime("170")).toBeNull();
     expect(parseMultiTime("0")).toBeNull();

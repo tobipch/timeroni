@@ -486,7 +486,8 @@ function SessionForm({ state, onChange, onDone }: { state: FormState; onChange: 
         <button type="button" className="rounded-lg px-4 py-2" onClick={onDone}>
           Cancel
         </button>
-        <button type="submit" disabled={!bValid} className="rounded-lg bg-accent px-4 py-2 font-semibold text-white disabled:opacity-40">
+        {/* Not disabled: a tap on an incomplete form says what is missing instead of doing nothing. */}
+        <button type="submit" className={`rounded-lg bg-accent px-4 py-2 font-semibold text-white ${bValid ? "" : "opacity-40"}`}>
           {bNew ? "Create" : "Done"}
         </button>
       </div>

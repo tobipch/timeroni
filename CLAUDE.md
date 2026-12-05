@@ -116,7 +116,7 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - Variable prefixes: `el` DOM elements, `n` numbers/indices, `b` booleans (also for props/fields).
   Other types (strings may use `s`, arrays `a`, maps `M_`) have no mandatory prefix. Not lint-enforced.
 - `const` by default, `let` only when reassigned. Small functions, comments only for non-obvious things.
-- Times are stored as integer milliseconds (`truncateSingle` floors raw durations). Display precision is the
+- Typed times also accept a decimal comma ("12,50"). Times are stored as integer milliseconds (`truncateSingle` floors raw durations). Display precision is the
   global setting "Times Displayed To" (`nTimesDp`, 3 d.p. default as in CubeTime, or 2): singles are truncated
   (`formatMs`), averages rounded half up (`formatAverageMs` / `roundToPrecision`). No 10-minute special case.
 - No `catch` without handling: show the error, log it, or explain in a comment why it is expected.
@@ -254,7 +254,7 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   attempted}` (compact sync key `m`, export columns Solved / Attempted, csTimer type r3ni), timeMs = the
   attempt's time (whole seconds), penalty dnf when invalid. Rules (WCA 9f12c / H1b, `lib/stats/multi.ts`):
   points = solved - unsolved, DNF below 0 points or with 1 solved, ranking points > time > fewer unsolved,
-  limit 10 min per cube up to 60 min (a time over it is refused). One 3BLD scramble per cube made by the
+  limit 10 min per cube up to 100 min (user request; WCA stops at 60; a time over it is refused). One 3BLD scramble per cube made by the
   entry itself (no queue), stored joined with line breaks. Stats card BEST / LAST / MEAN POINTS (DNF = 0) /
   ACCURACY; Stats tab `MultiBlocks` (no trend / distribution, daily counts only); Times cells "7/8 52:10" /
   "DNF (1/2)", no penalty menu. Clock (`lib/timer/eventClock.ts`): FMC 60:00 down, MultiBLD up to the

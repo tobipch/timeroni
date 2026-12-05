@@ -124,6 +124,19 @@ test("sessions: create, switch and move solves between compatible sessions", asy
   await expect(page.getByTestId("times-count")).toHaveText("2 solves");
 });
 
+test("new session form: Create says what is missing; a target with a decimal comma works", async ({ page }) => {
+  await page.getByRole("link", { name: "Sessions" }).click();
+  await page.getByRole("button", { name: "New Session" }).click();
+  await page.getByRole("dialog", { name: "Add New Session" }).getByRole("button", { name: "Compsim", exact: true }).click();
+  const form = page.getByRole("dialog", { name: /^New .* Session$/ });
+  await form.getByRole("button", { name: "Create" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Enter a name and a valid target (e.g. 12.50).");
+  await form.getByLabel("Session Name").fill("Comma");
+  await form.getByLabel("Target").fill("12,50");
+  await form.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByRole("button", { name: /^Comma,/ })).toHaveAttribute("aria-current", "true");
+});
+
 test("multiphase: taps record splits", async ({ page }) => {
   await createSession(page, "3BLD", "Multiphase", "3BLD", 2);
   await startSolve(page);
