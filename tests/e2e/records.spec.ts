@@ -10,6 +10,9 @@ const RECORDS = {
   events: { "333": { nr: { single: 548, average: 630 }, cr: { single: 406, average: 458 }, wr: { single: 305, average: 395 } } },
 };
 
+// WebKit does not route requests of pages a service worker controls: the mock needs it off.
+test.use({ serviceWorkers: "block" });
+
 async function enterTimes(page: Page, aTimes: string[]) {
   const input = page.getByLabel("Enter time");
   for (const sTime of aTimes) {
