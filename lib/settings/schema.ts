@@ -70,6 +70,9 @@ export const settingsSchema = z.object({
   nDayStartHour: z.number().int().transform(clamp(0, 6)).catch(0),
   /** Goals tool (lib/goals/goals.ts); synced, not part of a reset. */
   goals: goalsSchema,
+  /** Record crowns (user request): NR / CR / WR crowns and pop-ups; the country from the WCA profile, or picked (ISO code). */
+  bRecordCrowns: z.boolean().catch(true),
+  sRecordCountry: z.string().regex(/^([A-Z]{2})?$/).catch(""),
   /** CubeTime "Show zen mode button" (default off) and "Show Confetti" (default on). */
   bShowZenMode: z.boolean().catch(false),
   bShowConfetti: z.boolean().catch(true),
@@ -115,6 +118,8 @@ export const A_GENERAL_KEYS = [
   "nTimesDp",
   "nTimeTrendShow",
   "nDayStartHour",
+  "bRecordCrowns",
+  "sRecordCountry",
 ] as const satisfies readonly (keyof Settings)[];
 export const A_APPEARANCE_KEYS = [
   "themePreset",

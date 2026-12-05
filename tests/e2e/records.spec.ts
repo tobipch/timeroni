@@ -1,0 +1,69 @@
+import { expect, test, type Page } from "@playwright/test";
+import { consoleProblems, openTimer, setSetting } from "./helpers";
+
+// Record crowns: /api/records is mocked (sample values in the server's format, not real WCA records).
+const RECORDS = {
+  sCountryIso2: "CH",
+  sCountryName: "Switzerland",
+  sContinentName: "Europe",
+  sContinentRecordName: "ER",
+  events: { "333": { nr: { single: 548, average: 630 }, cr: { single: 406, average: 458 }, wr: { single: 305, average: 395 } } },
+};
+
+async function enterTimes(page: Page, aTimes: string[]) {
+  const input = page.getByLabel("Enter time");
+  for (const sTime of aTimes) {
+    await input.fill(sTime);
+    await page.getByRole("button", { name: "Save time" }).click();
+  }
+}
+
+test("record crowns: NR / CR / WR crown and pop-up on the timer, nothing in Times or Stats", async ({ page }) => {
+  const aQueries: string[] = [];
+  await page.route("**/api/records?*", (route) => {
+    aQueries.push(new URL(route.request().url()).search);
+    return route.fulfill({ json: RECORDS });
+  });
+  await openTimer(page);
+  await setSetting(page, "Timer Mode", "Typing");
+  await setSetting(page, "Record Country", "Switzerland");
+  await expect.poll(() => aQueries).toContain("?country=CH");
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByTestId("records-info")).toContainText("Records of Switzerland, updated today.");
+  await page.getByRole("link", { name: "Timer" }).click();
+
+  await enterTimes(page, ["700", "650"]);
+  await expect(page.getByTestId("record-toast")).toHaveCount(0);
+  await expect(page.getByTestId("record-crown-single")).toHaveCount(0);
+
+  // 5.21 is under the NR 5.48: green crown above the time (instead of the PB crown) and the pop-up.
+  await enterTimes(page, ["521"]);
+  await expect(page.getByTestId("record-crown-single")).toHaveAttribute("data-tier", "nr");
+  await expect(page.getByTestId("best-single-crown")).toHaveCount(0);
+  await expect(page.getByTestId("record-toast")).toHaveAttribute("data-tier", "nr");
+  await expect(page.getByTestId("record-line-single")).toHaveText("Single 5.210 \u00b7 Switzerland NR 5.48");
+  await page.getByTestId("record-toast").click();
+  await expect(page.getByTestId("record-toast")).toHaveCount(0);
+
+  // A tie with the ER counts; then a WR single completes an Ao5 under the NR.
+  await enterTimes(page, ["406"]);
+  await expect(page.getByTestId("record-crown-single")).toHaveAttribute("data-tier", "cr");
+  await enterTimes(page, ["300"]);
+  await expect(page.getByTestId("record-toast")).toHaveAttribute("data-tier", "wr");
+  await expect(page.getByTestId("record-line-average")).toHaveText("Ao5 5.257 \u00b7 Switzerland NR 6.30");
+  await expect(page.getByTestId("record-crown-stat-ao5")).toHaveAttribute("data-tier", "nr");
+
+  // Not in the times list or the Stats tab (user request).
+  await page.getByRole("link", { name: "Times" }).click();
+  await expect(page.getByRole("button", { name: "3.000", exact: true })).toBeVisible();
+  await expect(page.locator(".record-crown")).toHaveCount(0);
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByTestId("best-single")).toHaveText("3.000");
+  await expect(page.locator(".record-crown")).toHaveCount(0);
+
+  // Turned off: no crowns at all.
+  await setSetting(page, "Record Crowns", false);
+  await expect(page.getByTestId("record-crown-single")).toHaveCount(0);
+  await expect(page.getByTestId("record-crown-stat-ao5")).toHaveCount(0);
+  expect(consoleProblems(page)).toEqual([]);
+});

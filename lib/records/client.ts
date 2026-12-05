@@ -1,0 +1,106 @@
+import { useEffect, useSyncExternalStore } from "react";
+import { z } from "zod";
+import { getDataStore } from "@/lib/data/client";
+import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
+import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
+import { regionRecordsSchema, type RegionRecords } from "./records";
+
+/*
+ * Record crowns on the device: the records of the user's country, fetched through /api/records (the WCA's
+ * public API) and kept in localStorage, so the crowns also work offline. Refreshed once a day, and when the
+ * country source changes (another WCA account, a country picked in Settings).
+ */
+
+const S_KEY = "timeroni.records.v1";
+const N_MAX_AGE_MS = 24 * 3600_000;
+/** After a failed fetch, wait before the next try (offline, WCA down). */
+const N_RETRY_MS = 10 * 60_000;
+
+const cacheSchema = z.object({ sQuery: z.string().max(40), nFetchedAt: z.number().int().min(0), records: regionRecordsSchema });
+type Cache = z.infer<typeof cacheSchema>;
+
+let cache: Cache | null | undefined;
+let nLastTry = 0;
+let sInFlight: string | null = null;
+const listeners = new Set<() => void>();
+
+function readCache(): Cache | null {
+  if (cache !== undefined) return cache;
+  try {
+    const parsed = cacheSchema.safeParse(JSON.parse(localStorage.getItem(S_KEY) ?? "null"));
+    cache = parsed.success ? parsed.data : null;
+  } catch (error) {
+    // Unreadable storage: no records until the next fetch (crowns are optional).
+    console.warn("Records not readable", error);
+    cache = null;
+  }
+  return cache;
+}
+
+function writeCache(next: Cache): void {
+  cache = next;
+  try {
+    localStorage.setItem(S_KEY, JSON.stringify(next));
+  } catch (error) {
+    // Storage full or blocked: the records still apply until the page closes.
+    console.warn("Records not saved", error);
+  }
+  for (const listener of listeners) listener();
+}
+
+/** The query for the user's records: a country picked in Settings, else the signed-in WCA profile. */
+export function recordsQuery(sCountry: string, sWcaId: string | null | undefined): string | null {
+  if (sCountry) return `country=${sCountry}`;
+  return sWcaId ? `wca=${sWcaId}` : null;
+}
+
+async function refresh(sQuery: string): Promise<void> {
+  if (sInFlight === sQuery) return;
+  sInFlight = sQuery;
+  nLastTry = Date.now();
+  try {
+    const response = await fetch(`/api/records?${sQuery}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    writeCache({ sQuery, nFetchedAt: Date.now(), records: regionRecordsSchema.parse(await response.json()) });
+  } catch (error: unknown) {
+    // Offline or the WCA unreachable: keep the old records and try again later.
+    if (navigator.onLine) getDataStore().logError("Records", String(error));
+  } finally {
+    sInFlight = null;
+  }
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/**
+ * The records for the crowns, or null (turned off, no country known yet). Fetches them when missing,
+ * older than a day or for another country source.
+ */
+export function useRecords(): RegionRecords | null {
+  const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
+  const account = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
+  const current = useSyncExternalStore(subscribe, readCache, () => null);
+  const sWcaId = account.status === "ready" ? account.user?.wcaId : null;
+  const sQuery = settings.bRecordCrowns ? recordsQuery(settings.sRecordCountry, sWcaId) : null;
+  // While the account is still loading, a cached profile query stays valid.
+  const bWaiting = !settings.sRecordCountry && account.status !== "ready";
+
+  useEffect(() => {
+    if (!sQuery || bWaiting) return;
+    const bStale = !current || current.sQuery !== sQuery || Date.now() - current.nFetchedAt > N_MAX_AGE_MS;
+    if (bStale && Date.now() - nLastTry > N_RETRY_MS) void refresh(sQuery);
+  }, [sQuery, bWaiting, current]);
+
+  if (!settings.bRecordCrowns || !current) return null;
+  if (bWaiting) return current.sQuery.startsWith("wca=") ? current.records : null;
+  return current.sQuery === sQuery ? current.records : null;
+}
+
+/** For Settings: the country and when the records were fetched. */
+export function useRecordsInfo(): { sCountry: string; nFetchedAt: number } | null {
+  const current = useSyncExternalStore(subscribe, readCache, () => null);
+  return current ? { sCountry: current.records.sCountryName, nFetchedAt: current.nFetchedAt } : null;
+}

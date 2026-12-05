@@ -7,6 +7,8 @@ import { BackgroundSetting } from "./BackgroundSetting";
 import { GradientSetting } from "./GradientSetting";
 import { ThemeSetting } from "./ThemeSetting";
 import { DisplayInfo } from "./DisplayInfo";
+import { A_WCA_COUNTRIES } from "@/lib/records/countries";
+import { useRecordsInfo } from "@/lib/records/client";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { ErrorLogEntry } from "@/lib/db/schema";
 import {
@@ -35,6 +37,22 @@ function Row({ sLabel, children }: { sLabel: string; children: ReactNode }) {
       <span>{sLabel}</span>
       {children}
     </label>
+  );
+}
+
+/** Where the record crowns' records come from, and when they were fetched. */
+function RecordsInfo({ bManual }: { bManual: boolean }) {
+  const info = useRecordsInfo();
+  const [nNow] = useState(() => Date.now());
+  let sText = bManual ? "Records load when you are online." : "Sign in with WCA or pick a country to get records.";
+  if (info) {
+    const nDays = Math.floor((nNow - info.nFetchedAt) / 86_400_000);
+    sText = `Records of ${info.sCountry}, updated ${nDays <= 0 ? "today" : nDays === 1 ? "yesterday" : `${nDays} days ago`}.`;
+  }
+  return (
+    <p className="py-2 text-sm text-muted" data-testid="records-info">
+      Green, orange and red crowns and a pop-up for solves at or under a national, continental or world record. {sText}
+    </p>
   );
 }
 
@@ -228,6 +246,24 @@ export function SettingsScreen() {
               ))}
             </select>
           </Row>
+          <Row sLabel="Record Crowns">
+            <Toggle bChecked={settings.bRecordCrowns} onChange={(b) => save({ bRecordCrowns: b })} />
+          </Row>
+          {settings.bRecordCrowns && (
+            <>
+              <Row sLabel="Record Country">
+                <select aria-label="Record Country" className={`${S_SELECT} max-w-[55%]`} value={settings.sRecordCountry} onChange={(e) => save({ sRecordCountry: e.target.value })}>
+                  <option value="">From WCA profile</option>
+                  {A_WCA_COUNTRIES.map((c) => (
+                    <option key={c.sIso2} value={c.sIso2}>
+                      {c.sName}
+                    </option>
+                  ))}
+                </select>
+              </Row>
+              <RecordsInfo bManual={settings.sRecordCountry !== ""} />
+            </>
+          )}
           <Row sLabel="Time Trend Show">
             <select
               aria-label="Time Trend Show"

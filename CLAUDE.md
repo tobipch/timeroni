@@ -69,6 +69,8 @@ lib/stats/            average.ts (aoN, mean, trimming), rolling.ts (all windows,
                       shareText.ts (Copy Average text), compsim.ts (rounds, compsimStats), calculator.ts (Tools),
                       daily.ts (day keys with day start, day summaries, streak, heatmap), multi.ts (MultiBLD
                       points, ranking, limit, summary)
+lib/records/          Record crowns: countries.ts (WCA countries / continents), records.ts (WCA units, tiers, hits),
+                      client.ts (device cache, useRecords); app/api/records (WCA API proxy)
 lib/goals/            goals.ts (Zod model in the settings, progress, titles), client.ts (today's solves, announce once)
 lib/solver/           firstSteps.ts (optimal cross / xcross / xxcross / eocross / first block / 2x2x2 / 2x2x3 /
                       eoline, 2x2 face / layer; tables + IDA*)
@@ -571,6 +573,23 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   Long values (minutes, over an hour) shrink to fit, as CubeTime's scaling text: `fitFontSize`
   (`components/fitText.ts`, mono width = character count x 0.62 em against the nearest `@container`),
   used by the stats card, the Stats tab blocks (`BigValue`, `SmallValue`, `TimeList`) and comp sim.
+- **Record crowns** (user request, approved prototype "Record Crowns"; not in the Times list or the Stats tab,
+  user request): a single or the event's WCA average (Ao5; Mo3 for 666 / 777 / BLD / FMC; none for MultiBLD;
+  comp sim: a finished round) at or under the NR / CR / WR of the user's country gets a record crown
+  (`RecordCrown`: green NR #30d158, orange CR #ff9f0a, red WR #ff453a, white outline and gems, letter badge
+  with a shine, glow; fixed colours so it stands apart from the theme-coloured PB crown on every preset)
+  above the time (instead of the PB crown) and above the matching stats card cell, plus `RecordToast` after
+  the save ("World record pace", one line per record, e.g. "Single 5.21 . Switzerland NR 5.48"; 5 s, tap
+  closes; a goal pop-up waits for it) with confetti in the tier colour and white. Only the highest tier shows;
+  a tie counts. Values in WCA units (`lib/records/records.ts`): singles truncated / averages rounded to
+  centiseconds, over 10 minutes whole seconds, FMC moves / mean x 100, MultiBLD 0DDTTTTTMM. Data: `GET
+  /api/records?wca=<WCA ID>` (country from `/api/v0/persons`) or `?country=<ISO>` proxies the WCA's public
+  `/api/v0/records` (Next data cache, 1 day; no DB, no sign-in needed) and returns the three levels per event
+  for one country (`buildRegionRecords`, WCA country table in `lib/records/countries.ts` from the WCA repo's
+  countries.real.json). Device cache localStorage `timeroni.records.v1` (Zod), refreshed after a day or when
+  the source changes, retry after 10 min (`useRecords`). Settings (General, synced): "Record Crowns"
+  (`bRecordCrowns`, default on), "Record Country" (`sRecordCountry`, "" = from the WCA profile), info line.
+  E2E mocks /api/records (`tests/e2e/records.spec.ts`).
 - **Best stats on the timer** (user request, approved prototype "Best-Stat-Prototyp", combination of mock-ups B,
   D and F): every AoN / MoN / WoN cell of the stats card (not MEAN, BEST, SUCCESS, comp sim) gets a 2 px
   proximity line under the value (`lib/stats/bestProximity.ts`, best from `bestStat`): distance = current / best
@@ -651,4 +670,4 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   casualness, cursive), detailed time trend, no duplicate "Session 1" on new devices, accessibility
   check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`), Manchester Prestige tool, Cube Battle tool,
   theme presets and background image, Goals / Solver / Alg Trainer (PLL) tools and daily stats, FMC /
-  MultiBLD entry with event clock, empty room cleanup.
+  MultiBLD entry with event clock, empty room cleanup, record crowns.

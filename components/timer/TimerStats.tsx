@@ -13,6 +13,8 @@ import { bestStat, currentStat, parseStat, sessionStats, statLabel, type StatSpe
 import { effectiveMs } from "@/lib/stats/average";
 import { bestProximity, type BestProximity } from "@/lib/stats/bestProximity";
 import { CrownIcon } from "@/components/Icons";
+import { RecordCrown } from "./RecordCrown";
+import { averageSize, averageValue, recordTier, type RecordTier, type RegionRecords } from "@/lib/records/records";
 import { S_GRADIENT, S_GRADIENT_TEXT } from "@/components/stats/StatsBlock";
 import { usePrecision } from "@/lib/settings/settings";
 import { formatMs } from "@/lib/timer/time";
@@ -37,6 +39,7 @@ function StatCell({
   sClassName = "",
   bLine = false,
   proximity = null,
+  recordTier: tier = null,
 }: {
   cell: Cell;
   bWide?: boolean;
@@ -44,6 +47,8 @@ function StatCell({
   sClassName?: string;
   bLine?: boolean;
   proximity?: BestProximity | null;
+  /** The WCA average at or under a record: the record crown instead of the PB crown. */
+  recordTier?: RecordTier | null;
 }) {
   const bPlaceholder = cell.sValue === "-" || cell.sValue === "...";
   const Tag = onClick && !bPlaceholder ? "button" : "div";
@@ -56,7 +61,10 @@ function StatCell({
       data-best={bBest ? "" : undefined}
     >
       <span className={`relative text-[13px] font-medium whitespace-nowrap ${bLine ? "leading-4" : ""} ${bBest ? S_GRADIENT_TEXT : "text-muted"}`}>
-        {bBest && (
+        {tier && !bPlaceholder && (
+          <RecordCrown key={cell.sValue} tier={tier} nWidth={15} nTagPx={7} bPop sClassName="absolute bottom-full left-1/2 mb-px -translate-x-1/2" sTestId={`record-crown-${cell.sTestId}`} />
+        )}
+        {bBest && !tier && (
           // Keyed by the value: a new best pops the crown again.
           <CrownIcon key={cell.sValue} width="13" height="9" className="best-crown absolute bottom-full left-1/2 mb-px -translate-x-1/2" data-testid={`crown-${cell.sTestId}`} />
         )}
@@ -94,6 +102,8 @@ interface Props {
   solves: readonly Solve[];
   /** Full width (no scramble image): one row of all values instead of 2 x 2. */
   bWide?: boolean;
+  /** Records of the user's country (record crowns), or null. */
+  records?: RegionRecords | null;
   /** Long press / right click on the card (standard sessions): open "Customise averages". */
   onCustomise?: () => void;
 }
@@ -103,7 +113,7 @@ interface Props {
  * TARGET ("Guaranteed", "Not Possible" or the slowest single that still reaches the target).
  * Re-renders only after a solve (never during one).
  */
-export function TimerStats({ session, solves, bWide = false, onCustomise }: Props) {
+export function TimerStats({ session, solves, records = null, bWide = false, onCustomise }: Props) {
   const bLongPressedRef = useRef(false);
   const longPress = useLongPress(() => {
     bLongPressedRef.current = true;
@@ -177,7 +187,11 @@ export function TimerStats({ session, solves, bWide = false, onCustomise }: Prop
         : undefined;
     const nBestMs = aBestMs[nIndex] ?? null;
     const proximity = value.kind === "time" && "nSize" in spec ? bestProximity(value.nMs, nBestMs, spec.nSize) : null;
-    return { cell: { sLabel: statLabel(sId), sValue, sTestId: `stat-${sId}` }, onClick, proximity };
+    // The event's WCA average (Ao5, or Mo3 for 6x6 / 7x7 / BLD / FMC) at or under a record gets its crown.
+    const size = session ? averageSize(session.event) : null;
+    const bWcaAverage = size !== null && "nSize" in spec && spec.nSize === size.nSize && spec.kind === (size.bMean ? "mo" : "ao");
+    const tier = bWcaAverage && session ? recordTier(averageValue(solves.filter((s) => s.event === session.event), session.event)?.nValue ?? null, "average", records, session.event) : null;
+    return { cell: { sLabel: statLabel(sId), sValue, sTestId: `stat-${sId}` }, onClick, proximity, tier };
   });
   // 1-2 values: one row; 3-4: two rows of two; 5: three on top, two below (approved mock-up 2).
   const nCount = cells.length;
@@ -203,10 +217,10 @@ export function TimerStats({ session, solves, bWide = false, onCustomise }: Prop
         }}
       >
         <div className={bWide ? sGrid : sStandardGrid} data-testid="timer-stats">
-          {cells.map(({ cell, onClick, proximity }, i) => (
+          {cells.map(({ cell, onClick, proximity, tier }, i) => (
             <Fragment key={cell.sTestId}>
               {!bWide && nCount > 2 && i === nTop && <div className={`${nCount === 5 ? "col-span-6" : "col-span-2"} mx-2 h-px bg-surface-2`} />}
-              <StatCell cell={cell} onClick={onClick} sClassName={span(i)} bLine proximity={proximity} />
+              <StatCell cell={cell} onClick={onClick} sClassName={span(i)} bLine proximity={proximity} recordTier={tier} />
             </Fragment>
           ))}
         </div>

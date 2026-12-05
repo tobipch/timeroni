@@ -20,6 +20,9 @@ import { checkGoals, type GoalNews } from "@/lib/goals/client";
 import { setShownScramble } from "@/lib/scramble/shownScramble";
 import { GoalToast } from "./GoalToast";
 import { FmcEntry, MultiEntry } from "./CountEntry";
+import { RecordCrown, RecordToast, type RecordNews } from "./RecordCrown";
+import { useRecords } from "@/lib/records/client";
+import { averageValue, M_TIER_COLOUR, recordHits, recordTier, singleValue, type RegionRecords } from "@/lib/records/records";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { releaseWakeLock, requestWakeLock } from "@/lib/platform/wakeLock";
 import { generateScramble } from "@/lib/scramble/cubing";
@@ -30,7 +33,7 @@ import { getServerSettings, getSettings, subscribeSettings, type Settings } from
 import { DNF } from "@/lib/stats/average";
 import { buildRounds } from "@/lib/stats/compsim";
 import { isBestSingle } from "@/lib/stats/summary";
-import { precisionFor } from "@/lib/stats/format";
+import { formatStat, precisionFor, solveText } from "@/lib/stats/format";
 import { isBestMulti, multiPenalty } from "@/lib/stats/multi";
 import { crossedWarning, formatInspection, inspectionStage, inspectionSuffix } from "@/lib/timer/inspection";
 import {
@@ -128,6 +131,11 @@ export function TimerScreen() {
   const [bConfirmUnlock, setConfirmUnlock] = useState(false);
   const [goalNews, setGoalNews] = useState<GoalNews | null>(null);
   const dismissGoalNews = useCallback(() => setGoalNews(null), []);
+  // Record crowns (user request): the records of the user's country and the pop-up of a record solve.
+  const records = useRecords();
+  const recordsRef = useRef<RegionRecords | null>(records);
+  const [recordNews, setRecordNews] = useState<RecordNews | null>(null);
+  const dismissRecordNews = useCallback(() => setRecordNews(null), []);
   const [bCustomStats, setCustomStats] = useState(false);
   // CubeTime's zen mode: only the time stays; a close button ends it.
   const [bZen, setZen] = useState(false);
@@ -206,6 +214,9 @@ export function TimerScreen() {
   useEffect(() => {
     sessionRef.current = session;
   }, [session]);
+  useEffect(() => {
+    recordsRef.current = records;
+  }, [records]);
 
   const idleText = useCallback((): string => {
     const shown = shownRef.current;
@@ -304,12 +315,16 @@ export function TimerScreen() {
       }
       const aWithNew = saved ? [saved.solve, ...getDataStore().getSnapshot().solves.filter((s) => s.id !== saved.solve.id)] : [];
       const bBest = saved !== null && (saved.solve.multi ? isBestMulti(aWithNew, saved.solve) : isBestSingle(aWithNew, saved.solve));
-      if (saved && settingsRef.current.bShowConfetti && bBest) {
+      // Record crowns: the single and the WCA average it completes (comp sim: the round it ends).
+      const news = saved ? recordNewsFor(saved.solve, aWithNew, sessionRef.current?.type === "compsim", recordsRef.current, settingsRef.current.nTimesDp) : null;
+      if (news) setRecordNews(news);
+      const aConfetti = news ? [M_TIER_COLOUR[news.aHits.some((h) => h.tier === "wr") ? "wr" : news.aHits.some((h) => h.tier === "cr") ? "cr" : "nr"], "#ffffff"] : undefined;
+      if (saved && settingsRef.current.bShowConfetti && (bBest || news)) {
         const elTimeNode = elTime.current;
         const rect = elTimeNode?.getBoundingClientRect();
         // Entered results (FMC, MultiBLD) have no time on screen: the confetti starts in the middle.
         const point = stopPointRef.current ?? (rect ? { nX: rect.left + rect.width / 2, nY: rect.top + rect.height / 2 } : { nX: window.innerWidth / 2, nY: window.innerHeight / 2 });
-        if (point) launchConfetti(point.nX, point.nY);
+        if (point) launchConfetti(point.nX, point.nY, aConfetti);
         triggerHaptic("success");
       }
       stopPointRef.current = null;
@@ -746,9 +761,22 @@ export function TimerScreen() {
 
   // Best single of the session (ties count, never a DNF, as the confetti): a crown above the time.
   const bBestSingle = lastSolve !== null && lastSolve.penalty !== "dnf" && isBestSingle(data.solves, lastSolve);
+  // A record single wears the record crown instead (NR / CR / WR, user request).
+  const singleTier = lastSolve ? recordTier(singleValue(lastSolve), "single", records, lastSolve.event) : null;
   const timeElement = (
     <div className="relative">
-      {bBestSingle && (
+      {singleTier && lastSolve && (
+        <RecordCrown
+          key={lastSolve.id}
+          tier={singleTier}
+          nWidth={26}
+          nTagPx={9}
+          bPop
+          sClassName="hide-when-active pointer-events-none absolute bottom-full left-1/2 mb-1 -translate-x-1/2"
+          sTestId="record-crown-single"
+        />
+      )}
+      {bBestSingle && !singleTier && (
         <CrownIcon
           key={lastSolve.id}
           width="27"
@@ -960,6 +988,7 @@ export function TimerScreen() {
                   <TimerStats
                     session={session}
                     solves={data.solves}
+                    records={records}
                     bWide={bWideStats}
                     onCustomise={session && session.type !== "compsim" && countKind !== "multi" ? () => setCustomStats(true) : undefined}
                   />
@@ -985,7 +1014,9 @@ export function TimerScreen() {
           </button>
         )}
 
-        {goalNews && <GoalToast news={goalNews} onDismiss={dismissGoalNews} />}
+        {recordNews && <RecordToast news={recordNews} onDismiss={dismissRecordNews} />}
+        {/* A goal pop-up waits until the record pop-up is gone. */}
+        {goalNews && !recordNews && <GoalToast news={goalNews} onDismiss={dismissGoalNews} />}
         <div ref={elLive} className="sr-only-live" aria-live="polite" role="status" />
       </div>
 
@@ -1027,4 +1058,24 @@ export function TimerScreen() {
       </Modal>
     </>
   );
+}
+
+/** The record pop-up of a new solve: its single and the WCA average it completes, or null. */
+function recordNewsFor(solve: Solve, aNewestFirst: readonly Solve[], bCompsim: boolean, records: RegionRecords | null, nTimesDp: 2 | 3): RecordNews | null {
+  if (!records) return null;
+  const aEvent = aNewestFirst.filter((s) => s.event === solve.event);
+  // Comp sim: only a finished round is an average; elsewhere the newest Ao5 / Mo3 of the event.
+  const round = bCompsim ? (buildRounds(aNewestFirst)[0] ?? null) : null;
+  const aAverageOf = bCompsim ? (round && round.nResultMs !== null && round.solves.some((s) => s.id === solve.id) ? [...round.solves].reverse() : []) : aEvent;
+  const average = averageValue(aAverageOf, solve.event);
+  const aHits = recordHits(singleValue(solve), average?.nValue ?? null, records, solve.event);
+  if (aHits.length === 0) return null;
+  const precision = precisionFor(solve.event, nTimesDp);
+  return {
+    sId: solve.id,
+    aHits,
+    shown: { single: solveText(solve, precision), ...(average ? { average: formatStat(average.nMs, precision) } : {}) },
+    records,
+    sEvent: solve.event,
+  };
 }

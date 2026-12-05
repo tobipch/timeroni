@@ -31,6 +31,8 @@ describe("settings parsing", () => {
       bldScrambleSpec: defaultBldSpec,
       bShowStatsOnTimer: true,
       bPromptDelete: true,
+      bRecordCrowns: true,
+      sRecordCountry: "",
       bHaptics: true,
       nGestureDistance: 50,
       nTimeTrendShow: 80,

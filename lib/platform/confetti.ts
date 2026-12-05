@@ -17,7 +17,8 @@ interface Piece {
   sColour: string;
 }
 
-export function launchConfetti(nOriginX: number, nOriginY: number): void {
+/** aColours: e.g. a record tier colour and white (record crowns); default the app's six. */
+export function launchConfetti(nOriginX: number, nOriginY: number, aColours: readonly string[] = A_COLOURS): void {
   if (typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const elCanvas = document.createElement("canvas");
   const nRatio = window.devicePixelRatio || 1;
@@ -42,7 +43,7 @@ export function launchConfetti(nOriginX: number, nOriginY: number): void {
       nAngle: Math.random() * Math.PI,
       nSpin: (Math.random() - 0.5) * 0.4,
       nSize: 5 + Math.random() * 5,
-      sColour: A_COLOURS[i % A_COLOURS.length] ?? "#ffffff",
+      sColour: aColours[i % aColours.length] ?? "#ffffff",
     };
   });
 

@@ -46,9 +46,10 @@ test("timer stats card: crown and proximity line at a best average, crown at a b
   await expect(page.getByTestId("stat-ao5")).toHaveText("11.667");
   await expect(page.getByTestId("crown-stat-ao5")).toHaveCount(0);
   await expect(page.getByTestId("best-single-crown")).toHaveCount(0);
-  const nOpacity = Number(await page.getByTestId("proximity-stat-ao5").evaluate((el) => getComputedStyle(el).opacity));
-  expect(nOpacity).toBeLessThan(1);
-  expect(nOpacity).toBeGreaterThanOrEqual(0.25);
+  // The line fades with a 300 ms transition: wait for the settled value.
+  const opacity = () => page.getByTestId("proximity-stat-ao5").evaluate((el) => Number(getComputedStyle(el).opacity));
+  await expect.poll(opacity).toBeLessThan(1);
+  expect(await opacity()).toBeGreaterThanOrEqual(0.25);
   // A new best single gets the crown again.
   await enterTimes(page, ["900"]);
   await expect(page.getByTestId("best-single-crown")).toBeVisible();
