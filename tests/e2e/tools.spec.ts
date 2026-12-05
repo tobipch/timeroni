@@ -174,9 +174,20 @@ test("solver: shortest crosses for every colour of a typed scramble", async ({ p
   await expect(tool.getByTestId("solver-row")).toHaveCount(1);
 });
 
-test("alg trainer: pick cases, a set-up scramble, the case is shown after the stop", async ({ page }) => {
+test("alg trainer: sets, pick cases, a set-up scramble, the case is shown after the stop", async ({ page }) => {
   await page.getByRole("button", { name: /^Alg Trainer/ }).click();
   const tool = page.getByTestId("alg-trainer");
+  // Other sets load on demand; each keeps its own choice.
+  await tool.getByRole("button", { name: /^EG-1/ }).click();
+  await expect(tool.getByTestId("alg-set-badge")).toHaveText("EG-1");
+  await expect(tool.getByTestId("alg-selected-count")).toHaveText("40 OF 40 CASES");
+  await tool.getByRole("button", { name: "Sune", exact: true }).click();
+  await expect(tool.getByTestId("alg-selected-count")).toHaveText("34 OF 40 CASES");
+  await tool.getByRole("button", { name: /^L4E/ }).click();
+  await expect(tool.getByTestId("alg-selected-count")).toHaveText("35 OF 35 CASES");
+  await tool.getByRole("button", { name: /^EG-1/ }).click();
+  await expect(tool.getByTestId("alg-selected-count")).toHaveText("34 OF 40 CASES");
+  await tool.getByRole("button", { name: /^PLL/ }).click();
   await tool.getByRole("button", { name: "None" }).click();
   await expect(tool.getByTestId("alg-selected-count")).toHaveText("0 OF 21 CASES");
   await expect(tool.getByRole("button", { name: "Start" })).toBeDisabled();

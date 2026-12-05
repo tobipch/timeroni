@@ -54,7 +54,7 @@ components/stats/     StatsScreen (CubeTime blocks), CompsimBlocks, StatsBlock, 
                       StatsDetail (average sheet), DailyBlock (heatmap, streak, day, last 7 days)
 components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, TimerOnlyTool, ScrambleOnlyTool,
                       ScrambleGeneratorTool, CalculatorTool, RoomTimer (timer of the rooms tools); goals/ (GoalsTool),
-                      solver/ (SolverTool), algs/ (AlgTrainerTool, PllDiagram); versus/ (Versus),
+                      solver/ (SolverTool), algs/ (AlgTrainerTool, CaseDiagram); versus/ (Versus),
                       battle/ (Cube Battle: BattleTool lobby, BattleRoom, useBattleRoom polling), prestige/ (Manchester Prestige: PrestigeTool
                       lobby, PrestigeRoom, StoryCard, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts /
                       fxArt.ts scenes, sound.ts, usePrestigeRoom polling)
@@ -74,7 +74,9 @@ lib/records/          Record crowns: countries.ts (WCA countries / continents), 
 lib/goals/            goals.ts (Zod model in the settings, progress, titles), client.ts (today's solves, announce once)
 lib/solver/           firstSteps.ts (optimal cross / xcross / xxcross / eocross / first block / 2x2x2 / 2x2x3 /
                       eoline, 2x2 face / layer; tables + IDA*)
-lib/algs/             pll.ts (21 PLL cases, case states, diagram stickers), trainer.ts (device state, weighted pick)
+lib/algs/             pll.ts (21 PLL cases), sets.ts (the sets, corner shapes, case setups), cube.ts (state codes,
+                      AUF, top stickers), pyraminx.ts (moves, sticker model, net), data/*.ts (generated cases),
+                      trainer.ts (device state per set, weighted pick)
 lib/db/               schema.ts (Zod model), database.ts (Dexie schema versions), wal.ts (write-ahead log)
 lib/data/             dataStore.ts (local-first data layer), client.ts (singleton + useData hook)
 lib/export/           formats.ts (CSV, ODS, csTimer JSON, Timeroni backup), zip.ts (stored zip), run.ts,
@@ -97,7 +99,8 @@ lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSour
 lib/settings/         schema.ts (Zod model, no React; server-safe), settings.ts (localStorage store, reset
                       groups, migrations), storageKey.ts, themeScript.ts (pre-paint appearance override),
                       gradient.ts (static / dynamic gradient)
-scripts/              build-cubing.mjs + cubing entry files, migrate.mjs (database migrations)
+scripts/              build-cubing.mjs + cubing entry files, migrate.mjs (database migrations), gen-algs/ (Alg
+                      Trainer generator: search3.ts IDA*, gen.ts, write.ts, oll.ts)
 tests/unit/           Vitest (fake-indexeddb for the data layer, PGlite = in-process Postgres for the server)
 tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents; load.spec = 20k solves)
 ```
@@ -427,12 +430,28 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   (`M_MOVE_TABLES`), BFS distance tables (cached, index based) and IDA*; verified against cubing.js's
   kpuzzle in `solver.test.ts`. Worst ~400 ms (XXCross, 6 colours), so it runs on the main thread colour by
   colour. Scramble from the timer (`lib/scramble/shownScramble.ts`, sessionStorage), typed or new.
-- **Alg Trainer** (Tools, PLL only for now; more sets / events later): pick cases (groups, diagrams with
-  yellow top / green front and recent mean), options Random AUF and weighting (mean squared, untried =
-  slowest, never the same case twice). Each attempt: a random-state scramble of the case state
-  (`scrambleForState`, cubing.js) with random pre / post AUF, timer via `useHalfTimer` with `bNoInspection`,
-  the case + algorithm revealed after the stop. Times device only (localStorage `timeroni.algtrainer.v1`,
-  50 per case). Recognition-only mode not built.
+- **Alg Trainer** (Tools; sets added on user request): 3x3 PLL 21, OLL 57, COLL 40, ZBLL 472, CMLL 42;
+  2x2 CLL 42, EG-1 40, EG-2 40; Pyraminx L4E 35 ("NS" from the request was unclear and is not built). Set chips
+  per puzzle, then cases by group (corner shape O / H / Pi / U / T / L / Sune / Antisune; OLL by the usual
+  groups; ZBLL also sections per COLL case), diagrams (`CaseDiagram`: top view with side stickers in yellow-top /
+  green-front colours, OLL yellow / grey, CMLL edges grey, 2x2 2x2, Pyraminx as a net), recent mean; options
+  Random AUF and weighting (mean squared, untried = slowest, never the same case twice). Data: PLL from pll.ts,
+  OLL from the usual algorithms (`scripts/gen-algs/oll.ts`), everything else generated offline by our own
+  search (`scripts/gen-algs`: every case class up to U turns before / after, 2x2 also D; 3x3 IDA* with corner
+  + two 6-edge pruning tables, goal "solved up to a U turn"; the algorithm is the best over move groups <R,U>,
+  <R,U,D>, <R,U,F>, <R,U,L>, ... by length + group penalty, then ergonomics; a leading U becomes the
+  pre-AUF; 2x2 optimal in <R,U,F>, L4E optimal BFS). Goals: ZBLL / PLL whole last layer; COLL corners with EO and
+  F2L kept (an EPLL may be left, so COLL scrambles have random top edges); CMLL corners + both Roux blocks (M
+  slice and top edges random); OLL orientation (top permutation random); CLL / EG corners; EG-1 bottom swap at
+  the front, EG-2 DLF-DRB. Stored per case: name, group, algorithm, state code (`cube.ts` 40 characters /
+  Pyraminx 16); sets load as separate chunks. `algSets.test.ts` checks counts, distinct classes, that every
+  algorithm reaches the goal from its state (cubing.js), the sticker views against the 54-sticker model and
+  Pyraminx turns against cubing.js. Each attempt: random-state scramble (`scrambleForCase`: cubing.js 3x3 / 2x2 /
+  Pyraminx solvers) of `caseSetup`, timer via `useHalfTimer` with `bNoInspection`, case + algorithm revealed after
+  the stop. Times device only (localStorage `timeroni.algtrainer.v1`: `sSet`, PLL keeps `aSelected` and bare
+  time keys, other sets `mSelected` and "set:name" keys; 50 per case). Regenerate: `npx tsx
+  scripts/gen-algs/gen.ts <set> [part parts]` (tables cached in /tmp/alg-tables, ZBLL ~30 min on 3 cores), then
+  `npx tsx scripts/gen-algs/write.ts`. Recognition-only mode and own algorithms not built.
 - **Cube Battle** (Tools, user request, approved prototype "Cube Battle"): Versus over rooms, each player on
   their own device. Same model as Manchester Prestige (own API `/api/battle`, Postgres, 2 s polling, device id +
   token in localStorage `timeroni.battle.v1`, 4-letter codes, 90 s inactivity, empty rooms deleted (as Prestige), rate limit
@@ -669,5 +688,5 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - Phase 7 (settings and polish): in progress. Done: Gradient (accent) setting, font settings (preview,
   casualness, cursive), detailed time trend, no duplicate "Session 1" on new devices, accessibility
   check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`), Manchester Prestige tool, Cube Battle tool,
-  theme presets and background image, Goals / Solver / Alg Trainer (PLL) tools and daily stats, FMC /
+  theme presets and background image, Goals / Solver / Alg Trainer tools (PLL, OLL, COLL, ZBLL, CMLL, CLL, EG, L4E) and daily stats, FMC /
   MultiBLD entry with event clock, empty room cleanup, record crowns.

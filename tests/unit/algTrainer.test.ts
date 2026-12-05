@@ -3,7 +3,7 @@ import { KPattern } from "cubing/kpuzzle";
 import { cube3x3x3 } from "cubing/puzzles";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { A_PLL_CASES, A_PLL_NAMES, getPllCase, M_PLL_GROUPS, pllCaseState, pllStickers, type PllCase } from "@/lib/algs/pll";
-import { addTime, loadTrainer, N_TIMES_KEPT, parseTrainer, pickCase, recentMean, saveTrainer } from "@/lib/algs/trainer";
+import { addTime, loadTrainer, N_TIMES_KEPT, parseTrainer, pickCase, recentMean, saveTrainer, selectedOf, timesKey, withSelected } from "@/lib/algs/trainer";
 
 const caseOf = (sName: string) => getPllCase(sName) as PllCase;
 
@@ -58,8 +58,11 @@ describe("trainer state", () => {
   });
 
   it("parses with defaults and keeps valid parts", () => {
-    expect(parseTrainer(null)).toEqual({ aSelected: A_PLL_NAMES, bAuf: true, bWeighted: true, mTimes: {} });
-    expect(parseTrainer({ aSelected: ["T"], bAuf: false, bWeighted: "x", mTimes: { T: [1000] } })).toEqual({ aSelected: ["T"], bAuf: false, bWeighted: true, mTimes: { T: [1000] } });
+    expect(parseTrainer(null)).toEqual({ sSet: "pll", aSelected: A_PLL_NAMES, mSelected: {}, bAuf: true, bWeighted: true, mTimes: {} });
+    // State of the PLL-only version stays valid.
+    expect(parseTrainer({ aSelected: ["T"], bAuf: false, bWeighted: "x", mTimes: { T: [1000] } })).toEqual({ sSet: "pll", aSelected: ["T"], mSelected: {}, bAuf: false, bWeighted: true, mTimes: { T: [1000] } });
+    expect(parseTrainer({ sSet: "zbll", mSelected: { oll: ["OLL 1"] }, mTimes: { "oll:OLL 1": [900] } })).toMatchObject({ sSet: "zbll", mSelected: { oll: ["OLL 1"] }, mTimes: { "oll:OLL 1": [900] } });
+    expect(parseTrainer({ sSet: "BAD SET", mSelected: "x" })).toMatchObject({ sSet: "pll", mSelected: {} });
   });
 
   it("adds times newest first and means the recent ones", () => {
@@ -74,21 +77,43 @@ describe("trainer state", () => {
   });
 
   it("picks cases uniformly or weighted, never the same twice in a row", () => {
-    const base = parseTrainer({ aSelected: ["T", "Y", "nope"], bWeighted: false });
-    expect(pickCase(base, "T", () => 0.99)).toBe("Y");
-    expect(pickCase(base, null, () => 0)).toBe("T");
-    expect(pickCase({ ...base, aSelected: ["T"] }, "T")).toBe("T");
-    expect(pickCase({ ...base, aSelected: [] }, null)).toBeNull();
+    const base = parseTrainer({ bWeighted: false });
+    expect(pickCase(base, "pll", ["T", "Y"], "T", () => 0.99)).toBe("Y");
+    expect(pickCase(base, "pll", ["T", "Y"], null, () => 0)).toBe("T");
+    expect(pickCase(base, "pll", ["T"], "T")).toBe("T");
+    expect(pickCase(base, "pll", [], null)).toBeNull();
 
     const weighted = { ...base, bWeighted: true, mTimes: { T: [1000], Y: [3000] } };
     // Weights 1 : 9 (squared means): 0.05 falls on T, 0.5 on Y.
-    expect(pickCase(weighted, null, () => 0.05)).toBe("T");
-    expect(pickCase(weighted, null, () => 0.5)).toBe("Y");
-    expect(pickCase(weighted, null, () => 1)).toBe("Y");
+    expect(pickCase(weighted, "pll", ["T", "Y"], null, () => 0.05)).toBe("T");
+    expect(pickCase(weighted, "pll", ["T", "Y"], null, () => 0.5)).toBe("Y");
+    expect(pickCase(weighted, "pll", ["T", "Y"], null, () => 1)).toBe("Y");
     // An untried case counts as the slowest: weights 1 : 4 : 4.
-    const untried = { ...weighted, aSelected: ["T", "Y", "Z"], mTimes: { T: [1000], Y: [2000] } };
-    expect(pickCase(untried, null, () => 0.9)).toBe("Z");
-    expect(pickCase(untried, null, () => 0.3)).toBe("Y");
+    const untried = { ...weighted, mTimes: { T: [1000], Y: [2000] } };
+    expect(pickCase(untried, "pll", ["T", "Y", "Z"], null, () => 0.9)).toBe("Z");
+    expect(pickCase(untried, "pll", ["T", "Y", "Z"], null, () => 0.3)).toBe("Y");
+    // Other sets keep their times under "set:name".
+    const oll = { ...weighted, mTimes: { "oll:A": [1000], "oll:B": [3000] } };
+    expect(pickCase(oll, "oll", ["A", "B"], null, () => 0.05)).toBe("A");
+  });
+
+  it("keeps the chosen cases per set", () => {
+    const aCases = [
+      { sName: "A", sGroup: "g1" },
+      { sName: "B", sGroup: "g1" },
+      { sName: "C", sGroup: "g2" },
+    ];
+    const big = Array.from({ length: 70 }, (_, i) => ({ sName: `Z${i}`, sGroup: i < 12 ? "first" : "rest" }));
+    const state = parseTrainer({});
+    expect(selectedOf(state, "oll", aCases)).toEqual(["A", "B", "C"]);
+    expect(selectedOf(state, "zbll", big)).toHaveLength(12);
+    expect(selectedOf(state, "zbll", [])).toEqual([]);
+    const chosen = withSelected(state, "oll", ["C", "gone"]);
+    expect(selectedOf(chosen, "oll", aCases)).toEqual(["C"]);
+    expect(selectedOf(withSelected(state, "pll", ["T"]), "pll", [{ sName: "T", sGroup: "x" }])).toEqual(["T"]);
+    expect(withSelected(state, "pll", ["T"]).aSelected).toEqual(["T"]);
+    expect(timesKey("pll", "T")).toBe("T");
+    expect(timesKey("zbll", "T 1.2")).toBe("zbll:T 1.2");
   });
 
   it("loads and saves through localStorage and survives broken storage", () => {

@@ -1,5 +1,6 @@
 import type { randomScrambleForEvent } from "cubing/scramble";
 import type { TwistyPlayer } from "cubing/twisty";
+import type { CaseSetup } from "@/lib/algs/sets";
 import { parseScrambleKey } from "./scrambleTypes";
 import { moveSubsetScramble } from "./moveScrambles";
 import { randomPyraminxState, type PyraminxState } from "./pyraminx";
@@ -123,4 +124,12 @@ export async function scrambleForState(state: CubeState): Promise<string> {
 
 export function loadTwisty(): Promise<TwistyModule> {
   return loadOnce(() => pTwisty, (p) => (pTwisty = p), S_TWISTY_URL);
+}
+
+/** A random-state scramble for an Alg Trainer case (3x3x3, 2x2x2 corners or Pyraminx). */
+export async function scrambleForCase(setup: CaseSetup): Promise<string> {
+  const mod = await loadOnce(() => pScramble, (p) => (pScramble = p), S_SCRAMBLE_URL);
+  if (setup.puzzle === "222") return mod.scrambleFor2x2x2State(setup.corners);
+  if (setup.puzzle === "pyram") return mod.scrambleForPyraminxState(setup.state);
+  return mod.scrambleFor3x3x3State(setup.state);
 }
