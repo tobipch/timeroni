@@ -117,7 +117,12 @@ export async function setSetting(page: Page, sLabel: string, value: boolean | st
  * WebKit reports requests that a reload or navigation aborts (Next.js prefetches of other pages, a
  * module import or the scramble worker in flight) as errors; they are not app problems.
  */
-const A_NAVIGATION_NOISE = [/\?_rsc=\S+ due to access control checks\.$/, /\/vendor\/cubing\/\S+\.js due to access control checks\.$/, /^Unhandled Promise Rejection: TypeError: Importing a module script is canceled\.$/];
+const A_NAVIGATION_NOISE = [
+  /\?_rsc=\S+ due to access control checks\.$/, /\/vendor\/cubing\/\S+\.js due to access control checks\.$/, /^Unhandled Promise Rejection: TypeError: Importing a module script is canceled\.$/,
+  // Newer WebKit words an aborted import of the vendor bundle like this.
+  /^Unhandled Promise Rejection: TypeError: Cross-origin script load denied by Cross-Origin Resource Sharing policy\.$/,
+  /^Importing a module script failed\.$/,
+];
 
 export function consoleProblems(page: Page): string[] {
   return ((page as Page & { aProblems?: string[] }).aProblems ?? []).filter((s) => !A_NAVIGATION_NOISE.some((re) => re.test(s)));
