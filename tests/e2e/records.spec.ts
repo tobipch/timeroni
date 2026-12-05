@@ -68,5 +68,6 @@ test("record crowns: NR / CR / WR crown and pop-up on the timer, nothing in Time
   await setSetting(page, "Record Crowns", false);
   await expect(page.getByTestId("record-crown-single")).toHaveCount(0);
   await expect(page.getByTestId("record-crown-stat-ao5")).toHaveCount(0);
-  expect(consoleProblems(page)).toEqual([]);
+  // Service workers are blocked so the route mock applies: their registration errors are expected here.
+  expect(consoleProblems(page).filter((s) => !/service worker registration/i.test(s))).toEqual([]);
 });
