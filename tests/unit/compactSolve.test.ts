@@ -36,6 +36,7 @@ const arbSolve: fc.Arbitrary<Solve> = fc
       comment: fc.string({ maxLength: 500 }),
       roundId: fc.uuid({ version: 4 }),
       scrambleType: fc.constantFrom("pll", "oll", "edges", "zbll"),
+      multi: fc.integer({ min: 2, max: 60 }).chain((nAttempted) => fc.record({ solved: fc.integer({ min: 0, max: nAttempted }), attempted: fc.constant(nAttempted) })),
       createdAt: fc.integer({ min: 0, max: 2_000_000_000_000 }),
       updatedAt: fc.integer({ min: 0, max: 2_000_000_000_000 }),
       deleted: fc.boolean(),

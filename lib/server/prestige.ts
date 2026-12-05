@@ -18,8 +18,12 @@ export const N_MP_RATE_MAX = 150;
 export const N_INACTIVE_MS = 90_000;
 /** last_seen is written at most this often (polls are frequent). */
 export const N_SEEN_WRITE_MS = 10_000;
-/** Rooms untouched for this long are deleted when a new room is created. */
-export const N_ROOM_TTL_MS = 7 * 24 * 3600_000;
+/**
+ * Empty rooms are deleted (user request, no wasted storage): at once when the last active player leaves,
+ * and, when any room is created, every room in which no active player has polled for this long (all closed
+ * the app without leaving). A short break with locked phones stays well inside it.
+ */
+export const N_ROOM_IDLE_MS = 30 * 60_000;
 /** At most this many rounds per answer (the newest). */
 export const N_ROUNDS_MAX = 500;
 
@@ -135,9 +139,21 @@ async function roomState(tx: Tx, sCode: string, sPid: string, nSinceRound: numbe
   };
 }
 
+async function hasActive(tx: Tx, sCode: string): Promise<boolean> {
+  const aActive = await tx
+    .select({ pid: schema.mpMembers.pid })
+    .from(schema.mpMembers)
+    .where(and(eq(schema.mpMembers.room, sCode), eq(schema.mpMembers.active, true)))
+    .limit(1);
+  return aActive.length > 0;
+}
+
 async function create(db: Db, request: Extract<MpParsedRequest, { action: "create" }>, nNow: number, random: () => number): Promise<MpRoomState> {
   return db.transaction(async (tx) => {
-    await tx.delete(schema.mpRooms).where(lt(schema.mpRooms.updatedAt, nNow - N_ROOM_TTL_MS));
+    const nCutoff = nNow - N_ROOM_IDLE_MS;
+    await tx
+      .delete(schema.mpRooms)
+      .where(sql`not exists (select 1 from ${schema.mpMembers} where ${schema.mpMembers.room} = ${schema.mpRooms.code} and ${schema.mpMembers.active} and ${schema.mpMembers.lastSeen} >= ${nCutoff})`);
     for (let i = 0; i < 20; i++) {
       const sCode = newCode(random);
       const aInserted = await tx
@@ -225,6 +241,11 @@ export async function handlePrestige(db: Db, request: MpParsedRequest, nNow: num
       }
     }
     if (await sweep(tx, sCode, request.pid, nNow)) bChanged = true;
+    if (request.action === "leave" && !(await hasActive(tx, sCode))) {
+      // The last player left: the room and its rounds go (cascade); the leaving device returns to the lobby.
+      await tx.delete(schema.mpRooms).where(eq(schema.mpRooms.code, sCode));
+      return { bUnchanged: true, nVersion: room.version };
+    }
     if (bChanged) {
       await finalize(tx, sCode);
       await bump(tx, sCode, nNow);

@@ -15,6 +15,8 @@ export const A_EVENTS = [
   { id: "333bf", name: "3BLD", puzzle: "3x3x3" },
   { id: "444bf", name: "4BLD", puzzle: "4x4x4" },
   { id: "555bf", name: "5BLD", puzzle: "5x5x5" },
+  // Results are solved / attempted cubes and a time (lib/stats/multi.ts); scrambles are 3BLD ones.
+  { id: "333mbf", name: "MultiBLD", puzzle: "3x3x3" },
   { id: "333fm", name: "FMC", puzzle: "3x3x3" },
   { id: "333oh", name: "OH", puzzle: "3x3x3" },
   { id: "clock", name: "Clock", puzzle: "clock" },
@@ -33,3 +35,19 @@ export const A_EVENT_IDS = A_EVENTS.map((e) => e.id) as [EventId, ...EventId[]];
 export function getEvent(id: EventId): CubeEvent {
   return A_EVENTS.find((e) => e.id === id) ?? A_EVENTS[0];
 }
+
+/** Events whose result is not a time on the timer (move count, cubes): entry fields instead of the timer. */
+export type CountKind = "fmc" | "multi";
+export function countKindOf(event: string | null | undefined): CountKind | null {
+  return event === "333fm" ? "fmc" : event === "333mbf" ? "multi" : null;
+}
+
+/** Events a session of this type can have: comp sim has no MultiBLD (no rounds), multiphase only timed events. */
+export function eventsForSessionType(type: string): readonly (typeof A_EVENTS)[number][] {
+  if (type === "multiphase") return A_EVENTS.filter((e) => countKindOf(e.id) === null);
+  if (type === "compsim") return A_EVENTS.filter((e) => e.id !== "333mbf");
+  return A_EVENTS;
+}
+
+/** Races on a timer (Versus, Cube Battle): timed events only. */
+export const A_TIMED_EVENTS: readonly (typeof A_EVENTS)[number][] = A_EVENTS.filter((e) => countKindOf(e.id) === null);

@@ -42,6 +42,9 @@ describe("goals", () => {
     expect(goalTitle(goal({ type: "minutes", nCount: 1 }), fmt)).toBe("1 minute solving");
     expect(goalTitle(goal({ type: "minutes", nCount: 20 }), fmt)).toBe("20 minutes solving");
     expect(goalTitle(goal({ type: "single", nTargetMs: 9000 }), fmt)).toBe("Single sub 9.00");
+    // FMC targets are move counts; FMC results add no solving time.
+    expect(goalTitle(goal({ type: "single", nTargetMs: 30_000, event: "333fm" }), fmt)).toBe("Single sub 30 moves");
+    expect(goalProgress(goal({ type: "minutes", nCount: 1, event: "333fm" }), [ok(60_000)]).bDone).toBe(false);
     expect(goalTitle(goal({ type: "avg", nCount: 12, nTargetMs: 11800 }), fmt)).toBe("Ao12 sub 11.80");
     expect(goalTitle(goal({ type: "mean", nCount: 50, nTargetMs: 15000 }), fmt)).toBe("Mean sub 15.00 (50+ solves)");
   });

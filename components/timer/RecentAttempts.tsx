@@ -4,6 +4,7 @@ import type { Solve } from "@/lib/db/schema";
 import { DNF, effectiveMs } from "@/lib/stats/average";
 import { sessionMean } from "@/lib/stats/summary";
 import { usePrecision } from "@/lib/settings/settings";
+import { precisionFor } from "@/lib/stats/format";
 import { formatMs, formatResult } from "@/lib/timer/time";
 import { StreakBadge } from "./StreakBadge";
 
@@ -61,7 +62,7 @@ function MeanBars({ aSlots, nMean }: { aSlots: (Solve | null)[]; nMean: number |
 }
 
 export function RecentAttempts({ solves, bBld = true }: { solves: readonly Solve[]; bBld?: boolean }) {
-  const nDp = usePrecision();
+  const nDp = precisionFor(solves[0]?.event, usePrecision());
   const [bOpen, setOpen] = useState(false);
   const [sSelectedId, setSelectedId] = useState<string | null>(null);
   const aRecent = solves.slice(0, N_ATTEMPTS).reverse();

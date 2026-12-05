@@ -3,7 +3,7 @@ import { useState } from "react";
 import { TrashIcon, VersusIcon } from "@/components/Icons";
 import { Modal } from "@/components/Modal";
 import { ToolHeader } from "@/components/tools/ToolHeader";
-import { A_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
+import { A_TIMED_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
 import { getScrambleType, scrambleTypesFor } from "@/lib/scramble/scrambleTypes";
 import { score } from "@/lib/versus/model";
 import { createVersusSession, deleteVersusSession, openVersusSession, useVersus } from "@/lib/versus/store";
@@ -62,7 +62,7 @@ function NewVersusSheet({ bOpen, onClose }: { bOpen: boolean; onClose: () => voi
               setType("");
             }}
           >
-            {A_EVENTS.map((ev) => (
+            {A_TIMED_EVENTS.map((ev) => (
               <option key={ev.id} value={ev.id}>
                 {ev.name}
               </option>

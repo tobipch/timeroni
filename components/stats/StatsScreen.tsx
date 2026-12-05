@@ -4,7 +4,8 @@ import { Modal } from "@/components/Modal";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { CustomStatsSheet } from "@/components/session/CustomStatsSheet";
 import { SessionPill } from "@/components/session/SessionPill";
-import { formatStat } from "@/lib/stats/format";
+import { formatStat, precisionFor } from "@/lib/stats/format";
+import { MultiBlocks } from "./MultiBlocks";
 import { UndoToast } from "@/components/timer/UndoToast";
 import { SolveDetail } from "@/components/times/SolveDetail";
 import { getDataStore, useData } from "@/lib/data/client";
@@ -49,8 +50,9 @@ function formatWhen(nMs: number): string {
 export function StatsScreen() {
   const data = useData();
   const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
-  const nDp = settings.nTimesDp;
   const session = data.activeSession;
+  const nDp = precisionFor(session?.event, settings.nTimesDp);
+  const bMulti = session?.event === "333mbf";
   const [bCustomStats, setCustomStats] = useState(false);
   const [average, setAverage] = useState<AverageRef | null>(null);
   const [bTrendSheet, setTrendSheet] = useState(false);
@@ -84,7 +86,7 @@ export function StatsScreen() {
   }, [bTrendSheet, bCompsim, aCompleteRounds, aOldestFirst, nDp]);
   const dist = useMemo(() => distribution(aChartValues), [aChartValues]);
   // Blindfolded (user choice "C"): success ring and accuracy chart (SUCCESS / WO50 come from the custom stats).
-  const bBld = !bCompsim && /bf$/.test(session?.event ?? "");
+  const bBld = !bCompsim && /^\d{3}bf$/.test(session?.event ?? "");
   const bld = useMemo(() => {
     if (!bBld) return null;
     return {
@@ -119,7 +121,7 @@ export function StatsScreen() {
 
   // Custom stats of the session (lib/stats/customAverages.ts): current values and bests.
   const aCustom = useMemo(() => {
-    const aIds = sessionStats(session?.stats, /bf$/.test(session?.event ?? ""));
+    const aIds = sessionStats(session?.stats, /^\d{3}bf$/.test(session?.event ?? ""));
     return aIds.map((sId) => {
       const spec = parseStat(sId) as StatSpec;
       const current = currentStat(spec, data.solves);
@@ -156,7 +158,7 @@ export function StatsScreen() {
             <SessionPill />
           </div>
           {/* The session's own averages (also by long press on the timer's stats card); not for comp sim. */}
-          {session && session.type !== "compsim" && (
+          {session && session.type !== "compsim" && !bMulti && (
             <button type="button" className="shrink-0 rounded-full bg-surface px-3 py-1.5 text-sm font-medium text-accent-text" onClick={() => setCustomStats(true)}>
               Averages
             </button>
@@ -165,7 +167,9 @@ export function StatsScreen() {
         {session && session.type !== "compsim" && <CustomStatsSheet session={session} bOpen={bCustomStats} onClose={() => setCustomStats(false)} />}
 
         <ErrorBoundary name="Statistics">
-          {compsim ? (
+          {bMulti ? (
+            <MultiBlocks aSolves={data.solves} onOpenSolve={setDetailId} />
+          ) : compsim ? (
             <CompsimBlocks
               stats={compsim}
               bestSingle={bestSingle}
@@ -275,10 +279,12 @@ export function StatsScreen() {
             </StatsBlock>
           )}
 
+          {!bMulti && (
+          <>
           <StatsBlock sTitle="TIME TREND" nHeight={trendData ? 310 : 150} onClick={trendData ? () => setTrendSheet(true) : undefined} sTestId="time-trend">
             {trendData ? (
               <div className="mt-3">
-                <TrendChart trend={trendData} bGlow={settings.bGraphGlow} bAnimate={settings.bGraphAnimation} />
+                <TrendChart trend={trendData} bGlow={settings.bGraphGlow} bAnimate={settings.bGraphAnimation} bMoves={nDp === "moves"} />
               </div>
             ) : (
               <NotEnough />
@@ -294,8 +300,10 @@ export function StatsScreen() {
               <NotEnough />
             )}
           </StatsBlock>
+          </>
+          )}
 
-          <DailyBlock aSessionSolves={data.solves} nDp={nDp} nDayStartHour={settings.nDayStartHour} />
+          <DailyBlock aSessionSolves={data.solves} nDp={nDp} nDayStartHour={settings.nDayStartHour} bCountsOnly={bMulti} />
         </ErrorBoundary>
       </div>
 
@@ -318,6 +326,7 @@ export function StatsScreen() {
                 <TrendDetail
                   aPoints={trendDetail.aPoints}
                   aLabels={trendDetail.aLabels}
+                  bMoves={nDp === "moves"}
                   onOpen={(nIndex) => {
                     setTrendSheet(false);
                     if (bCompsim) {

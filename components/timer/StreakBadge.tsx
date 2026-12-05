@@ -5,6 +5,7 @@ import { DNF, effectiveMs } from "@/lib/stats/average";
 import { sessionMean } from "@/lib/stats/summary";
 import { A_STREAK_TIER_NAMES, currentStreak, streakTier } from "@/lib/stats/streak";
 import { usePrecision } from "@/lib/settings/settings";
+import { precisionFor } from "@/lib/stats/format";
 import { formatMs } from "@/lib/timer/time";
 
 /** Own flame (no emoji, no SF Symbols): two-colour gradient from the tier's --flame-a / --flame-b. */
@@ -29,7 +30,7 @@ function Flame({ sId }: { sId: string }) {
  * a tier is reached; a tap shows what it counts. It never moves the layout (absolute, above the bars).
  */
 export function StreakBadge({ solves, bBld }: { solves: readonly Solve[]; bBld: boolean }) {
-  const nDp = usePrecision();
+  const nDp = precisionFor(solves[0]?.event, usePrecision());
   const [bExplain, setExplain] = useState(false);
   const nStreak = currentStreak(solves, bBld);
   const nTier = streakTier(nStreak);

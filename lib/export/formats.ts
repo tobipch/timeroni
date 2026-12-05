@@ -55,6 +55,13 @@ export function phaseDurationsOf(solve: Solve, nCount: number): (number | null)[
   });
 }
 
+/** MultiBLD sessions get "Solved" and "Attempted" columns (the time is the attempt's time). */
+function hasMulti(exported: ExportSession): boolean {
+  return exported.solves.some((s) => s.multi !== undefined);
+}
+const A_MULTI_HEADERS = ["Solved", "Attempted"];
+const multiValues = (solve: Solve): [string, string] => (solve.multi ? [String(solve.multi.solved), String(solve.multi.attempted)] : ["", ""]);
+
 function phaseHeaders(nCount: number): string[] {
   return Array.from({ length: nCount }, (_, i) => `Phase ${i + 1}`);
 }
@@ -74,7 +81,8 @@ function csvField(sValue: string, bText = true): string {
  */
 export function sessionCsv(exported: ExportSession): string {
   const nPhases = phaseCount(exported);
-  const aLines = [["Time", "Penalty", "Comment", "Scramble", "Date", ...phaseHeaders(nPhases)].join(",")];
+  const bMulti = hasMulti(exported);
+  const aLines = [["Time", "Penalty", "Comment", "Scramble", "Date", ...phaseHeaders(nPhases), ...(bMulti ? A_MULTI_HEADERS : [])].join(",")];
   for (const solve of exported.solves) {
     aLines.push(
       [
@@ -84,6 +92,7 @@ export function sessionCsv(exported: ExportSession): string {
         csvField(solve.scramble, false),
         new Date(solve.createdAt).toISOString(),
         ...phaseDurationsOf(solve, nPhases).map((nMs) => (nMs === null ? "" : secondsText(nMs))),
+        ...(bMulti ? multiValues(solve) : []),
       ].join(","),
     );
   }
@@ -140,6 +149,7 @@ export function odsContentXml(aExported: readonly ExportSession[]): string {
   const aNames = sheetNames(aExported);
   const aTables = aExported.map((exported, i) => {
     const nPhases = phaseCount(exported);
+    const bMulti = hasMulti(exported);
     const aRows = exported.solves.map((solve) => {
       const date = odsDate(solve.createdAt);
       const sTime = secondsText(solve.timeMs);
@@ -153,10 +163,11 @@ export function odsContentXml(aExported: readonly ExportSession[]): string {
         phaseDurationsOf(solve, nPhases)
           .map((nMs) => (nMs === null ? "<table:table-cell/>" : secondsCell(nMs)))
           .join("") +
+        (bMulti ? multiValues(solve).map((s) => (s === "" ? "<table:table-cell/>" : `<table:table-cell office:value-type="float" office:value="${s}" calcext:value-type="float"><text:p>${s}</text:p></table:table-cell>`)).join("") : "") +
         "</table:table-row>"
       );
     });
-    const sHeader = `<table:table-row>${["Time", "Penalty", "Comment", "Scramble", "Date", ...phaseHeaders(nPhases)].map(textCell).join("")}</table:table-row>`;
+    const sHeader = `<table:table-row>${["Time", "Penalty", "Comment", "Scramble", "Date", ...phaseHeaders(nPhases), ...(bMulti ? A_MULTI_HEADERS : [])].map(textCell).join("")}</table:table-row>`;
     return (
       `<table:table table:name="${xmlEscape(aNames[i] ?? "Session")}">` +
       '<table:table-column table:number-columns-repeated="3"/><table:table-column table:style-name="COL_SCR"/><table:table-column table:style-name="COL_DATE"/>' +
@@ -203,6 +214,7 @@ const M_CSTIMER_TYPE: Record<EventId, string> = {
   "444bf": "444bld",
   "555bf": "555bld",
   "333fm": "333fm",
+  "333mbf": "r3ni",
   "333oh": "333oh",
   clock: "clkwca",
   minx: "mgmp",

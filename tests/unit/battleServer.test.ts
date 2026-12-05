@@ -6,7 +6,7 @@ import { cbRequestSchema, type CbRequest, type CbResponse, type CbRoomState } fr
 import { N_CB_DNF } from "@/lib/battle/rules";
 import { handleBattle } from "@/lib/server/battle";
 import * as schema from "@/lib/server/db/schema";
-import { MpError, N_INACTIVE_MS, N_ROOM_TTL_MS, N_SEEN_WRITE_MS } from "@/lib/server/prestige";
+import { MpError, N_INACTIVE_MS, N_ROOM_IDLE_MS, N_SEEN_WRITE_MS } from "@/lib/server/prestige";
 import type { Db } from "@/lib/server/sync";
 
 async function serverDb(): Promise<Db> {
@@ -138,13 +138,25 @@ describe("Cube Battle server", () => {
     expect(gone.members.find((m) => m.pid === B.pid)?.bActive).toBe(false);
   });
 
-  it("deletes rooms nobody used for a week and retries taken codes", async () => {
+  it("deletes a room when the last player leaves", async () => {
+    const db = await serverDb();
+    const sCode = await room(db);
+    await send(db, { action: "submit", ...A, code: sCode, nRound: 1, ms: 10000 });
+    await send(db, { action: "submit", ...B, code: sCode, nRound: 1, ms: 12000 });
+    state(await send(db, { action: "leave", ...B, code: sCode }));
+    expect(await send(db, { action: "leave", ...A, code: sCode })).toMatchObject({ bUnchanged: true });
+    await rejects(send(db, { action: "poll", ...A, code: sCode }), "room");
+    expect(await db.select().from(schema.cbMembers)).toHaveLength(0);
+    expect(await db.select().from(schema.cbRounds)).toHaveLength(0);
+  }, 30_000);
+
+  it("deletes idle rooms and retries taken codes", async () => {
     const db = await serverDb();
     const first = state(await send(db, { action: "create", ...A, name: "A" }, 1000, () => 0));
     expect(first.code).toBe("AAAA");
     let n = 0;
     expect(state(await send(db, { action: "create", ...B, name: "B" }, 1000, () => (n++ < 4 ? 0 : 0.99))).code).toBe("ZZZZ");
-    await send(db, { action: "create", ...C, name: "C" }, 1000 + N_ROOM_TTL_MS + 1, () => 0.5);
+    await send(db, { action: "create", ...C, name: "C" }, 1000 + N_ROOM_IDLE_MS + 1, () => 0.5);
     await rejects(send(db, { action: "poll", ...A, code: "AAAA" }), "room");
     // Every code taken: the server gives up.
     const full = await serverDb();

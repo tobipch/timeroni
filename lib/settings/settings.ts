@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { TimePrecision } from "@/lib/timer/time";
 import { z } from "zod";
 import { A_EVENT_IDS } from "@/lib/scramble/events";
 import { defaultSessionSettings } from "@/lib/db/schema";
@@ -130,7 +131,7 @@ export function updateSettings(patch: Partial<Settings>, options: { bRemote?: bo
 }
 
 /** Display precision for times, for components. */
-export function usePrecision(): 2 | 3 {
+export function usePrecision(): TimePrecision {
   return useSyncExternalStore(subscribeSettings, getSettings, getServerSettings).nTimesDp;
 }
 

@@ -110,7 +110,8 @@ export async function generateScramble(sKey: string): Promise<string> {
     const bX = type.id === "easyxc";
     return mod.scrambleFor3x3x3State(easyCrossState((bX ? 3 : 2) + Math.floor(Math.random() * 3), bX));
   }
-  const alg = await mod.randomScrambleForEvent(sEvent);
+  // MultiBLD attempts are made of 3BLD scrambles (one per cube).
+  const alg = await mod.randomScrambleForEvent(sEvent === "333mbf" ? "333bf" : sEvent);
   return alg.toString();
 }
 

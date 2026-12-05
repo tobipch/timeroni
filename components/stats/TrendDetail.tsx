@@ -17,6 +17,8 @@ interface Props {
   /** Text of the card for each point: the time and when it was done. */
   aLabels: readonly { sTime: string; sWhen: string }[];
   onOpen: (nIndex: number) => void;
+  /** FMC: the axis shows move counts. */
+  bMoves?: boolean;
 }
 
 function MagnifierIcon({ bPlus }: { bPlus: boolean }) {
@@ -34,7 +36,7 @@ function MagnifierIcon({ bPlus }: { bPlus: boolean }) {
  * and shows its card; the card opens the solve. Arrow keys / Enter do the same from the keyboard.
  * Only the visible part (plus a margin) is drawn, so long sessions stay fast.
  */
-export function TrendDetail({ aPoints, aLabels, onOpen }: Props) {
+export function TrendDetail({ aPoints, aLabels, onOpen, bMoves = false }: Props) {
   const sId = useId().replace(/:/g, "");
   const elScroll = useRef<HTMLDivElement>(null);
   const [nInterval, setIntervalPx] = useState(30);
@@ -189,7 +191,7 @@ export function TrendDetail({ aPoints, aLabels, onOpen }: Props) {
         <div className="relative w-10 shrink-0 border-r border-muted/30 font-mono text-[10px] text-muted">
           {scale.aTicks.map((n, i) => (
             <span key={i} className="absolute right-1.5 -translate-y-1/2" style={{ top: N_TOP + (i / 5) * nPlot }}>
-              {formatMs(Math.round(n), 2)}
+              {bMoves ? (n / 1000).toFixed(1) : formatMs(Math.round(n), 2)}
             </span>
           ))}
         </div>

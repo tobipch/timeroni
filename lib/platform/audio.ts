@@ -63,3 +63,18 @@ export function playInspectionAlert(nWarningMs: 8000 | 12000, mode: AlertMode): 
     console.info("Inspection alert failed:", error);
   }
 }
+
+/** FMC / MultiBLD clock: one beep for "5 minutes left", a short series when the time is up. Never throws. */
+export function playClockAlert(bEnd: boolean): void {
+  try {
+    if (!bEnd) {
+      beep(660);
+      return;
+    }
+    beep(880);
+    window.setTimeout(() => beep(880), 250);
+    window.setTimeout(() => beep(1100), 500);
+  } catch (error: unknown) {
+    console.info("Clock alert failed:", error);
+  }
+}

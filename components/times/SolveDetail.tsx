@@ -10,7 +10,9 @@ import { N_COMMENT_MAX, type Solve } from "@/lib/db/schema";
 import { getEvent } from "@/lib/scramble/events";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
 import { solveShareText } from "@/lib/stats/shareText";
-import { formatMs, formatResult, type Penalty, type Precision } from "@/lib/timer/time";
+import { formatMs, type Penalty, type Precision } from "@/lib/timer/time";
+import { precisionFor, solveText } from "@/lib/stats/format";
+import { multiPoints, isMultiDnf } from "@/lib/stats/multi";
 
 interface Props {
   solve: Solve | null;
@@ -56,7 +58,7 @@ const S_PENALTY = "flex h-9 min-w-12 items-center justify-center rounded-md px-2
 
 function DetailBody({ solve, commitRef, onClose, onDeleted }: BodyProps) {
   const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
-  const nDp = settings.nTimesDp;
+  const nDp = precisionFor(solve.event, settings.nTimesDp);
   const data = useData();
   const [sComment, setComment] = useState(solve.comment ?? "");
   const [sStatus, setStatus] = useState<string | null>(null);
@@ -76,7 +78,7 @@ function DetailBody({ solve, commitRef, onClose, onDeleted }: BodyProps) {
   }, [commitRef, sComment, solve.comment, solve.id]);
 
   const setPenalty = (penalty: Penalty) => void getDataStore().setPenalty(solve.id, penalty);
-  const sText = () => solveShareText(formatResult(solve.timeMs, solve.penalty, nDp), solve.scramble, aPhases, sComment);
+  const sText = () => solveShareText(solveText(solve, nDp), solve.scramble, aPhases, sComment);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(sText());
@@ -107,34 +109,43 @@ function DetailBody({ solve, commitRef, onClose, onDeleted }: BodyProps) {
       <div className={S_CARD}>
         <p className="flex items-baseline gap-2">
           <span className="font-mono text-[34px] leading-tight font-bold tabular-nums" data-testid="detail-time">
-            {formatResult(solve.timeMs, solve.penalty, nDp)}
+            {solveText(solve, nDp)}
           </span>
-          {solve.penalty !== "none" && <span className="font-mono text-lg text-muted">({formatMs(solve.timeMs, nDp)})</span>}
+          {solve.multi ? (
+            !isMultiDnf(solve.multi) && <span className="text-lg text-muted" data-testid="detail-points">{multiPoints(solve.multi)} points</span>
+          ) : (
+            solve.penalty !== "none" && solve.timeMs > 0 && <span className="font-mono text-lg text-muted">({formatMs(solve.timeMs, nDp)})</span>
+          )}
         </p>
         <hr className="my-2 border-muted/30" />
         <p className="text-sm font-medium">
           <PuzzleIcon event={solve.event} nSize={16} sClassName="mr-1 align-[-2px]" />
           {event.name} <span className="text-muted">|</span> {formatWhen(solve.createdAt)}
         </p>
-        <p className="mt-2 font-mono text-[17px] font-semibold break-words select-text">{solve.scramble || "Retrieving scramble failed."}</p>
-        {solve.scramble && (
+        <p className="mt-2 font-mono text-[17px] font-semibold break-words whitespace-pre-line select-text">{solve.scramble || "Retrieving scramble failed."}</p>
+        {solve.scramble && !solve.multi && (
           <div className="mx-auto mt-2 h-40 max-w-60">
             <ErrorBoundary name="Scramble image" bCompact>
               <ScramblePreview puzzle={event.puzzle} scramble={solve.scramble} />
             </ErrorBoundary>
           </div>
         )}
+        {/* MultiBLD: the result decides DNF; FMC has no +2 (a move count). */}
+        {!solve.multi && (
         <div className="mt-2 flex justify-center gap-2" role="group" aria-label="Penalty">
           <button type="button" aria-label="OK" aria-pressed={solve.penalty === "none"} className={`${S_PENALTY} text-ready`} onClick={() => setPenalty("none")}>
             <CircleCheckIcon />
           </button>
+          {solve.event !== "333fm" && (
           <button type="button" aria-label="+2" aria-pressed={solve.penalty === "plus2"} className={`${S_PENALTY} font-mono font-bold text-warn-12`} onClick={() => setPenalty("plus2")}>
             +2
           </button>
+          )}
           <button type="button" aria-label="DNF" aria-pressed={solve.penalty === "dnf"} className={`${S_PENALTY} text-holding`} onClick={() => setPenalty("dnf")}>
             <CircleXIcon />
           </button>
         </div>
+        )}
       </div>
       <p className="-mt-2 self-end font-mono text-[13px] text-muted/40">Timeroni</p>
 

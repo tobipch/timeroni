@@ -16,7 +16,7 @@ const S_ICON_BUTTON = "flex h-9 w-9 shrink-0 items-center justify-center rounded
  * to the default. Changes apply at once; Done closes.
  */
 export function CustomStatsSheet({ session, bOpen, onClose }: { session: Session; bOpen: boolean; onClose: () => void }) {
-  const bBld = /bf$/.test(session.event);
+  const bBld = /^\d{3}bf$/.test(session.event);
   const aIds = sessionStats(session.stats, bBld);
   const [sKind, setKind] = useState<"ao" | "mo" | "wo">("ao");
   const [sSize, setSize] = useState("");

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { mpRequestSchema, type MpRequest, type MpResponse, type MpRoomState } from "@/lib/prestige/protocol";
 import { N_MP_DNF } from "@/lib/prestige/rules";
 import * as schema from "@/lib/server/db/schema";
-import { handlePrestige, hashToken, MpError, N_INACTIVE_MS, N_ROOM_TTL_MS, N_SEEN_WRITE_MS } from "@/lib/server/prestige";
+import { handlePrestige, hashToken, MpError, N_INACTIVE_MS, N_ROOM_IDLE_MS, N_SEEN_WRITE_MS } from "@/lib/server/prestige";
 import { takeRateLimit, type Db } from "@/lib/server/sync";
 
 async function serverDb(): Promise<Db> {
@@ -168,12 +168,28 @@ describe("Manchester Prestige server", () => {
     expect(state(await send(db, { action: "story", ...C, code: sCode2, bOn: true })).story?.level).toBe("easy");
   });
 
-  it("deletes rooms nobody used for a week", async () => {
+  it("deletes a room when the last player leaves", async () => {
     const db = await serverDb();
     const sCode = await room(db);
-    await send(db, { action: "create", ...C, name: "C" }, 1000 + N_ROOM_TTL_MS + 1);
-    await rejects(send(db, { action: "poll", ...A, code: sCode }), "room");
-    expect(await db.select().from(schema.mpMembers)).toHaveLength(1);
+    await send(db, { action: "submit", ...A, code: sCode, nRound: 1, ms: 10000 });
+    await send(db, { action: "submit", ...B, code: sCode, nRound: 1, ms: 12000 });
+    state(await send(db, { action: "leave", ...A, code: sCode }));
+    expect(await send(db, { action: "leave", ...B, code: sCode })).toMatchObject({ bUnchanged: true });
+    await rejects(send(db, { action: "poll", ...B, code: sCode }), "room");
+    expect(await db.select().from(schema.mpMembers)).toHaveLength(0);
+    expect(await db.select().from(schema.mpRounds)).toHaveLength(0);
+  });
+
+  it("deletes rooms in which nobody active polled for a while when a room is created", async () => {
+    const db = await serverDb();
+    const sCode = await room(db);
+    const sQuiet = state(await send(db, { action: "create", ...C, name: "C" })).code;
+    // Anna keeps polling (heartbeat written), C closed the app without leaving.
+    const nLater = 1000 + N_ROOM_IDLE_MS;
+    await send(db, { action: "poll", ...A, code: sCode }, nLater);
+    await send(db, { action: "create", ...C, name: "C" }, nLater + 1);
+    await rejects(send(db, { action: "poll", ...C, code: sQuiet }), "room");
+    expect(state(await send(db, { action: "poll", ...A, code: sCode }, nLater + 2)).code).toBe(sCode);
   });
 
   it("rate limits per device with its own maximum", async () => {

@@ -66,7 +66,7 @@ function VersusHalf({ session, nPlayer, sScramble, bCanStart, sWaiting, lastResu
   const sShown = lastResult ? formatResult(lastResult.result.timeMs, lastResult.result.penalty, nDp) : formatMs(0, nDp);
   const timer = useHalfTimer(elRoot, elSurface, elTime, { canStart: () => bCanStartRef.current, onResult: (r) => onResult(nPlayer, r), sRestText: sShown });
   const stats = playerStats(session.rounds, nPlayer);
-  const bBld = /bf$/.test(session.event);
+  const bBld = /^\d{3}bf$/.test(session.event);
   const aSuccess = session.rounds.flatMap((r) => (r.results[nPlayer] ? [r.results[nPlayer]] : []));
   const sSuccess = aSuccess.length === 0 ? "-" : `${Math.round((aSuccess.filter((r) => r.penalty !== "dnf").length / aSuccess.length) * 100)}%`;
   const bMine = celebration !== null && celebration.outcome !== null;

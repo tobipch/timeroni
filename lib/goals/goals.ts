@@ -60,7 +60,8 @@ export function goalProgress(goal: Goal, aToday: readonly TimedResult[]): GoalPr
     case "solves":
       return { bDone: aToday.length >= goal.nCount, nFraction: Math.min(1, aToday.length / goal.nCount), nValue: aToday.length };
     case "minutes": {
-      const nMinutes = aToday.reduce((n, s) => n + s.timeMs, 0) / 60_000;
+      // FMC results are move counts, not durations.
+      const nMinutes = goal.event === "333fm" ? 0 : aToday.reduce((n, s) => n + s.timeMs, 0) / 60_000;
       return { bDone: nMinutes >= goal.nCount, nFraction: Math.min(1, nMinutes / goal.nCount), nValue: nMinutes };
     }
     case "single": {
@@ -78,7 +79,8 @@ export function goalProgress(goal: Goal, aToday: readonly TimedResult[]): GoalPr
 
 /** The goal as a short title ("30 solves", "Ao12 sub 11.80"). */
 export function goalTitle(goal: Goal, formatTime: (nMs: number) => string): string {
-  const sTarget = formatTime(goal.nTargetMs ?? 0);
+  // FMC targets are move counts (moves x 1000, as the results).
+  const sTarget = goal.event === "333fm" ? `${Math.round((goal.nTargetMs ?? 0) / 1000)} moves` : formatTime(goal.nTargetMs ?? 0);
   switch (goal.type) {
     case "solves":
       return `${goal.nCount} ${goal.nCount === 1 ? "solve" : "solves"}`;

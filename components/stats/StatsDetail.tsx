@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Modal } from "@/components/Modal";
-import { formatStat } from "@/lib/stats/format";
+import { formatStat, precisionFor } from "@/lib/stats/format";
 import type { Solve } from "@/lib/db/schema";
 import { effectiveMs } from "@/lib/stats/average";
 import { windowEntries } from "@/lib/stats/charts";
@@ -37,7 +37,7 @@ function formatDate(nMs: number): string {
 
 /** CubeTime's "Stats Detail" sheet: the average, Copy / Share Average and its times (newest first). */
 export function StatsDetail({ average, aSolvesOldestFirst, event, onClose, onSelectSolve }: Props) {
-  const nDp = usePrecision();
+  const nDp = precisionFor(event, usePrecision());
   const [sStatus, setStatus] = useState<string | null>(null);
   const aSource = average?.aSolveIds
     ? average.aSolveIds.map((sId) => aSolvesOldestFirst.find((s) => s.id === sId)).filter((s): s is Solve => s !== undefined)

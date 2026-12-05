@@ -4,6 +4,7 @@ import { getDataStore } from "@/lib/data/client";
 import type { Solve } from "@/lib/db/schema";
 import { dayKey, heatLevel, heatmapKeys, practiceStreak, shiftKey, summarizeDays, type DaySummary } from "@/lib/stats/daily";
 import { formatStat } from "@/lib/stats/format";
+import type { Precision } from "@/lib/timer/time";
 import { StatsBlock, S_GRADIENT_TEXT } from "./StatsBlock";
 
 const N_WEEKS = 16;
@@ -21,7 +22,18 @@ const minutesText = (nMs: number) => `${Math.round(nMs / 60_000)} min`;
  * practice streak, the chosen day's numbers and the last 7 days. "All sessions" mixes events, so it shows
  * counts and time only.
  */
-export function DailyBlock({ aSessionSolves, nDp, nDayStartHour }: { aSessionSolves: readonly Solve[]; nDp: 2 | 3; nDayStartHour: number }) {
+export function DailyBlock({
+  aSessionSolves,
+  nDp,
+  nDayStartHour,
+  bCountsOnly = false,
+}: {
+  aSessionSolves: readonly Solve[];
+  nDp: Precision;
+  nDayStartHour: number;
+  /** MultiBLD: results are not times, so the day shows counts and minutes only. */
+  bCountsOnly?: boolean;
+}) {
   const [bAll, setAll] = useState(false);
   const [aAll, setAllSolves] = useState<Solve[] | null>(null);
   const [sSelected, setSelected] = useState<string | null>(null);
@@ -115,9 +127,9 @@ export function DailyBlock({ aSessionSolves, nDp, nDayStartHour }: { aSessionSol
 
       <StatsBlock sTitle={dayLabel(sDay).toUpperCase()} sTestId="daily-day">
         <p className="-mt-[18px] self-end text-[13px] text-muted" data-testid="daily-day-count">
-          {day ? `${day.nCount} ${day.nCount === 1 ? "solve" : "solves"} · ${minutesText(day.nSolvingMs)}` : "No solves"}
+          {day ? `${day.nCount} ${day.nCount === 1 ? "solve" : "solves"}${nDp === "moves" && !bAll ? "" : ` · ${minutesText(day.nSolvingMs)}`}` : "No solves"}
         </p>
-        {day && !bAll && (
+        {day && !bAll && !bCountsOnly && (
           <div className="mt-2 grid grid-cols-2 gap-2 font-mono">
             {(
               [

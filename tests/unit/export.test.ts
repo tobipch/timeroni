@@ -189,6 +189,19 @@ describe("phases", () => {
   });
 });
 
+describe("MultiBLD", () => {
+  it("CSV and ODS get Solved / Attempted columns when the session has multi results", () => {
+    const multi = exported("Multi", [{ timeMs: 3130000, patch: { event: "333mbf", multi: { solved: 7, attempted: 8 } } }, { timeMs: 1000, patch: { event: "333mbf" } }], { event: "333mbf" });
+    const aLines = sessionCsv(multi).trimEnd().split("\r\n");
+    expect(aLines[0]).toBe("Time,Penalty,Comment,Scramble,Date,Solved,Attempted");
+    expect(aLines[1]?.endsWith(",7,8")).toBe(true);
+    expect(aLines[2]?.endsWith(",,")).toBe(true);
+    const sXml = odsContentXml([multi]);
+    expect(sXml).toContain("<text:p>Attempted</text:p>");
+    expect(sXml).toContain('office:value="8"');
+  });
+});
+
 describe("Timeroni backup", () => {
   it("keeps every field, also solves in the trash", () => {
     const e = exported("S", [{ timeMs: 1000, patch: { phasesMs: [400, 1000], roundId: crypto.randomUUID() } }, { timeMs: 2000, patch: { deleted: true } }]);

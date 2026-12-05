@@ -12,13 +12,15 @@ interface Props {
   bAnimate: boolean;
   /** Height of the plot in px (240 inline, more in the sheet). */
   nHeight?: number;
+  /** FMC: the axis shows move counts. */
+  bMoves?: boolean;
 }
 
 /**
  * CubeTime's time trend: smoothed line in the app gradient (optional glow and draw-in animation),
  * five axis values on the left, dashed grid lines, no x axis labels.
  */
-export function TrendChart({ trend, bGlow, bAnimate, nHeight = N_HEIGHT }: Props) {
+export function TrendChart({ trend, bGlow, bAnimate, nHeight = N_HEIGHT, bMoves = false }: Props) {
   const sId = useId().replace(/:/g, "");
   const { aValues, aTicks } = trend;
   const nMin = aTicks[0] as number;
@@ -32,7 +34,7 @@ export function TrendChart({ trend, bGlow, bAnimate, nHeight = N_HEIGHT }: Props
       <div className="relative w-9 shrink-0 font-mono text-[10px] text-muted">
         {aTicks.map((n, i) => (
           <span key={i} className="absolute right-0 -translate-y-1/2" style={{ top: `${(y(n) / N_HEIGHT) * 100}%` }}>
-            {formatLegend(n)}
+            {bMoves ? String(Math.round(n / 1000)) : formatLegend(n)}
           </span>
         ))}
       </div>

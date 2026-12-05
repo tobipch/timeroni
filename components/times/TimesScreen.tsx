@@ -23,7 +23,7 @@ import {
 import { DNF, effectiveMs } from "@/lib/stats/average";
 import { windowEntries } from "@/lib/stats/charts";
 import { buildRounds, type Round } from "@/lib/stats/compsim";
-import { formatStat } from "@/lib/stats/format";
+import { formatStat, precisionFor, solveText } from "@/lib/stats/format";
 import { solvesShareText } from "@/lib/stats/shareText";
 import {
   defaultTimeListOptions,
@@ -33,7 +33,6 @@ import {
 } from "@/lib/stats/timeList";
 import {
   formatMs,
-  formatResult,
   type Penalty,
   type Precision,
 } from "@/lib/timer/time";
@@ -50,7 +49,7 @@ const S_SECTION =
 
 /** Shown time of a solve: the result, or one phase of a multiphase solve. */
 function cellText(solve: Solve, nPhase: number, nDp: Precision): string {
-  if (nPhase === 0) return formatResult(solve.timeMs, solve.penalty, nDp);
+  if (nPhase === 0) return solveText(solve, nDp);
   const nValue = phaseValue(solve, nPhase);
   return nValue === DNF ? "DNF" : formatMs(nValue, nDp);
 }
@@ -180,7 +179,7 @@ function RoundBar({
           {aEntries.map((entry, i) => {
             const solve = round.solves[entry.nIndex];
             if (!solve) return null;
-            const sTime = formatResult(solve.timeMs, solve.penalty, nDp);
+            const sTime = solveText(solve, nDp);
             return (
               <span
                 key={solve.id}
@@ -219,9 +218,10 @@ export function TimesScreen() {
     getSettings,
     getServerSettings,
   );
-  const nDp = settings.nTimesDp;
   const session = data.activeSession;
+  const nDp = precisionFor(session?.event, settings.nTimesDp);
   const bCompsim = session?.type === "compsim";
+  const bMulti = session?.event === "333mbf";
   const [options, setOptions] = useState<TimeListOptions>(
     defaultTimeListOptions,
   );
@@ -291,7 +291,7 @@ export function TimesScreen() {
       await navigator.clipboard.writeText(
         solvesShareText(
           aChosen.map((s) => ({
-            sTime: formatResult(s.timeMs, s.penalty, nDp),
+            sTime: solveText(s, nDp),
             sScramble: s.scramble,
           })),
         ),
@@ -351,7 +351,8 @@ export function TimesScreen() {
     current: Penalty | null,
     onPick: (p: Penalty) => void,
   ) =>
-    (["none", "plus2", "dnf"] as const).map((p) => (
+    // MultiBLD results decide DNF themselves; FMC has no +2.
+    (session?.event === "333fm" ? (["none", "dnf"] as const) : (["none", "plus2", "dnf"] as const)).map((p) => (
       <button
         key={p}
         type="button"
@@ -520,7 +521,7 @@ export function TimesScreen() {
                 return (
                   <div className="flex h-full w-full items-center gap-3 border-b border-surface-2 px-4">
                     <span className="flex-1 font-mono text-lg tabular-nums">
-                      {formatResult(solve.timeMs, solve.penalty, nDp)}
+                      {solveText(solve, nDp)}
                     </span>
                     {solve.comment && (
                       <span className="max-w-[35%] truncate text-xs text-muted">
@@ -580,7 +581,7 @@ export function TimesScreen() {
               {currentRound.solves.map((solve) => (
                 <TimeCell
                   key={solve.id}
-                  sText={formatResult(solve.timeMs, solve.penalty, nDp)}
+                  sText={solveText(solve, nDp)}
                   bSelecting={false}
                   bSelected={false}
                   onTap={() => setDetailId(solve.id)}
@@ -718,7 +719,7 @@ export function TimesScreen() {
       <Modal
         sTitle={
           menuSolve
-            ? formatResult(menuSolve.timeMs, menuSolve.penalty, nDp)
+            ? solveText(menuSolve, nDp)
             : "Solve"
         }
         bOpen={menuSolve !== null}
@@ -736,12 +737,14 @@ export function TimesScreen() {
             >
               Copy
             </button>
+            {!bMulti && (
             <MenuSection sTitle="Penalty">
               {penaltyButtons(
                 menuSolve.penalty,
                 (p) => void getDataStore().setPenalty(menuSolve.id, p),
               )}
             </MenuSection>
+            )}
             {!bCompsim && (
               <MenuSection sTitle="Move To">
                 {moveButtons((sTarget) => {
@@ -813,12 +816,14 @@ export function TimesScreen() {
               >
                 Copy
               </button>
+              {!bMulti && (
               <MenuSection sTitle="Penalty">
                 {penaltyButtons(null, (p) => {
                   void setPenalties([...mSelected], p);
                   endSelection();
                 })}
               </MenuSection>
+              )}
               <MenuSection sTitle="Move To">
                 {moveButtons((sTarget) => {
                   void moveIds([...mSelected], sTarget);

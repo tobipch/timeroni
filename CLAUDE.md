@@ -42,7 +42,7 @@ components/           ErrorBoundary, Modal (native <dialog>, portalled to body, 
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
                       InstallHint (iOS), useServiceWorker, useAppearance, useSessionValuesMigration
 components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PenaltyBar,
-                      ManualEntry, UndoToast
+                      ManualEntry, UndoToast, CountEntry (FMC / MultiBLD entry, EventClock)
 components/session/   SessionsScreen (CubeTime list, cards, long-press menu, New Session / Customise),
                       SessionPill (header, playground puzzle picker), TargetInput
 components/times/     TimesScreen (CubeTime grid, search, sort/filter menu, select mode, long-press menu,
@@ -61,13 +61,14 @@ components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, T
 components/export/    ExportScreen (/export: pick sessions, pick formats, result), ImportScreen (/import: file,
                       preview, result), FlowResult (shared end screen)
 lib/timer/            machine.ts (pure state machine incl. multiphase), time.ts, inspection.ts, manualEntry.ts,
-                      gesture.ts (swipe recognition)
+                      gesture.ts (swipe recognition), eventClock.ts (FMC / MultiBLD clock)
 lib/stats/            average.ts (aoN, mean, trimming), rolling.ts (all windows, best), format.ts (formatStat),
                       charts.ts also has the detailed-trend helpers (trendScale, trendY, visible range, zoom),
                       summary.ts (session stats, quick stats, BLD, phases, isBestSingle), prediction.ts
                       (BPA/WPA, target), charts.ts (window trimming, distribution, trend, smooth path),
                       shareText.ts (Copy Average text), compsim.ts (rounds, compsimStats), calculator.ts (Tools),
-                      daily.ts (day keys with day start, day summaries, streak, heatmap)
+                      daily.ts (day keys with day start, day summaries, streak, heatmap), multi.ts (MultiBLD
+                      points, ranking, limit, summary)
 lib/goals/            goals.ts (Zod model in the settings, progress, titles), client.ts (today's solves, announce once)
 lib/solver/           firstSteps.ts (optimal cross / xcross / xxcross / eocross / first block / 2x2x2 / 2x2x3 /
                       eoline, 2x2 face / layer; tables + IDA*)
@@ -237,6 +238,25 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - **Multiphase**: `phasesMs` are cumulative split points (truncated), the last equals `timeMs`.
   Guard (user request, phase 2 was ended at 0.01 by a second hand / bouncing finger): after a split a
   press only counts once every finger is lifted and `N_MIN_PHASE_MS` (300 ms) have passed.
+- **FMC and MultiBLD** (user request, approved prototype "FMC & MultiBLD"): not timed; the timer area of a
+  333fm / 333mbf session (any type but Timer Only) is an entry form (`components/timer/CountEntry.tsx`).
+  FMC: move count 1-80 (stepper, DNF chip), optional solution (OBTM count, `lib/scramble/fmc.ts`: face and
+  wide moves 1, rotations 0, slices / lower-case wide invalid; checked against the scramble with the BLD
+  helper's sticker model, saved as the comment). Stored as timeMs = moves x 1000 (`N_MS_PER_MOVE`), so every
+  average works unchanged; display precision `"moves"` (`Precision`, `precisionFor(event, nTimesDp)`:
+  singles "28", averages "28.33"); FMC has no +2 and adds no solving minutes (daily, goals). MultiBLD: new
+  event `333mbf` (not in multiphase / comp sim / Versus / Cube Battle / goals), `Solve.multi {solved,
+  attempted}` (compact sync key `m`, export columns Solved / Attempted, csTimer type r3ni), timeMs = the
+  attempt's time (whole seconds), penalty dnf when invalid. Rules (WCA 9f12c / H1b, `lib/stats/multi.ts`):
+  points = solved - unsolved, DNF below 0 points or with 1 solved, ranking points > time > fewer unsolved,
+  limit 10 min per cube up to 60 min (a time over it is refused). One 3BLD scramble per cube made by the
+  entry itself (no queue), stored joined with line breaks. Stats card BEST / LAST / MEAN POINTS (DNF = 0) /
+  ACCURACY; Stats tab `MultiBlocks` (no trend / distribution, daily counts only); Times cells "7/8 52:10" /
+  "DNF (1/2)", no penalty menu. Clock (`lib/timer/eventClock.ts`): FMC 60:00 down, MultiBLD up to the
+  limit; wall clock, kept in localStorage `timeroni.eventClock.v1` (survives a reload or locked screen),
+  full screen, beep + haptic at 5 min left, alarm at the end (FMC: entry stays; MultiBLD: the limit becomes
+  the time, H1b1); MultiBLD stops with a tap, FMC with "Finish early" twice. Older app versions skip 333mbf
+  solves (Zod enum) until they update.
 - **Comp sim**: rounds are fixed by `Solve.roundId` (extension of the spec model). New solves only fill the
   newest round (same event, not full); a round that loses a solve stays "incomplete", nothing shifts.
   Round size 5 (Ao5), 3 for 666/777/BLD/FMC (Mo3; BLD shows best of 3 plus mean).
@@ -413,7 +433,7 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   50 per case). Recognition-only mode not built.
 - **Cube Battle** (Tools, user request, approved prototype "Cube Battle"): Versus over rooms, each player on
   their own device. Same model as Manchester Prestige (own API `/api/battle`, Postgres, 2 s polling, device id +
-  token in localStorage `timeroni.battle.v1`, 4-letter codes, 90 s inactivity, 7-day cleanup, rate limit
+  token in localStorage `timeroni.battle.v1`, 4-letter codes, 90 s inactivity, empty rooms deleted (as Prestige), rate limit
   `cb:<pid>`, needs only DATABASE_URL). Tables `cb_rooms` (event, open round's scramble, last event-switch
   notice), `cb_members`, `cb_results`, `cb_rounds` (event, scramble, entries), migration 0003. Same scramble
   for everyone: while the open round has none, the first active player's device generates a WCA random-state
@@ -437,7 +457,9 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   (`timeroni.prestige.v1`, also name, language, last room); the server stores sha256 of the token. Tables
   `mp_rooms` (code of 4 letters without I / O, open round, story json, version), `mp_members` (since =
   round joined, active, last_seen), `mp_results` (open round only), `mp_rounds` (roster, entries), migration
-  0002; rooms untouched 7 days are deleted on the next create. `/api/prestige` (needs only DATABASE_URL,
+  0002; empty rooms are deleted (user request): the last active player leaving deletes the room at once (cascade),
+  and every create deletes rooms with no active member seen within `N_ROOM_IDLE_MS` (30 min; replaced the
+  7-day TTL; same in Cube Battle). `/api/prestige` (needs only DATABASE_URL,
   else 503 and the lobby says so): one POST with a Zod action union (create, join, poll, submit, leave =
   also kick, story), each in a transaction with the room row locked; a round closes once every active
   member with since <= round has a result (first answer counts); players silent for 90 s are set
@@ -628,4 +650,5 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 - Phase 7 (settings and polish): in progress. Done: Gradient (accent) setting, font settings (preview,
   casualness, cursive), detailed time trend, no duplicate "Session 1" on new devices, accessibility
   check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`), Manchester Prestige tool, Cube Battle tool,
-  theme presets and background image, Goals / Solver / Alg Trainer (PLL) tools and daily stats.
+  theme presets and background image, Goals / Solver / Alg Trainer (PLL) tools and daily stats, FMC /
+  MultiBLD entry with event clock, empty room cleanup.

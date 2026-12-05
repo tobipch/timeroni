@@ -5,7 +5,8 @@ import { fitFontSize } from "@/components/fitText";
 import { SolveDetail } from "@/components/times/SolveDetail";
 import { useLongPress } from "@/components/useLongPress";
 import type { Session, Solve } from "@/lib/db/schema";
-import { formatStat } from "@/lib/stats/format";
+import { formatStat, precisionFor } from "@/lib/stats/format";
+import { formatMulti, multiSummary } from "@/lib/stats/multi";
 import { buildRounds } from "@/lib/stats/compsim";
 import { bpaWpa, targetForNext } from "@/lib/stats/prediction";
 import { bestStat, currentStat, parseStat, sessionStats, statLabel, type StatSpec } from "@/lib/stats/customAverages";
@@ -111,12 +112,12 @@ export function TimerStats({ session, solves, bWide = false, onCustomise }: Prop
   const bLongPressable = onCustomise !== undefined;
   const sGrid = bWide ? "grid h-full grid-flow-col auto-cols-fr items-center gap-x-2 px-3" : "grid h-full grid-cols-2 grid-rows-[1fr_auto_1fr] gap-x-2 px-3 py-2";
   const divider = bWide ? null : <div className="col-span-2 mx-2 h-px bg-surface-2" />;
-  const nDp = usePrecision();
+  const nDp = precisionFor(session?.event, usePrecision());
   const aOldestFirst = useMemo(() => [...solves].reverse(), [solves]);
   const [average, setAverage] = useState<AverageRef | null>(null);
   const [sDetailId, setDetailId] = useState<string | null>(null);
   // Best window per stat (AoN / MoN / WoN; null for the others), recomputed only when the solves change.
-  const bBldSession = session !== null && /bf$/.test(session.event);
+  const bBldSession = session !== null && /^\d{3}bf$/.test(session.event);
   const sStatIds = sessionStats(session?.stats, bBldSession).join(",");
   const aBestMs = useMemo(() => {
     if (session?.type === "compsim") return [];
@@ -127,6 +128,22 @@ export function TimerStats({ session, solves, bWide = false, onCustomise }: Prop
     });
   }, [aOldestFirst, sStatIds, session?.type]);
   const round = useMemo(() => (session?.type === "compsim" ? (buildRounds(solves)[0] ?? null) : null), [session, solves]);
+
+  if (session?.event === "333mbf") {
+    // MultiBLD: results are cubes and points, not times (user request).
+    const summary = multiSummary(solves);
+    const sMean = summary.nMeanPoints === null ? "-" : summary.nMeanPoints.toFixed(2);
+    const sAccuracy = summary.nAccuracy === null ? "-" : `${(summary.nAccuracy * 100).toFixed(1)}%`;
+    return (
+      <div className={sGrid} data-testid="timer-stats">
+        <StatCell cell={{ sLabel: "BEST", sValue: summary.best ? formatMulti(summary.best) : "-", sTestId: "stat-multi-best" }} />
+        <StatCell cell={{ sLabel: "LAST", sValue: summary.last ? formatMulti(summary.last) : "-", sTestId: "stat-multi-last" }} />
+        {divider}
+        <StatCell cell={{ sLabel: "MEAN POINTS", sValue: sMean, sTestId: "stat-multi-mean" }} />
+        <StatCell cell={{ sLabel: "ACCURACY", sValue: sAccuracy, sTestId: "stat-multi-accuracy" }} />
+      </div>
+    );
+  }
 
   if (session?.type === "compsim") {
     const aFour = round && round.bCurrent && round.format === "ao5" && round.solves.length === 4 ? round.solves : null;

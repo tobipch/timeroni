@@ -8,6 +8,8 @@ import { sessionMean } from "./summary";
 
 export interface DailySolve extends TimedResult {
   createdAt: number;
+  /** FMC results are move counts (moves x 1000), not durations: they add nothing to the solving time. */
+  event?: string;
 }
 
 export interface DaySummary {
@@ -74,7 +76,7 @@ function summarize(sKey: string, aSolves: readonly DailySolve[]): DaySummary {
     nBestMs: aOk.length > 0 ? Math.min(...aOk) : null,
     nBestAo5Ms: bestWindow(aValues, 5),
     nBestAo12Ms: bestWindow(aValues, 12),
-    nSolvingMs: aSolves.reduce((n, s) => n + s.timeMs, 0),
+    nSolvingMs: aSolves.reduce((n, s) => n + (s.event === "333fm" ? 0 : s.timeMs), 0),
   };
 }
 

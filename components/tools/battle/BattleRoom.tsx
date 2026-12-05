@@ -8,7 +8,7 @@ import { N_CB_DNF, ranking, standings, type CbRound } from "@/lib/battle/rules";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { generateScramble } from "@/lib/scramble/cubing";
-import { A_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
+import { A_TIMED_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
 import { usePrecision } from "@/lib/settings/settings";
 import { formatAverageMs, formatMs } from "@/lib/timer/time";
 import { useBattleRoom, type CbProblem } from "./useBattleRoom";
@@ -204,7 +204,7 @@ export function BattleRoom({ identity, initial, onExit }: Props) {
       </div>
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="group" aria-label="Event" data-testid="cb-events">
-        {A_EVENTS.map((e) => (
+        {A_TIMED_EVENTS.map((e) => (
           <button
             key={e.id}
             type="button"

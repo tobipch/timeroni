@@ -81,7 +81,8 @@ export async function createSession(page: Page, sName: string, sType: string, sE
   await expect(page.getByRole("button", { name: new RegExp(`^${sName},`) })).toHaveAttribute("aria-current", "true");
   await page.getByRole("link", { name: "Timer" }).click();
   await expect(page.getByTestId("session-picker")).toContainText(sName);
-  if (sType !== "Timer Only") await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+  // MultiBLD makes one scramble per cube in its entry form instead of the single scramble.
+  if (sType !== "Timer Only" && sEvent !== "MultiBLD") await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
 }
 
 export async function expectPhase(page: Page, sPhase: string): Promise<void> {

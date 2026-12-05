@@ -48,7 +48,7 @@ export const rateLimits = pgTable("rate_limits", {
 /**
  * Manchester Prestige rooms (Tools, user request): no account needed. A room has a 4-letter code, the
  * open round and the story settings; version grows with every change (polling clients skip unchanged
- * states). Rooms untouched for 7 days are deleted (with their members, results and rounds).
+ * states). Empty rooms are deleted (with their members, results and rounds): see N_ROOM_IDLE_MS.
  */
 export const mpRooms = pgTable("mp_rooms", {
   createdAt: bigint("created_at", { mode: "number" }).notNull(),

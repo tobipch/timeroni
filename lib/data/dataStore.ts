@@ -76,6 +76,8 @@ export interface NewSolveInput {
   phasesMs?: number[];
   /** Scramble type of the scramble that was used (none = WCA). */
   scrambleType?: string;
+  multi?: { solved: number; attempted: number };
+  comment?: string;
 }
 
 export interface NewSessionInput {
@@ -241,6 +243,8 @@ export class DataStore {
       event: session.event,
       ...(input.phasesMs ? { phasesMs: input.phasesMs } : {}),
       ...(input.scrambleType ? { scrambleType: input.scrambleType } : {}),
+      ...(input.multi ? { multi: { ...input.multi } } : {}),
+      ...(input.comment ? { comment: input.comment } : {}),
       ...(session.type === "compsim"
         ? { roundId: nextRoundId(this.solvesIncludingUnsaved(session.id), session.event, this.deps.createId) }
         : {}),

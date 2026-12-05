@@ -9,7 +9,7 @@ import { loadProgress } from "@/lib/goals/client";
 import { A_GOAL_TYPES, goalTitle, M_AVERAGE_SIZES, N_MAX_GOALS, type Goal, type GoalProgress, type GoalType } from "@/lib/goals/goals";
 import { A_EVENTS, type EventId } from "@/lib/scramble/events";
 import { getServerSettings, getSettings, subscribeSettings, updateSettings } from "@/lib/settings/settings";
-import { formatStat } from "@/lib/stats/format";
+import { formatStat, precisionFor } from "@/lib/stats/format";
 import { parseManualTime } from "@/lib/timer/manualEntry";
 import { formatMs } from "@/lib/timer/time";
 
@@ -54,7 +54,7 @@ export function GoalsTool({ onClose }: { onClose: () => void }) {
     if (goal.type === "solves") return `${nValue ?? 0} / ${goal.nCount}`;
     if (goal.type === "minutes") return `${Math.floor(nValue ?? 0)} / ${goal.nCount} min`;
     if (nValue === null) return goal.type === "mean" ? `0 / ${goal.nCount} solves` : "-";
-    return `best ${formatStat(nValue, nDp, goal.type === "single")}`;
+    return `best ${formatStat(nValue, precisionFor(goal.event, nDp), goal.type === "single")}`;
   };
 
   return (
@@ -163,7 +163,7 @@ function GoalForm({ goal, aSessions, sActiveSessionId, onSave, onDelete }: Omit<
   const [type, setType] = useState<GoalType>(initial.type);
   const [sCount, setCount] = useState(String(initial.nCount));
   const [nAvgSize, setAvgSize] = useState<number>(initial.type === "avg" ? initial.nCount : 12);
-  const [sTarget, setTarget] = useState(initial.nTargetMs ? formatMs(initial.nTargetMs, 2) : "");
+  const [sTarget, setTarget] = useState(initial.nTargetMs ? (initial.event === "333fm" ? String(Math.round(initial.nTargetMs / 1000)) : formatMs(initial.nTargetMs, 2)) : "");
   const [event, setEvent] = useState<EventId>(initial.event);
   const [aIds, setIds] = useState<string[]>(initial.aSessionIds);
   const [sError, setError] = useState<string | null>(null);
@@ -174,8 +174,10 @@ function GoalForm({ goal, aSessions, sActiveSessionId, onSave, onDelete }: Omit<
   const save = () => {
     const nCount = type === "avg" ? nAvgSize : Number(sCount);
     if (bCount && (!Number.isInteger(nCount) || nCount < 1 || nCount > 10_000)) return setError(type === "minutes" ? "Enter the minutes (1 or more)." : "Enter the number of solves (1 or more).");
-    const parsed = bTime ? parseManualTime(sTarget) : null;
-    if (bTime && (!parsed || parsed.penalty !== "none")) return setError("Enter the time to beat, e.g. 11.80 or 1:05.20.");
+    // FMC: the target is a move count (stored as moves x 1000, as the results).
+    const nMoves = event === "333fm" && /^\d{1,2}$/.test(sTarget.trim()) ? Number(sTarget.trim()) : null;
+    const parsed = bTime ? (event === "333fm" ? (nMoves !== null && nMoves > 0 ? { nTimeMs: nMoves * 1000, penalty: "none" as const } : null) : parseManualTime(sTarget)) : null;
+    if (bTime && (!parsed || parsed.penalty !== "none")) return setError(event === "333fm" ? "Enter the move count to beat, e.g. 30." : "Enter the time to beat, e.g. 11.80 or 1:05.20.");
     const aLinked = aIds.filter((sId) => aChoices.some((s) => s.id === sId));
     if (aLinked.length === 0) return setError("Link at least one session.");
     onSave({ id: initial.id, type, nCount, event, aSessionIds: aLinked, ...(parsed ? { nTargetMs: parsed.nTimeMs } : {}) });
@@ -227,8 +229,8 @@ function GoalForm({ goal, aSessions, sActiveSessionId, onSave, onDelete }: Omit<
         )}
         {bTime && (
           <label className="flex flex-1 flex-col gap-1">
-            <span className="text-[13px] font-medium text-muted">SUB</span>
-            <input className={`${S_FIELD} font-mono`} inputMode="decimal" autoComplete="off" placeholder="11.80" value={sTarget} onChange={(e) => setTarget(e.target.value)} />
+            <span className="text-[13px] font-medium text-muted">{event === "333fm" ? "SUB (MOVES)" : "SUB"}</span>
+            <input className={`${S_FIELD} font-mono`} inputMode={event === "333fm" ? "numeric" : "decimal"} autoComplete="off" placeholder={event === "333fm" ? "30" : "11.80"} value={sTarget} onChange={(e) => setTarget(e.target.value)} />
           </label>
         )}
       </div>
@@ -243,7 +245,8 @@ function GoalForm({ goal, aSessions, sActiveSessionId, onSave, onDelete }: Omit<
             setIds((a) => a.filter((sId) => sessionsFor(aSessions, next).some((s) => s.id === sId)));
           }}
         >
-          {A_EVENTS.map((ev) => (
+          {/* MultiBLD results are cubes and points, not times: no goals for it. */}
+          {A_EVENTS.filter((ev) => ev.id !== "333mbf").map((ev) => (
             <option key={ev.id} value={ev.id}>
               {ev.name}
             </option>

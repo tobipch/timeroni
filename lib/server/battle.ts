@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gt, lt, lte, ne, sql } from "drizzle-orm";
 import * as schema from "@/lib/server/db/schema";
-import { hashToken, MpError, N_INACTIVE_MS, N_ROOM_TTL_MS, N_ROUNDS_MAX, N_SEEN_WRITE_MS } from "@/lib/server/prestige";
+import { hashToken, MpError, N_INACTIVE_MS, N_ROOM_IDLE_MS, N_ROUNDS_MAX, N_SEEN_WRITE_MS } from "@/lib/server/prestige";
 import type { Db } from "@/lib/server/sync";
 import type { CbNotice, CbParsedRequest, CbResponse, CbRoomState } from "@/lib/battle/protocol";
 import type { CbEntry, CbRound } from "@/lib/battle/rules";
@@ -109,9 +109,22 @@ async function roomState(tx: Tx, sCode: string, sPid: string, nSinceRound: numbe
   };
 }
 
+async function hasActive(tx: Tx, sCode: string): Promise<boolean> {
+  const aActive = await tx
+    .select({ pid: schema.cbMembers.pid })
+    .from(schema.cbMembers)
+    .where(and(eq(schema.cbMembers.room, sCode), eq(schema.cbMembers.active, true)))
+    .limit(1);
+  return aActive.length > 0;
+}
+
 async function create(db: Db, request: Extract<CbParsedRequest, { action: "create" }>, nNow: number, random: () => number): Promise<CbRoomState> {
   return db.transaction(async (tx) => {
-    await tx.delete(schema.cbRooms).where(lt(schema.cbRooms.updatedAt, nNow - N_ROOM_TTL_MS));
+    // Empty rooms go (see N_ROOM_IDLE_MS): nobody active has polled for a while.
+    const nCutoff = nNow - N_ROOM_IDLE_MS;
+    await tx
+      .delete(schema.cbRooms)
+      .where(sql`not exists (select 1 from ${schema.cbMembers} where ${schema.cbMembers.room} = ${schema.cbRooms.code} and ${schema.cbMembers.active} and ${schema.cbMembers.lastSeen} >= ${nCutoff})`);
     for (let i = 0; i < 20; i++) {
       const sCode = newCode(random);
       const aInserted = await tx
@@ -200,6 +213,11 @@ export async function handleBattle(db: Db, request: CbParsedRequest, nNow: numbe
       }
     }
     if (await sweep(tx, sCode, request.pid, nNow)) bChanged = true;
+    if (request.action === "leave" && !(await hasActive(tx, sCode))) {
+      // The last player left: the room and its rounds go (cascade); the leaving device returns to the lobby.
+      await tx.delete(schema.cbRooms).where(eq(schema.cbRooms.code, sCode));
+      return { bUnchanged: true, nVersion: room.version };
+    }
     if (bChanged) {
       await finalize(tx, sCode);
       await tx

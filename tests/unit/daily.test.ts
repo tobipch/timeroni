@@ -47,6 +47,8 @@ describe("daily stats", () => {
     // 14000 10000 DNF 11000 13000: trim DNF and 10000 -> (14000 + 11000 + 13000) / 3
     expect(today?.nBestAo5Ms).toBe(38000 / 3);
     expect(summarizeDays([solve(at(4, 10), 1000, "dnf")], 0).get("2026-12-04")).toMatchObject({ nBestMs: null, nMeanMs: null });
+    // FMC results are move counts: no solving time.
+    expect(summarizeDays([{ ...solve(at(4, 10), 30_000), event: "333fm" }, solve(at(4, 11), 1000)], 0).get("2026-12-04")?.nSolvingMs).toBe(1000);
   });
 
   it("counts the practice streak up to today or yesterday", () => {

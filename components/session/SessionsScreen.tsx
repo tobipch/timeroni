@@ -8,7 +8,7 @@ import { UndoToast } from "@/components/timer/UndoToast";
 import { useLongPress } from "@/components/useLongPress";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { Session, SessionType } from "@/lib/db/schema";
-import { A_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
+import { eventsForSessionType, getEvent, type EventId } from "@/lib/scramble/events";
 import { parseManualTime } from "@/lib/timer/manualEntry";
 import { formatMs } from "@/lib/timer/time";
 import { snoozeBackup } from "@/lib/export/backupReminder";
@@ -449,7 +449,7 @@ function SessionForm({ state, onChange, onDone }: { state: FormState; onChange: 
           <label className="flex items-center justify-between gap-3">
             Session Event
             <select aria-label="Session Event" className="rounded-lg bg-surface-2 px-3 py-2" value={state.event} onChange={(e) => onChange({ ...state, event: e.target.value as EventId })}>
-              {A_EVENTS.map((ev) => (
+              {eventsForSessionType(state.type).map((ev) => (
                 <option key={ev.id} value={ev.id}>
                   {ev.name}
                 </option>
@@ -457,7 +457,7 @@ function SessionForm({ state, onChange, onDone }: { state: FormState; onChange: 
             </select>
           </label>
           <div className="grid grid-cols-4 gap-2" role="group" aria-label="Puzzles">
-            {A_EVENTS.map((ev) => (
+            {eventsForSessionType(state.type).map((ev) => (
               <button
                 key={ev.id}
                 type="button"

@@ -19,16 +19,19 @@ import { launchConfetti } from "@/lib/platform/confetti";
 import { checkGoals, type GoalNews } from "@/lib/goals/client";
 import { setShownScramble } from "@/lib/scramble/shownScramble";
 import { GoalToast } from "./GoalToast";
+import { FmcEntry, MultiEntry } from "./CountEntry";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { releaseWakeLock, requestWakeLock } from "@/lib/platform/wakeLock";
 import { generateScramble } from "@/lib/scramble/cubing";
-import { getEvent } from "@/lib/scramble/events";
+import { countKindOf, getEvent } from "@/lib/scramble/events";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
 import { parseScrambleKey, scrambleKey } from "@/lib/scramble/scrambleTypes";
 import { getServerSettings, getSettings, subscribeSettings, type Settings } from "@/lib/settings/settings";
 import { DNF } from "@/lib/stats/average";
 import { buildRounds } from "@/lib/stats/compsim";
 import { isBestSingle } from "@/lib/stats/summary";
+import { precisionFor } from "@/lib/stats/format";
+import { isBestMulti, multiPenalty } from "@/lib/stats/multi";
 import { crossedWarning, formatInspection, inspectionStage, inspectionSuffix } from "@/lib/timer/inspection";
 import {
   initialTimerState,
@@ -41,7 +44,7 @@ import {
   type TimerPhase,
 } from "@/lib/timer/machine";
 import { classifySwipe, isSwipeStarted, type SwipeDirection } from "@/lib/timer/gesture";
-import { formatAverageMs, formatMs, formatResult, formatRunning, type Penalty, type Precision } from "@/lib/timer/time";
+import { formatAverageMs, formatMs, formatResult, formatRunning, N_MS_PER_MOVE, type Penalty, type Precision } from "@/lib/timer/time";
 
 const A_ACTIVE_PHASES: readonly TimerPhase[] = ["inspecting", "holding", "ready", "running"];
 
@@ -185,9 +188,14 @@ export function TimerScreen() {
   const savedSolve = sLastSolveId ? (data.solves.find((s) => s.id === sLastSolveId) ?? null) : null;
   const pendingSolve = sLastSolveId ? (data.pending.find((s) => s.id === sLastSolveId) ?? null) : null;
   const lastSolve: Solve | null = savedSolve ?? pendingSolve;
-  // CubeTime "Timer Mode: Typing" (not available in multiphase sessions, as in CubeTime).
-  const bManual = settings.timerMode === "typing" && session?.type !== "multiphase";
   const bTimerOnly = session?.type === "timeronly";
+  /** FMC and MultiBLD: the result is entered (move count, cubes), never timed here (user request). */
+  const countKind = bTimerOnly ? null : countKindOf(session?.event);
+  /** MultiBLD makes its own scrambles (one per cube); the queue is not used. */
+  const bNoQueue = bTimerOnly || countKind === "multi";
+  // CubeTime "Timer Mode: Typing" (not available in multiphase sessions, as in CubeTime). The count events
+  // have no touch surface either.
+  const bManual = (settings.timerMode === "typing" && session?.type !== "multiphase") || countKind !== null;
   /** CubeTime's "+" in the penalty bar: typing a time in timer mode (not in multiphase sessions). */
   const bCanAddTime = session !== null && !bManual && session.type !== "multiphase";
   const sEvent = session?.event ?? null;
@@ -253,13 +261,14 @@ export function TimerScreen() {
   // The session's scramble type (comp sim always uses the WCA random state).
   const sScrambleType = session?.type === "compsim" ? undefined : session?.scrambleType;
   useEffect(() => {
-    // Timer Only sessions have no scrambles: nothing is generated.
-    if (sEvent && !bTimerOnly) queue.setEvent(scrambleKey(sEvent, sScrambleType, settings.bldScrambleSpec));
-  }, [queue, sEvent, bTimerOnly, sScrambleType, settings.bldScrambleSpec]);
+    // Timer Only sessions have no scrambles: nothing is generated (MultiBLD makes its own).
+    if (sEvent && !bNoQueue) queue.setEvent(scrambleKey(sEvent, sScrambleType, settings.bldScrambleSpec));
+  }, [queue, sEvent, bNoQueue, sScrambleType, settings.bldScrambleSpec]);
 
   const saveSolve = useCallback(
-    async (result: { nTimeMs: number; penalty: Penalty; phasesMs: number[] | null }) => {
+    async (result: { nTimeMs: number; penalty: Penalty; phasesMs: number[] | null; multi?: { solved: number; attempted: number }; sScramble?: string; sComment?: string }) => {
       const slot = queue.getSnapshot();
+      const bOwnScramble = result.sScramble !== undefined;
       bAwaitingSaveRef.current = true;
       let resolveSaved = () => undefined as void;
       savingRef.current = new Promise<void>((resolve) => {
@@ -272,7 +281,7 @@ export function TimerScreen() {
       setActionsVisible(false);
       // Until the new solve is committed, nothing (penalty, delete) may act on the previous one.
       setLastSolveId(null);
-      if (!bLockedRef.current) queue.advance();
+      if (!bLockedRef.current && !bOwnScramble) queue.advance();
       queue.resume();
       getDataStore().resume();
       let saved: Awaited<ReturnType<ReturnType<typeof getDataStore>["addSolve"]>> = null;
@@ -280,10 +289,12 @@ export function TimerScreen() {
         saved = await getDataStore().addSolve({
           timeMs: result.nTimeMs,
           penalty: result.penalty,
-          scramble: slot.status === "ready" && sessionRef.current?.type !== "timeronly" ? slot.scramble : "",
+          scramble: bOwnScramble ? (result.sScramble ?? "") : slot.status === "ready" && sessionRef.current?.type !== "timeronly" ? slot.scramble : "",
           ...(result.phasesMs ? { phasesMs: result.phasesMs } : {}),
+          ...(result.multi ? { multi: result.multi } : {}),
+          ...(result.sComment ? { comment: result.sComment } : {}),
           // The type of the scramble that was actually used (the session may have changed it since).
-          ...(slot.status === "ready" && parseScrambleKey(slot.eventId).sType ? { scrambleType: parseScrambleKey(slot.eventId).sType ?? undefined } : {}),
+          ...(!bOwnScramble && slot.status === "ready" && parseScrambleKey(slot.eventId).sType ? { scrambleType: parseScrambleKey(slot.eventId).sType ?? undefined } : {}),
         });
       } finally {
         bAwaitingSaveRef.current = false;
@@ -291,10 +302,13 @@ export function TimerScreen() {
         // Only now: a delete waiting for this save must see the new solve id (WebKit ran it earlier).
         resolveSaved();
       }
-      if (saved && settingsRef.current.bShowConfetti && isBestSingle([saved.solve, ...getDataStore().getSnapshot().solves], saved.solve)) {
+      const aWithNew = saved ? [saved.solve, ...getDataStore().getSnapshot().solves.filter((s) => s.id !== saved.solve.id)] : [];
+      const bBest = saved !== null && (saved.solve.multi ? isBestMulti(aWithNew, saved.solve) : isBestSingle(aWithNew, saved.solve));
+      if (saved && settingsRef.current.bShowConfetti && bBest) {
         const elTimeNode = elTime.current;
         const rect = elTimeNode?.getBoundingClientRect();
-        const point = stopPointRef.current ?? (rect ? { nX: rect.left + rect.width / 2, nY: rect.top + rect.height / 2 } : null);
+        // Entered results (FMC, MultiBLD) have no time on screen: the confetti starts in the middle.
+        const point = stopPointRef.current ?? (rect ? { nX: rect.left + rect.width / 2, nY: rect.top + rect.height / 2 } : { nX: window.innerWidth / 2, nY: window.innerHeight / 2 });
         if (point) launchConfetti(point.nX, point.nY);
         triggerHaptic("success");
       }
@@ -724,9 +738,9 @@ export function TimerScreen() {
   const bCompsim = session?.type === "compsim";
   const currentRound = useMemo(() => (bCompsim ? (buildRounds(data.solves)[0] ?? null) : null), [bCompsim, data.solves]);
   // Without the scramble image the stats take the full width in one low row (user request).
-  const bScrambleImage = settings.bShowScrambleImage && !bTimerOnly;
+  const bScrambleImage = settings.bShowScrambleImage && !bNoQueue;
   const bWideStats = settings.bShowStatsOnTimer && !bScrambleImage;
-  const bBldEvent = /bf$/.test(session?.event ?? "");
+  const bBldEvent = /^\d{3}bf$/.test(session?.event ?? "");
   const aPhaseMs = lastSolve?.phasesMs && lastSolve.phasesMs.length > 1 ? phaseDurations(lastSolve.phasesMs) : null;
   const event = getEvent(session?.event ?? "333");
 
@@ -793,10 +807,10 @@ export function TimerScreen() {
           Round {currentRound.nNumber} &middot;{" "}
           {currentRound.nResultMs === null
             ? `${currentRound.solves.length}/${currentRound.nSize}`
-            : `${currentRound.format === "bo3" ? "Best" : currentRound.format === "ao5" ? "Ao5" : "Mo3"} ${formatAverage(currentRound.nResultMs, settings.nTimesDp)}`}
+            : `${currentRound.format === "bo3" ? "Best" : currentRound.format === "ao5" ? "Ao5" : "Mo3"} ${formatAverage(currentRound.nResultMs, precisionFor(session?.event, settings.nTimesDp))}`}
         </p>
       )}
-      {bManual && session && (
+      {bManual && !countKind && session && (
         <ManualEntry
           onSubmit={(parsed) => {
             setTimeText(formatResult(parsed.nTimeMs, parsed.penalty, settings.nTimesDp));
@@ -827,7 +841,7 @@ export function TimerScreen() {
         ref={elRoot}
         className="timer-root page-pad fixed inset-0 overflow-hidden"
         data-phase="idle"
-        data-loading={scrambleSlot.status === "loading" && !bTimerOnly ? "" : undefined}
+        data-loading={scrambleSlot.status === "loading" && !bNoQueue ? "" : undefined}
         data-zen={bZen ? "" : undefined}
         data-testid="timer-root"
       >
@@ -860,7 +874,7 @@ export function TimerScreen() {
                   <LockIcon />
                 </button>
               ) : (
-                scrambleSlot.status === "loading" && !bTimerOnly && (
+                scrambleSlot.status === "loading" && !bNoQueue && (
                   <span role="status" aria-label="Generating scramble" className="flex h-[35px] w-[35px] items-center justify-center text-muted">
                     <SpinnerIcon />
                   </span>
@@ -869,7 +883,38 @@ export function TimerScreen() {
             </div>
           </header>
 
-          {bManual ? (
+          {countKind && session ? (
+            // FMC / MultiBLD: entry fields instead of the timer, in plain flow (scrolls on small screens).
+            <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-4 py-2" data-testid="count-area">
+              {countKind === "fmc" && <div className="hide-when-active">{scrambleElement}</div>}
+              {countKind === "fmc" ? (
+                <FmcEntry
+                  key={session.id}
+                  sSessionId={session.id}
+                  sScramble={scrambleSlot.status === "ready" ? scrambleSlot.scramble : null}
+                  lastSolve={lastSolve}
+                  onSave={(r) =>
+                    saveSolve({ nTimeMs: r.nMoves === null ? 0 : r.nMoves * N_MS_PER_MOVE, penalty: r.nMoves === null ? "dnf" : "none", phasesMs: null, ...(r.sSolution ? { sComment: r.sSolution } : {}) })
+                  }
+                />
+              ) : (
+                <MultiEntry
+                  key={session.id}
+                  sSessionId={session.id}
+                  lastSolve={lastSolve}
+                  onSave={(r) =>
+                    saveSolve({ nTimeMs: r.nTimeMs, penalty: multiPenalty(r), phasesMs: null, multi: { solved: r.solved, attempted: r.attempted }, sScramble: r.sScramble })
+                  }
+                />
+              )}
+              {currentRound && (
+                <p className="text-sm text-muted" data-testid="round-info">
+                  Round {currentRound.nNumber} &middot;{" "}
+                  {currentRound.nResultMs === null ? `${currentRound.solves.length}/${currentRound.nSize}` : `Mo3 ${formatAverage(currentRound.nResultMs, precisionFor(session.event, settings.nTimesDp))}`}
+                </p>
+              )}
+            </div>
+          ) : bManual ? (
             // Manual entry: nothing is timed here, so plain flow; scrolls instead of overlapping on small screens.
             <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-4 py-2">
               {!bTimerOnly && <div className="hide-when-active">{scrambleElement}</div>}
@@ -895,7 +940,7 @@ export function TimerScreen() {
               bWideStats ? (bBldEvent ? "h-[98px]" : "h-[120px]") : bBldEvent ? "h-[154px]" : "h-[176px]"
             }`}
           >
-            <RecentAttempts solves={data.solves} bBld={bBldEvent} />
+            {countKind !== "multi" && <RecentAttempts solves={data.solves} bBld={bBldEvent} />}
             <div className="flex items-end justify-between gap-3">
             {bScrambleImage ? (
               <div className="flex h-[120px] w-[min(180px,calc((100vw-48px)/2))] items-center justify-center rounded-xl bg-surface p-2">
@@ -916,7 +961,7 @@ export function TimerScreen() {
                     session={session}
                     solves={data.solves}
                     bWide={bWideStats}
-                    onCustomise={session && session.type !== "compsim" ? () => setCustomStats(true) : undefined}
+                    onCustomise={session && session.type !== "compsim" && countKind !== "multi" ? () => setCustomStats(true) : undefined}
                   />
                   {session && session.type !== "compsim" && <CustomStatsSheet session={session} bOpen={bCustomStats} onClose={() => setCustomStats(false)} />}
                 </ErrorBoundary>

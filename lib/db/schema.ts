@@ -22,6 +22,8 @@ export const solveSchema = z.object({
   comment: z.string().max(N_COMMENT_MAX).optional(),
   /** Comp sim: the round this solve belongs to. */
   roundId: z.uuid().optional(),
+  /** MultiBLD: cubes solved / attempted (timeMs is the time, penalty "dnf" when the result is a DNF). */
+  multi: z.object({ solved: z.number().int().min(0).max(200), attempted: z.number().int().min(2).max(200) }).refine((m) => m.solved <= m.attempted).optional(),
   /** Scramble type id (lib/scramble/scrambleTypes.ts); none = WCA. A plain string, so ids added later stay valid here. */
   scrambleType: z.string().regex(/^[a-z0-9_]{1,32}$/).optional(),
   createdAt: z.number().int().min(0),

@@ -7,7 +7,7 @@ import type { Solve } from "@/lib/db/schema";
  *  - short keys: s session, t time, p penalty (1 = +2, 2 = DNF; omitted = none), e event (omitted =
  *    "333"), q token-coded scramble or x plain scramble (both omitted = ""), c comment, h phases
  *    without the last one (it equals t; H = full list when it does not), r comp sim round,
- *    d = updatedAt - createdAt (omitted = 0), y scramble type (omitted = WCA).
+ *    d = updatedAt - createdAt (omitted = 0), y scramble type (omitted = WCA), m MultiBLD [solved, attempted].
  *  - uuids as 22 base64url characters (other strings stay as they are).
  * Legacy rows (the full Solve object) are recognised by their "timeMs" key.
  */
@@ -25,6 +25,8 @@ export interface CompactSolve {
   d?: number;
   /** Scramble type id (none = WCA). */
   y?: string;
+  /** MultiBLD: [solved, attempted]. */
+  m?: [number, number];
 }
 
 export interface SolveEnvelope {
@@ -158,6 +160,7 @@ export function encodeSolve(solve: Solve): CompactSolve {
   if (solve.roundId !== undefined) compact.r = packUuid(solve.roundId);
   if (solve.updatedAt !== solve.createdAt) compact.d = solve.updatedAt - solve.createdAt;
   if (solve.scrambleType !== undefined) compact.y = solve.scrambleType;
+  if (solve.multi !== undefined) compact.m = [solve.multi.solved, solve.multi.attempted];
   return compact;
 }
 
@@ -179,5 +182,6 @@ export function decodeSolve(compact: CompactSolve, envelope: SolveEnvelope): Sol
   if (compact.c !== undefined) solve.comment = compact.c;
   if (compact.r !== undefined) solve.roundId = unpackUuid(compact.r);
   if (compact.y !== undefined) solve.scrambleType = compact.y;
+  if (compact.m !== undefined) solve.multi = { solved: compact.m[0], attempted: compact.m[1] };
   return solve;
 }
