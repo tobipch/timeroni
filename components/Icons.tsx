@@ -294,6 +294,15 @@ export function ArrowRightIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Cloud with an arrow up (sync nudge). */
+export function CloudUpIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="22" height="22" strokeWidth="2" {...props}>
+      <path d="M7 18.5H6.5a4.5 4.5 0 0 1-.7-8.95A6 6 0 0 1 17.4 8.3a4 4 0 0 1 .6 7.95M12 20.5v-8M9 15.5l3-3 3 3" />
+    </Icon>
+  );
+}
+
 /** Filled circle with a check cut out (selected rows in the export flow). */
 export function CheckCircleFillIcon(props: SVGProps<SVGSVGElement>) {
   return (

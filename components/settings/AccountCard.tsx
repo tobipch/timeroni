@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { signIn, signOut } from "next-auth/react";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getAccount, getServerAccount, getServerSyncStatus, getSyncEngine, getSyncStatus, subscribeAccount, subscribeSyncStatus } from "@/lib/sync/client";
 import type { SyncStatus } from "@/lib/sync/engine";
 
@@ -23,6 +23,18 @@ export function AccountCard() {
   const sync = useSyncExternalStore(subscribeSyncStatus, getSyncStatus, getServerSyncStatus);
   const [bBusy, setBusy] = useState(false);
   const [sError, setError] = useState<string | null>(null);
+  // "Sync now" of the sync nudge opens /settings?highlight=sync: scroll here, ring the card, pulse the button.
+  const [bHighlight, setHighlight] = useState(false);
+  const elCard = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("highlight") !== "sync") return;
+    // The query is only known in the browser (static page), so the highlight starts after hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setHighlight(true);
+    const bReduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    elCard.current?.scrollIntoView({ block: "center", behavior: bReduce ? "auto" : "smooth" });
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, []);
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -44,7 +56,13 @@ export function AccountCard() {
     body = (
       <div className="flex flex-col gap-3 py-2">
         <p className="text-muted">Optional: sign in with your WCA account to back up your times and use them on other devices. Without signing in, everything stays on this device.</p>
-        <button type="button" disabled={bBusy} className="self-start rounded-lg bg-accent px-4 py-2 font-semibold text-white disabled:opacity-60" onClick={() => void run(() => signIn("wca", { redirectTo: "/settings" }))}>
+        <button
+          type="button"
+          disabled={bBusy}
+          data-testid="wca-sign-in"
+          className={`self-start rounded-lg bg-accent px-4 py-2 font-semibold text-white disabled:opacity-60${bHighlight ? " sync-pulse" : ""}`}
+          onClick={() => void run(() => signIn("wca", { redirectTo: "/settings" }))}
+        >
           Sign in with WCA
         </button>
         {sync.sError && <p className="text-sm text-holding">{sync.sError}</p>}
@@ -100,7 +118,13 @@ export function AccountCard() {
   }
 
   return (
-    <section className="rounded-2xl bg-surface p-4" aria-label="Account" data-testid="account-card">
+    <section
+      ref={elCard}
+      className={`rounded-2xl bg-surface p-4${bHighlight ? " outline-2 outline-accent-text" : ""}`}
+      aria-label="Account"
+      data-testid="account-card"
+      data-highlight={bHighlight ? "" : undefined}
+    >
       <h2 className="mb-2 text-sm font-semibold tracking-wide text-muted uppercase">Account</h2>
       {body}
       {sError && (

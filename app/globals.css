@@ -304,6 +304,27 @@ html[data-tool] :is(.app-nav, .app-banners) {
   }
 }
 
+/* Sync nudge "Sync now": the sign-in button pulses three times; with reduced motion only a still ring. */
+.sync-pulse {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent-text) 45%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sync-pulse {
+    animation: sync-pulse 1.2s ease-out 3;
+  }
+}
+@keyframes sync-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent-text) 70%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--color-accent-text) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent-text) 45%, transparent);
+  }
+}
+
 /* Time trend draw-in (CubeTime's graph animation, 1.2 s); not with reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
   .trend-draw {

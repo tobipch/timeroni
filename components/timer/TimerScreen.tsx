@@ -19,6 +19,9 @@ import { launchConfetti } from "@/lib/platform/confetti";
 import { checkGoals, type GoalNews } from "@/lib/goals/client";
 import { setShownScramble } from "@/lib/scramble/shownScramble";
 import { GoalToast } from "./GoalToast";
+import { SyncNudge } from "./SyncNudge";
+import { getAccount } from "@/lib/sync/client";
+import { isSyncNudgeDue, markNudgeDismissed, markNudgeShown, N_NUDGE_DELAY_MS, N_NUDGE_MIN_SOLVES, readNudgeState } from "@/lib/sync/syncNudge";
 import { FmcEntry, MultiEntry } from "./CountEntry";
 import { RecordCrown, RecordToast, type RecordNews } from "./RecordCrown";
 import { useRecords } from "@/lib/records/client";
@@ -136,6 +139,15 @@ export function TimerScreen() {
   const recordsRef = useRef<RegionRecords | null>(records);
   const [recordNews, setRecordNews] = useState<RecordNews | null>(null);
   const dismissRecordNews = useCallback(() => setRecordNews(null), []);
+  // Sync nudge (user request): after a real new best, for regular users without an account; rare.
+  const [bSyncNudge, setSyncNudge] = useState(false);
+  const nudgeTimeoutRef = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (nudgeTimeoutRef.current !== null) window.clearTimeout(nudgeTimeoutRef.current);
+    },
+    [],
+  );
   const [bCustomStats, setCustomStats] = useState(false);
   // CubeTime's zen mode: only the time stays; a close button ends it.
   const [bZen, setZen] = useState(false);
@@ -290,6 +302,10 @@ export function TimerScreen() {
       setTimeText(sText);
       if (elLive.current) elLive.current.textContent = `Time: ${sText}`;
       setActionsVisible(false);
+      // The next attempt removes an open or waiting sync nudge silently (not a "Not now").
+      setSyncNudge(false);
+      if (nudgeTimeoutRef.current !== null) window.clearTimeout(nudgeTimeoutRef.current);
+      nudgeTimeoutRef.current = null;
       // Until the new solve is committed, nothing (penalty, delete) may act on the previous one.
       setLastSolveId(null);
       if (!bLockedRef.current && !bOwnScramble) queue.advance();
@@ -328,6 +344,21 @@ export function TimerScreen() {
         triggerHaptic("success");
       }
       stopPointRef.current = null;
+      if (saved && bBest) {
+        syncNudgeDue(aWithNew.length - 1)
+          .then((bDue) => {
+            if (!bDue) return;
+            nudgeTimeoutRef.current = window.setTimeout(() => {
+              nudgeTimeoutRef.current = null;
+              // Only while the timer stands still: an attempt started meanwhile postpones it to the next best.
+              const sPhase = elRoot.current?.dataset.phase;
+              if (sPhase !== "idle" && sPhase !== "result") return;
+              markNudgeShown(Date.now());
+              setSyncNudge(true);
+            }, N_NUDGE_DELAY_MS);
+          })
+          .catch((error: unknown) => getDataStore().logError("sync", `Sync nudge: ${String(error)}`));
+      }
       // Goals tool: a pop-up when this solve reaches a goal of its session (once per goal and day).
       if (saved) {
         checkGoals(saved.solve.sessionId)
@@ -1017,6 +1048,16 @@ export function TimerScreen() {
         {recordNews && <RecordToast news={recordNews} onDismiss={dismissRecordNews} />}
         {/* A goal pop-up waits until the record pop-up is gone. */}
         {goalNews && !recordNews && <GoalToast news={goalNews} onDismiss={dismissGoalNews} />}
+        {/* The sync nudge waits for the record and goal pop-ups. */}
+        {bSyncNudge && !recordNews && !goalNews && (
+          <SyncNudge
+            onNotNow={() => {
+              markNudgeDismissed();
+              setSyncNudge(false);
+            }}
+            onSyncNow={() => setSyncNudge(false)}
+          />
+        )}
         <div ref={elLive} className="sr-only-live" aria-live="polite" role="status" />
       </div>
 
@@ -1058,6 +1099,28 @@ export function TimerScreen() {
       </Modal>
     </>
   );
+}
+
+/** Whether a new best single should bring the sync nudge (every rule of lib/sync/syncNudge.ts). */
+async function syncNudgeDue(nSessionSolvesBefore: number): Promise<boolean> {
+  const account = getAccount();
+  const store = getDataStore();
+  const snapshot = store.getSnapshot();
+  const nFirstUseAt = Math.min(...[...snapshot.sessions, ...snapshot.deletedSessions].map((s) => s.createdAt));
+  const bDue = isSyncNudgeDue({
+    state: readNudgeState(),
+    nNow: Date.now(),
+    bSignInOffered: account.status === "ready" && account.bConfigured && account.user === null,
+    bOnline: navigator.onLine,
+    bZen: document.documentElement.dataset.zen !== undefined,
+    bBest: true,
+    nSessionSolvesBefore,
+    nFirstUseAt: Number.isFinite(nFirstUseAt) ? nFirstUseAt : 0,
+    nBackupReminderAt: getSettings().nBackupReminderAt,
+  });
+  if (!bDue) return false;
+  const nTotal = Object.values(await store.getSolveCounts()).reduce((n, nCount) => n + nCount, 0);
+  return nTotal >= N_NUDGE_MIN_SOLVES;
 }
 
 /** The record pop-up of a new solve: its single and the WCA average it completes, or null. */

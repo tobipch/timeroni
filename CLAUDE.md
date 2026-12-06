@@ -83,7 +83,7 @@ lib/data/             dataStore.ts (local-first data layer), client.ts (singleto
 lib/export/           formats.ts (CSV, ODS, csTimer JSON, Timeroni backup), zip.ts (stored zip), run.ts,
                       backupReminder.ts (30-day reminder)
 lib/import/           parse.ts (Timeroni backup / csTimer JSON, Zod, size limits), plan.ts (duplicates, targets)
-lib/sync/             protocol.ts (wire format + version, Zod, merge rule), compactSolve.ts (server storage format), engine.ts (push/pull rounds, lock, backoff,
+lib/sync/             syncNudge.ts (sync card rules), protocol.ts (wire format + version, Zod, merge rule), compactSolve.ts (server storage format), engine.ts (push/pull rounds, lock, backoff,
                       status), settingsSync.ts, client.ts (browser wiring, triggers, account), account.ts
 lib/prestige/         Manchester Prestige: rules.ts (rounding, Wiise / Marokanner, sum, Root / PB segments),
                       story.ts (levels, events, seeded journey, storyState), secret.ts (secret journey), i18n.ts (Swiss German / English),
@@ -582,6 +582,17 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
     migration 0001, both wire versions, tombstones), `syncStorage.test.ts` (size), PGlite unit tests (server rules, two simulated devices with skewed clocks, lost response +
     retry, double push, batches, edge cases); `tests/e2e/sync.spec.ts` with a real Postgres and a signed
     test session cookie (CI: postgres service, second Playwright run).
+- **Sync nudge** (user request, approved mock-up "Sync Nudge"; `lib/sync/syncNudge.ts`, `components/timer/SyncNudge.tsx`):
+  after a new best single (`isBestSingle`, the confetti case) a card at the top of the timer: "New best! Keep your
+  solves safe." with Not now / Sync now. Only when sync is configured and nobody is signed in, online, no zen mode,
+  the session had >= 25 solves before, the app is >= 7 days old on the device (oldest session) and >= 100 solves in
+  all sessions. Shown 1.5 s later, after the record / goal pop-ups; not if an attempt started meanwhile (postponed to
+  the next best). No dialog; hidden during an attempt, removed silently by the next solve (not a "Not now"). Again at
+  the earliest 30 days after it was shown, never after three "Not now"; not within a week of the backup reminder's
+  due time, and the backup card waits while the nudge was shown in the last week. State in localStorage
+  `timeroni.syncNudge.v1` (device only). Sync now opens `/settings?highlight=sync`: the Account card is scrolled
+  into view with an accent outline, "Sign in with WCA" pulses three times (`.sync-pulse`; still ring with reduced
+  motion), the query is removed. Tests: `syncNudge.test.ts`, `tests/e2e/syncNudge.spec.ts` (mocked /api/account).
 - **Admin page** (user request): `/admin` (not precached, online only; Settings tab selected) shows a few
   counts from the server database for the WCA IDs in the Vercel variable `ADMIN_WCA_IDS` (commas or spaces;
   `isAdmin`, also `bAdmin` in /api/account, which shows an "Admin" link in the Account card). `GET /api/admin`
