@@ -73,10 +73,23 @@ function centis(nMs: number, bAverage: boolean): number {
 export interface RecordSolve extends TimedResult {
   event: string;
   multi?: { solved: number; attempted: number };
+  scrambleType?: string;
 }
 
-/** A single in WCA units, or null (DNF, no time). */
+/**
+ * Scramble types whose states are drawn as in competition (user request: no record for a solve of a
+ * practice type such as 3BLD edges only). No type = WCA random state; "o222" is a 2x2 random state too,
+ * only written as its shortest solution.
+ */
+const A_OFFICIAL_TYPES: readonly string[] = ["o222"];
+
+export function isOfficialScramble(solve: { scrambleType?: string }): boolean {
+  return solve.scrambleType === undefined || A_OFFICIAL_TYPES.includes(solve.scrambleType);
+}
+
+/** A single in WCA units, or null (DNF, no time, a practice scramble type). */
 export function singleValue(solve: RecordSolve): number | null {
+  if (!isOfficialScramble(solve)) return null;
   if (solve.multi) {
     if (isMultiDnf(solve.multi)) return null;
     const nMissed = solve.multi.attempted - solve.multi.solved;
@@ -88,11 +101,16 @@ export function singleValue(solve: RecordSolve): number | null {
   return centis(nMs, false);
 }
 
-/** The WCA average of the newest results (newest first, one event), in WCA units; null if none or DNF. */
-export function averageValue(aNewestFirst: readonly TimedResult[], sEvent: string): { nMs: number; nValue: number } | null {
+/**
+ * The WCA average of the newest results (newest first, one event), in WCA units; null if none, DNF or one
+ * of its solves had a practice scramble type.
+ */
+export function averageValue(aNewestFirst: readonly (TimedResult & { scrambleType?: string })[], sEvent: string): { nMs: number; nValue: number } | null {
   const size = averageSize(sEvent);
   if (!size || aNewestFirst.length < size.nSize) return null;
-  const aValues = aNewestFirst.slice(0, size.nSize).map(effectiveMs);
+  const aWindow = aNewestFirst.slice(0, size.nSize);
+  if (!aWindow.every(isOfficialScramble)) return null;
+  const aValues = aWindow.map(effectiveMs);
   const nMs = size.bMean ? meanOfValues(aValues) : averageOfValues(aValues);
   if (nMs === null || nMs === DNF) return null;
   return { nMs, nValue: centis(nMs, true) };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { A_WCA_COUNTRIES, countryByIso2 } from "@/lib/records/countries";
-import { averageSize, averageValue, buildRegionRecords, formatRecord, recordHits, recordName, recordTier, singleValue, wcaRecordsSchema, type RegionRecords } from "@/lib/records/records";
+import { averageSize, averageValue, buildRegionRecords, formatRecord, isOfficialScramble, recordHits, recordName, recordTier, singleValue, wcaRecordsSchema, type RegionRecords } from "@/lib/records/records";
 
 // Sample values in the WCA's shape (not real records).
 const raw = wcaRecordsSchema.parse({
@@ -9,11 +9,12 @@ const raw = wcaRecordsSchema.parse({
   national_records: { Switzerland: { "333": { single: 548, average: 630 }, "333fm": { single: 22, average: 2733 } } },
 });
 const records = buildRegionRecords(raw, "CH") as RegionRecords;
-const solve = (timeMs: number, patch: Partial<{ penalty: "none" | "plus2" | "dnf"; event: string; multi: { solved: number; attempted: number } }> = {}) => ({
+const solve = (timeMs: number, patch: Partial<{ penalty: "none" | "plus2" | "dnf"; event: string; multi: { solved: number; attempted: number }; scrambleType: string }> = {}) => ({
   timeMs,
   penalty: patch.penalty ?? "none",
   event: patch.event ?? "333",
   ...(patch.multi ? { multi: patch.multi } : {}),
+  ...(patch.scrambleType ? { scrambleType: patch.scrambleType } : {}),
 });
 
 describe("record crowns", () => {
@@ -53,6 +54,20 @@ describe("record crowns", () => {
     expect(averageValue([solve(6000, { penalty: "dnf" }), solve(1, { penalty: "dnf" }), solve(3), solve(4), solve(5)], "333")).toBeNull();
     expect(averageValue([28_000, 27_000, 27_000].map((n) => solve(n, { event: "333fm" })), "333fm")?.nValue).toBe(2733);
     expect(averageValue([solve(5)], "333mbf")).toBeNull();
+  });
+
+  it("only official scrambles count: no record for a practice scramble type", () => {
+    expect(isOfficialScramble({})).toBe(true);
+    expect(isOfficialScramble({ scrambleType: "o222" })).toBe(true);
+    expect(isOfficialScramble({ scrambleType: "edges" })).toBe(false);
+    expect(singleValue(solve(5219, { event: "333bf", scrambleType: "edges" }))).toBeNull();
+    expect(singleValue(solve(1500, { event: "222", scrambleType: "o222" }))).toBe(150);
+    expect(singleValue(solve(1500, { event: "222", scrambleType: "cll" }))).toBeNull();
+    const aOfficial = [solve(6000), solve(6010), solve(6025), solve(1000), solve(9000)];
+    expect(averageValue(aOfficial, "333")?.nValue).toBe(601);
+    // One practice solve inside the window: no average; outside the window it does not matter.
+    expect(averageValue([solve(6000), solve(6010, { scrambleType: "pll" }), solve(6025), solve(1000), solve(9000)], "333")).toBeNull();
+    expect(averageValue([...aOfficial, solve(1, { scrambleType: "pll" })], "333")?.nValue).toBe(601);
   });
 
   it("the highest tier at or under a record wins; a tie counts", () => {

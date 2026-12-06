@@ -72,3 +72,23 @@ test("record crowns: NR / CR / WR crown and pop-up on the timer, nothing in Time
   // Service workers are blocked so the route mock applies: their registration errors are expected here.
   expect(consoleProblems(page).filter((s) => !/service worker registration/i.test(s))).toEqual([]);
 });
+
+test("record crowns: a practice scramble type gives no record", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.route("**/api/records?*", (route) => route.fulfill({ json: RECORDS }));
+  await openTimer(page);
+  await setSetting(page, "Timer Mode", "Typing");
+  await setSetting(page, "Record Country", "Switzerland");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await page.getByTestId("scramble-type").click();
+  await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^Edges only/ }).click();
+  await expect(page.getByTestId("scramble-type")).toHaveText("Edges only");
+  await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 60_000 });
+
+  // 3.00 would be a WR single, and five of them a WR Ao5: not with edges-only scrambles (user request).
+  await enterTimes(page, ["300", "300", "300", "300", "300"]);
+  await expect(page.getByTestId("best-single-crown")).toBeVisible();
+  await expect(page.getByTestId("record-crown-single")).toHaveCount(0);
+  await expect(page.getByTestId("record-crown-stat-ao5")).toHaveCount(0);
+  await expect(page.getByTestId("record-toast")).toHaveCount(0);
+});

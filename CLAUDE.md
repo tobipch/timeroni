@@ -616,7 +616,9 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   above the time (instead of the PB crown) and above the matching stats card cell, plus `RecordToast` after
   the save ("World Record" / "Continental Record" / "National Record", one line per record, e.g. "Single 5.21 . Switzerland NR 5.48"; 5 s, tap
   closes; a goal pop-up waits for it) with confetti in the tier colour and white. Only the highest tier shows;
-  a tie counts. Values in WCA units (`lib/records/records.ts`): singles truncated / averages rounded to
+  a tie counts. Only official scrambles count (user request, `isOfficialScramble`): no scramble type (WCA random
+  state) or 2x2 Optimal; a single of a practice type (e.g. 3BLD edges only) and an average with one such solve get
+  nothing. Values in WCA units (`lib/records/records.ts`): singles truncated / averages rounded to
   centiseconds, over 10 minutes whole seconds, FMC moves / mean x 100, MultiBLD 0DDTTTTTMM. Data: `GET
   /api/records?wca=<WCA ID>` (country from `/api/v0/persons`) or `?country=<ISO>` proxies the WCA's public
   `/api/v0/records` (Next data cache, 1 day; no DB, no sign-in needed) and returns the three levels per event
