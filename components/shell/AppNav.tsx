@@ -28,7 +28,7 @@ export function AppNav() {
     >
       {A_ITEMS.map(({ sHref, sLabel, Icon }) => {
         // Tools, Export and Import are opened from the Sessions tab and belong to it.
-        const bActive = sHref === "/" ? bTimer : sPath.startsWith(sHref) || (sHref === "/sessions" && ["/tools", "/export", "/import"].some((s) => sPath.startsWith(s)));
+        const bActive = sHref === "/" ? bTimer : sPath.startsWith(sHref) || (sHref === "/sessions" && ["/tools", "/export", "/import"].some((s) => sPath.startsWith(s))) || (sHref === "/settings" && sPath.startsWith("/admin"));
         return (
           <Link
             key={sHref}

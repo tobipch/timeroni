@@ -36,7 +36,8 @@ Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update
 ```
 app/                  layout (AppShell, metadata, theme script), fonts.ts (Recursive), / (timer), /times, /stats, /sessions, /settings, /tools, /export, /import, manifest.ts,
                       sw.js/route.ts (service worker, generated at build time), globals.css,
-                      api/auth/[...nextauth] (Auth.js), api/account (configured? signed-in user), api/sync
+                      api/auth/[...nextauth] (Auth.js), api/account (configured? signed-in user), api/sync,
+                      /admin + api/admin (basic numbers for admins)
 components/           ErrorBoundary, Modal (native <dialog>, portalled to body, close button), VirtualList (fixed row height), Icons (own SVGs),
                       PuzzleIcon (puzzle / session type icons), fitText (font size that fits long values)
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
@@ -89,7 +90,9 @@ lib/prestige/         Manchester Prestige: rules.ts (rounding, Wiise / Marokanne
                       protocol.ts (Zod wire format), client.ts (device identity, API calls, state merge)
 lib/battle/           Cube Battle: rules.ts (winners, ranking, standings), protocol.ts (Zod wire format), client.ts
                       (device identity, API calls, state merge)
+lib/admin/            stats.ts (Zod model of the admin numbers, formatBytes)
 lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (rooms),
+                      admin.ts (admin WCA IDs, touchLastSync, adminStats),
                       battle.ts (Cube Battle rooms), env.ts,
                       db/schema.ts (Drizzle), db/client.ts (postgres.js); migrations in drizzle/
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator)
@@ -579,6 +582,15 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
     migration 0001, both wire versions, tombstones), `syncStorage.test.ts` (size), PGlite unit tests (server rules, two simulated devices with skewed clocks, lost response +
     retry, double push, batches, edge cases); `tests/e2e/sync.spec.ts` with a real Postgres and a signed
     test session cookie (CI: postgres service, second Playwright run).
+- **Admin page** (user request): `/admin` (not precached, online only; Settings tab selected) shows a few
+  counts from the server database for the WCA IDs in the Vercel variable `ADMIN_WCA_IDS` (commas or spaces;
+  `isAdmin`, also `bAdmin` in /api/account, which shows an "Admin" link in the Account card). `GET /api/admin`
+  (401 / 403 / 503 otherwise): accounts total / with data / new 7 + 30 days / active 1, 7, 30 days (by
+  `users.last_sync_at`, migration 0004, written by /api/sync at most every 10 minutes per user), solves,
+  sessions, deleted solves (tombstones), solves new or changed in 7 days (by updatedAt), database and
+  sync_records size against Neon Free's 1 GB (`N_DB_LIMIT_BYTES`), active Prestige / Battle rooms and players.
+  Only signed-in accounts are counted: devices without sign-in send nothing (no page-view analytics).
+  Tests: `admin.test.ts` (PGlite), `tests/e2e/admin.spec.ts` (mocked API).
 - **Custom stats** (user request, approved mock-ups): `Session.stats` (up to 5 ids, `lib/stats/customAverages.ts`:
   aoN 3-1000 trimmed as CubeTime, moN, woN, mean, best, success; none = default AO5 AO12 AO100 MEAN, BLD AO5
   SUCCESS WO50 MEAN). Long press / right click on the timer stats card, or the "Averages" bubble right of the
@@ -671,7 +683,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   `AUTH_WCA_SECRET` (WCA OAuth app, redirect URI https://timeroni.vercel.app/api/auth/callback/wca, scope
   `public`), `AUTH_SECRET` (random, e.g. `openssl rand -base64 32`), `DATABASE_URL` (Neon via Vercel
   Storage, Frankfurt, prefix `DATABASE`, Production only). Migrations run in the build when `DATABASE_URL`
-  is set. Functions run in Frankfurt too (`vercel.json` regions `fra1`), next to the database.
+  is set. Functions run in Frankfurt too (`vercel.json` regions `fra1`), next to the database. `ADMIN_WCA_IDS`
+  (Production): WCA IDs that may open /admin.
 - PR #1 (phases 1-7) is merged: `main` is the source of production (every push deploys).
 - Development workflow (user decision): small changes go straight to `main` (also pushed to the work
   branch) so they are live in 1-2 minutes. Locally only lint, typecheck and the affected E2E specs run;

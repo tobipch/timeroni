@@ -32,7 +32,8 @@ describe("sync storage size (user goal: at least factor 2 less per solve)", () =
     const pgOld = new PGlite();
     const dbOld = drizzle(pgOld, { schema });
     await migrate(dbOld, { migrationsFolder: initOnlyFolder() });
-    await upsertUser(dbOld as unknown as Db, { id: "123456", wcaId: null, name: "A", avatarUrl: null }, 0);
+    // Raw SQL: the users table of migration 0000 (upsertUser names later columns too).
+    await pgOld.query("insert into users (id, name, created_at, updated_at) values ('123456', 'A', 0, 0)");
     for (const s of sampleSolves(N_SOLVES)) {
       await pgOld.query("insert into sync_records (user_id, kind, id, data, updated_at, deleted) values ('123456', 'solve', $1, $2::jsonb, $3, $4)", [s.id, JSON.stringify(s), s.updatedAt, s.deleted]);
     }

@@ -128,6 +128,6 @@ describe("takeRateLimit and upsertUser", () => {
     const db = await serverDb();
     await upsertUser(db, { id: "1", wcaId: "2021NEWW01", name: "A2", avatarUrl: "https://x/a.jpg" }, 50);
     const aRows = await db.select().from(schema.users);
-    expect(aRows.find((u) => u.id === "1")).toEqual({ id: "1", wcaId: "2021NEWW01", name: "A2", avatarUrl: "https://x/a.jpg", createdAt: 0, updatedAt: 50 });
+    expect(aRows.find((u) => u.id === "1")).toEqual({ id: "1", wcaId: "2021NEWW01", name: "A2", avatarUrl: "https://x/a.jpg", createdAt: 0, updatedAt: 50, lastSyncAt: null });
   });
 });

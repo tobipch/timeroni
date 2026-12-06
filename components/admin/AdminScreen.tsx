@@ -1,0 +1,119 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { adminStatsSchema, formatBytes, type AdminStats } from "@/lib/admin/stats";
+
+type State = { status: "loading" } | { status: "error"; sMessage: string } | { status: "ready"; stats: AdminStats };
+
+const nf = new Intl.NumberFormat("en-US");
+
+function Tile({ sLabel, value, sHint, sTestId }: { sLabel: string; value: number | string; sHint?: string; sTestId: string }) {
+  return (
+    <div className="rounded-xl bg-surface-2 px-3 py-2.5" data-testid={sTestId}>
+      <p className="text-xs font-semibold tracking-wide text-muted uppercase">{sLabel}</p>
+      <p className="font-mono text-2xl font-bold">{typeof value === "number" ? nf.format(value) : value}</p>
+      {sHint && <p className="text-xs text-muted">{sHint}</p>}
+    </div>
+  );
+}
+
+function Card({ sTitle, children }: { sTitle: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl bg-surface p-4" aria-label={sTitle}>
+      <h2 className="mb-3 text-sm font-semibold tracking-wide text-muted uppercase">{sTitle}</h2>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{children}</div>
+    </section>
+  );
+}
+
+/**
+ * Admin page (user request): a few basic numbers from the server database for the WCA IDs in
+ * ADMIN_WCA_IDS. Only signed-in (syncing) accounts are counted; nothing about devices without sign-in.
+ */
+export function AdminScreen() {
+  const [state, setState] = useState<State>({ status: "loading" });
+  const load = useCallback(async () => {
+    setState({ status: "loading" });
+    try {
+      const response = await fetch("/api/admin", { cache: "no-store" });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => ({}))) as { error?: string };
+        setState({ status: "error", sMessage: body.error ?? `Error ${response.status}` });
+        return;
+      }
+      setState({ status: "ready", stats: adminStatsSchema.parse(await response.json()) });
+    } catch (error: unknown) {
+      setState({ status: "error", sMessage: error instanceof Error ? error.message : String(error) });
+    }
+  }, []);
+  useEffect(() => {
+    // Loading on mount is the point of the page; the fetch sets state only after it resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
+
+  let body;
+  if (state.status === "loading") body = <p className="text-muted">Loading...</p>;
+  else if (state.status === "error")
+    body = (
+      <p role="alert" className="rounded-xl bg-surface p-4 text-holding">
+        {state.sMessage}
+      </p>
+    );
+  else {
+    const { accounts, data, storage, rooms } = state.stats;
+    const nPercent = (storage.nDatabaseBytes / storage.nLimitBytes) * 100;
+    const nRows = data.nSolves + data.nDeletedSolves + data.nSessions;
+    body = (
+      <>
+        <Card sTitle="Accounts (WCA sign-in)">
+          <Tile sTestId="admin-accounts" sLabel="Accounts" value={accounts.nTotal} sHint={`${nf.format(accounts.nWithData)} with synced data`} />
+          <Tile sTestId="admin-active-1" sLabel="Active today" value={accounts.nActive1} sHint="synced in the last 24 h" />
+          <Tile sTestId="admin-active-7" sLabel="Active 7 days" value={accounts.nActive7} />
+          <Tile sTestId="admin-active-30" sLabel="Active 30 days" value={accounts.nActive30} />
+          <Tile sTestId="admin-new-7" sLabel="New 7 days" value={accounts.nNew7} />
+          <Tile sTestId="admin-new-30" sLabel="New 30 days" value={accounts.nNew30} />
+        </Card>
+        <Card sTitle="Synced data">
+          <Tile sTestId="admin-solves" sLabel="Solves" value={data.nSolves} />
+          <Tile sTestId="admin-solves-7" sLabel="Solves 7 days" value={data.nSolvesChanged7} sHint="new or changed" />
+          <Tile sTestId="admin-sessions" sLabel="Sessions" value={data.nSessions} />
+          <Tile sTestId="admin-deleted" sLabel="Deleted solves" value={data.nDeletedSolves} sHint="kept as delete markers" />
+        </Card>
+        <Card sTitle="Storage">
+          <Tile sTestId="admin-db-size" sLabel="Database" value={formatBytes(storage.nDatabaseBytes)} sHint={`${nPercent.toFixed(1)} % of ${formatBytes(storage.nLimitBytes)}`} />
+          <Tile sTestId="admin-sync-size" sLabel="Synced data" value={formatBytes(storage.nSyncBytes)} sHint={nRows > 0 ? `~${Math.round(storage.nSyncBytes / nRows)} B per record` : undefined} />
+        </Card>
+        <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="meter" aria-label="Database storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(nPercent)}>
+          <div className={`h-full ${nPercent > 80 ? "bg-holding" : "bg-accent"}`} style={{ width: `${Math.min(100, nPercent)}%` }} />
+        </div>
+        <Card sTitle="Rooms right now">
+          <Tile sTestId="admin-prestige" sLabel="Prestige" value={rooms.nPrestigeRooms} sHint={`${nf.format(rooms.nPrestigePlayers)} players`} />
+          <Tile sTestId="admin-battle" sLabel="Cube Battle" value={rooms.nBattleRooms} sHint={`${nf.format(rooms.nBattlePlayers)} players`} />
+        </Card>
+        <p className="text-xs text-muted">
+          As of {new Date(state.stats.nGeneratedAt).toLocaleString("en-GB")}. Counts signed-in accounts only: devices without sign-in send nothing to the server.
+        </p>
+      </>
+    );
+  }
+
+  return (
+    <main className="page-pad h-dvh overflow-y-auto">
+      <div className="mx-auto flex max-w-xl flex-col gap-4 p-4 pt-[calc(env(safe-area-inset-top)+16px)]">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-2xl font-semibold">Admin</h1>
+          <div className="flex gap-2">
+            <button type="button" className="rounded-lg bg-surface-2 px-3 py-1.5 font-semibold text-accent-text" onClick={() => void load()}>
+              Refresh
+            </button>
+            <Link href="/settings" className="rounded-lg bg-surface-2 px-3 py-1.5 font-semibold text-accent-text">
+              Settings
+            </Link>
+          </div>
+        </div>
+        {body}
+      </div>
+    </main>
+  );
+}

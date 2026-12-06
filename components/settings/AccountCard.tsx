@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { signIn, signOut } from "next-auth/react";
 import { useState, useSyncExternalStore } from "react";
 import { getAccount, getServerAccount, getServerSyncStatus, getSyncEngine, getSyncStatus, subscribeAccount, subscribeSyncStatus } from "@/lib/sync/client";
@@ -75,6 +76,11 @@ export function AccountCard() {
           <button type="button" disabled={sync.status === "syncing"} className="rounded-lg bg-surface-2 px-3 py-1.5 font-semibold text-accent-text disabled:opacity-60" onClick={() => void getSyncEngine().run()}>
             Sync Now
           </button>
+          {user.bAdmin && (
+            <Link href="/admin" className="rounded-lg bg-surface-2 px-3 py-1.5 font-semibold text-accent-text">
+              Admin
+            </Link>
+          )}
           <button
             type="button"
             disabled={bBusy}

@@ -12,6 +12,8 @@ export const users = pgTable("users", {
   avatarUrl: text("avatar_url"),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+  /** Last sync request (admin page: active accounts); written at most every 10 minutes per user. */
+  lastSyncAt: bigint("last_sync_at", { mode: "number" }),
 });
 
 /**

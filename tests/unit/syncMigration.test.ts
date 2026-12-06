@@ -5,7 +5,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it } from "vitest";
 import type { Session, Solve } from "@/lib/db/schema";
 import * as schema from "@/lib/server/db/schema";
-import { handleSync, upsertUser, type Db } from "@/lib/server/sync";
+import { handleSync, type Db } from "@/lib/server/sync";
 import { A_SCRAMBLE_TOKENS, decodeSolve, encodeSolve, isCompactSolve, S_TOKEN_CHARS, unpackUuid } from "@/lib/sync/compactSolve";
 import { expandRecord, type WireRecord } from "@/lib/sync/protocol";
 import { initOnlyFolder, sampleSolves } from "./support/syncSamples";
@@ -28,7 +28,8 @@ async function legacyDb(aSolves: Solve[]): Promise<{ db: Db; pg: PGlite }> {
   const pg = new PGlite();
   const db = drizzle(pg, { schema });
   await migrate(db, { migrationsFolder: initOnlyFolder() });
-  await upsertUser(db as unknown as Db, { id: "1", wcaId: null, name: "A", avatarUrl: null }, 0);
+  // Raw SQL: the users table of migration 0000 (upsertUser names later columns too).
+  await pg.query("insert into users (id, name, created_at, updated_at) values ('1', 'A', 0, 0)");
   // Rows exactly as the old server wrote them: full objects in jsonb, uuids as ids.
   const aRows: [string, string, string, number, boolean][] = [
     ["session", session.id, JSON.stringify(session), session.updatedAt, session.deleted],
