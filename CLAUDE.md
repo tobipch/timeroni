@@ -590,6 +590,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   sessions, deleted solves (tombstones), solves new or changed in 7 days (by updatedAt), database and
   sync_records size against Neon Free's 1 GB (`N_DB_LIMIT_BYTES`), active Prestige / Battle rooms and players.
   Only signed-in accounts are counted: devices without sign-in send nothing (no page-view analytics).
+  Dropped by the user (2026-12-06): solves stored in blocks on the server, cleaning up old tombstones,
+  not syncing scrambles (never), Vercel Web Analytics (not for now).
   Tests: `admin.test.ts` (PGlite), `tests/e2e/admin.spec.ts` (mocked API).
 - **Custom stats** (user request, approved mock-ups): `Session.stats` (up to 5 ids, `lib/stats/customAverages.ts`:
   aoN 3-1000 trimmed as CubeTime, moN, woN, mean, best, success; none = default AO5 AO12 AO100 MEAN, BLD AO5
