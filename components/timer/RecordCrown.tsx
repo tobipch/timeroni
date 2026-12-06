@@ -4,7 +4,7 @@ import { averageSize, formatRecord, M_TIER_COLOUR, recordName, type RecordHit, t
 
 const M_TAG: Record<RecordTier, string> = { nr: "NR", cr: "CR", wr: "WR" };
 const M_TAG_TEXT: Record<RecordTier, string> = { nr: "#00240c", cr: "#2a1600", wr: "#ffffff" };
-const M_TITLE: Record<RecordTier, string> = { nr: "National record pace", cr: "Continental record pace", wr: "World record pace" };
+const M_TITLE: Record<RecordTier, string> = { nr: "National Record", cr: "Continental Record", wr: "World Record" };
 const S_CROWN = "M1.5 4.2 7 9 12 1.5 17 9l5.5-4.8L20.4 15H3.6Z";
 
 /**

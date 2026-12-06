@@ -53,6 +53,7 @@ test("record crowns: NR / CR / WR crown and pop-up on the timer, nothing in Time
   await expect(page.getByTestId("record-crown-single")).toHaveAttribute("data-tier", "cr");
   await enterTimes(page, ["300"]);
   await expect(page.getByTestId("record-toast")).toHaveAttribute("data-tier", "wr");
+  await expect(page.getByTestId("record-toast")).toContainText("World Record");
   await expect(page.getByTestId("record-line-average")).toHaveText("Ao5 5.257 \u00b7 Switzerland NR 6.30");
   await expect(page.getByTestId("record-crown-stat-ao5")).toHaveAttribute("data-tier", "nr");
 

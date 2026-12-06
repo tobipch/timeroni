@@ -187,7 +187,7 @@ export function TimerStats({ session, solves, records = null, bWide = false, onC
         : undefined;
     const nBestMs = aBestMs[nIndex] ?? null;
     const proximity = value.kind === "time" && "nSize" in spec ? bestProximity(value.nMs, nBestMs, spec.nSize) : null;
-    // The event's WCA average (Ao5, or Mo3 for 6x6 / 7x7 / BLD / FMC) at or under a record gets its crown.
+    // The event's WCA average (Ao5, or Mo3 for 6x6 / 7x7 / 4BLD / 5BLD / FMC) at or under a record gets its crown.
     const size = session ? averageSize(session.event) : null;
     const bWcaAverage = size !== null && "nSize" in spec && spec.nSize === size.nSize && spec.kind === (size.bMean ? "mo" : "ao");
     const tier = bWcaAverage && session ? recordTier(averageValue(solves.filter((s) => s.event === session.event), session.event)?.nValue ?? null, "average", records, session.event) : null;

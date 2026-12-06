@@ -57,10 +57,11 @@ export function buildRegionRecords(raw: WcaRecords, sIso2: string): RegionRecord
   return { sCountryIso2: country.sIso2, sCountryName: country.sName, sContinentName: continent.sName, sContinentRecordName: continent.sRecordName, events };
 }
 
-/** The WCA average of an event: mean of 3 for 6x6, 7x7, BLD and FMC, else average of 5; none for MultiBLD. */
+/** The WCA average of an event: mean of 3 for 6x6, 7x7, 4BLD, 5BLD and FMC, else
+ * average of 5 (3BLD included, as the WCA counts it now); none for MultiBLD. */
 export function averageSize(sEvent: string): { nSize: number; bMean: boolean } | null {
   if (sEvent === "333mbf") return null;
-  return ["666", "777", "333bf", "444bf", "555bf", "333fm"].includes(sEvent) ? { nSize: 3, bMean: true } : { nSize: 5, bMean: false };
+  return ["666", "777", "444bf", "555bf", "333fm"].includes(sEvent) ? { nSize: 3, bMean: true } : { nSize: 5, bMean: false };
 }
 
 /** Centiseconds as the WCA writes them: under 10 minutes truncated (singles) / rounded (averages), above rounded to seconds. */

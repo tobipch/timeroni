@@ -45,6 +45,8 @@ describe("record crowns", () => {
   it("averages: Ao5 or Mo3 of the newest results, rounded to centiseconds; DNF or too few gives none", () => {
     expect(averageSize("333")).toEqual({ nSize: 5, bMean: false });
     expect(averageSize("444bf")).toEqual({ nSize: 3, bMean: true });
+    // 3BLD: the WCA records an Ao5 now, no longer a Mo3.
+    expect(averageSize("333bf")).toEqual({ nSize: 5, bMean: false });
     expect(averageSize("333mbf")).toBeNull();
     expect(averageValue([solve(6000), solve(6010), solve(6025), solve(1000), solve(9000), solve(1)], "333")).toEqual({ nMs: 6011.666666666667, nValue: 601 });
     expect(averageValue([solve(6000), solve(6010)], "333")).toBeNull();

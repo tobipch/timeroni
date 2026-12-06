@@ -593,12 +593,12 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   (`components/fitText.ts`, mono width = character count x 0.62 em against the nearest `@container`),
   used by the stats card, the Stats tab blocks (`BigValue`, `SmallValue`, `TimeList`) and comp sim.
 - **Record crowns** (user request, approved prototype "Record Crowns"; not in the Times list or the Stats tab,
-  user request): a single or the event's WCA average (Ao5; Mo3 for 666 / 777 / BLD / FMC; none for MultiBLD;
+  user request): a single or the event's WCA average (Ao5; Mo3 for 666 / 777 / 4BLD / 5BLD / FMC, 3BLD Ao5 as the WCA counts it now; none for MultiBLD;
   comp sim: a finished round) at or under the NR / CR / WR of the user's country gets a record crown
   (`RecordCrown`: green NR #30d158, orange CR #ff9f0a, red WR #ff453a, white outline and gems, letter badge
   with a shine, glow; fixed colours so it stands apart from the theme-coloured PB crown on every preset)
   above the time (instead of the PB crown) and above the matching stats card cell, plus `RecordToast` after
-  the save ("World record pace", one line per record, e.g. "Single 5.21 . Switzerland NR 5.48"; 5 s, tap
+  the save ("World Record" / "Continental Record" / "National Record", one line per record, e.g. "Single 5.21 . Switzerland NR 5.48"; 5 s, tap
   closes; a goal pop-up waits for it) with confetti in the tier colour and white. Only the highest tier shows;
   a tie counts. Values in WCA units (`lib/records/records.ts`): singles truncated / averages rounded to
   centiseconds, over 10 minutes whole seconds, FMC moves / mean x 100, MultiBLD 0DDTTTTTMM. Data: `GET
