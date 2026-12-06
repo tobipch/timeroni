@@ -1,17 +1,24 @@
 import type { Solve } from "@/lib/db/schema";
 import { ao5, bo3, DNF, mo3 } from "./average";
 
-const A_THREE_SOLVE_EVENTS: readonly string[] = ["666", "777", "333bf", "444bf", "555bf", "333fm"];
-const A_BLD_EVENTS: readonly string[] = ["333bf", "444bf", "555bf"];
+const A_THREE_SOLVE_EVENTS: readonly string[] = ["666", "777", "444bf", "555bf", "333fm"];
+const A_BLD_EVENTS: readonly string[] = ["444bf", "555bf"];
+/**
+ * 3BLD rounds are an Ao5 (user request, as the WCA counts 3BLD averages now). Rounds started before this
+ * change keep their old best-of-3 shape, so finished rounds stay finished.
+ */
+const N_333BF_AO5_SINCE = Date.UTC(2026, 11, 6, 8, 58);
+const bLegacyBld = (sEvent: string, nStartedAt: number | undefined) => sEvent === "333bf" && nStartedAt !== undefined && nStartedAt < N_333BF_AO5_SINCE;
 
-export function roundSize(sEvent: string): number {
-  return A_THREE_SOLVE_EVENTS.includes(sEvent) ? 3 : 5;
+/** Solves per round; nStartedAt = the round's first solve (undefined for a new round). */
+export function roundSize(sEvent: string, nStartedAt?: number): number {
+  return A_THREE_SOLVE_EVENTS.includes(sEvent) || bLegacyBld(sEvent, nStartedAt) ? 3 : 5;
 }
 
 export type RoundFormat = "ao5" | "mo3" | "bo3";
 
-export function roundFormat(sEvent: string): RoundFormat {
-  if (A_BLD_EVENTS.includes(sEvent)) return "bo3";
+export function roundFormat(sEvent: string, nStartedAt?: number): RoundFormat {
+  if (A_BLD_EVENTS.includes(sEvent) || bLegacyBld(sEvent, nStartedAt)) return "bo3";
   return roundSize(sEvent) === 3 ? "mo3" : "ao5";
 }
 
@@ -49,9 +56,10 @@ export function buildRounds(aSolvesNewestFirst: readonly Solve[]): Round[] {
   let nNumber = 0;
   for (const [roundId, solves] of mRounds) {
     nNumber++;
-    const sEvent = (solves[0] as Solve).event; // rounds are never empty
-    const format = roundFormat(sEvent);
-    const nSize = roundSize(sEvent);
+    const first = solves[0] as Solve; // rounds are never empty
+    const sEvent = first.event;
+    const format = roundFormat(sEvent, first.createdAt);
+    const nSize = roundSize(sEvent, first.createdAt);
     const bComplete = solves.length === nSize;
     let nResultMs: number | null = null;
     let nMeanMs: number | null = null;
@@ -76,8 +84,8 @@ export function nextRoundId(aSolvesNewestFirst: readonly Solve[], sEvent: string
   const newest = aSolvesNewestFirst[0];
   const sCurrentId = newest?.event === sEvent ? newest.roundId : undefined;
   if (sCurrentId) {
-    const nCount = aSolvesNewestFirst.filter((s) => s.roundId === sCurrentId).length;
-    if (nCount < roundSize(sEvent)) return sCurrentId;
+    const aRound = aSolvesNewestFirst.filter((s) => s.roundId === sCurrentId);
+    if (aRound.length < roundSize(sEvent, aRound[aRound.length - 1]?.createdAt)) return sCurrentId;
   }
   return createId();
 }

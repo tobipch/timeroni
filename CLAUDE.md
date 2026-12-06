@@ -264,7 +264,9 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   solves (Zod enum) until they update.
 - **Comp sim**: rounds are fixed by `Solve.roundId` (extension of the spec model). New solves only fill the
   newest round (same event, not full); a round that loses a solve stays "incomplete", nothing shifts.
-  Round size 5 (Ao5), 3 for 666/777/BLD/FMC (Mo3; BLD shows best of 3 plus mean).
+  Round size 5 (Ao5, 3BLD included: user request, as the WCA counts it now), 3 for 666/777/4BLD/5BLD/FMC (Mo3;
+  4BLD / 5BLD show best of 3 plus mean). 3BLD rounds started before 2026-12-06 08:58 UTC keep best of 3
+  (`N_333BF_AO5_SINCE`, by the round's first solve), so finished old rounds stay finished.
 - Data store access (`getDataStore()`) only in handlers/effects, never during render (SSR prerender).
 - **Statistics** (`lib/stats/`, pure, integer ms in, exact values out, rounded only for display):
   - Trimming as in CubeTime (user decision, deviates from the original spec for ao50): 1 per end up to
@@ -594,7 +596,7 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   used by the stats card, the Stats tab blocks (`BigValue`, `SmallValue`, `TimeList`) and comp sim.
 - **Record crowns** (user request, approved prototype "Record Crowns"; not in the Times list or the Stats tab,
   user request): a single or the event's WCA average (Ao5; Mo3 for 666 / 777 / 4BLD / 5BLD / FMC, 3BLD Ao5 as the WCA counts it now; none for MultiBLD;
-  comp sim: a finished round) at or under the NR / CR / WR of the user's country gets a record crown
+  comp sim: a finished round, 3BLD Ao5 rounds included) at or under the NR / CR / WR of the user's country gets a record crown
   (`RecordCrown`: green NR #30d158, orange CR #ff9f0a, red WR #ff453a, white outline and gems, letter badge
   with a shine, glow; fixed colours so it stands apart from the theme-coloured PB crown on every preset)
   above the time (instead of the PB crown) and above the matching stats card cell, plus `RecordToast` after

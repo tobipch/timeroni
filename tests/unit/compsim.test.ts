@@ -28,7 +28,26 @@ describe("comp sim", () => {
     expect(roundSize("333fm")).toBe(3);
     expect(roundFormat("333")).toBe("ao5");
     expect(roundFormat("777")).toBe("mo3");
-    expect(roundFormat("333bf")).toBe("bo3");
+    expect(roundFormat("444bf")).toBe("bo3");
+    // 3BLD: an Ao5 round of 5; rounds started before that change keep their best-of-3 shape.
+    expect(roundSize("333bf")).toBe(5);
+    expect(roundFormat("333bf")).toBe("ao5");
+    expect(roundSize("333bf", 1)).toBe(3);
+    expect(roundFormat("333bf", 1)).toBe("bo3");
+    expect(roundSize("333bf", Date.UTC(2027, 0, 1))).toBe(5);
+  });
+
+  it("3BLD: old 3-solve rounds stay finished, new rounds take 5 solves", () => {
+    const aOld = [solve("old", 30000, "333bf"), solve("old", 40000, "333bf"), solve("old", 35000, "333bf")];
+    const nNew = Date.UTC(2027, 0, 1);
+    const aNew = [30000, 31000, 32000, 33000].map((n, i) => ({ ...solve("new", n, "333bf"), createdAt: nNew + i }));
+    const [current, old] = buildRounds(newestFirst([...aOld, ...aNew]));
+    expect(old).toMatchObject({ format: "bo3", nSize: 3, nResultMs: 30000 });
+    expect(current).toMatchObject({ format: "ao5", nSize: 5, nResultMs: null });
+    expect(nextRoundId(newestFirst(aNew), "333bf", () => "next")).toBe("new");
+    const [done] = buildRounds(newestFirst([...aNew, { ...solve("new", 34000, "333bf"), createdAt: nNew + 9 }]));
+    expect(done).toMatchObject({ format: "ao5", nResultMs: 32000 });
+    expect(nextRoundId(newestFirst(aOld), "333bf", () => "next")).toBe("next");
   });
 
   it("builds complete, current and incomplete rounds", () => {
@@ -45,7 +64,7 @@ describe("comp sim", () => {
   });
 
   it("bo3 rounds include the mean, mo3 rounds the mean as result", () => {
-    const aBld = [solve("b", 30000, "333bf", "dnf"), solve("b", 40000, "333bf"), solve("b", 35000, "333bf")];
+    const aBld = [solve("b", 30000, "444bf", "dnf"), solve("b", 40000, "444bf"), solve("b", 35000, "444bf")];
     const [bld] = buildRounds(newestFirst(aBld));
     expect(bld).toMatchObject({ format: "bo3", nResultMs: 35000, nMeanMs: DNF });
     const [big] = buildRounds(newestFirst([60000, 61000, 62000].map((n) => solve("m", n, "666"))));
