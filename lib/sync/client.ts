@@ -70,8 +70,11 @@ export function getAccount(): AccountState {
   return account;
 }
 
+/** One object: React requires a stable server snapshot. */
+const SERVER_ACCOUNT: AccountState = { status: "loading" };
+
 export function getServerAccount(): AccountState {
-  return { status: "loading" };
+  return SERVER_ACCOUNT;
 }
 
 export function subscribeAccount(listener: () => void): () => void {

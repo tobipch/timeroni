@@ -254,7 +254,7 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   attempted}` (compact sync key `m`, export columns Solved / Attempted, csTimer type r3ni), timeMs = the
   attempt's time (whole seconds), penalty dnf when invalid. Rules (WCA 9f12c / H1b, `lib/stats/multi.ts`):
   points = solved - unsolved, DNF below 0 points or with 1 solved, ranking points > time > fewer unsolved,
-  limit 10 min per cube up to 100 min (user request; WCA stops at 60; a time over it is refused). One 3BLD scramble per cube made by the
+  limit 10 min per cube up to 60 min (a time over it is refused); 2-100 cubes (user request; scramble field max 12000 characters, older app versions skip longer ones). One 3BLD scramble per cube made by the
   entry itself (no queue), stored joined with line breaks. Stats card BEST / LAST / MEAN POINTS (DNF = 0) /
   ACCURACY; Stats tab `MultiBlocks` (no trend / distribution, daily counts only); Times cells "7/8 52:10" /
   "DNF (1/2)", no penalty menu. Clock (`lib/timer/eventClock.ts`): FMC 60:00 down, MultiBLD up to the

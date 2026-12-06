@@ -15,7 +15,8 @@ export const solveSchema = z.object({
   sessionId: z.uuid(),
   timeMs: z.number().int().min(0).max(N_MAX_TIME_MS),
   penalty: penaltySchema,
-  scramble: z.string().max(5000),
+  /** 12000: MultiBLD keeps one 3BLD scramble per cube, up to 100 cubes (~80 characters each). */
+  scramble: z.string().max(12000),
   event: z.enum(A_EVENT_IDS),
   /** Cumulative split points (ms from start), last one equals timeMs. */
   phasesMs: z.array(z.number().int().min(0).max(N_MAX_TIME_MS)).min(1).max(10).optional(),

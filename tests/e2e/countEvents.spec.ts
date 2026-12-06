@@ -47,6 +47,11 @@ test("MultiBLD: scrambles per cube, points and DNF preview, result in times and 
   await page.getByRole("button", { name: "Cubes minus one" }).click();
   await page.getByRole("button", { name: "Cubes minus one" }).click();
   await expect(page.locator("#multi-attempted")).toHaveValue("2");
+  // Up to 100 cubes can be typed (user request); more is clamped.
+  await page.locator("#multi-attempted").fill("150");
+  await expect(page.locator("#multi-attempted")).toHaveValue("100");
+  await page.locator("#multi-attempted").fill("2");
+  await expect(page.locator("#multi-attempted")).toHaveValue("2");
   await expect(page.getByTestId("multi-scrambles")).toHaveText("2 scrambles \u00b7 tap to show", { timeout: 20_000 });
   await page.getByTestId("multi-scrambles").click();
   await expect(page.getByTestId("multi-scramble-list").locator("li")).toHaveCount(2);

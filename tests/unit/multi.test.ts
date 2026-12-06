@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { solveSchema } from "@/lib/db/schema";
 import {
   compareMulti,
   formatMulti,
@@ -9,6 +10,7 @@ import {
   multiPoints,
   multiSummary,
   multiTimeLimitMs,
+  N_MULTI_MAX_CUBES,
   parseMultiTime,
   type MultiSolve,
 } from "@/lib/stats/multi";
@@ -27,12 +29,11 @@ describe("MultiBLD rules (WCA 9f12c, H1b)", () => {
     expect(multiPenalty({ solved: 2, attempted: 2 })).toBe("none");
   });
 
-  it("the time limit is 10 minutes per cube, at most 100 minutes", () => {
+  it("the time limit is 10 minutes per cube, at most 60 minutes", () => {
     expect(multiTimeLimitMs(2)).toBe(20 * N_MIN);
     expect(multiTimeLimitMs(5)).toBe(50 * N_MIN);
     expect(multiTimeLimitMs(6)).toBe(60 * N_MIN);
-    expect(multiTimeLimitMs(10)).toBe(100 * N_MIN);
-    expect(multiTimeLimitMs(40)).toBe(100 * N_MIN);
+    expect(multiTimeLimitMs(40)).toBe(60 * N_MIN);
   });
 
   it("ranks by points, then time, then fewer unsolved cubes; DNFs last", () => {
@@ -55,8 +56,6 @@ describe("MultiBLD rules (WCA 9f12c, H1b)", () => {
     expect(parseMultiTime("52:10")).toBe(3_130_000);
     expect(parseMultiTime(" 5210 ")).toBe(3_130_000);
     expect(parseMultiTime("45")).toBe(45_000);
-    expect(parseMultiTime("100:00")).toBe(100 * N_MIN);
-    expect(parseMultiTime("10000")).toBe(100 * N_MIN);
     expect(parseMultiTime("52:70")).toBeNull();
     expect(parseMultiTime("170")).toBeNull();
     expect(parseMultiTime("0")).toBeNull();
@@ -84,5 +83,25 @@ describe("MultiBLD rules (WCA 9f12c, H1b)", () => {
     expect(isBestMulti(aAll, aAll[2] as MultiSolve)).toBe(false);
     expect(isBestMulti([attempt(1, 2, 1)], attempt(1, 2, 1))).toBe(false);
     expect(isBestMulti([], { timeMs: 1 })).toBe(false);
+  });
+});
+
+describe("MultiBLD cube count", () => {
+  it("allows 100 cubes; their scrambles (cubing.js 3BLD: at most ~70 characters) fit into one solve", () => {
+    expect(N_MULTI_MAX_CUBES).toBe(100);
+    const sScramble = Array.from({ length: N_MULTI_MAX_CUBES }, () => "Rw' U2 F2 R' D2 L B2 R2 U2 F2 L' U2 B' D' F L' U' F2 L' B U' Rw2 Uw".padEnd(70, " ")).join("\n");
+    const solve = {
+      id: "11111111-1111-4111-8111-111111111111",
+      sessionId: "22222222-2222-4222-8222-222222222222",
+      timeMs: 3_540_000,
+      penalty: "none",
+      scramble: sScramble,
+      event: "333mbf",
+      multi: { solved: 90, attempted: 100 },
+      createdAt: 1,
+      updatedAt: 1,
+      deleted: false,
+    };
+    expect(solveSchema.safeParse(solve).success).toBe(true);
   });
 });

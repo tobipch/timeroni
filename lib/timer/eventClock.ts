@@ -7,8 +7,6 @@ import { z } from "zod";
 
 const S_KEY = "timeroni.eventClock.v1";
 export const N_FMC_LIMIT_MS = 60 * 60_000;
-/** Longest stored clock: the MultiBLD limit of 100 minutes (lib/stats/multi.ts). */
-const N_MAX_CLOCK_MS = 100 * 60_000;
 /** "5 minutes left" (FMC judges call it; the same warning for MultiBLD). */
 export const N_WARN_LEFT_MS = 5 * 60_000;
 
@@ -16,7 +14,7 @@ const clockSchema = z.object({
   sSessionId: z.string().min(1).max(64),
   kind: z.enum(["fmc", "multi"]),
   nStart: z.number().int().min(0),
-  nLimitMs: z.number().int().min(1).max(N_MAX_CLOCK_MS),
+  nLimitMs: z.number().int().min(1).max(N_FMC_LIMIT_MS),
   /** MultiBLD: the cube count the attempt was started with. */
   nCubes: z.number().int().min(1).max(200).optional(),
 });

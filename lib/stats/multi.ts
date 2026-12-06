@@ -3,16 +3,14 @@ import type { Penalty } from "@/lib/timer/time";
 /*
  * 3x3x3 Multi-Blind (WCA 9f12c, H1b): points = solved minus unsolved; DNF when the points are below 0 or
  * only 1 cube is solved. Better = more points, then less time, then fewer unsolved cubes. Time limit:
- * 10 minutes per cube; WCA stops at 60 minutes (6 cubes), here at N_MULTI_MAX_LIMIT_MIN (10 cubes, user request).
- * At the limit the attempt is scored with the limit as its time. Times are recorded in whole seconds.
+ * 10 minutes per cube, 60 minutes from 6 cubes on; at the limit the attempt is scored with the limit as
+ * its time. Times are recorded in whole seconds.
  */
 
 export const N_MULTI_MIN_CUBES = 2;
-/** Most cubes per attempt here (the scrambles of an attempt must fit into one solve record). */
-export const N_MULTI_MAX_CUBES = 60;
+/** Most cubes per attempt here (user request; the scrambles of an attempt must fit into one solve record). */
+export const N_MULTI_MAX_CUBES = 100;
 const N_MINUTE_MS = 60_000;
-/** Longest time limit of an attempt in minutes (WCA: 60; raised on user request). */
-export const N_MULTI_MAX_LIMIT_MIN = 100;
 
 export interface MultiResult {
   solved: number;
@@ -36,9 +34,9 @@ export function multiPenalty(result: MultiResult): Penalty {
   return isMultiDnf(result) ? "dnf" : "none";
 }
 
-/** Time limit of an attempt (WCA H1b: 10 minutes per cube; capped at N_MULTI_MAX_LIMIT_MIN instead of 60). */
+/** Time limit of an attempt (WCA H1b). */
 export function multiTimeLimitMs(nCubes: number): number {
-  return Math.min(10 * Math.max(1, nCubes), N_MULTI_MAX_LIMIT_MIN) * N_MINUTE_MS;
+  return Math.min(10 * Math.max(1, nCubes), 60) * N_MINUTE_MS;
 }
 
 /** Negative when a is better (sort ascending = best first); DNF results come last. */
@@ -71,8 +69,8 @@ export function formatMulti(solve: MultiSolve, bCount = false): string {
  */
 export function parseMultiTime(sText: string): number | null {
   const s = sText.trim();
-  const colon = /^(\d{1,3}):(\d{2})$/.exec(s);
-  const digits = /^\d{1,5}$/.exec(s);
+  const colon = /^(\d{1,2}):(\d{2})$/.exec(s);
+  const digits = /^\d{1,4}$/.exec(s);
   if (!colon && !digits) return null;
   const nMinutes = colon ? Number(colon[1]) : Math.floor(Number(s) / 100);
   const nSeconds = colon ? Number(colon[2]) : Number(s) % 100;

@@ -14,7 +14,7 @@ import { N_MS_PER_MOVE } from "@/lib/timer/time";
 /*
  * FMC and MultiBLD on the timer tab (user request, approved prototype "FMC and MultiBLD"): no stopwatch,
  * the result is entered (move count / solved and attempted cubes and the time). Each has an optional clock:
- * FMC counts 60 minutes down, MultiBLD counts up to its limit (10 minutes per cube, at most 100).
+ * FMC counts 60 minutes down, MultiBLD counts up to its limit (10 minutes per cube, at most 60).
  */
 
 const S_BIG = "h-[68px] rounded-[14px] border border-black/10 bg-surface text-center font-mono font-bold dark:border-white/15";
@@ -373,12 +373,12 @@ export function MultiEntry({ sSessionId, lastSolve, onSave }: { sSessionId: stri
           <input
             ref={elSolved}
             id="multi-solved"
-            className={`${S_BIG} h-[62px] w-[70px] text-[34px]`}
+            className={`${S_BIG} h-[62px] w-[84px] text-[34px]`}
             inputMode="numeric"
             autoComplete="off"
             placeholder="-"
             value={sSolved}
-            onChange={(e) => setSolved(e.target.value.replace(/\D/g, "").slice(0, 2))}
+            onChange={(e) => setSolved(e.target.value.replace(/\D/g, "").slice(0, 3))}
           />
         </div>
         <span className="pb-3 text-3xl text-muted" aria-hidden="true">
@@ -391,12 +391,12 @@ export function MultiEntry({ sSessionId, lastSolve, onSave }: { sSessionId: stri
           <Stepper sLabel="Cubes" sValue={String(nCubes)} onStep={(n) => setCount(nCubes + n)}>
             <input
               id="multi-attempted"
-              className={`${S_BIG} h-[62px] w-[70px] text-[34px]`}
+              className={`${S_BIG} h-[62px] w-[84px] text-[34px]`}
               inputMode="numeric"
               autoComplete="off"
               value={nCubes}
               onChange={(e) => {
-                const n = Number(e.target.value.replace(/\D/g, "").slice(0, 2));
+                const n = Number(e.target.value.replace(/\D/g, "").slice(0, 3));
                 if (n >= N_MULTI_MIN_CUBES) setCount(n);
               }}
             />
