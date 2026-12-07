@@ -117,7 +117,7 @@ export function AdminScreen() {
   }
 
   return (
-    <main className="page-pad h-dvh overflow-y-auto">
+    <main className="page-pad fixed inset-0 overflow-y-auto">
       <div className="mx-auto flex max-w-xl flex-col gap-4 p-4 pt-[calc(env(safe-area-inset-top)+16px)]">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-2xl font-semibold">Admin</h1>

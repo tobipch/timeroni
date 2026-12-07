@@ -150,7 +150,7 @@ export function StatsScreen() {
   const nPhaseTotal = aPhaseMeans.reduce<number>((n, m) => n + (m ?? 0), 0);
 
   return (
-    <main className="page-pad h-dvh overflow-y-auto">
+    <main className="page-pad fixed inset-0 overflow-y-auto">
       <div className="mx-auto flex max-w-3xl flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-4">
         <h1 className="pt-6 text-[34px] font-bold">Stats</h1>
         <div className="flex items-center justify-between gap-2">

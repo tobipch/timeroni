@@ -103,5 +103,7 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
 - iOS status bar style is "black", not "black-translucent": with translucent, installed iOS apps
   compute the viewport without the status bar and everything anchored at the bottom moves up by
   that height (big gap under the tab bar).
+- Every page root is `fixed inset-0` (scrolling inside), like the timer, not an in-flow `h-dvh` element:
+  on the iPhone only the timer reached up to the status bar / camera, the in-flow tab pages stopped lower.
 - Lighthouse PWA category no longer exists (removed in Lighthouse 12); installability is checked with
   Chrome's `Page.getInstallabilityErrors` in `tests/e2e/pwa.spec.ts`, offline start is tested there too.

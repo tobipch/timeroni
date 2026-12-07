@@ -64,7 +64,7 @@ export function ExportScreen() {
 
   const bFormats = step.sName !== "sessions";
   return (
-    <main className="page-pad h-dvh overflow-y-auto">
+    <main className="page-pad fixed inset-0 overflow-y-auto">
       <div className="mx-auto flex max-w-xl flex-col px-4 pt-[env(safe-area-inset-top)] pb-40">
         <div className="relative flex h-11 items-center justify-center">
           {bFormats ? (

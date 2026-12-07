@@ -83,7 +83,7 @@ export function ToolsScreen() {
   if (tool === "prestige") return <PrestigeTool onClose={close} />;
 
   return (
-    <main className="page-pad h-dvh overflow-y-auto">
+    <main className="page-pad fixed inset-0 overflow-y-auto">
       <div className="mx-auto flex max-w-xl flex-col px-4 pt-[env(safe-area-inset-top)] pb-24">
         <div className="relative flex h-11 items-center justify-center">
           <Link href="/sessions" className="absolute left-0 flex items-center gap-0.5 text-accent-text">

@@ -211,7 +211,7 @@ export function SessionsScreen() {
   };
 
   return (
-    <main className="page-pad h-dvh overflow-y-auto">
+    <main className="page-pad fixed inset-0 overflow-y-auto">
       <div className="mx-auto flex max-w-xl flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-24">
         {/* CubeTime's toolbar bubble above the large title. */}
         <div className="flex h-[30px] justify-between">

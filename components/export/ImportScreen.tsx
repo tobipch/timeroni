@@ -70,7 +70,7 @@ export function ImportScreen() {
   const preview = step.sName === "preview" || step.sName === "importing" ? step : null;
   const nNew = preview ? preview.plan.solves.length : 0;
   return (
-    <main className="page-pad h-dvh overflow-y-auto">
+    <main className="page-pad fixed inset-0 overflow-y-auto">
       <div className="mx-auto flex max-w-xl flex-col px-4 pt-[env(safe-area-inset-top)] pb-40">
         <div className="relative flex h-11 items-center justify-center">
           <Link href="/sessions" className="absolute left-0 flex items-center gap-0.5 text-accent-text">
