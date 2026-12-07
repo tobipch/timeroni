@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { playerStats, roundOutcome, score, sessionWinner, type VersusRound, type VersusSession } from "@/lib/versus/model";
-import { createVersusSession, deleteVersusSession, getVersusState, openVersusSession, renameVersusSession, resetVersusStoreForTests, setRoundResult, startRound } from "@/lib/versus/store";
+import { createVersusSession, deleteVersusSession, getVersusState, openVersusSession, resetVersusStoreForTests, setRoundResult, startRound } from "@/lib/versus/store";
 
 const round = (a: [number, string] | null, b: [number, string] | null): VersusRound => ({
   id: crypto.randomUUID(),
@@ -77,13 +77,11 @@ describe("versus store", () => {
     expect(getVersusState().aSessions.map((s) => s.id)).toEqual([session.id]);
   });
 
-  it("opens, renames and deletes sessions", () => {
+  it("opens and deletes sessions", () => {
     const a = createVersusSession({ name: "A", players: ["x", "y"], event: "333", nTarget: null });
     const b = createVersusSession({ name: "B", players: ["x", "y"], event: "333", nTarget: null });
     openVersusSession(a.id);
     expect(getVersusState().sActiveId).toBe(a.id);
-    renameVersusSession(a.id, { name: "Renamed", nTarget: 3 });
-    expect(getVersusState().aSessions.find((s) => s.id === a.id)).toMatchObject({ name: "Renamed", nTarget: 3 });
     deleteVersusSession(a.id);
     expect(getVersusState().sActiveId).toBeNull();
     deleteVersusSession(b.id);

@@ -111,10 +111,6 @@ export function setRoundResult(sSessionId: string, sRoundId: string, nPlayer: 0 
   }));
 }
 
-export function renameVersusSession(sId: string, patch: Partial<Pick<VersusSession, "name" | "players" | "nTarget" | "event" | "scrambleType">>): void {
-  patchSession(sId, (s) => versusSessionSchema.parse({ ...s, ...patch }));
-}
-
 /** For tests: forget the in-memory state so the next read loads localStorage again. */
 export function resetVersusStoreForTests(): void {
   bLoaded = false;

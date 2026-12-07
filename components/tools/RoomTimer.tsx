@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useHalfTimer } from "@/components/tools/versus/useHalfTimer";
+import { useToolTimer } from "@/components/tools/useToolTimer";
 import { N_MP_DNF } from "@/lib/prestige/rules";
 import type { SolveResult } from "@/lib/timer/machine";
 import { parseManualTime } from "@/lib/timer/manualEntry";
@@ -76,7 +76,8 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
 
   const nPendingMs = pending ? effectiveMs(pending.nTimeMs, pending.penalty) : null;
   const sRest = nPendingMs !== null ? formatTime(nPendingMs) : nMyMs !== null ? formatTime(nMyMs) : formatTime(0);
-  const timer = useHalfTimer(elRoot, elSurface, elTime, {
+  useToolTimer(elRoot, elSurface, elTime, {
+    bKeyboard: true,
     canStart: () => bStartableRef.current,
     onResult: (result) => {
       setPending(result);
@@ -90,28 +91,6 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
     },
     sRestText: sRest,
   });
-
-  // Space starts and stops like on the timer tab (not while typing).
-  useEffect(() => {
-    const bIgnore = (e: KeyboardEvent) => e.code !== "Space" || e.repeat || (e.target instanceof HTMLElement && e.target.closest("input, textarea, select, button, summary") !== null);
-    const onDown = (e: KeyboardEvent) => {
-      if (bIgnore(e)) return;
-      const bRest = phaseRef.current === "idle" || phaseRef.current === "result";
-      if (bRest && !bStartableRef.current) return;
-      e.preventDefault();
-      timer.dispatch({ type: "press", t: e.timeStamp, id: "k:Space" });
-    };
-    const onUp = (e: KeyboardEvent) => {
-      if (e.code !== "Space") return;
-      timer.dispatch({ type: "release", t: e.timeStamp, id: "k:Space" });
-    };
-    window.addEventListener("keydown", onDown);
-    window.addEventListener("keyup", onUp);
-    return () => {
-      window.removeEventListener("keydown", onDown);
-      window.removeEventListener("keyup", onUp);
-    };
-  }, [timer]);
 
   const send = async (nMs: number) => {
     setSending(true);

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   initialTimerState,
   inspectionStartOf,
-  runningElapsed,
   transition,
   type TimerConfig,
   type TimerEvent,
@@ -352,11 +351,6 @@ describe("multiphase", () => {
 });
 
 describe("helpers", () => {
-  it("runningElapsed", () => {
-    expect(runningElapsed(sRunning, 2400)).toBe(1000);
-    expect(runningElapsed(sRunning, 0)).toBe(0);
-    expect(runningElapsed(sIdle, 2400)).toBe(0);
-  });
   it("inspectionStartOf", () => {
     expect(inspectionStartOf(sInspecting)).toBe(0);
     expect(inspectionStartOf(transition(sInspecting, press(1000), cfgInsp))).toBe(0);

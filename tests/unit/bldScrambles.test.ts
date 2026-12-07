@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { countBldStates, countOrbitStates, defaultBldSpec, describeOrbit, randomBldState, type BldPieceSpec, type BldSpec } from "@/lib/scramble/bldScrambles";
-import { permutationParity } from "@/lib/scramble/subsets";
+import { countBldStates, countOrbitStates, defaultBldSpec, randomBldState, type BldPieceSpec, type BldSpec } from "@/lib/scramble/bldScrambles";
+import { permutationParity, type OrbitState } from "@/lib/scramble/subsets";
 import { seededRandom } from "./support/syncSamples";
 
 const spec = (patch: { corners?: Partial<BldPieceSpec>; edges?: Partial<BldPieceSpec>; parity?: BldSpec["parity"] }): BldSpec => ({
@@ -8,6 +8,41 @@ const spec = (patch: { corners?: Partial<BldPieceSpec>; edges?: Partial<BldPiece
   edges: { ...defaultBldSpec.edges, ...patch.edges },
   parity: patch.parity ?? "any",
 });
+
+/** Test oracle: the quantities the spec talks about, read from an orbit. */
+function describeOrbit(orbit: OrbitState, nBuffer: number): { buffer: "ok" | "twisted" | "moved"; nFlips: number; nCycles: number; nCodes: number; nParity: number } {
+  const n = orbit.pieces.length;
+  const seen = new Array<boolean>(n).fill(false);
+  let nFlips = 0;
+  let nExtra = 0;
+  let nCodes = 0;
+  let nParity = 0;
+  let buffer: "ok" | "twisted" | "moved" = "ok";
+  for (let i = 0; i < n; i++) {
+    if (seen[i]) continue;
+    const aCycle: number[] = [];
+    for (let j = i; !seen[j]; j = orbit.pieces.indexOf(j)) {
+      seen[j] = true;
+      aCycle.push(j);
+    }
+    const bHasBuffer = aCycle.includes(nBuffer);
+    if (aCycle.length === 1) {
+      const bTwisted = orbit.orientation[i] !== 0;
+      if (i === nBuffer) buffer = bTwisted ? "twisted" : "ok";
+      else if (bTwisted) nFlips++;
+      continue;
+    }
+    nParity += aCycle.length - 1;
+    if (bHasBuffer) {
+      buffer = "moved";
+      nCodes += aCycle.length - 1;
+    } else {
+      nExtra++;
+      nCodes += aCycle.length + 1;
+    }
+  }
+  return { buffer, nFlips, nCycles: nExtra, nCodes, nParity: nParity % 2 };
+}
 
 /** All permutations of a list. */
 function permutations(a: number[]): number[][] {

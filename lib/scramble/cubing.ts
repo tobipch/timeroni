@@ -116,12 +116,6 @@ export async function generateScramble(sKey: string): Promise<string> {
   return alg.toString();
 }
 
-/** A random-state scramble that leaves exactly this 3x3 state (Alg Trainer cases). */
-export async function scrambleForState(state: CubeState): Promise<string> {
-  const mod = await loadOnce(() => pScramble, (p) => (pScramble = p), S_SCRAMBLE_URL);
-  return mod.scrambleFor3x3x3State(state);
-}
-
 export function loadTwisty(): Promise<TwistyModule> {
   return loadOnce(() => pTwisty, (p) => (pTwisty = p), S_TWISTY_URL);
 }

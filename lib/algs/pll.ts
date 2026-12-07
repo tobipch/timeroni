@@ -53,10 +53,6 @@ export const M_PLL_GROUPS: Record<string, readonly string[]> = {
   "G perms": ["Ga", "Gb", "Gc", "Gd"],
 };
 
-export function getPllCase(sName: string): PllCase | undefined {
-  return A_PLL_CASES.find((c) => c.sName === sName);
-}
-
 /**
  * The cube state that shows a case (centers solved): nPost turns the case as if a U turn were needed after
  * the algorithm (pieces relabelled), nPre turns the whole last layer before you see it (a U turn on the
@@ -70,27 +66,4 @@ export function pllCaseState(pll: PllCase, nPre: number, nPost: number): CubeSta
     CORNERS: { pieces: solved.CORNERS.pieces.map((p, i) => (i < 4 ? relabel(pll.aCorners[i] as number) : p)), orientation: solved.CORNERS.orientation.slice() },
   };
   return nPre % 4 === 0 ? state : applyFaceTurn(state, "U", nPre % 4);
-}
-
-/** Side sticker colours of the case diagram (yellow top): index 0 F, 1 R, 2 B, 3 L of the solved cube. */
-export interface PllStickers {
-  B: [number, number, number];
-  R: [number, number, number];
-  F: [number, number, number];
-  L: [number, number, number];
-}
-
-/**
- * Side stickers around the top view. A corner at slot j (with orientation 0) shows its first side colour on
- * the slot's first side face (UFR: F then R, URB: R then B, UBL: B then L, ULF: L then F).
- */
-export function pllStickers(pll: PllCase): PllStickers {
-  const e = (i: number) => pll.aEdges[i] as number;
-  const c = (i: number, nFace: 0 | 1) => ((pll.aCorners[i] as number) + nFace) % 4;
-  return {
-    B: [c(2, 0), e(2), c(1, 1)],
-    R: [c(1, 0), e(1), c(0, 1)],
-    F: [c(3, 1), e(0), c(0, 0)],
-    L: [c(2, 1), e(3), c(3, 0)],
-  };
 }

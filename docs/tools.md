@@ -13,7 +13,7 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   sessions (players, any event + scramble type, optional "play to" points) live in localStorage only
   (`timeroni.versus.v1`, Zod per session, invalid ones skipped and logged; not synced, not exported, not in
   the normal sessions). Game: two `.timer-root` halves (top turned 180 degrees on a phone, side by side in
-  landscape), each its own machine via `useHalfTimer` (global hold / inspection, pointers by id), the score
+  landscape), each its own machine via `useToolTimer` (global hold / inspection, pointers by id), the score
   band in the middle (event, round, close). A round opens with the next queue scramble only when both
   results of the last one are in; a win is the lower effective time, equal times or two DNFs tie (1 point
   each); the winner half glows with confetti, an own SVG crown and "NAME WINS", the loser dims with "+diff", "+1"
@@ -51,7 +51,7 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   Pyraminx 16); sets load as separate chunks. `algSets.test.ts` checks counts, distinct classes, that every
   algorithm reaches the goal from its state (cubing.js), the sticker views against the 54-sticker model and
   Pyraminx turns against cubing.js. Each attempt: random-state scramble (`scrambleForCase`: cubing.js 3x3 / 2x2 /
-  Pyraminx solvers) of `caseSetup`, timer via `useHalfTimer` with `bNoInspection`, case + algorithm revealed after
+  Pyraminx solvers) of `caseSetup`, timer via `useToolTimer` with `bNoInspection`, case + algorithm revealed after
   the stop. Times device only (localStorage `timeroni.algtrainer.v1`: `sSet`, PLL keeps `aSelected` and bare
   time keys, other sets `mSelected` and "set:name" keys; 50 per case). Regenerate: `npx tsx
   scripts/gen-algs/gen.ts <set> [part parts]` (tables cached in /tmp/alg-tables, ZBLL ~30 min on 3 cores), then
@@ -94,7 +94,7 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   and 50 new rooms / hour per IP and tool (user decision; keys `ipmp:` / `newmp:` + a salted SHA-256 of the IP from
   `x-forwarded-for`, never the address itself). Creating a room deletes rate limit rows older than 2 hours (`pruneRateLimits`). The client
   polls every 2 s while visible (backoff on errors) and holds updates back while an attempt runs. Timer
-  (`RoomTimer`, shared with Cube Battle): the main machine via `useHalfTimer` (hold, inspection, Space), result with OK / +2 / DNF, Redo, Send, or
+  (`RoomTimer`, shared with Cube Battle): the main machine via `useToolTimer` (hold, inspection, Space), result with OK / +2 / DNF, Redo, Send, or
   a typed time. Story mode (`lib/prestige/story.ts`): random seeded journey (start, 8-14 events, the sea),
   challenges scaled with the player count, water, compasses for big groups (absorb West Saharas), four
   levels (easy ~88 %, medium ~62 %, hard ~28 %, extreme ~6 % win rate, simulated in the unit test for 1, 6

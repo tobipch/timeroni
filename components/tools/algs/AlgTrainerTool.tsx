@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { GridIcon } from "@/components/Icons";
 import { ToolHeader } from "@/components/tools/ToolHeader";
-import { useHalfTimer } from "@/components/tools/versus/useHalfTimer";
+import { useToolTimer } from "@/components/tools/useToolTimer";
 import { getDataStore } from "@/lib/data/client";
 import { A_ALG_SETS, caseSetup, getAlgSet, groupsOf, type AlgCase, type AlgSet } from "@/lib/algs/sets";
 import { addTime, loadTrainer, pickCase, recentMean, saveTrainer, selectedOf, timesKey, withSelected, type TrainerState } from "@/lib/algs/trainer";
@@ -270,7 +270,8 @@ function TrainView({ set, aCases, state, onState, onBack }: { set: AlgSet; aCase
     nextRef.current(stateRef.current, null);
   }, []);
 
-  const timer = useHalfTimer(elRoot, elSurface, elTime, {
+  useToolTimer(elRoot, elSurface, elTime, {
+    bKeyboard: true,
     canStart: () => attemptRef.current?.sScramble != null,
     bNoInspection: true,
     onResult: (result) => {
@@ -286,25 +287,6 @@ function TrainView({ set, aCases, state, onState, onBack }: { set: AlgSet; aCase
     },
     sRestText: last ? formatMs(last.nMs, nDp) : formatMs(0, nDp),
   });
-
-  // Space starts and stops as on the timer tab.
-  useEffect(() => {
-    const bIgnore = (e: KeyboardEvent) => e.code !== "Space" || e.repeat || (e.target instanceof HTMLElement && e.target.closest("input, textarea, select, button") !== null);
-    const onDown = (e: KeyboardEvent) => {
-      if (bIgnore(e)) return;
-      e.preventDefault();
-      timer.dispatch({ type: "press", t: e.timeStamp, id: "k:Space" });
-    };
-    const onUp = (e: KeyboardEvent) => {
-      if (e.code === "Space") timer.dispatch({ type: "release", t: e.timeStamp, id: "k:Space" });
-    };
-    window.addEventListener("keydown", onDown);
-    window.addEventListener("keyup", onUp);
-    return () => {
-      window.removeEventListener("keydown", onDown);
-      window.removeEventListener("keyup", onUp);
-    };
-  }, [timer]);
 
   const lastCase = last ? caseOf(last.sCase) : undefined;
   const aLastTimes = last ? state.mTimes[timesKey(set.sId, last.sCase)] : undefined;

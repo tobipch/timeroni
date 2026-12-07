@@ -13,7 +13,7 @@ import type { SolveResult } from "@/lib/timer/machine";
 import { formatMs, formatResult } from "@/lib/timer/time";
 import { playerStats, roundOutcome, score, sessionWinner, type RoundOutcome, type VersusResult, type VersusSession } from "@/lib/versus/model";
 import { getVersusState, setRoundResult, startRound } from "@/lib/versus/store";
-import { useHalfTimer } from "./useHalfTimer";
+import { useToolTimer } from "@/components/tools/useToolTimer";
 
 /** How long a decided round is celebrated before the next scramble shows. */
 const N_CELEBRATE_MS = 2200;
@@ -64,7 +64,7 @@ function VersusHalf({ session, nPlayer, sScramble, bCanStart, sWaiting, lastResu
   const nDp = settings.nTimesDp;
   // The last result (after a reload or a penalty change) on the display while the half is at rest.
   const sShown = lastResult ? formatResult(lastResult.result.timeMs, lastResult.result.penalty, nDp) : formatMs(0, nDp);
-  const timer = useHalfTimer(elRoot, elSurface, elTime, { canStart: () => bCanStartRef.current, onResult: (r) => onResult(nPlayer, r), sRestText: sShown });
+  const timer = useToolTimer(elRoot, elSurface, elTime, { canStart: () => bCanStartRef.current, onResult: (r) => onResult(nPlayer, r), sRestText: sShown });
   const stats = playerStats(session.rounds, nPlayer);
   const bBld = /^\d{3}bf$/.test(session.event);
   const aSuccess = session.rounds.flatMap((r) => (r.results[nPlayer] ? [r.results[nPlayer]] : []));

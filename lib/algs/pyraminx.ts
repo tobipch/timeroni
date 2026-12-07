@@ -1,4 +1,4 @@
-import { turnVertex, solvedPyraminx, type PyraminxState } from "@/lib/scramble/pyraminx";
+import { turnVertex, type PyraminxState } from "@/lib/scramble/pyraminx";
 import type { OrbitState } from "@/lib/scramble/subsets";
 
 /*
@@ -60,11 +60,6 @@ export function applyPyraminxAlg(state: PyraminxState, sAlg: string): PyraminxSt
     } else next = turnVertex(next, move.nVertex, move.nTurns);
   }
   return next;
-}
-
-/** The case an algorithm solves: its inverse applied to the solved puzzle. */
-export function pyraminxCaseState(sAlg: string): PyraminxState | null {
-  return applyPyraminxAlg(solvedPyraminx(), invertPyraminxAlg(sAlg));
 }
 
 /** "edge pieces, edge flips, center twists" (16 digits; tips are not part of a case). */

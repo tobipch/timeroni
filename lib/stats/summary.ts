@@ -1,4 +1,4 @@
-import { DNF, effectiveMs, averageOfValues, meanOfValues, weightedOfValues, type TimedResult } from "./average";
+import { DNF, effectiveMs, meanOfValues, weightedOfValues, type TimedResult } from "./average";
 import { bestOf, rollingAverage, rollingMean, type BestValue } from "./rolling";
 
 export interface StatInput extends TimedResult {
@@ -116,65 +116,6 @@ export function smoothRates(aRates: readonly number[]): number[] {
     }
     return nSum / nWeight;
   });
-}
-
-export interface QuickStats {
-  nCount: number;
-  nMeanMs: number | null;
-  nAo5: number | null;
-  nAo12: number | null;
-  nAo100: number | null;
-  /** Blindfolded: Wo50 of the last 50 solves (null below 50). */
-  nWo50: number | null;
-  /** Share of non-DNF solves in the session, 0..1 (null without solves). */
-  nSuccessRate: number | null;
-}
-
-/** Cheap current values for the timer screen. Input newest first (as in the data store). */
-export function quickStats(aNewestFirst: readonly TimedResult[]): QuickStats {
-  const current = (nSize: number) =>
-    aNewestFirst.length < nSize ? null : averageOfValues(aNewestFirst.slice(0, nSize).map(effectiveMs));
-  return {
-    nCount: aNewestFirst.length,
-    nMeanMs: sessionMean(aNewestFirst.map(effectiveMs)),
-    nAo5: current(5),
-    nAo12: current(12),
-    nAo100: current(100),
-    nWo50: aNewestFirst.length < 50 ? null : weightedOfValues(aNewestFirst.slice(0, 50).map(effectiveMs)),
-    nSuccessRate: aNewestFirst.length === 0 ? null : aNewestFirst.filter((s) => s.penalty !== "dnf").length / aNewestFirst.length,
-  };
-}
-
-export interface BldStats {
-  nAttempts: number;
-  nSuccesses: number;
-  /** 0..1 */
-  nSuccessRate: number | null;
-  nSuccessMeanMs: number | null;
-  nMemoMeanMs: number | null;
-  nExecMeanMs: number | null;
-}
-
-/** Blindfolded: success rate, mean of successes, memo (phase 1) / exec (rest) from multiphase splits. */
-export function bldStats(aSolves: readonly StatInput[]): BldStats {
-  const aSuccess = aSolves.filter((s) => s.penalty !== "dnf");
-  const aMemo: number[] = [];
-  const aExec: number[] = [];
-  for (const solve of aSuccess) {
-    const aSplits = solve.phasesMs;
-    if (!aSplits || aSplits.length < 2) continue;
-    const nMemo = aSplits[0] as number;
-    aMemo.push(nMemo);
-    aExec.push(solve.timeMs - nMemo);
-  }
-  return {
-    nAttempts: aSolves.length,
-    nSuccesses: aSuccess.length,
-    nSuccessRate: aSolves.length === 0 ? null : aSuccess.length / aSolves.length,
-    nSuccessMeanMs: sessionMean(aSuccess.map(effectiveMs)),
-    nMemoMeanMs: meanOfValues(aMemo),
-    nExecMeanMs: meanOfValues(aExec),
-  };
 }
 
 /** Mean duration per phase over non-DNF solves that have exactly nPhases splits. */

@@ -238,11 +238,6 @@ export function transition(state: TimerState, event: TimerEvent, config: TimerCo
   }
 }
 
-/** Elapsed solve time for the live display (not used for the stored result). */
-export function runningElapsed(state: TimerState, nNow: number): number {
-  return state.phase === "running" ? Math.max(0, nNow - state.nStart) : 0;
-}
-
 /** Inspection start if inspection is in progress (also while holding/ready). */
 export function inspectionStartOf(state: TimerState): number | null {
   if (state.phase === "inspecting") return state.nInspectionStart;

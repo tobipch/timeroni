@@ -13,24 +13,31 @@ const timerConfig = (bNoInspection = false): TimerConfig => {
 };
 
 interface Options {
-  /** May this half start an attempt now (round open, own result missing, scramble there)? */
-  canStart: () => boolean;
-  onResult: (result: SolveResult) => void;
-  /** The phase changed (the game hides its chrome while either half is active). */
+  /** May this timer start an attempt now (round open, own result missing, scramble there)? Default: always. */
+  canStart?: () => boolean;
+  onResult?: (result: SolveResult) => void;
+  /** The phase changed (a game hides its chrome while either half is active). */
   onPhase?: (phase: TimerState["phase"]) => void;
-  /** What the display shows at rest: the half's last result (after a reload or a penalty change). */
+  /** What the display shows at rest: the last result (after a reload or a penalty change). */
   sRestText: string;
   /** Never inspect, whatever the setting (Alg Trainer: the case is set up, timing starts at once). */
   bNoInspection?: boolean;
+  /**
+   * Keyboard as on the timer tab: Space starts, any key stops a running solve, Escape cancels. Off for the
+   * versus halves (two timers on one screen).
+   */
+  bKeyboard?: boolean;
 }
 
+const canStartAlways = () => true;
+
 /**
- * One versus half: the main timer's state machine on its own touch surface. The phase goes to
- * data-phase / data-warn on the half's root, so the timer CSS (hold colours, sizes, hidden chrome)
- * applies per half. Pointers are tracked by id, so each half only reacts to its own fingers.
- * Returns dispatch (Cancel button).
+ * The main timer's state machine on its own touch surface, for the tools (Timer Only, the versus halves,
+ * Alg Trainer, the rooms tools). The phase goes to data-phase / data-warn on the root, so the timer CSS
+ * (hold colours, sizes, hidden chrome) applies per timer. Pointers are tracked by id, so each versus half
+ * only reacts to its own fingers. Returns dispatch (Cancel button).
  */
-export function useHalfTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface: RefObject<HTMLDivElement | null>, elTime: RefObject<HTMLDivElement | null>, options: Options) {
+export function useToolTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface: RefObject<HTMLDivElement | null>, elTime: RefObject<HTMLDivElement | null>, options: Options) {
   const optionsRef = useRef(options);
   useEffect(() => {
     optionsRef.current = options;
@@ -116,6 +123,7 @@ export function useHalfTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
           break;
         case "idle":
           setWarn(null);
+          setText(optionsRef.current.sRestText);
           break;
         case "stopped":
         case "result":
@@ -123,7 +131,7 @@ export function useHalfTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
             setWarn(null);
             setText(formatResult(next.result.nTimeMs, next.result.penalty, nDp));
             triggerHaptic("stop");
-            optionsRef.current.onResult(next.result);
+            optionsRef.current.onResult?.(next.result);
           }
           break;
       }
@@ -143,14 +151,36 @@ export function useHalfTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
     };
     showRestRef.current();
 
+    // At rest a press only counts when this timer may start; during an attempt it always counts (stop).
+    const bBlocked = () => {
+      const phase = stateRef.current.phase;
+      return (phase === "idle" || phase === "result") && !(optionsRef.current.canStart ?? canStartAlways)();
+    };
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
-      const state = stateRef.current;
-      // At rest a press only counts when this half may start; during an attempt it always counts (stop).
-      if ((state.phase === "idle" || state.phase === "result") && !optionsRef.current.canStart()) return;
+      if (bBlocked()) return;
       unlockAudio();
       dispatch({ type: "press", t: e.timeStamp, id: `p:${e.pointerId}` });
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!optionsRef.current.bKeyboard) return;
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select, button, summary") !== null) return;
+      if (e.code === "Escape") {
+        dispatch({ type: "reset" });
+        return;
+      }
+      if (e.code !== "Space" && stateRef.current.phase !== "running") return;
+      if (bBlocked()) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      unlockAudio();
+      dispatch({ type: "press", t: e.timeStamp, id: `k:${e.code}` });
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (!stateRef.current.pointers.includes(`k:${e.code}`)) return;
+      e.preventDefault();
+      dispatch({ type: "release", t: e.timeStamp, id: `k:${e.code}` });
     };
     const onPointerUp = (e: PointerEvent) => dispatch({ type: "release", t: e.timeStamp, id: `p:${e.pointerId}` });
     const onPointerCancel = (e: PointerEvent) => dispatch({ type: "cancel", id: `p:${e.pointerId}` });
@@ -162,13 +192,15 @@ export function useHalfTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
         return;
       }
       dispatch({ type: "tick", t: performance.now() });
-      if (stateRef.current.phase === "running") ensureFrames();
+      if (stateRef.current.phase === "running" || inspectionStartOf(stateRef.current) !== null) ensureFrames();
     };
     const onContextMenu = (e: Event) => e.preventDefault();
 
     elSurfaceNode.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerCancel);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
     document.addEventListener("visibilitychange", onVisibility);
     elRootNode.addEventListener("contextmenu", onContextMenu);
@@ -178,6 +210,8 @@ export function useHalfTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
       elSurfaceNode.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerCancel);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onVisibility);
       elRootNode.removeEventListener("contextmenu", onContextMenu);

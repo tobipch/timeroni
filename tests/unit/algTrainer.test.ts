@@ -2,10 +2,8 @@ import { Alg } from "cubing/alg";
 import { KPattern } from "cubing/kpuzzle";
 import { cube3x3x3 } from "cubing/puzzles";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { A_PLL_CASES, A_PLL_NAMES, getPllCase, M_PLL_GROUPS, pllCaseState, pllStickers, type PllCase } from "@/lib/algs/pll";
+import { A_PLL_CASES, A_PLL_NAMES, M_PLL_GROUPS, pllCaseState } from "@/lib/algs/pll";
 import { addTime, loadTrainer, N_TIMES_KEPT, parseTrainer, pickCase, recentMean, saveTrainer, selectedOf, timesKey, withSelected } from "@/lib/algs/trainer";
-
-const caseOf = (sName: string) => getPllCase(sName) as PllCase;
 
 describe("PLL cases", () => {
   it("match the pattern cubing.js gets from each inverted algorithm", async () => {
@@ -37,17 +35,9 @@ describe("PLL cases", () => {
     }
   });
 
-  it("groups cases and draws the side stickers", () => {
+  it("groups cases", () => {
     expect(Object.values(M_PLL_GROUPS).flat()).toEqual(expect.arrayContaining(A_PLL_NAMES));
     expect(M_PLL_GROUPS["Edges only"]).toEqual(["H", "Ua", "Ub", "Z"]);
-    expect(pllStickers(caseOf("H"))).toEqual({ B: [2, 0, 2], R: [1, 3, 1], F: [0, 2, 0], L: [3, 1, 3] });
-    expect(pllStickers(caseOf("Ub")).F).toEqual([0, 3, 0]);
-    for (const pll of A_PLL_CASES) {
-      const s = pllStickers(pll);
-      const aAll = [...s.B, ...s.R, ...s.F, ...s.L];
-      for (const nColour of [0, 1, 2, 3]) expect(aAll.filter((n) => n === nColour), pll.sName).toHaveLength(3);
-    }
-    expect(getPllCase("X")).toBeUndefined();
   });
 });
 

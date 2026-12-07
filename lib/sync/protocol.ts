@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { sessionSchema, solveSchema } from "@/lib/db/schema";
-import { A_SYNCED_KEYS, settingsSchema, type Settings } from "@/lib/settings/schema";
+import { A_SYNCED_KEYS, settingsSchema } from "@/lib/settings/schema";
 import { decodeSolve, isCompactSolve } from "./compactSolve";
 
 /**
@@ -33,7 +33,6 @@ export type RecordKind = z.infer<typeof recordKindSchema>;
 
 /** Settings that follow the user to other devices (not device state such as the active session). */
 export const A_SYNCED_SETTING_KEYS = A_SYNCED_KEYS;
-export type SyncedSettings = Pick<Settings, (typeof A_SYNCED_SETTING_KEYS)[number]>;
 export const syncedSettingsSchema = settingsSchema.pick(Object.fromEntries(A_SYNCED_SETTING_KEYS.map((k) => [k, true])) as { [K in (typeof A_SYNCED_SETTING_KEYS)[number]]: true });
 export const S_SETTINGS_ID = "settings";
 

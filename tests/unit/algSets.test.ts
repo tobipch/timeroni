@@ -12,7 +12,6 @@ import {
   encodePyraminx,
   invertPyraminxAlg,
   netCorners,
-  pyraminxCaseState,
   pyraminxStickers,
 } from "@/lib/algs/pyraminx";
 import { A_ALG_SETS, caseSetup, cornerShape, getAlgSet, groupsOf, pllCases, pyraminxCaseStickers, type AlgCase, type AlgSet } from "@/lib/algs/sets";
@@ -152,8 +151,6 @@ describe("alg sets", () => {
       const aStickers = pyraminxCaseStickers(c);
       expect(aStickers).toHaveLength(36);
     }
-    expect(pyraminxCaseState("R U R'")).toEqual(applyPyraminxAlg(solvedPyraminx(), "R U' R'"));
-    expect(pyraminxCaseState("x")).toBeNull();
     expect(applyPyraminxAlg(solvedPyraminx(), "u r' b l")?.CORNERS2.orientation).toEqual([1, 1, 2, 1]);
     expect(invertPyraminxAlg("R U' L")).toBe("L' U R'");
     // A case whose stored state is not reached by the algorithm's inverse still draws something.
