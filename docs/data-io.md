@@ -1,0 +1,30 @@
+# Export, import and backup
+
+Export formats, import, backup reminder. Moved from CLAUDE.md; its rules and conventions apply here too.
+
+- **Export** (package 6e, CubeTime's export flow; export half of Phase 5): "Import & Export" bubble top
+  left in Sessions -> Export Sessions -> /export: "Select Sessions for Export" (Continue) -> "Select Export Types" (Confirm Export) ->
+  "Successfully exported!" / "Oops! Export failed..." (Take me home). Formats: "CSV (generic)" (CubeTime's
+  columns plus Penalty; Time = raw seconds, Date = ISO UTC; one file per session, several zipped; text
+  that starts like a formula gets a leading '), "ODF (MS Excel/Google Sheets)" (one sheet per session,
+  own stored-zip writer), "JSON (csTimer)" (csTimer's session layout and scramble type ids), "JSON
+  (Timeroni backup)" (every field, also solves in the trash). Only the backup contains trashed solves.
+  Phases (user request; CubeTime exports none): CSV and ODS add "Phase 1".."Phase n" (durations in
+  seconds) when a session has multiphase solves; csTimer JSON appends the cumulative split points newest
+  first after the time ([0, 40000, 25000, 10000]). The csTimer import reads them back (any order) and
+  creates a new session as multiphase with that many phases.
+  Files go to the share sheet on touch devices (installed PWAs cannot download reliably), else downloads.
+  The header bubble is "Import & Export" (CubeTime's own, commented-out label) with a menu: Export Sessions,
+  Import Sessions.
+- **Import** (Phase 5; CubeTime has none): /import -> "Choose File" (Timeroni backup or csTimer export,
+  .json/.txt, at most 50 MB, 1000 sessions, 1M solves; every record validated with Zod, invalid ones
+  skipped and counted) -> preview per session (new / adds to existing, new solves, duplicates skipped,
+  unknown csTimer type = 3x3) -> "Import" (one Dexie transaction, `DataStore.importData`, re-planned
+  against current data). Duplicates: backup records by id (a stored record is replaced only by a newer
+  updatedAt), csTimer solves by second + time + scramble against everything stored and earlier in the
+  file. csTimer sessions merge into a session with the same name and event (re-import adds nothing);
+  new sessions are created only when solves go into them. Imported sessions keep their ids (backup).
+- **Backup reminder** (spec): settings `nLastBackupAt` / `nBackupReminderAt`. The 30 days start on the
+  first visit of the Sessions tab; a Timeroni backup of all sessions restarts them; "Not Now" waits 7
+  days. Due + solves -> card at the top of the Sessions tab ("Last backup: never / n days ago", "Back Up
+  Now" = one-tap backup of everything, "Not Now").

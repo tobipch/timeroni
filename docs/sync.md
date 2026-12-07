@@ -1,0 +1,73 @@
+# WCA login, sync and admin
+
+WCA sign-in, sync protocol and storage, sync nudge, admin page. Moved from CLAUDE.md; its rules and
+conventions apply here too.
+
+- **WCA login and sync** (Phase 6, spec; CubeTime has none): optional; without sign-in nothing leaves the
+  device. Auth.js v5 (pinned beta, the App Router version) with an own WCA OAuth provider (scope `public`,
+  `checks: state`), JWT sessions; at sign-in the `users` row gets WCA user id, WCA ID, name and avatar URL
+  only. Postgres + Drizzle: one table `sync_records` (user, kind = session / solve / settings, id, data
+  jsonb, updatedAt, deleted, rev from the global sequence `sync_rev`), `users`, `rate_limits` (60
+  requests / minute / user, works across server instances).
+  - Client: Dexie v2 adds `outbox` (the spec's dirty flag, written in the same transaction as every local
+    change) and meta `sync` ({sUserId, nLastRev}). A round pushes up to 499 outbox records + the settings
+    record, the server merges them in one transaction under a per-user advisory lock (so a user's revs
+    grow in commit order), returns rejected (winning server) versions and everything after lastRev
+    (pages of 1000). The outbox entry is removed only if the record did not change meanwhile; pulled
+    records are not applied over dirty local ones; deleted records this device never had are not added;
+    a new account on a device uploads everything first (markAllDirty). After that first sync the device's
+    own default "Session 1" (meta `defaultSessionId`) is soft-deleted if it is untouched (no solves,
+    updatedAt = createdAt) and the account brought other sessions, so new devices add no empty duplicate.
+  - Compact server storage (user request, migration `drizzle/0001_compact_sync.sql`): per solve 688 ->
+    339 B incl. row and indexes (factor 2.03, `tests/unit/syncStorage.test.ts` keeps it >= 2; 0.5 GB:
+    ~780k -> ~1.58M solves). Solves are stored in `lib/sync/compactSolve.ts`'s format: no id / updatedAt /
+    deleted (columns), keys s t p e q/x c h/H r d, penalty 1 / 2, event "333" and empty values omitted,
+    uuids as 22 base64url characters, createdAt as updatedAt - d, scrambles one character per move from
+    `A_SCRAMBLE_TOKENS` (only ever append: the order is stored data and is embedded in the migration;
+    anything not a single-space / line-break move list stays plain in x). Ids in the id column are packed
+    too (`packUuid`; settings stays "settings"), data is `json` (text, smaller than jsonb here), 8-byte
+    columns first. Sessions and settings keep their full data. Legacy rows (full object, "timeMs" key)
+    stay readable. The migration rewrites every row once in SQL (plpgsql, same output as the TS encoder,
+    tested with PGlite and a real Postgres 16), keeping revisions so no client pulls again.
+  - Wire version (`N_PROTOCOL_VERSION` 2): pushes always carry full data. A client sending `v: 2` gets
+    solves as stored (compact or legacy) and expands them (`expandRecord`); without `v` (older app
+    versions) the server expands them, so old devices keep working. IndexedDB and exports are unchanged.
+    During a deploy the migration runs before the new functions are live; an old function writing in that
+    minute adds a row with an unpacked id, which stays readable (worst case a duplicate the merge rule
+    resolves).
+  - Merge (`incomingWins`): a delete wins (and gets the newer updatedAt); otherwise last write wins by
+    updatedAt; tie = server. A restore must be newer than the delete.
+  - Settings: General + Appearance keys (`A_SYNCED_KEYS`) as one record, stamped `nSettingsUpdatedAt`,
+    `bSettingsDirty` until uploaded; device state (active session, hints, backup reminder) stays local.
+  - Triggers (`startSync` in AppShell): start, every data / settings change (5 s debounce), `online`,
+    `visibilitychange`; never while a solve runs (`isPaused`); one sync across tabs (Web Locks,
+    `ifAvailable`); backoff 2 s ... 5 min; 401 = signed out. Status in the Settings Account card (Synced /
+    Changes waiting / Syncing / Offline / Sync failed) with Sync Now and Sign Out.
+  - Without `AUTH_WCA_ID`, `AUTH_WCA_SECRET`, `AUTH_SECRET` and `DATABASE_URL` the API answers 503 and the
+    card says "Sign-in is not available yet." Empty trash stays local (tombstones remain on the server).
+  - Tests: `compactSolve.test.ts` (fast-check round trips), `syncMigration.test.ts` (old rows through
+    migration 0001, both wire versions, tombstones), `syncStorage.test.ts` (size), PGlite unit tests (server rules, two simulated devices with skewed clocks, lost response +
+    retry, double push, batches, edge cases); `tests/e2e/sync.spec.ts` with a real Postgres and a signed
+    test session cookie (CI: postgres service, second Playwright run).
+- **Sync nudge** (user request, approved mock-up "Sync Nudge"; `lib/sync/syncNudge.ts`, `components/timer/SyncNudge.tsx`):
+  after a new best single (`isBestSingle`, the confetti case) a card at the top of the timer: "New best! Keep your
+  solves safe." with Not now / Sync now. Only when sync is configured and nobody is signed in, online, no zen mode,
+  the session had >= 25 solves before, the app is >= 7 days old on the device (oldest session) and >= 100 solves in
+  all sessions. Shown 1.5 s later, after the record / goal pop-ups; not if an attempt started meanwhile (postponed to
+  the next best). No dialog; hidden during an attempt, removed silently by the next solve (not a "Not now"). Again at
+  the earliest 30 days after it was shown, never after three "Not now"; not within a week of the backup reminder's
+  due time, and the backup card waits while the nudge was shown in the last week. State in localStorage
+  `timeroni.syncNudge.v1` (device only). Sync now opens `/settings?highlight=sync`: the Account card is scrolled
+  into view with an accent outline, "Sign in with WCA" pulses three times (`.sync-pulse`; still ring with reduced
+  motion), the query is removed. Tests: `syncNudge.test.ts`, `tests/e2e/syncNudge.spec.ts` (mocked /api/account).
+- **Admin page** (user request): `/admin` (not precached, online only; Settings tab selected) shows a few
+  counts from the server database for the WCA IDs in the Vercel variable `ADMIN_WCA_IDS` (commas or spaces;
+  `isAdmin`, also `bAdmin` in /api/account, which shows an "Admin" link in the Account card). `GET /api/admin`
+  (401 / 403 / 503 otherwise): accounts total / with data / new 7 + 30 days / active 1, 7, 30 days (by
+  `users.last_sync_at`, migration 0004, written by /api/sync at most every 10 minutes per user), solves,
+  sessions, deleted solves (tombstones), solves new or changed in 7 days (by updatedAt), database and
+  sync_records size against Neon Free's 1 GB (`N_DB_LIMIT_BYTES`), active Prestige / Battle rooms and players.
+  Only signed-in accounts are counted: devices without sign-in send nothing (no page-view analytics).
+  Dropped by the user (2026-12-06): solves stored in blocks on the server, cleaning up old tombstones,
+  not syncing scrambles (never), Vercel Web Analytics (not for now).
+  Tests: `admin.test.ts` (PGlite), `tests/e2e/admin.spec.ts` (mocked API).

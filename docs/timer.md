@@ -1,0 +1,91 @@
+# Timer screen
+
+Timer behaviour on the timer screen: inspection, display, multiphase, gestures, header pill, scramble bar,
+zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventions apply here too.
+
+- **Inspection**: starts at the release of the first tap (as CubeTime, tester request; the press only arms it,
+  `bArmed` on the idle / result state; a second finger, cancel, swipe or blur disarms) (WCA 15 s). Leaving
+  the app (visibility hidden) during inspection drops the attempt instead of a background 0.000 DNF. Only
+  the timer field starts attempts: the scramble area and the footer take their own touches (pointer-events). <=15000 ms none, <=17000 ms +2, beyond: the attempt
+  ends immediately as DNF (raw time 0). Alerts at 8/12 s: voice or beep optional. As in CubeTime: colour
+  yellow from 8 s, orange from 12 s, red from 15 s; "[+2]" next to the time after 15 s; counting down shows
+  15 ... 0 and then "-"; "Cancel" under the time (setting "Show Cancel Inspection", default on).
+- **Timer display** (CubeTime): 56 px idle / 70 px running (66 / 88 from 48rem). Grey while no scramble is
+  there; then the timer does not start (presses become swipe-only, gestures keep working). New sessions
+  have a 0.5 s hold time.
+- **Multiphase**: `phasesMs` are cumulative split points (truncated), the last equals `timeMs`.
+  Guard (user request, phase 2 was ended at 0.01 by a second hand / bouncing finger): after a split a
+  press only counts once every finger is lifted and `N_MIN_PHASE_MS` (300 ms) have passed.
+- **UI follows CubeTime's layout** (user request, own code and icons): black (dark) background, session pill
+  top left (links to the Sessions tab), scramble centred in the upper half, bold time in the centre,
+  two bottom cards (scramble image, stats 2x2). Icon-only tab bar: Timer, Times, Stats, Sessions, Settings.
+  The time is anchored in the centre of the middle area; header and bottom cards have fixed heights (CLS).
+  "0.000" is rendered in the static HTML; the effect takes over that Text node.
+- **Header pill** (`SessionPill`, CubeTime): icon square (tap shows the session type name), session name
+  (link to the Sessions tab, event in grey for standard sessions). On the timer: multiphase "PHASES: n";
+  comp sim "SOLVE n" (n = solves in the current round + 1) and the target field (`TargetInput`, same
+  value as in Settings). Right of the pill (timer only): the session's solve count, small and grey ("n solves",
+  user request); it never shrinks, a long session name is truncated instead.
+- **Scramble** (`ScrambleBar`, CubeTime): tap opens the "Scramble" sheet (text size -/+, drawing, Done);
+  long press (500 ms, 10 px slop) or right click opens "Copy Scramble" / "Lock Scramble" ("Unlock
+  Scramble"). A locked scramble is kept after solves; swipe right (or "+") asks "Unlock scramble?"
+  (Unlock! / Cancel; Unlock! also gives a new scramble). Top right: lock icon (tap = same dialog) or a
+  spinner while no scramble is there. The lock ends when the session changes.
+- **Zen mode / confetti** (CubeTime): "Show zen mode button" (default off) adds a moon button top right;
+  zen hides everything but the time (also the tab bar via `html[data-zen]`), a close button ends it.
+  "Show Confetti" (default on): after a solve is committed, `isBestSingle` (incl. penalty, ties count,
+  never DNF) triggers `lib/platform/confetti.ts` (canvas, 80 pieces from the stopping finger, skipped
+  with reduced motion) and a success haptic.
+- **Stats card**: standard AO5 AO12 / AO100 MEAN; blindfolded events (3/4/5BLD, user request) AO5 SUCCESS
+  (non-DNF share of the session, "66.00%") / WO50 MEAN (`weightedOfValues`: mean of the fastest 25 of the
+  last 50, DNF below 50 % success, "-" below 50 solves; not tappable); comp sim BPA WPA / TO REACH TARGET ("Guaranteed",
+  "Not Possible" or the time; "..." until 4 solves of the round). Cards min(180 px, (width - 48) / 2) x 120.
+  Long values (minutes, over an hour) shrink to fit, as CubeTime's scaling text: `fitFontSize`
+  (`components/fitText.ts`, mono width = character count x 0.62 em against the nearest `@container`),
+  used by the stats card, the Stats tab blocks (`BigValue`, `SmallValue`, `TimeList`) and comp sim.
+- **Best stats on the timer** (user request, approved prototype "Best-Stat-Prototyp", combination of mock-ups B,
+  D and F): every AoN / MoN / WoN cell of the stats card (not MEAN, BEST, SUCCESS, comp sim) gets a 2 px
+  proximity line under the value (`lib/stats/bestProximity.ts`, best from `bestStat`): distance = current / best
+  - 1, scaled x sqrt(N / 5) so AO100 is not always "close"; fill 1 - distance / 35 %, fully opaque up to 10 %,
+  then fading to 0.25 at 35 %. At the best (ties count) the line is full in the gradient, label and value use
+  the gradient text and an own SVG crown (`CrownIcon`, gradient from the theme) sits above the label. A best
+  single (`isBestSingle`, never DNF) puts a larger crown above the time (hidden during an attempt). Crowns pop
+  in (`best-crown`, not with reduced motion). Cells without a best keep a faint empty track.
+- **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than half the
+  "Gesture Activation Distance" (default 50 px) turns a press into a swipe (aborts the hold / just-started
+  inspection, never starts the timer); at release the dominant axis >= the distance decides. Without the
+  deletion prompt a swipe left deletes at once (right after a stop it waits for the save). As in CubeTime (user decision): left = delete the shown solve after
+  the confirmation "Are you sure you want to delete this solve?" (no undo toast; the solve stays in the
+  trash), right = new scramble, down = show the penalty bar (`PenaltyBar`: "+2", DNF, OK, divider, "+"
+  to type a time; penalties set, not toggled, no highlight; "+" not in multiphase or typing mode), up =
+  hide it (a tap also hides it). The bar is not shown automatically after a timed solve (as CubeTime);
+  after a typed time it is. Comments are edited in the solve detail (Times), not on the timer.
+  Keyboard: Backspace/Delete = delete without confirmation (as CubeTime), "+" = new scramble, 1/2/3 = OK/+2/DNF.
+  Two-finger tap (user request, quick DNF for BLD): a second touch within 250 ms of the first while the
+  timer stands still aborts the hold; both lifted within 500 ms of the first touch, each moved < 15 px ->
+  the shown solve toggles DNF / OK (user request; an inspection DNF has no time and stays DNF) with a "confirm" haptic (iOS Safari has no vibrate(): `triggerHaptic`
+  falls back to clicking a hidden `<input type="checkbox" switch>`, which ticks on iOS 18+; only for
+  "confirm", the timer's own haptics are unchanged). iOS Safari ignores touch-action for pinch zoom and
+  cancels both touches: the surface prevents multi-touch touchstart / gesturestart, and a pointercancel
+  of a two-finger tap counts as lifting.
+  Above the bottom cards: the last 12 attempts as a 6 px segmented strip (`RecentAttempts`; green /
+  orange +2 / red DNF, newest right, empty slots grey; 26 px touch target; user request). A tap opens a
+  card floating above it (the time never moves): "n/12" + rate, one bar per attempt (height = time,
+  fastest 30 %, DNF full height dimmed), a tap on a bar shows its time, a tap on the card closes it.
+  The strip is for BLD events only; other events show 12 bars around a line for the session mean
+  (user choice "A", `MeanBars`, 28 px): faster down in green, slower up in red, length relative to the
+  largest distance of the 12, within 1 % grey, DNF a dimmed full red bar. Footer 176 px (120 wide).
+  Calm swipes (user request): a hold from rest is "arming" for its first 200 ms (`N_ARMING_MS`,
+  `data-arming`): no red, no 0.000, chrome and tab bar stay; a swipe is recognised before that.
+  Without the scramble image (setting off or Timer Only) the stats card is one full-width 64 px row.
+  Streak badge (tester idea, user choice "A" of four mock-ups, tiers from variant 2 of a second set;
+  `lib/stats/streak.ts`, `StreakBadge` in `RecentAttempts`): the newest solves in a row that are faster than the
+  session mean (also inside the bars' grey 1 % band, user request; BLD: successes); from 3 a pill floats above the bars,
+  right (absolute, layout never moves); a new tier every 3 (`streakTier`, max 10 from 30): 1 / 2 / 3 flames
+  in orange with growing glow, then frames of bronze, silver, gold, platinum, emerald, ruby, diamond (with a
+  sparkle) (`.streak-t1..10` in globals.css, own SVG flame); pops when a tier is reached; a tap shows
+  "n in a row faster than the mean (x)".
+- The timer shows the latest solve of the session after a reload (so swipes/penalties apply to it), and
+  after a delete on the timer the solve before it, as it ended (time, +2 or DNF; user request).
+  A shown DNF keeps its raw time in parentheses below it, above the phases, in the phase font (user
+  request; not for inspection DNFs, which have no time).

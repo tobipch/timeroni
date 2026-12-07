@@ -1,0 +1,109 @@
+# Tools
+
+The Tools list: Timer Only, Scramble Only / Generator, Calculator, Versus, Goals, Solver, Alg Trainer, Cube
+Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions apply here too.
+
+- **Tools** (package 6c, CubeTime's ToolsList): "Tools" bubble top right in Sessions -> /tools (Sessions tab
+  stays selected). Each tool covers the screen (`html[data-tool]` hides the tab bar): Timer Only (same
+  machine, global hold / inspection, nothing saved), Scramble Only, Scramble Generator (<= 5000,
+  `lib/scramble/batch.ts`, list shown only when done), Calculator (`lib/stats/calculator.ts`), Versus (user
+  request, approved mock-up; `components/tools/versus/`, `lib/versus/`): two players on one device. Versus
+  sessions (players, any event + scramble type, optional "play to" points) live in localStorage only
+  (`timeroni.versus.v1`, Zod per session, invalid ones skipped and logged; not synced, not exported, not in
+  the normal sessions). Game: two `.timer-root` halves (top turned 180 degrees on a phone, side by side in
+  landscape), each its own machine via `useHalfTimer` (global hold / inspection, pointers by id), the score
+  band in the middle (event, round, close). A round opens with the next queue scramble only when both
+  results of the last one are in; a win is the lower effective time, equal times or two DNFs tie (1 point
+  each); the winner half glows with confetti, an own SVG crown and "NAME WINS", the loser dims with "+diff", "+1"
+  pops beside the score (outside: left of player 1's, right of player 2's); 2.2 s later the next round. Penalties of a player's last result can be changed
+  until they start again (the score is derived from the rounds). Per half small AO5 / AO12 (BLD: SUCCESS) /
+  MEAN. Reaching the target ends the session with an overlay. `tests/e2e/versus.spec.ts`.
+- **Goals** (Tools, user request, approved prototype "Timeroni Tools" without its 30-day calendar / challenge
+  grouping): daily goals (`settings.goals`, synced, Zod per goal, max 20): N solves, AoN sub X (3-100), single
+  sub X, mean sub X over at least N solves, N minutes solving; each has an event and linked sessions (same
+  event or playground; only solves of the goal's event count). Progress from today's solves
+  (`DataStore.getSolvesSince`, day from "Day Starts At" `nDayStartHour` 0-6 h, General). After a saved solve
+  the timer checks the goals of that session (`checkGoals`) and shows `GoalToast` (top, 5 s, tap closes,
+  success haptic); each goal is announced once per day (localStorage `timeroni.goals.v1`). No system
+  notifications and no goal ring on the timer (not chosen).
+- **Solver** (Tools): optimal (HTM, face turns only) first steps for each colour as bottom (rotation from
+  white top / green front, then y variants): 3x3 Cross, XCross, XXCross (adjacent or diagonal pairs), EOCross,
+  First block (Roux), 2x2x2, 2x2x3, EOLine; 2x2 Face, Layer. Own coordinates on cubing.js's move tables
+  (`M_MOVE_TABLES`), BFS distance tables (cached, index based) and IDA*; verified against cubing.js's
+  kpuzzle in `solver.test.ts`. Worst ~400 ms (XXCross, 6 colours), so it runs on the main thread colour by
+  colour. Scramble from the timer (`lib/scramble/shownScramble.ts`, sessionStorage), typed or new.
+- **Alg Trainer** (Tools; sets added on user request): 3x3 PLL 21, OLL 57, COLL 40, ZBLL 472, CMLL 42;
+  2x2 CLL 42, EG-1 40, EG-2 40; Pyraminx L4E 35 ("NS" from the request was unclear and is not built). Set chips
+  per puzzle, then cases by group (corner shape O / H / Pi / U / T / L / Sune / Antisune; OLL by the usual
+  groups; ZBLL also sections per COLL case), diagrams (`CaseDiagram`: top view with side stickers in yellow-top /
+  green-front colours, OLL yellow / grey, CMLL edges grey, 2x2 2x2, Pyraminx as a net), recent mean; options
+  Random AUF and weighting (mean squared, untried = slowest, never the same case twice). Data: PLL from pll.ts,
+  OLL from the usual algorithms (`scripts/gen-algs/oll.ts`), everything else generated offline by our own
+  search (`scripts/gen-algs`: every case class up to U turns before / after, 2x2 also D; 3x3 IDA* with corner
+  + two 6-edge pruning tables, goal "solved up to a U turn"; the algorithm is the best over move groups <R,U>,
+  <R,U,D>, <R,U,F>, <R,U,L>, ... by length + group penalty, then ergonomics; a leading U becomes the
+  pre-AUF; 2x2 optimal in <R,U,F>, L4E optimal BFS). Goals: ZBLL / PLL whole last layer; COLL corners with EO and
+  F2L kept (an EPLL may be left, so COLL scrambles have random top edges); CMLL corners + both Roux blocks (M
+  slice and top edges random); OLL orientation (top permutation random); CLL / EG corners; EG-1 bottom swap at
+  the front, EG-2 DLF-DRB. Stored per case: name, group, algorithm, state code (`cube.ts` 40 characters /
+  Pyraminx 16); sets load as separate chunks. `algSets.test.ts` checks counts, distinct classes, that every
+  algorithm reaches the goal from its state (cubing.js), the sticker views against the 54-sticker model and
+  Pyraminx turns against cubing.js. Each attempt: random-state scramble (`scrambleForCase`: cubing.js 3x3 / 2x2 /
+  Pyraminx solvers) of `caseSetup`, timer via `useHalfTimer` with `bNoInspection`, case + algorithm revealed after
+  the stop. Times device only (localStorage `timeroni.algtrainer.v1`: `sSet`, PLL keeps `aSelected` and bare
+  time keys, other sets `mSelected` and "set:name" keys; 50 per case). Regenerate: `npx tsx
+  scripts/gen-algs/gen.ts <set> [part parts]` (tables cached in /tmp/alg-tables, ZBLL ~30 min on 3 cores), then
+  `npx tsx scripts/gen-algs/write.ts`. Recognition-only mode and own algorithms not built.
+- **Cube Battle** (Tools, user request, approved prototype "Cube Battle"): Versus over rooms, each player on
+  their own device. Same model as Manchester Prestige (own API `/api/battle`, Postgres, 2 s polling, device id +
+  token in localStorage `timeroni.battle.v1`, 4-letter codes, 90 s inactivity, empty rooms deleted (as Prestige), rate limit
+  `cb:<pid>`, needs only DATABASE_URL). Tables `cb_rooms` (event, open round's scramble, last event-switch
+  notice), `cb_members`, `cb_results`, `cb_rounds` (event, scramble, entries), migration 0003. Same scramble
+  for everyone: while the open round has none, the first active player's device generates a WCA random-state
+  scramble (cubing.js) and sends it (action `scramble`); the others step in after 3 s; the server keeps the
+  first one for that round and event. Results only after the scramble; the round closes when every required
+  player has one. Any player switches the event for everyone (chips with puzzle icons, confirm "Switch
+  everyone to X?"): the next round starts at once without the open results; the others get the notice
+  "X switched to Y". Fastest time wins the round (ties: every tied player; all DNF: nobody); round card with
+  crown and gap to the winner, confetti for an own win; standings = wins over every event, then wins, Ao5
+  (last five) and mean of the current event; last 10 rounds. Times in the "Times Displayed To" precision. The
+  timer is `RoomTimer` (shared with Prestige: global hold / inspection, full screen while running, OK / +2 /
+  DNF, Redo, Send, typed time). English only. Tests: `battle.test.ts`, `battleServer.test.ts` (PGlite),
+  `tests/e2e/battle.spec.ts` (two devices, needs E2E_DATABASE_URL).
+- **Manchester Prestige** (Tools, user request, approved prototype v3, variant A: own API + Postgres with
+  polling): several players on their own devices solve a 3x3 at the same time (own cubing.js scramble per
+  device and round). Times are rounded half up to whole seconds (+2 included), the group's sum counts, the
+  average is sum / players; x.50-x.59 "a Wiise" (x.50 "the wiisest"), x.40-x.49 "Marokanner" (x.49 "the
+  marokannest"), any DNF makes the group's round "West Sahara". The first sum of a line-up is the Root (hitting
+  it again: roots animation, "ROOT!", confetti), the lowest the PB (confetti); a join or leave (other roster
+  key) starts both over. No sign-in: a device keeps a random player id + secret token in localStorage
+  (`timeroni.prestige.v1`, also name, language, last room); the server stores sha256 of the token. Tables
+  `mp_rooms` (code of 4 letters without I / O, open round, story json, version), `mp_members` (since =
+  round joined, active, last_seen), `mp_results` (open round only), `mp_rounds` (roster, entries), migration
+  0002; empty rooms are deleted (user request): the last active player leaving deletes the room at once (cascade),
+  and every create deletes rooms with no active member seen within `N_ROOM_IDLE_MS` (30 min; replaced the
+  7-day TTL; same in Cube Battle). `/api/prestige` (needs only DATABASE_URL,
+  else 503 and the lobby says so): one POST with a Zod action union (create, join, poll, submit, leave =
+  also kick, story), each in a transaction with the room row locked; a round closes once every active
+  member with since <= round has a result (first answer counts); players silent for 90 s are set
+  inactive; every change bumps the version, a poll with the current version gets `{bUnchanged}`; rounds
+  after `nSinceRound` only. Rate limit 150 / minute per device (`rate_limits` key `mp:<pid>`). The client
+  polls every 2 s while visible (backoff on errors) and holds updates back while an attempt runs. Timer
+  (`RoomTimer`, shared with Cube Battle): the main machine via `useHalfTimer` (hold, inspection, Space), result with OK / +2 / DNF, Redo, Send, or
+  a typed time. Story mode (`lib/prestige/story.ts`): random seeded journey (start, 8-14 events, the sea),
+  challenges scaled with the player count, water, compasses for big groups (absorb West Saharas), four
+  levels (easy ~88 %, medium ~62 %, hard ~28 %, extreme ~6 % win rate, simulated in the unit test for 1, 6
+  and 10 players). Own SVG scenes. Prototypes v4/v5 (user request): an own x.40-x.48 / x.51-x.59 shows a small
+  popup on the own screen only (`MpToast`); x.50 / x.49 (own, or another player's when the round closes) a
+  full-screen legend (`MpLegend`: owl / lamp, rounding flip, confetti); queue: legends, then West Sahara /
+  Root / PB, then the finale (`MpFinale`, once per journey: sea or Schoppernau, fireworks, stars, numbers).
+  Sounds: own Web Audio synth (`sound.ts`), switch in the room (identity `bSound`). The timer box covers the
+  whole screen while inspecting / running / stopped (CSS on data-phase). Secret level (`secret`): a won hard or
+  extreme journey unlocks it on the device (identity `bSecret`, button in the finale, level chip from then on).
+  The secret journey follows Stiller Has "Walliselle" (act 1) and "Vo Mello bis ge Schoppernau" (act 2): short
+  allusions only, retold in own words (no lyric lines); stages in the songs' order, fixed: aarau, lucas
+  (Lucas Hart, Skewb), oensinge (Karl Jenkins), gletsch (Ioannis Papadopoulos: brown beard, Greek flag,
+  yoghurt), rhy, mellau; the others are drawn (at least one rest); ~17-29 % win rate. Texts Swiss German (default) / English, switched in the tool
+  only; game names stay proper nouns. Non-ASCII letters in the texts are written as \u escapes (ASCII rule).
+  Tests: `prestige.test.ts`, `prestigeServer.test.ts` (PGlite), `tests/e2e/prestige.spec.ts` (two devices,
+  needs E2E_DATABASE_URL; without it only the "not available" lobby).

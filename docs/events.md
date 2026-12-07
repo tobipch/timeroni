@@ -1,0 +1,29 @@
+# FMC, MultiBLD and comp sim
+
+Untimed events (FMC, MultiBLD) and comp sim rounds. Moved from CLAUDE.md; its rules and conventions apply
+here too.
+
+- **FMC and MultiBLD** (user request, approved prototype "FMC & MultiBLD"): not timed; the timer area of a
+  333fm / 333mbf session (any type but Timer Only) is an entry form (`components/timer/CountEntry.tsx`).
+  FMC: move count 1-80 (stepper, DNF chip), optional solution (OBTM count, `lib/scramble/fmc.ts`: face and
+  wide moves 1, rotations 0, slices / lower-case wide invalid; checked against the scramble with the BLD
+  helper's sticker model, saved as the comment). Stored as timeMs = moves x 1000 (`N_MS_PER_MOVE`), so every
+  average works unchanged; display precision `"moves"` (`Precision`, `precisionFor(event, nTimesDp)`:
+  singles "28", averages "28.33"); FMC has no +2 and adds no solving minutes (daily, goals). MultiBLD: new
+  event `333mbf` (not in multiphase / comp sim / Versus / Cube Battle / goals), `Solve.multi {solved,
+  attempted}` (compact sync key `m`, export columns Solved / Attempted, csTimer type r3ni), timeMs = the
+  attempt's time (whole seconds), penalty dnf when invalid. Rules (WCA 9f12c / H1b, `lib/stats/multi.ts`):
+  points = solved - unsolved, DNF below 0 points or with 1 solved, ranking points > time > fewer unsolved,
+  limit 10 min per cube up to 60 min (a time over it is refused); 2-100 cubes (user request; scramble field max 12000 characters, older app versions skip longer ones). One 3BLD scramble per cube made by the
+  entry itself (no queue), stored joined with line breaks. Stats card BEST / LAST / MEAN POINTS (DNF = 0) /
+  ACCURACY; Stats tab `MultiBlocks` (no trend / distribution, daily counts only); Times cells "7/8 52:10" /
+  "DNF (1/2)", no penalty menu. Clock (`lib/timer/eventClock.ts`): FMC 60:00 down, MultiBLD up to the
+  limit; wall clock, kept in localStorage `timeroni.eventClock.v1` (survives a reload or locked screen),
+  full screen, beep + haptic at 5 min left, alarm at the end (FMC: entry stays; MultiBLD: the limit becomes
+  the time, H1b1); MultiBLD stops with a tap, FMC with "Finish early" twice. Older app versions skip 333mbf
+  solves (Zod enum) until they update.
+- **Comp sim**: rounds are fixed by `Solve.roundId` (extension of the spec model). New solves only fill the
+  newest round (same event, not full); a round that loses a solve stays "incomplete", nothing shifts.
+  Round size 5 (Ao5, 3BLD included: user request, as the WCA counts it now), 3 for 666/777/4BLD/5BLD/FMC (Mo3;
+  4BLD / 5BLD show best of 3 plus mean). 3BLD rounds started before 2026-12-06 08:58 UTC keep best of 3
+  (`N_333BF_AO5_SINCE`, by the round's first solve), so finished old rounds stay finished.

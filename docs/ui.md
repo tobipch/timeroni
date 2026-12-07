@@ -1,0 +1,98 @@
+# Settings, design and app shell
+
+Settings, design system, themes, background image, motion, PWA / offline, CSP and the Times / Sessions tabs.
+Moved from CLAUDE.md; its rules and conventions apply here too.
+
+- **Settings** (package 3, as in CubeTime): all timer settings are global (localStorage, Zod, clamped):
+  General (Use Inspection + counts down / cancel / alert + type, Hold Down Time 0.5 s, Timer Mode Timer /
+  Typing, Timer Update None / 0-3 d.p., draw scramble, stats, zen button, Show Solve Deletion Prompt,
+  Haptic Feedback, Gesture Activation Distance 20-300 (default 50; swipe starts at half of it), Times
+  Displayed To) and Appearance (Gradient Static / Dynamic, confetti, appearance override; "Font Settings":
+  Scramble Size 15-36, Preview + fullscreen preview, Font Weight 300-800 via `--font-weight-recursive`,
+  Font Casualness, Cursive Font). Gradient (`lib/settings/gradient.ts`, CubeTime's
+  ten time-of-day gradients): Dynamic sets `--color-gradient-from/to` on html (pre-paint script +
+  `useAppearance`, checked every minute); Static removes them (theme blue). The export / import end screen
+  always uses the static gradient. Reset buttons per card. Deviation: the deletion prompt defaults to on
+  (user decision). Session.settings keep only the comp sim target (edited in the timer header); the old
+  per-session hold / inspection / manual entry values were copied to the global ones once
+  (`useSessionValuesMigration`); Phase 1 values still go into the first session and from there here.
+  "Hide time while solving" became Timer Update: None ("..." while running).
+- **PWA / offline**: own small service worker instead of Serwist (Serwist's Turbopack integration pulls
+  @swc/core + esbuild-wasm, ~60 MB, to produce the same thing). `app/sw.js/route.ts` is a static route
+  that runs at build time, lists `.next/static`, `public/vendor`, `public/icons`, the manifest and the
+  app pages (`A_APP_PAGES`), and embeds them with a content hash as version. App-shell model: everything precached on
+  install (all or nothing), pages and assets served cache-first, other requests untouched. A new version
+  waits; the update banner (hidden during a solve) activates it and reloads only on click. Failed
+  installs are written to the error log. No service worker in dev (old ones are unregistered). The banner
+  needs a real update (the worker is `registration.waiting` next to an older active one): WebKit reports
+  a first install as "installed" after clients.claim() and would otherwise show it.
+- **CSP** (production only, dev needs eval): static policy, no nonces so pages stay static and precachable.
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'` (Next bootstrap, cubing.js WASM), everything else
+  `'self'`, `object-src 'none'`, `frame-ancestors 'none'`; img-src also allows the WCA avatar hosts.
+- **Motion** (tester request, `app/globals.css`, only without reduced motion): dialogs slide in / out
+  (@starting-style, allow-discrete; closed dialogs take no taps while fading), pages fade in after a tab change
+  (`PageTransition`, opacity only so fixed layouts stay intact, not on the first load), the nav capsule grows,
+  `rise-in` for the penalty bar / undo toast / attempts card, `press-give` on tappable stats blocks.
+- **Design system** (CubeTime palette, `app/globals.css`): Tailwind colours are CSS variables redefined per
+  theme (bg = base, surface = overlay0 cards, surface-2 = overlay1 groups, muted = grey; red/green/orange/
+  yellow and the gradient #91B0FF -> #365DEB; `accent` = fill behind white text, `accent-text` = accent-coloured
+  text, both nudged from CubeTime's values to reach WCAG AA). Light/dark follow the system; "Override System Appearance" +
+  "Dark Mode" set `html[data-theme]`, applied before the first paint by the inline script
+  `lib/settings/themeScript.ts` and kept in sync (incl. theme-color metas) by `useAppearance`. Cards get a
+  shadow in light mode only. Font: Recursive (OFL, `@fontsource-variable/recursive`, Latin subset with
+  wght + MONO axes, ~70 KB) via next/font/local (`app/fonts.ts`); `.font-mono` / `.time-display` use the MONO
+  axis, weight 516 (timer 716). "Font Casualness" (CASL 0-1) and "Cursive Font" (CRSV) need the full file
+  (~300 KB, @font-face "Recursive Full" in globals.css): it is used, and therefore downloaded by the page,
+  only while html[data-font-full] is set (casualness > 0 or cursive; pre-paint script + `useAppearance`).
+  The service worker precaches it with the other static assets, so it also works offline.
+  Fields are at least 16 px (`@layer base` rule `max(1rem, 1em)`): iOS zooms in on smaller fields and stays
+  zoomed after the form closes (the versus game was cut off at the sides).
+  Focus ring: accent outline for mouse / keyboard; none at all on touch devices (`(hover: none) and
+  (pointer: coarse)`, user request), also for focus the browser sets itself (dialogs).
+  Tab bar: 50 px rounded bar 16 px from the sides, base colour on the timer, overlay0 elsewhere; selected
+  tab = filled icon + 32 x 2.25 capsule (gradient on the timer).
+- **Theme presets** (user request, approved prototype "Timeroni Themes"; `lib/settings/themes.ts`,
+  `ThemeSetting` first in Appearance): Timeroni (original), Swisscubing (red gradient, also tints bg / cards),
+  Matcha, Sunset, Lavender, Ocean, Sakura, Graphite. A preset sets custom properties on html (`--p-g1/2`,
+  `--p-dark-*`, `--p-light-*` for accent, accent-text, bg, surface, surface-2); globals.css reads them with the
+  original colours as fallbacks, so light / dark stays pure CSS. Applied pre-paint (themeScript) and by
+  `useAppearance` (also the theme-color metas, `themeBackground`). Setting `themePreset` is synced (appearance
+  key). A dynamic gradient still overrides the preset gradient. Every preset passes AA (`themes.test.ts`).
+- **Background image** (user request, as csTimer; `lib/platform/backgroundImage.ts`, `BackgroundSetting`,
+  `components/shell/BackgroundLayer.tsx`): one picture in its own IndexedDB (`timeroni-media` / `files` /
+  `background`), scaled to <= 2048 px, JPEG 0.85 (EXIF rotation applied; files > 40 MB or not images refused).
+  Device only: not synced, not exported; its settings (`bBgImage`, `nBgDim`, `nBgBlur`, `nBgCardOpacity`,
+  `bgScope` timer / all) are not in `A_SYNCED_KEYS` and have their own reset (`A_BACKGROUND_KEYS`). The layer
+  is fixed behind the page and sets `html[data-bg-on]`: body transparent, cards and tab bar translucent
+  (color-mix with `--bg-card-opacity`), text shadow on the timer.
+- **Times tab** (package 4, CubeTime's TimeListView): title "Times" ("Select Solves"), pill, search bubble
+  ("Search...", comments and time text), sort/filter menu (Phase for multiphase, Sort by Date / Time, Order
+  Ascending / Descending (default newest first), Has Penalty, Has Comment; `lib/stats/timeList.ts`) and
+  Timeroni's trash entry. Grid of 3 (55 px cells, overlay0, 17 px weight 650; selected indent0 + check),
+  virtualized per row. Tap = "Time Detail"; long press / right click = Copy, Penalty, Move To (same event
+  only, "Only compatible sessions are shown"), Delete. Select mode: Select All / Cancel, ellipsis menu
+  (Copy, Penalty, Move To, Delete; nothing selected: Clear Session). Deletes ask per "Show Solve Deletion
+  Prompt" and go to the trash (undo toast; the confirm text says so instead of "cannot be undone"). Comp sim:
+  current round as a grid, older rounds as bars (average, times, trimmed in parentheses; tap = Stats
+  Detail; long press = "Delete Solve Group"); no search, sort or select. "Time Detail": time (+2 / DNF
+  with the raw time grey), event | time or date, scramble, drawing, OK / +2 / DNF, Copy / Share Solve
+  ("Generated by Timeroni" format incl. phases and comment), Delete (prompt), SESSION (Move to...),
+  PHASES, COMMENT ("Comment something...").
+- **Sessions tab** (package 6, CubeTime's SessionsView): "PINNED SESSIONS" / "SESSIONS" (headers only when
+  both exist), pinned first then by name (manual reordering removed). Cards 65 px (pinned 110 px with "N
+  Solves", `getSolveCounts()`), background indent1, active card = overlay0 strip on the left, others fully
+  overlay0; bubbles: event (standard) or type name, plus the event for multiphase / compsim. Tap = activate;
+  long press = Customise (name, event, pin, compsim target), Pin / Unpin, Delete Session (confirm; soft
+  delete with undo; disabled for the last session). "+ New Session" -> "Add New Session" (Normal: Standard
+  Session, Multiphase, Playground; Other: Compsim, Timer Only) -> "New <Type> Session" (Session Name,
+  description, phases 2-8, compsim target required, Session Event select + puzzle grid, "Pin Session?",
+  Create). Types: `playground` changes its event from the timer pill (each solve keeps its event);
+  `timeronly` generates no scrambles (no scramble text or image; the timer starts without waiting).
+  Deviation: the event of standard sessions stays editable (earlier user decision).
+  Puzzle icons: `components/PuzzleIcon.tsx` (`PuzzleIcon` = cubing/icons font, MIT, imported in
+  globals.css; `SessionTypeIcon` own SVGs; `SessionIcon` = puzzle for standard, else type icon).
+- iOS status bar style is "black", not "black-translucent": with translucent, installed iOS apps
+  compute the viewport without the status bar and everything anchored at the bottom moves up by
+  that height (big gap under the tab bar).
+- Lighthouse PWA category no longer exists (removed in Lighthouse 12); installability is checked with
+  Chrome's `Page.getInstallabilityErrors` in `tests/e2e/pwa.spec.ts`, offline start is tested there too.
