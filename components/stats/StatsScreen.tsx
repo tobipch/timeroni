@@ -8,7 +8,7 @@ import { formatStat, precisionFor } from "@/lib/stats/format";
 import { MultiBlocks } from "./MultiBlocks";
 import { UndoToast } from "@/components/timer/UndoToast";
 import { SolveDetail } from "@/components/times/SolveDetail";
-import { getDataStore, useData } from "@/lib/data/client";
+import { getDataStore, useCompleteData } from "@/lib/data/client";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
 import { distribution, trend, windowEntries } from "@/lib/stats/charts";
 import { buildRounds, compsimStats, type Round } from "@/lib/stats/compsim";
@@ -49,7 +49,7 @@ function formatWhen(nMs: number): string {
 }
 
 export function StatsScreen() {
-  const data = useData();
+  const data = useCompleteData();
   const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
   const session = data.activeSession;
   const nDp = precisionFor(session?.event, settings.nTimesDp);
@@ -167,12 +167,7 @@ export function StatsScreen() {
         {session && session.type !== "compsim" && <CustomStatsSheet session={session} bOpen={bCustomStats} onClose={() => setCustomStats(false)} />}
 
         <ErrorBoundary name="Statistics">
-          {/* At start-up a large session may still be loading: no bests from part of it. */}
-          {!data.bSolvesComplete ? (
-            <p role="status" className="text-sm text-muted" data-testid="stats-loading">
-              Loading solves...
-            </p>
-          ) : bMulti ? (
+          {bMulti ? (
             <MultiBlocks aSolves={data.solves} onOpenSolve={setDetailId} />
           ) : compsim ? (
             <CompsimBlocks
@@ -308,7 +303,7 @@ export function StatsScreen() {
           </>
           )}
 
-          {data.bSolvesComplete && <DailyBlock aSessionSolves={data.solves} nDp={nDp} nDayStartHour={settings.nDayStartHour} bCountsOnly={bMulti} />}
+          <DailyBlock aSessionSolves={data.solves} nDp={nDp} nDayStartHour={settings.nDayStartHour} bCountsOnly={bMulti} />
         </ErrorBoundary>
       </div>
 

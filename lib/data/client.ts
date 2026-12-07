@@ -81,3 +81,21 @@ function getSnapshot(): DataSnapshot {
 export function useData(): DataSnapshot {
   return useSyncExternalStore(subscribe, getSnapshot, () => serverSnapshot);
 }
+
+const M_COMPLETE = new WeakMap<DataSnapshot, DataSnapshot>();
+
+/**
+ * useData for whole-session views (Stats, Times): no solves until all are loaded (start-up of a large
+ * session reads the newest first), so no bests, counts or "Clear" from part of a session. The layout stays
+ * the one of an empty session meanwhile (no layout shift from a placeholder).
+ */
+export function useCompleteData(): DataSnapshot {
+  const data = useData();
+  if (data.bSolvesComplete) return data;
+  let view = M_COMPLETE.get(data);
+  if (!view) {
+    view = { ...data, solves: [], deletedSolves: [] };
+    M_COMPLETE.set(data, view);
+  }
+  return view;
+}

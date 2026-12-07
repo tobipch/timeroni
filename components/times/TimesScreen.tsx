@@ -13,7 +13,7 @@ import { StatsDetail, type AverageRef } from "@/components/stats/StatsDetail";
 import { UndoToast } from "@/components/timer/UndoToast";
 import { useLongPress } from "@/components/useLongPress";
 import { VirtualList } from "@/components/VirtualList";
-import { getDataStore, useData } from "@/lib/data/client";
+import { getDataStore, useCompleteData } from "@/lib/data/client";
 import type { Solve } from "@/lib/db/schema";
 import {
   getServerSettings,
@@ -213,7 +213,7 @@ function MenuSection({
 }
 
 export function TimesScreen() {
-  const data = useData();
+  const data = useCompleteData();
   const settings = useSyncExternalStore(
     subscribeSettings,
     getSettings,
@@ -497,7 +497,7 @@ export function TimesScreen() {
           </div>
         )}
         <p className="sr-only-live" data-testid="times-count">
-          {data.bSolvesComplete ? `${nTotal} ${nTotal === 1 ? "solve" : "solves"}` : ""}
+          {nTotal} {nTotal === 1 ? "solve" : "solves"}
         </p>
         {sStatus && (
           <p role="status" className="text-sm text-muted">
@@ -506,12 +506,7 @@ export function TimesScreen() {
         )}
       </div>
 
-      {/* At start-up a large session may still be loading: no partial list (Clear would miss solves). */}
-      {!data.bSolvesComplete ? (
-        <p role="status" className="px-4 text-sm text-muted" data-testid="times-loading">
-          Loading solves...
-        </p>
-      ) : bTrash ? (
+      {bTrash ? (
         <>
           {data.deletedSolves.length === 0 ? (
             <p className="p-6 text-center text-muted">Trash is empty.</p>

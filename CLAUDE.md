@@ -151,7 +151,7 @@ Core rules (read these before touching the timer, data layer or build):
   `liveQuery` is not used because it would re-read 20k solves after every solve.
     At start-up the newest `N_FIRST_SOLVES` (200) are read first and the timer starts with them
     (`bSolvesComplete: false`); the rest follows. Whole-session values (counts, bests, PB confetti,
-    Stats / Times lists) wait for `bSolvesComplete`.
+    Stats / Times use `useCompleteData()`: no solves until complete, empty-session layout meanwhile, no CLS) wait for `bSolvesComplete`.
   - Every solve write: record into the localStorage write-ahead log (synchronously, inside the stop
     handler), then one Dexie transaction, then WAL entry removed and cache updated. The UI shows a
     solve as saved only after the commit. Failed writes stay in a pending queue (red banner, retry
