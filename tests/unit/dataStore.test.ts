@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
-import { DataStore, type DataStoreDeps } from "@/lib/data/dataStore";
+import { DataStore, N_FIRST_SOLVES, type DataStoreDeps } from "@/lib/data/dataStore";
 import { TimeroniDb } from "@/lib/db/database";
 import type { Solve } from "@/lib/db/schema";
 import { S_WAL_KEY, SolveWal } from "@/lib/db/wal";
@@ -605,5 +605,104 @@ describe("solves across sessions", () => {
     expect((await store.getSolvesSince(aIds, 0)).map((s) => s.id).sort()).toEqual([b.id, c.id].sort());
     expect((await store.getSolvesSince(aIds, c.createdAt)).map((s) => s.id)).toEqual([c.id]);
     expect((await store.getAllSolves()).map((s) => s.id).sort()).toEqual([b.id, c.id].sort());
+  });
+});
+
+describe("start-up with a large session", () => {
+  /** A store whose active session holds nExtra + 1 solves, reopened on the same database (not yet initialised). */
+  async function largeSession(nExtra: number) {
+    const first = await ready();
+    const saved = await first.store.addSolve(input);
+    if (!saved) throw new Error("no solve");
+    const aRows: Solve[] = Array.from({ length: nExtra }, (_, i) => ({
+      ...saved.solve,
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+      timeMs: 10_000 + i,
+      createdAt: saved.solve.createdAt - (i + 1) * 1000,
+      updatedAt: saved.solve.createdAt - (i + 1) * 1000,
+    }));
+    await first.db.solves.bulkPut(aRows);
+    first.db.close();
+    const sActive = saved.solve.sessionId;
+    const second = setup({ readActiveSessionId: () => sActive }, first.sDbName);
+    return { ...second, newest: saved.solve };
+  }
+
+  it("shows the newest solves first, then all of them", async () => {
+    const { store, newest } = await largeSession(N_FIRST_SOLVES + 50);
+    const aSeen: { nSolves: number; bComplete: boolean; status: string }[] = [];
+    store.subscribe(() => {
+      const snap = store.getSnapshot();
+      aSeen.push({ nSolves: snap.solves.length, bComplete: snap.bSolvesComplete, status: snap.status });
+    });
+    await store.init();
+    const firstReady = aSeen.find((s) => s.status === "ready");
+    expect(firstReady).toEqual({ nSolves: N_FIRST_SOLVES, bComplete: false, status: "ready" });
+    const snap = store.getSnapshot();
+    expect(snap.bSolvesComplete).toBe(true);
+    expect(snap.solves).toHaveLength(N_FIRST_SOLVES + 51);
+    expect(snap.solves[0]?.id).toBe(newest.id);
+    // Counts and goals read the database while the session is incomplete; afterwards memory.
+    expect((await store.getSolveCounts())[newest.sessionId]).toBe(N_FIRST_SOLVES + 51);
+  });
+
+  it("is complete at once for a small session", async () => {
+    const { store } = await largeSession(10);
+    const aComplete: boolean[] = [];
+    store.subscribe(() => aComplete.push(store.getSnapshot().bSolvesComplete));
+    await store.init();
+    expect(aComplete.length).toBeGreaterThan(0);
+    expect(aComplete.every(Boolean)).toBe(true);
+    expect(store.getSnapshot().solves).toHaveLength(11);
+  });
+
+  it("keeps a solve saved while the rest is still loading", async () => {
+    const { store } = await largeSession(N_FIRST_SOLVES + 5);
+    let added: Promise<unknown> | null = null;
+    store.subscribe(() => {
+      if (!added && store.getSnapshot().status === "ready" && !store.getSnapshot().bSolvesComplete) added = store.addSolve({ ...input, timeMs: 7777 });
+    });
+    await store.init();
+    await added;
+    const snap = store.getSnapshot();
+    expect(snap.bSolvesComplete).toBe(true);
+    expect(snap.solves).toHaveLength(N_FIRST_SOLVES + 7);
+    expect(snap.solves.some((s) => s.timeMs === 7777)).toBe(true);
+  });
+
+  it("counts today's solves from the database while incomplete", async () => {
+    const { store, newest } = await largeSession(N_FIRST_SOLVES + 5);
+    let counted: Promise<Solve[]> | null = null;
+    let counts: Promise<Record<string, number>> | null = null;
+    store.subscribe(() => {
+      if (!counted && store.getSnapshot().status === "ready" && !store.getSnapshot().bSolvesComplete) {
+        counted = store.getSolvesSince([newest.sessionId], 0);
+        counts = store.getSolveCounts();
+      }
+    });
+    await store.init();
+    expect(await counted).toHaveLength(N_FIRST_SOLVES + 6);
+    expect((await counts)?.[newest.sessionId]).toBe(N_FIRST_SOLVES + 6);
+  });
+
+  it("a session opened while loading wins over the first session's late read", async () => {
+    const { store, newest } = await largeSession(N_FIRST_SOLVES + 5);
+    let switched: Promise<void> | null = null;
+    let sOther = "";
+    store.subscribe(() => {
+      if (switched || store.getSnapshot().status !== "ready" || store.getSnapshot().bSolvesComplete) return;
+      switched = store.createSession({ name: "Other", event: "333", type: "standard" }).then(async (session) => {
+        if (!session) throw new Error("no session");
+        sOther = session.id;
+        await store.setActiveSession(session.id);
+      });
+    });
+    await store.init();
+    await switched;
+    const snap = store.getSnapshot();
+    expect(snap.activeSession?.id).toBe(sOther);
+    expect(sOther).not.toBe(newest.sessionId);
+    expect(snap.solves).toHaveLength(0);
+    expect(snap.bSolvesComplete).toBe(true);
   });
 });

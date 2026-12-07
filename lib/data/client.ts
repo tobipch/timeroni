@@ -67,6 +67,7 @@ const serverSnapshot: DataSnapshot = {
   quarantine: [],
   sWriteError: null,
   bPersisted: null,
+  bSolvesComplete: false,
 };
 
 function subscribe(listener: () => void): () => void {

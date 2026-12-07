@@ -496,7 +496,7 @@ export function TimesScreen() {
           </div>
         )}
         <p className="sr-only-live" data-testid="times-count">
-          {nTotal} {nTotal === 1 ? "solve" : "solves"}
+          {data.bSolvesComplete ? `${nTotal} ${nTotal === 1 ? "solve" : "solves"}` : ""}
         </p>
         {sStatus && (
           <p role="status" className="text-sm text-muted">
@@ -505,7 +505,12 @@ export function TimesScreen() {
         )}
       </div>
 
-      {bTrash ? (
+      {/* At start-up a large session may still be loading: no partial list (Clear would miss solves). */}
+      {!data.bSolvesComplete ? (
+        <p role="status" className="px-4 text-sm text-muted" data-testid="times-loading">
+          Loading solves...
+        </p>
+      ) : bTrash ? (
         <>
           {data.deletedSolves.length === 0 ? (
             <p className="p-6 text-center text-muted">Trash is empty.</p>

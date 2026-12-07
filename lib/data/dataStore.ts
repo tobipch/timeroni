@@ -67,6 +67,12 @@ export interface DataSnapshot {
   quarantine: readonly QuarantineEntry[];
   sWriteError: string | null;
   bPersisted: boolean | null;
+  /**
+   * False while only the newest solves of the active session are loaded (start-up with many solves:
+   * the timer is usable at once, the rest follows). Whole-session values (count, bests, PB checks)
+   * must wait for true.
+   */
+  bSolvesComplete: boolean;
 }
 
 export interface NewSolveInput {
@@ -122,7 +128,11 @@ const emptySnapshot: DataSnapshot = {
   quarantine: [],
   sWriteError: null,
   bPersisted: null,
+  bSolvesComplete: false,
 };
+
+/** Solves of the active session read first at start-up (enough for the timer's ao100 and recent times). */
+export const N_FIRST_SOLVES = 200;
 
 function messageOf(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
@@ -162,6 +172,7 @@ export class DataStore {
   private bReloadWanted = false;
   private sWriteError: string | null = null;
   private bPersisted: boolean | null = null;
+  private bSolvesComplete = false;
   private memoryLog: ErrorLogEntry[] = [];
   private nLastNow = 0;
 
@@ -196,7 +207,8 @@ export class DataStore {
       if (this.mSessions.size === 0 || this.visibleSessions().length === 0) await this.createDefaultSession();
       this.sActiveId = this.pickActiveSessionId(this.deps.readActiveSessionId());
       await this.replayWal();
-      await this.loadActiveSolves();
+      // The newest solves first, so the timer and its scramble do not wait for a large session.
+      await this.loadActiveSolves(N_FIRST_SOLVES);
       this.emit("ready");
     } catch (error: unknown) {
       const sMessage = messageOf(error);
@@ -204,6 +216,14 @@ export class DataStore {
       this.snapshot = { ...this.snapshot, status: "failed", sFatalError: sMessage };
       this.notify();
       return;
+    }
+    if (!this.bSolvesComplete) {
+      try {
+        await this.loadActiveSolves();
+      } catch (error: unknown) {
+        this.reportWriteError("Loading the session", error);
+      }
+      this.emit();
     }
     void this.deps.requestPersist().then((bPersisted) => {
       this.bPersisted = bPersisted;
@@ -360,7 +380,7 @@ export class DataStore {
     for (const session of this.mSessions.values()) {
       if (session.deleted) continue;
       mCounts[session.id] =
-        session.id === this.sActiveId
+        session.id === this.sActiveId && this.bSolvesComplete
           ? this.snapshot.solves.length
           : await this.deps.db.solves
               .where("[sessionId+createdAt]")
@@ -397,7 +417,7 @@ export class DataStore {
     for (const sId of new Set(aSessionIds)) {
       const session = this.mSessions.get(sId);
       if (!session || session.deleted) continue;
-      if (sId === this.sActiveId) {
+      if (sId === this.sActiveId && this.bSolvesComplete) {
         aOut.push(...this.snapshot.solves.filter((s) => s.createdAt >= nSince));
         continue;
       }
@@ -723,20 +743,37 @@ export class DataStore {
     }
   }
 
-  private async loadActiveSolves(): Promise<void> {
+  /**
+   * Reads the active session's solves (with nNewest: only the newest ones, if there are more).
+   * A complete read that follows a partial one keeps what this store wrote meanwhile.
+   */
+  private async loadActiveSolves(nNewest?: number): Promise<void> {
+    const sId = this.sActiveId;
+    if (!sId) {
+      this.mSolves.clear();
+      this.bSolvesComplete = true;
+      return;
+    }
+    const bFollowsPartial = !this.bSolvesComplete && this.mSolves.size > 0 && nNewest === undefined;
+    const nReadStart = this.deps.now();
+    const collection = this.deps.db.solves.where("[sessionId+createdAt]").between([sId, Dexie.minKey], [sId, Dexie.maxKey]);
+    const aRows: unknown[] = nNewest === undefined ? await collection.toArray() : await collection.reverse().limit(nNewest + 1).toArray();
+    // Another session was opened meanwhile: its own load is in charge.
+    if (sId !== this.sActiveId) return;
+    const bComplete = nNewest === undefined || aRows.length <= nNewest;
+    const aKept = bFollowsPartial ? [...this.mSolves.values()].filter((s) => s.sessionId === sId && s.updatedAt >= nReadStart) : [];
     this.mSolves.clear();
     this.quarantine = this.quarantine.filter((q) => q.sTable !== "solves");
-    const sId = this.sActiveId;
-    if (!sId) return;
-    const aRows: unknown[] = await this.deps.db.solves
-      .where("[sessionId+createdAt]")
-      .between([sId, Dexie.minKey], [sId, Dexie.maxKey])
-      .toArray();
-    for (const row of aRows) {
+    for (const row of bComplete ? aRows : aRows.slice(0, nNewest)) {
       const parsed = solveSchema.safeParse(row);
       if (parsed.success) this.mSolves.set(parsed.data.id, parsed.data);
       else this.addQuarantine("solves", row, issuesOf(parsed.error));
     }
+    for (const solve of aKept) {
+      const stored = this.mSolves.get(solve.id);
+      if (!stored || stored.updatedAt < solve.updatedAt) this.mSolves.set(solve.id, solve);
+    }
+    this.bSolvesComplete = bComplete;
   }
 
   private addQuarantine(sTable: string, row: unknown, sIssue: string): void {
@@ -924,6 +961,7 @@ export class DataStore {
       quarantine: [...this.quarantine],
       sWriteError: this.sWriteError,
       bPersisted: this.bPersisted,
+      bSolvesComplete: this.bSolvesComplete,
     };
     this.notify();
   }

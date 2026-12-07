@@ -145,6 +145,9 @@ Core rules (read these before touching the timer, data layer or build):
 - **Data layer** (`lib/data/dataStore.ts`): IndexedDB via Dexie is the source of truth. The active
   session's solves are cached in memory (validated once on load) and patched after each commit;
   `liveQuery` is not used because it would re-read 20k solves after every solve.
+    At start-up the newest `N_FIRST_SOLVES` (200) are read first and the timer starts with them
+    (`bSolvesComplete: false`); the rest follows. Whole-session values (counts, bests, PB confetti,
+    Stats / Times lists) wait for `bSolvesComplete`.
   - Every solve write: record into the localStorage write-ahead log (synchronously, inside the stop
     handler), then one Dexie transaction, then WAL entry removed and cache updated. The UI shows a
     solve as saved only after the commit. Failed writes stay in a pending queue (red banner, retry

@@ -330,7 +330,8 @@ export function TimerScreen() {
         resolveSaved();
       }
       const aWithNew = saved ? [saved.solve, ...getDataStore().getSnapshot().solves.filter((s) => s.id !== saved.solve.id)] : [];
-      const bBest = saved !== null && (saved.solve.multi ? isBestMulti(aWithNew, saved.solve) : isBestSingle(aWithNew, saved.solve));
+      // Only against the whole session (at start-up only the newest solves may be loaded yet).
+      const bBest = saved !== null && getDataStore().getSnapshot().bSolvesComplete && (saved.solve.multi ? isBestMulti(aWithNew, saved.solve) : isBestSingle(aWithNew, saved.solve));
       // Record crowns: the single and the WCA average it completes (comp sim: the round it ends).
       const news = saved ? recordNewsFor(saved.solve, aWithNew, sessionRef.current?.type === "compsim", recordsRef.current, settingsRef.current.nTimesDp) : null;
       if (news) setRecordNews(news);
@@ -918,7 +919,7 @@ export function TimerScreen() {
             <div className="flex h-[35px] shrink-0 items-center gap-2">
               {/* Solve count of the session, deliberately quiet; never squeezed (the pill truncates instead). The
                   live region in the footer announces it, so this copy is hidden from screen readers. */}
-              {session && (
+              {session && data.bSolvesComplete && (
                 <span aria-hidden="true" className="text-[13px] whitespace-nowrap text-muted tabular-nums" data-testid="header-solve-count">
                   {data.solves.length} {data.solves.length === 1 ? "solve" : "solves"}
                 </span>
@@ -1016,20 +1017,21 @@ export function TimerScreen() {
             {settings.bShowStatsOnTimer && (
               <div className={`rounded-xl bg-surface ${bWideStats ? "h-16 w-full" : "h-[120px] w-[min(180px,calc((100vw-48px)/2))]"}`}>
                 <ErrorBoundary name="Statistics" bCompact>
-                  <TimerStats
+                  {/* Session bests need all solves: the card fills once the rest of a large session is read. */}
+                  {data.bSolvesComplete && <TimerStats
                     session={session}
                     solves={data.solves}
                     records={records}
                     bWide={bWideStats}
                     onCustomise={session && session.type !== "compsim" && countKind !== "multi" ? () => setCustomStats(true) : undefined}
-                  />
+                  />}
                   {session && session.type !== "compsim" && <CustomStatsSheet session={session} bOpen={bCustomStats} onClose={() => setCustomStats(false)} />}
                 </ErrorBoundary>
               </div>
             )}
             </div>
             <p className="sr-only-live" data-testid="solve-count">
-              Solves: {data.solves.length}
+              {data.bSolvesComplete ? `Solves: ${data.solves.length}` : ""}
             </p>
           </footer>
         </div>

@@ -383,7 +383,7 @@ export function SettingsScreen() {
           </div>
           <div className="flex min-h-12 items-center justify-between py-1">
             <span>Solves in this session</span>
-            <span className="text-muted">{data.solves.length}</span>
+            <span className="text-muted">{data.bSolvesComplete ? data.solves.length : "..."}</span>
           </div>
           <DisplayInfo />
           <div className="flex min-h-12 items-center justify-between py-1">

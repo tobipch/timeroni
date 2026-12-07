@@ -167,7 +167,12 @@ export function StatsScreen() {
         {session && session.type !== "compsim" && <CustomStatsSheet session={session} bOpen={bCustomStats} onClose={() => setCustomStats(false)} />}
 
         <ErrorBoundary name="Statistics">
-          {bMulti ? (
+          {/* At start-up a large session may still be loading: no bests from part of it. */}
+          {!data.bSolvesComplete ? (
+            <p role="status" className="text-sm text-muted" data-testid="stats-loading">
+              Loading solves...
+            </p>
+          ) : bMulti ? (
             <MultiBlocks aSolves={data.solves} onOpenSolve={setDetailId} />
           ) : compsim ? (
             <CompsimBlocks
@@ -303,7 +308,7 @@ export function StatsScreen() {
           </>
           )}
 
-          <DailyBlock aSessionSolves={data.solves} nDp={nDp} nDayStartHour={settings.nDayStartHour} bCountsOnly={bMulti} />
+          {data.bSolvesComplete && <DailyBlock aSessionSolves={data.solves} nDp={nDp} nDayStartHour={settings.nDayStartHour} bCountsOnly={bMulti} />}
         </ErrorBoundary>
       </div>
 
