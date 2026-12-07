@@ -58,7 +58,22 @@ const A_TOOLS: { id: ToolId; sName: string; icon: ReactNode; description: ReactN
 /** CubeTime's Tools list (opened from the Sessions tab); each tool opens full screen. */
 export function ToolsScreen() {
   const [tool, setTool] = useState<ToolId | null>(null);
+  const [sInvite, setInvite] = useState<string | null>(null);
   const close = () => setTool(null);
+
+  // Deep links (home screen shortcuts, Battle invites): /tools?tool=battle&room=ABCD opens the tool once.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sTool = params.get("tool");
+    if (!sTool) return;
+    window.history.replaceState(null, "", "/tools");
+    const found = A_TOOLS.find((t) => t.id === sTool);
+    if (!found) return;
+    // The URL is only known on the client (the page is prerendered), so the tool opens after mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setInvite(params.get("room"));
+    setTool(found.id);
+  }, []);
 
   // The tab bar is hidden (also for focus and screen readers) while a tool covers the screen.
   const bOpen = tool !== null;
@@ -80,7 +95,7 @@ export function ToolsScreen() {
   if (tool === "solver") return <SolverTool onClose={close} />;
   if (tool === "algs") return <AlgTrainerTool onClose={close} />;
   if (tool === "versus") return <VersusTool onClose={close} />;
-  if (tool === "battle") return <BattleTool onClose={close} />;
+  if (tool === "battle") return <BattleTool sInvite={sInvite} onClose={close} />;
   if (tool === "prestige") return <PrestigeTool onClose={close} />;
 
   return (

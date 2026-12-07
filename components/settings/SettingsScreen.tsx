@@ -105,7 +105,7 @@ const A_LICENSES: readonly [string, string][] = [
   ["cubing.js", "MPL-2.0 or GPL-3.0-or-later"],
   ["FTO solver (Chen Shuang, cs0x7f)", "MIT"],
   ["Puzzle icons (cubing/icons)", "MIT"],
-  ["Next.js, React, Zod", "MIT"],
+  ["Next.js, React, Zod, uqr", "MIT"],
   ["Dexie, Drizzle ORM", "Apache-2.0"],
   ["Auth.js", "ISC"],
   ["postgres.js, random-uint-below", "Unlicense"],

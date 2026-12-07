@@ -16,17 +16,26 @@ function problemText(problem: RoomProblem): string {
   return "Something went wrong. Try again.";
 }
 
+function isRoomCode(sCode: string): boolean {
+  return /^[A-HJ-NP-Z]{4}$/.test(sCode);
+}
+
 /**
  * Cube Battle (Tools, user request, approved prototype): Versus over rooms on the server. Everyone in a
  * room solves the same scramble on their own device; the fastest time wins the round; anyone can switch
  * the event. Lobby (name, create / join with a code), then the room.
  */
-export function BattleTool({ onClose }: { onClose: () => void }) {
+export function BattleTool({ sInvite = null, onClose }: { sInvite?: string | null; onClose: () => void }) {
   const [identity, setIdentity] = useState<CbIdentity>(() => loadBattleIdentity());
+  // An invite link (/tools?tool=battle&room=ABCD) wins over the last room of this device.
+  const [sStartRoom] = useState(() => {
+    const sCodeOfInvite = sInvite?.trim().toUpperCase() ?? "";
+    return isRoomCode(sCodeOfInvite) ? sCodeOfInvite : identity.room;
+  });
   const [joined, setJoined] = useState<CbRoomState | null>(null);
   const [problem, setProblem] = useState<RoomProblem | null>(null);
-  const [bBusy, setBusy] = useState(() => Boolean(identity.room && identity.name));
-  const [sCode, setCode] = useState(identity.room ?? "");
+  const [bBusy, setBusy] = useState(() => Boolean(sStartRoom && identity.name));
+  const [sCode, setCode] = useState(sStartRoom ?? "");
 
   const update = (patch: Partial<CbIdentity>) => {
     setIdentity((current) => {
@@ -48,10 +57,12 @@ export function BattleTool({ onClose }: { onClose: () => void }) {
     setJoined(result.response.state);
   };
 
-  // Back into the last room after a reload (as long as it exists and this device still has its place).
+  // Into the invited room, or back into the last room after a reload (as long as it exists).
+  // Without a name yet the code is filled in and the name field waits.
   useEffect(() => {
-    const sRoom = identity.room;
+    const sRoom = sStartRoom;
     const sName = identity.name;
+    if (sRoom && !sName) document.getElementById("cb-name")?.focus();
     if (!sRoom || !sName) return;
     let bCancelled = false;
     void callBattle({ action: "join", pid: identity.pid, token: identity.token, code: sRoom, name: sName }).then((result) => {
@@ -72,7 +83,7 @@ export function BattleTool({ onClose }: { onClose: () => void }) {
       return;
     }
     const sRoom = sCode.trim().toUpperCase();
-    if (!bCreate && !/^[A-HJ-NP-Z]{4}$/.test(sRoom)) {
+    if (!bCreate && !isRoomCode(sRoom)) {
       document.getElementById("cb-code-input")?.focus();
       return;
     }

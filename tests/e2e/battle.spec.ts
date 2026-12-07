@@ -35,6 +35,35 @@ test("without the server the lobby says Cube Battle is not available", async ({ 
   expect(consoleProblems(page).filter((s) => !/503/.test(s))).toEqual([]);
 });
 
+test("an invite link opens Cube Battle with the room code filled in", async ({ page }) => {
+  await openTimer(page);
+  await page.goto("/tools?tool=battle&room=abcd");
+  await expect(page.getByTestId("battle")).toBeVisible();
+  await expect(page.getByLabel("Or room code")).toHaveValue("ABCD");
+  await expect(page.getByLabel("Your name")).toBeFocused();
+  expect(new URL(page.url()).search).toBe("");
+  expect(consoleProblems(page)).toEqual([]);
+});
+
+test("invite: QR code and link, the link joins the room", async ({ browser }) => {
+  test.skip(!bDb, "needs E2E_DATABASE_URL (Postgres) for the rooms");
+  const a = await device(browser, "Anna");
+  await a.getByRole("button", { name: "Create room" }).click();
+  const sCode = (await a.getByTestId("cb-code").textContent()) ?? "";
+  await a.getByRole("button", { name: "Invite" }).click();
+  await expect(a.getByRole("img", { name: `QR code for room ${sCode}` })).toBeVisible();
+  const sUrl = (await a.getByTestId("cb-invite-url").textContent()) ?? "";
+  expect(sUrl).toMatch(new RegExp(`/tools\\?tool=battle&room=${sCode}$`));
+
+  const b = await (await browser.newContext()).newPage();
+  await openTimer(b);
+  await b.goto(sUrl);
+  await b.getByLabel("Your name").fill("Ben");
+  await b.getByRole("button", { name: "Join" }).click();
+  await expect(b.getByTestId("cb-code")).toHaveText(sCode);
+  await expect(a.getByTestId("cb-players").getByRole("listitem")).toHaveCount(2, { timeout: 10_000 });
+});
+
 test("two devices battle: same scramble, winner, event switch for everyone", async ({ browser }) => {
   test.skip(!bDb, "needs E2E_DATABASE_URL (Postgres) for the rooms");
   test.setTimeout(90_000);

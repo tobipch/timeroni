@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FlowResult } from "@/components/export/FlowResult";
 import { ArrowRightIcon, ChevronLeftIcon } from "@/components/Icons";
 import { PuzzleIcon } from "@/components/PuzzleIcon";
@@ -9,6 +9,7 @@ import { ImportError, N_IMPORT_MAX_BYTES, parseImport, type ParsedImport } from 
 import type { ImportPlan } from "@/lib/import/plan";
 import { getEvent } from "@/lib/scramble/events";
 import { PageMain } from "@/components/shell/PageMain";
+import { S_SHARE_PARAM, takeSharedFile } from "@/lib/pwa/shareTarget";
 
 type Step =
   | { sName: "pick"; sError: string | null }
@@ -28,7 +29,8 @@ function plural(n: number, sWord: string): string {
 /**
  * Import (spec, Phase 5; CubeTime has none): a Timeroni backup or a csTimer export. The file is
  * read and validated locally, a preview shows per session what is new and what is skipped as a
- * duplicate, and "Import" writes everything in one transaction.
+ * duplicate, and "Import" writes everything in one transaction. A file shared to the app (Android
+ * share sheet) arrives as /import?shared=1 and goes straight to the preview.
  */
 export function ImportScreen() {
   const [step, setStep] = useState<Step>({ sName: "pick", sError: null });
@@ -49,6 +51,18 @@ export function ImportScreen() {
       setStep({ sName: "pick", sError: messageOf(error) });
     }
   };
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get(S_SHARE_PARAM) !== "1") return;
+    window.history.replaceState(null, "", "/import");
+    void takeSharedFile().then(
+      (file) => (file ? readFile(file) : setStep({ sName: "pick", sError: "The shared file did not arrive. Choose it here instead." })),
+      (error: unknown) => {
+        getDataStore().logError("import", messageOf(error));
+        setStep({ sName: "pick", sError: "The shared file could not be read. Choose it here instead." });
+      },
+    );
+  }, []);
 
   const confirm = async (parsed: ParsedImport, plan: ImportPlan, sFileName: string) => {
     setStep({ sName: "importing", parsed, plan, sFileName });

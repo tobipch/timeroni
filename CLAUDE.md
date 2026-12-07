@@ -39,7 +39,7 @@ app/                  layout (AppShell, metadata, theme script), fonts.ts (Recur
                       api/auth/[...nextauth] (Auth.js), api/account (configured? signed-in user), api/sync,
                       /admin + api/admin (basic numbers for admins)
 components/           ErrorBoundary, Modal (native <dialog>, portalled to body, close button), VirtualList (fixed row height), Icons (own SVGs),
-                      PuzzleIcon (puzzle / session type icons), fitText (font size that fits long values)
+                      PuzzleIcon (puzzle / session type icons), fitText (font size that fits long values), QrCode
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
                       InstallHint (iOS), useServiceWorker, useAppearance, useSessionValuesMigration
 components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PenaltyBar,
@@ -57,7 +57,7 @@ components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, u
                       TimerOnlyTool, ScrambleOnlyTool, ScrambleGeneratorTool, CalculatorTool, RoomTimer (timer of the rooms
                       tools), useRoom (rooms polling, pause, actions); goals/ (GoalsTool),
                       solver/ (SolverTool), algs/ (AlgTrainerTool, CaseDiagram); versus/ (Versus),
-                      battle/ (Cube Battle: BattleTool lobby, BattleRoom, useBattleRoom actions), prestige/ (Manchester Prestige: PrestigeTool
+                      battle/ (Cube Battle: BattleTool lobby, BattleRoom, InviteSheet, useBattleRoom actions), prestige/ (Manchester Prestige: PrestigeTool
                       lobby, PrestigeRoom, StoryCard, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts /
                       fxArt.ts scenes, sound.ts, usePrestigeRoom actions)
 components/export/    ExportScreen (/export: pick sessions, pick formats, result), ImportScreen (/import: file,
@@ -100,7 +100,8 @@ lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, use
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator)
 lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
                       saveFiles.ts (share sheet on touch devices, downloads elsewhere)
-lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow)
+lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow),
+                      shareTarget.ts (Android "Share to Timeroni" inbox)
 lib/settings/         schema.ts (Zod model, no React; server-safe), settings.ts (localStorage store, reset
                       groups, migrations), storageKey.ts, themeScript.ts (pre-paint appearance override),
                       gradient.ts (static / dynamic gradient)

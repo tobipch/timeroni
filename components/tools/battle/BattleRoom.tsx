@@ -12,6 +12,7 @@ import { generateScramble } from "@/lib/scramble/cubing";
 import { A_TIMED_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
 import { usePrecision } from "@/lib/settings/settings";
 import { formatAverageMs, formatMs } from "@/lib/timer/time";
+import { InviteSheet } from "./InviteSheet";
 import { useBattleRoom } from "./useBattleRoom";
 
 interface Props {
@@ -163,6 +164,7 @@ export function BattleRoom({ identity, initial, onExit }: Props) {
   }, [nLast, lastRound, identity.pid]);
 
   const [askEvent, setAskEvent] = useState<EventId | null>(null);
+  const [bInvite, setInvite] = useState(false);
   const switchEvent = async (next: EventId) => {
     setAskEvent(null);
     await room.setEvent(next);
@@ -199,10 +201,16 @@ export function BattleRoom({ identity, initial, onExit }: Props) {
             {state.code}
           </span>
         </button>
-        <button type="button" className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-semibold" onClick={() => void leave()}>
-          Leave
-        </button>
+        <div className="flex gap-2">
+          <button type="button" className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-white" onClick={() => setInvite(true)}>
+            Invite
+          </button>
+          <button type="button" className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-semibold" onClick={() => void leave()}>
+            Leave
+          </button>
+        </div>
       </div>
+      <InviteSheet sCode={state.code} bOpen={bInvite} onClose={() => setInvite(false)} />
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="group" aria-label="Event" data-testid="cb-events">
         {A_TIMED_EVENTS.map((e) => (
@@ -297,7 +305,7 @@ export function BattleRoom({ identity, initial, onExit }: Props) {
       {lastRound ? (
         <RoundCard round={lastRound} sMe={identity.pid} format={format} />
       ) : (
-        <p className="rounded-xl bg-surface p-3.5 text-[15px] text-muted shadow-sm">The fastest time wins the round; times show once everyone is done. Share the room code to invite others.</p>
+        <p className="rounded-xl bg-surface p-3.5 text-[15px] text-muted shadow-sm">The fastest time wins the round; times show once everyone is done. Tap Invite to share a link or QR code.</p>
       )}
 
       <section className={S_CARD} data-testid="cb-standings">

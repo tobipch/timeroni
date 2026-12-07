@@ -17,6 +17,7 @@ Export formats, import, backup reminder. Moved from CLAUDE.md; its rules and con
   The header bubble is "Import & Export" (CubeTime's own, commented-out label) with a menu: Export Sessions,
   Import Sessions.
 - **Import** (Phase 5; CubeTime has none): /import -> "Choose File" (Timeroni backup or csTimer export,
+  or "Share to Timeroni" from another Android app (see `docs/ui.md`, share target),
   .json/.txt, at most 50 MB, 1000 sessions, 1M solves; every record validated with Zod, invalid ones
   skipped and counted) -> preview per session (new / adds to existing, new solves, duplicates skipped,
   unknown csTimer type = 3x3) -> "Import" (one Dexie transaction, `DataStore.importData`, re-planned

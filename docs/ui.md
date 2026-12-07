@@ -35,6 +35,12 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   installs are written to the error log. No service worker in dev (old ones are unregistered). The banner
   needs a real update (the worker is `registration.waiting` next to an older active one): WebKit reports
   a first install as "installed" after clients.claim() and would otherwise show it.
+- **Home screen shortcuts and share target** (user choice 2026-12-07, Android only; iOS supports neither for
+  PWAs): manifest `shortcuts` (Cube Battle, Manchester Prestige, Stats, Times; app icon) and `share_target`
+  (POST multipart to `/import/share`, field `file`). The service worker answers that POST: it stores the file in
+  the cache `share-inbox` (not `timeroni-`, so updates do not drop it) and redirects to `/import?shared=1`, which
+  takes the file out (`lib/pwa/shareTarget.ts`) and shows the preview. Android picks up manifest changes of an
+  installed app with a delay (up to about a day).
 - **CSP** (production only, dev needs eval): static policy, no nonces so pages stay static and precachable.
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'` (Next bootstrap, cubing.js WASM), everything else
   `'self'`, `object-src 'none'`, `frame-ancestors 'none'`; img-src also allows the WCA avatar hosts.

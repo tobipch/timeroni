@@ -76,6 +76,10 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   `tests/e2e/battle.spec.ts` (two devices, needs E2E_DATABASE_URL). Battle and Prestige share the room model:
   `lib/server/rooms.ts` (members, results, join / poll / leave, round close, sweep, version), `lib/server/roomRoute.ts`
   (POST: size, Zod, rate limits, errors), `lib/rooms/client.ts` (identity, call, merge) and `useRoom` (polling, pause).
+  Invite (user choice 2026-12-07, mobile quick access): "Invite" in the room opens a sheet with a QR code (`components/QrCode.tsx`,
+  uqr, dark on white for cameras) and the link `/tools?tool=battle&room=CODE` (Copy Link / Share Link). The link
+  opens Cube Battle with the code filled in and joins at once when this device has a name (else the name field
+  waits); an invite wins over the device's last room. `/tools?tool=<id>` opens any tool (home screen shortcuts).
 - **Manchester Prestige** (Tools, user request, approved prototype v3, variant A: own API + Postgres with
   polling): several players on their own devices solve a 3x3 at the same time (own cubing.js scramble per
   device and round). Times are rounded half up to whole seconds (+2 included), the group's sum counts, the

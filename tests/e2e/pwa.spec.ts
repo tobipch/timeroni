@@ -16,6 +16,8 @@ test("installable: valid manifest, icons and no installability errors", async ({
   await waitForServiceWorker(page);
   const manifest = await (await page.request.get("/manifest.webmanifest")).json();
   expect(manifest).toMatchObject({ name: "Timeroni", display: "standalone", start_url: "/" });
+  expect((manifest.shortcuts as { url: string }[]).map((s) => s.url)).toContain("/tools?tool=battle");
+  expect(manifest.share_target).toMatchObject({ action: "/import/share", method: "POST", enctype: "multipart/form-data" });
   for (const icon of manifest.icons as { src: string }[]) {
     expect((await page.request.get(icon.src)).status()).toBe(200);
   }
@@ -56,4 +58,26 @@ test("starts and works completely offline", async ({ page, context }) => {
   await expect(page.getByTestId("best-single")).not.toHaveText("-");
   await expect(page.getByText(/failed/)).toHaveCount(0);
   await context.setOffline(false);
+});
+
+test("share target: a file shared to the app opens the import preview", async ({ page }) => {
+  await openTimer(page);
+  await waitForServiceWorker(page);
+  const sBackup = JSON.stringify({ session1: [[[0, 12345], "R U", "", 1714564800]], properties: {} });
+  // What Android does for "Share to Timeroni": a multipart POST to the share action, answered by the worker.
+  const sLocation = await page.evaluate(async (sText) => {
+    const form = new FormData();
+    form.append("file", new File([sText], "cstimer.txt", { type: "text/plain" }));
+    const response = await fetch("/import/share", { method: "POST", body: form, redirect: "manual" });
+    return response.type;
+  }, sBackup);
+  expect(sLocation).toBe("opaqueredirect");
+  await page.goto("/import?shared=1");
+  await expect(page.getByTestId("import-session")).toHaveCount(1);
+  await expect(page.getByText("cstimer.txt")).toBeVisible();
+  expect(new URL(page.url()).search).toBe("");
+  // The inbox is emptied: opening the link again finds nothing.
+  await page.goto("/import?shared=1");
+  await expect(page.getByText(/The shared file did not arrive/)).toBeVisible();
+  expect(consoleProblems(page)).toEqual([]);
 });
