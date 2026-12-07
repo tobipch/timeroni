@@ -9,7 +9,7 @@ import { createSettingsSync } from "./settingsSync";
 export type AccountState = { status: "loading" } | { status: "unknown" } | ({ status: "ready" } & AccountResponse);
 
 /** Debounce after a local change (spec: about 5 s, never during a solve - the engine checks that). */
-export const N_CHANGE_DELAY_MS = 5000;
+const N_CHANGE_DELAY_MS = 5000;
 
 let engine: SyncEngine | null = null;
 let account: AccountState = { status: "loading" };
@@ -88,7 +88,7 @@ function setAccount(next: AccountState): void {
 }
 
 /** Asks the server who is signed in; offline the account stays unknown (local data is unaffected). */
-export async function loadAccount(): Promise<void> {
+async function loadAccount(): Promise<void> {
   try {
     const response = await fetch("/api/account", { cache: "no-store", credentials: "same-origin" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);

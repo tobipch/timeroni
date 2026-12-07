@@ -8,7 +8,7 @@ import { applyFaceTurn, solvedState } from "@/lib/scramble/subsets";
  * cubing.js and checked in tests/unit/algTrainer.test.ts. Every case keeps orientation (PLL).
  */
 
-export type PllGroup = "edges" | "adjacent" | "diagonal";
+type PllGroup = "edges" | "adjacent" | "diagonal";
 
 export interface PllCase {
   sName: string;

@@ -94,7 +94,7 @@ export interface NewSessionInput {
   scrambleType?: string;
 }
 
-export interface LegacySettings {
+interface LegacySettings {
   event: EventId;
   settings: SessionSettings;
 }
@@ -113,7 +113,7 @@ export interface DataStoreDeps {
   channel?: BroadcastChannel | null;
 }
 
-export const A_PENDING_RETRY_MS = [1000, 3000, 10000, 30000] as const;
+const A_PENDING_RETRY_MS = [1000, 3000, 10000, 30000] as const;
 const N_ERROR_LOG_MAX = 100;
 
 const emptySnapshot: DataSnapshot = {

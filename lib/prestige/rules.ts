@@ -103,7 +103,7 @@ export function segmentStats(aSegment: readonly Pick<MpRound, "entries">[]): Seg
 }
 
 /** What a finished round means: West Sahara, the Root planted, the Root hit again, a new PB, or nothing. */
-export type RoundEvent = "ws" | "rootPlanted" | "root" | "pb" | null;
+type RoundEvent = "ws" | "rootPlanted" | "root" | "pb" | null;
 
 export interface RoundInfo {
   event: RoundEvent;

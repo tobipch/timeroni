@@ -7,7 +7,7 @@ export interface StatInput extends TimedResult {
 
 export type AverageKey = "mo3" | "ao5" | "ao12" | "ao50" | "ao100" | "ao1000";
 
-export const A_AVERAGES: readonly { key: AverageKey; nSize: number; bMean: boolean }[] = [
+const A_AVERAGES: readonly { key: AverageKey; nSize: number; bMean: boolean }[] = [
   { key: "mo3", nSize: 3, bMean: true },
   { key: "ao5", nSize: 5, bMean: false },
   { key: "ao12", nSize: 12, bMean: false },
@@ -16,7 +16,7 @@ export const A_AVERAGES: readonly { key: AverageKey; nSize: number; bMean: boole
   { key: "ao1000", nSize: 1000, bMean: false },
 ];
 
-export interface AverageStat {
+interface AverageStat {
   best: BestValue | null;
   nCurrent: number | null;
   /** Value of the window ending at each solve (oldest first); null before N solves. */
@@ -80,7 +80,7 @@ export function rollingWeighted(aValues: readonly number[], nSize: number): (num
 }
 
 /** Accuracy over a session (user request): the attempts split into this many equal consecutive parts. */
-export const N_ACCURACY_BUCKETS = 20;
+const N_ACCURACY_BUCKETS = 20;
 
 /**
  * Success rate (0..1) of each of N_ACCURACY_BUCKETS consecutive parts of the session (5 % of the attempts

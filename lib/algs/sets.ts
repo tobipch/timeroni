@@ -22,8 +22,8 @@ export interface AlgCase {
   sState: string;
 }
 
-export type AlgSetId = "pll" | "oll" | "coll" | "zbll" | "cmll" | "cll" | "eg1" | "eg2" | "l4e";
-export type Puzzle = "333" | "222" | "pyram";
+type AlgSetId = "pll" | "oll" | "coll" | "zbll" | "cmll" | "cll" | "eg1" | "eg2" | "l4e";
+type Puzzle = "333" | "222" | "pyram";
 
 export interface AlgSet {
   sId: AlgSetId;

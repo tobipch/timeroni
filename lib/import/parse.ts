@@ -6,14 +6,14 @@ import type { Penalty } from "@/lib/timer/time";
 
 /** Imported files are size-limited (spec); csTimer exports with ~100k solves are around 10 MB. */
 export const N_IMPORT_MAX_BYTES = 50 * 1024 * 1024;
-export const N_IMPORT_MAX_SESSIONS = 1000;
-export const N_IMPORT_MAX_SOLVES = 1_000_000;
+const N_IMPORT_MAX_SESSIONS = 1000;
+const N_IMPORT_MAX_SOLVES = 1_000_000;
 
 const N_MAX_TIME_MS = 24 * 60 * 60 * 1000;
 const N_SCRAMBLE_MAX = 12000;
 
 /** A solve from a csTimer file (no ids; the session decides the event). */
-export interface ForeignSolve {
+interface ForeignSolve {
   timeMs: number;
   penalty: Penalty;
   scramble: string;

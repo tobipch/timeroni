@@ -8,10 +8,10 @@ import { rollingWeighted, sessionMean } from "./summary";
  * average), "mean" (session mean), "best" (best single), "success" (BLD success rate).
  */
 export const N_MAX_CUSTOM_STATS = 5;
-export const RE_STAT_ID = /^(?:(ao|mo|wo)(\d{1,4})|mean|best|success)$/;
+const RE_STAT_ID = /^(?:(ao|mo|wo)(\d{1,4})|mean|best|success)$/;
 
-export const A_DEFAULT_STATS = ["ao5", "ao12", "ao100", "mean"] as const;
-export const A_DEFAULT_BLD_STATS = ["ao5", "success", "wo50", "mean"] as const;
+const A_DEFAULT_STATS = ["ao5", "ao12", "ao100", "mean"] as const;
+const A_DEFAULT_BLD_STATS = ["ao5", "success", "wo50", "mean"] as const;
 
 export type StatSpec =
   | { kind: "ao" | "mo" | "wo"; nSize: number }

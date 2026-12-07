@@ -42,7 +42,7 @@ function formatWhen(nMs: number): string {
   return bToday ? date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : date.toLocaleDateString();
 }
 
-export function phaseRows(solve: Solve, nDp: Precision): { sSplit: string; sCumulative: string }[] {
+function phaseRows(solve: Solve, nDp: Precision): { sSplit: string; sCumulative: string }[] {
   const aPhases = solve.phasesMs;
   if (!aPhases || aPhases.length < 2) return [];
   return aPhases.map((nEnd, i) => ({ sSplit: formatMs(nEnd - (aPhases[i - 1] ?? 0), nDp), sCumulative: formatMs(nEnd, nDp) }));

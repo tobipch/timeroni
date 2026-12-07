@@ -18,6 +18,7 @@ the closest free icons; the Recursive font (SIL OFL) is allowed.
 | `npm run vendor` | Bundles cubing.js with esbuild into `public/vendor/cubing/` (gitignored) |
 | `npm run lint` | ESLint, zero warnings allowed |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm run knip` | Unused files, exports and dependencies (config `knip.json`; tests count as users) |
 | `npm test` / `npm run test:coverage` | Vitest unit tests / with coverage thresholds (95 %) |
 | `npm run e2e` | Playwright, all 3 projects (builds and starts the app itself) |
 | `npm run e2e:local` | Playwright without WebKit (WebKit cannot be downloaded in the cloud sandbox; CI runs it) |
@@ -27,7 +28,7 @@ the closest free icons; the Recursive font (SIL OFL) is allowed.
 | `npm run db:migrate` | Apply migrations to `DATABASE_URL` (also runs before every `npm run build`; skipped without it) |
 | `E2E_DATABASE_URL=postgres://... npx playwright test tests/e2e/sync.spec.ts tests/e2e/prestige.spec.ts tests/e2e/battle.spec.ts` | Sync, Manchester Prestige and Cube Battle E2E against a real Postgres |
 
-CI (`.github/workflows/ci.yml`): lint, typecheck, unit tests with coverage, build, E2E (Chromium + WebKit) and
+CI (`.github/workflows/ci.yml`): lint, typecheck, knip, unit tests with coverage, build, E2E (Chromium + WebKit) and
 Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update after phases 4 and 7).
 
 ## Structure
@@ -52,12 +53,13 @@ components/settings/  SettingsScreen (Account card, CubeTime cards General / App
 components/stats/     StatsScreen (CubeTime blocks), CompsimBlocks, StatsBlock, TrendChart + DistributionChart (SVG/CSS),
                       TrendDetail (sheet: all solves, zoom, DNF marks, selectable points),
                       StatsDetail (average sheet), DailyBlock (heatmap, streak, day, last 7 days)
-components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, TimerOnlyTool, ScrambleOnlyTool,
-                      ScrambleGeneratorTool, CalculatorTool, RoomTimer (timer of the rooms tools); goals/ (GoalsTool),
+components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, useToolTimer (timer machine of every tool),
+                      TimerOnlyTool, ScrambleOnlyTool, ScrambleGeneratorTool, CalculatorTool, RoomTimer (timer of the rooms
+                      tools), useRoom (rooms polling, pause, actions); goals/ (GoalsTool),
                       solver/ (SolverTool), algs/ (AlgTrainerTool, CaseDiagram); versus/ (Versus),
-                      battle/ (Cube Battle: BattleTool lobby, BattleRoom, useBattleRoom polling), prestige/ (Manchester Prestige: PrestigeTool
+                      battle/ (Cube Battle: BattleTool lobby, BattleRoom, useBattleRoom actions), prestige/ (Manchester Prestige: PrestigeTool
                       lobby, PrestigeRoom, StoryCard, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts /
-                      fxArt.ts scenes, sound.ts, usePrestigeRoom polling)
+                      fxArt.ts scenes, sound.ts, usePrestigeRoom actions)
 components/export/    ExportScreen (/export: pick sessions, pick formats, result), ImportScreen (/import: file,
                       preview, result), FlowResult (shared end screen)
 lib/timer/            machine.ts (pure state machine incl. multiphase), time.ts, inspection.ts, manualEntry.ts,
@@ -86,13 +88,14 @@ lib/sync/             syncNudge.ts (sync card rules), protocol.ts (wire format +
                       status), settingsSync.ts, client.ts (browser wiring, triggers, account), account.ts
 lib/prestige/         Manchester Prestige: rules.ts (rounding, Wiise / Marokanner, sum, Root / PB segments),
                       story.ts (levels, events, seeded journey, storyState), secret.ts (secret journey), i18n.ts (Swiss German / English),
-                      protocol.ts (Zod wire format), client.ts (device identity, API calls, state merge)
-lib/battle/           Cube Battle: rules.ts (winners, ranking, standings), protocol.ts (Zod wire format), client.ts
-                      (device identity, API calls, state merge)
+                      protocol.ts (Zod wire format; also the shared room schemas), client.ts (identity, API call)
+lib/battle/           Cube Battle: rules.ts (winners, ranking, standings), protocol.ts (Zod wire format), client.ts (identity, API call)
+lib/rooms/            client.ts (rooms tools in the browser: device identity, postRoomApi, state merge)
 lib/admin/            stats.ts (Zod model of the admin numbers, formatBytes)
-lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (rooms),
+lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (Prestige rooms),
                       admin.ts (admin WCA IDs, touchLastSync, adminStats),
-                      battle.ts (Cube Battle rooms), env.ts, clientIp.ts (hashed IP for rate limits), roomLimits.ts,
+                      battle.ts (Cube Battle rooms), rooms.ts (shared room model: join, poll, leave, results,
+                      round close, sweep), roomRoute.ts (shared POST handler of the rooms APIs), env.ts, clientIp.ts (hashed IP for rate limits), roomLimits.ts,
                       db/schema.ts (Drizzle), db/client.ts (postgres.js); migrations in drizzle/
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator)
 lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,

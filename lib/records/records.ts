@@ -25,7 +25,7 @@ export const wcaRecordsSchema = z.object({
 export type WcaRecords = z.infer<typeof wcaRecordsSchema>;
 
 const valuesSchema = z.object({ single: z.number().int().positive().optional(), average: z.number().int().positive().optional() });
-export type RecordValues = z.infer<typeof valuesSchema>;
+type RecordValues = z.infer<typeof valuesSchema>;
 
 /** What a device needs: the three record levels of each event for one country. */
 export const regionRecordsSchema = z.object({

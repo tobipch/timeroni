@@ -12,8 +12,8 @@
  */
 import { M_MOVE_TABLES } from "@/lib/scramble/subsets";
 
-export const A_SOLVER_FACES = ["U", "R", "F", "D", "L", "B"] as const;
-export type SolverFace = (typeof A_SOLVER_FACES)[number];
+const A_SOLVER_FACES = ["U", "R", "F", "D", "L", "B"] as const;
+type SolverFace = (typeof A_SOLVER_FACES)[number];
 export type SolverPuzzle = "333" | "222";
 export type StepId = "cross" | "xcross" | "xxcross" | "eocross" | "fb" | "block222" | "block223" | "eoline" | "face" | "layer";
 export type ColourId = "white" | "yellow" | "green" | "blue" | "red" | "orange";
@@ -35,8 +35,6 @@ export const M_SOLVER_STEPS: Record<SolverPuzzle, readonly { id: StepId; sName: 
   ],
 };
 
-/** WCA orientation (white top, green front): the colour of each face. */
-export const M_FACE_COLOUR: Record<SolverFace, ColourId> = { U: "white", D: "yellow", F: "green", B: "blue", R: "red", L: "orange" };
 /** Whole-cube rotation that brings a colour to the bottom. */
 const M_BOTTOM: Record<ColourId, string> = { yellow: "", white: "x2", green: "x'", blue: "x", red: "z", orange: "z'" };
 export const A_COLOURS: readonly ColourId[] = ["white", "yellow", "green", "blue", "red", "orange"];

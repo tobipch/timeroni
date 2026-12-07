@@ -13,7 +13,7 @@ type Vec = [number, number, number];
 const key = (v: readonly number[]) => v.join(",");
 
 const M_VERTEX: Record<string, Vec> = { R: [1, -1, -1], U: [-1, 1, -1], L: [-1, -1, 1], B: [-1, -1, -1] };
-export const A_SKEWB_MOVES = ["R", "U", "L", "B"] as const;
+const A_SKEWB_MOVES = ["R", "U", "L", "B"] as const;
 
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

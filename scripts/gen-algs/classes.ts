@@ -20,7 +20,7 @@ export function twists4(): number[][] {
   return aOut;
 }
 
-export function llState(aEdges: readonly number[], aEdgeFlips: readonly number[], aCorners: readonly number[], aTwists: readonly number[]): CubeState {
+function llState(aEdges: readonly number[], aEdgeFlips: readonly number[], aCorners: readonly number[], aTwists: readonly number[]): CubeState {
   const s = solvedState();
   s.EDGES.pieces = [...aEdges, 4, 5, 6, 7, 8, 9, 10, 11];
   s.EDGES.orientation = [...aEdgeFlips, 0, 0, 0, 0, 0, 0, 0, 0];
@@ -41,7 +41,7 @@ export function classKey(state: CubeState, project: (s: CubeState) => string = e
   return sBest;
 }
 
-export const A_U = [0, 1, 2, 3].map(uState);
+const A_U = [0, 1, 2, 3].map(uState);
 /** <U, D> (2x2x2 classes: the bottom layer may be turned too). */
 export const A_UD = A_U.flatMap((u) => [0, 1, 2, 3].map((k) => applyFaceTurn(u, "D", k)));
 

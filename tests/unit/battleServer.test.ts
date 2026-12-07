@@ -6,7 +6,7 @@ import { cbRequestSchema, type CbRequest, type CbResponse, type CbRoomState } fr
 import { N_CB_DNF } from "@/lib/battle/rules";
 import { handleBattle } from "@/lib/server/battle";
 import * as schema from "@/lib/server/db/schema";
-import { MpError, N_INACTIVE_MS, N_ROOM_IDLE_MS, N_SEEN_WRITE_MS } from "@/lib/server/prestige";
+import { N_INACTIVE_MS, N_ROOM_IDLE_MS, N_SEEN_WRITE_MS, RoomError } from "@/lib/server/rooms";
 import type { Db } from "@/lib/server/sync";
 
 async function serverDb(): Promise<Db> {
@@ -28,7 +28,7 @@ function state(response: CbResponse): CbRoomState {
   return response.state;
 }
 async function rejects(promise: Promise<unknown>, sCode: string) {
-  await expect(promise).rejects.toSatisfy((e: unknown) => e instanceof MpError && e.code === sCode);
+  await expect(promise).rejects.toSatisfy((e: unknown) => e instanceof RoomError && e.code === sCode);
 }
 
 /** A room of Anna and Ben with the open round's scramble set. */

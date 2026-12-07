@@ -6,7 +6,7 @@
 
 export const N_DAY_MS = 24 * 60 * 60 * 1000;
 export const N_BACKUP_INTERVAL_MS = 30 * N_DAY_MS;
-export const N_SNOOZE_MS = 7 * N_DAY_MS;
+const N_SNOOZE_MS = 7 * N_DAY_MS;
 
 export interface BackupState {
   nLastBackupAt: number;

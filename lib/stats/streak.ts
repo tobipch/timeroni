@@ -8,8 +8,8 @@ import { sessionMean } from "./summary";
  * successes in a row. A new tier every 3 (user choice, variant 2): 1-3 flames, then frames of bronze,
  * silver, gold, platinum, emerald, ruby and diamond (30+).
  */
-export const N_STREAK_STEP = 3;
-export const N_MAX_STREAK_TIER = 10;
+const N_STREAK_STEP = 3;
+const N_MAX_STREAK_TIER = 10;
 export const A_STREAK_TIER_NAMES = ["", "1 flame", "2 flames", "3 flames", "Bronze", "Silver", "Gold", "Platinum", "Emerald", "Ruby", "Diamond"] as const;
 
 export function currentStreak(solvesNewestFirst: readonly Solve[], bBld: boolean): number {

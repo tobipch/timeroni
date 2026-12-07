@@ -42,12 +42,12 @@ export function safeFileName(sName: string): string {
 // ---------- Phases ----------
 
 /** Number of phase columns of a session: the most phases any of its solves has (0 = none). */
-export function phaseCount(exported: ExportSession): number {
+function phaseCount(exported: ExportSession): number {
   return exported.solves.reduce((n, s) => (s.phasesMs && s.phasesMs.length > 1 ? Math.max(n, s.phasesMs.length) : n), 0);
 }
 
 /** Phase durations (ms) of a solve, padded to nCount with null; cumulative split points in, durations out. */
-export function phaseDurationsOf(solve: Solve, nCount: number): (number | null)[] {
+function phaseDurationsOf(solve: Solve, nCount: number): (number | null)[] {
   const aSplits = solve.phasesMs && solve.phasesMs.length > 1 ? solve.phasesMs : [];
   return Array.from({ length: nCount }, (_, i) => {
     const nEnd = aSplits[i];

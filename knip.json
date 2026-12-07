@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "scripts/cubing-scramble-entry.ts",
+    "scripts/cubing-twisty-entry.ts",
+    "scripts/solver-worker-entry.ts",
+    "scripts/gen-algs/gen.ts",
+    "scripts/gen-algs/write.ts",
+    "scripts/generate-icons.mjs"
+  ],
+  "ignore": [
+    "scripts/vendor/**"
+  ]
+}

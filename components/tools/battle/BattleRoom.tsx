@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { PuzzleIcon } from "@/components/PuzzleIcon";
 import { RoomTimer, type RoomTimerTexts } from "@/components/tools/RoomTimer";
-import { lastBattleRound, type CbIdentity } from "@/lib/battle/client";
+import type { CbIdentity } from "@/lib/battle/client";
+import { lastRoundOf, type RoomProblem } from "@/lib/rooms/client";
 import type { CbRoomState } from "@/lib/battle/protocol";
 import { N_CB_DNF, ranking, standings, type CbRound } from "@/lib/battle/rules";
 import { launchConfetti } from "@/lib/platform/confetti";
@@ -11,12 +12,12 @@ import { generateScramble } from "@/lib/scramble/cubing";
 import { A_TIMED_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
 import { usePrecision } from "@/lib/settings/settings";
 import { formatAverageMs, formatMs } from "@/lib/timer/time";
-import { useBattleRoom, type CbProblem } from "./useBattleRoom";
+import { useBattleRoom } from "./useBattleRoom";
 
 interface Props {
   identity: CbIdentity;
   initial: CbRoomState;
-  onExit: (problem: CbProblem | null) => void;
+  onExit: (problem: RoomProblem | null) => void;
 }
 
 const T: RoomTimerTexts = {
@@ -149,7 +150,7 @@ export function BattleRoom({ identity, initial, onExit }: Props) {
   }, [toast]);
 
   // A round this device won: confetti (not for rounds that were there on entry).
-  const nLast = lastBattleRound(state);
+  const nLast = lastRoundOf(state);
   const nLastRef = useRef(nLast);
   const lastRound = state.rounds[state.rounds.length - 1];
   useEffect(() => {

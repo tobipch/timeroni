@@ -49,7 +49,7 @@ function writeCache(next: Cache): void {
 }
 
 /** The query for the user's records: a country picked in Settings, else the signed-in WCA profile. */
-export function recordsQuery(sCountry: string, sWcaId: string | null | undefined): string | null {
+function recordsQuery(sCountry: string, sWcaId: string | null | undefined): string | null {
   if (sCountry) return `country=${sCountry}`;
   return sWcaId ? `wca=${sWcaId}` : null;
 }

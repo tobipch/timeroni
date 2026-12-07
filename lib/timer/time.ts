@@ -7,7 +7,7 @@ export type TimePrecision = 2 | 3;
  * moves * 1000 (so every average works unchanged): singles "28", averages and means "28.33" (WCA).
  */
 export type Precision = TimePrecision | "moves";
-export const N_DEFAULT_PRECISION: Precision = 3;
+const N_DEFAULT_PRECISION: Precision = 3;
 export const N_MS_PER_MOVE = 1000;
 
 /** Raw times are stored in whole milliseconds (display precision is a separate setting). */

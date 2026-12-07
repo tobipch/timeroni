@@ -7,7 +7,9 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   stays selected). Every tool is its own chunk (`next/dynamic` in `ToolsScreen`), loaded when opened, so
   /tools ships only the list (speed proposal V2, 2026-12-07: -56 KB brotli); the service worker precaches the
   chunks, so tools still open offline. Each tool covers the screen (`html[data-tool]` hides the tab bar): Timer Only (same
-  machine, global hold / inspection, nothing saved), Scramble Only, Scramble Generator (<= 5000,
+  machine, global hold / inspection, nothing saved). Every tool timer (Timer Only, Versus halves, Alg Trainer,
+  rooms) is `useToolTimer`: pointers by id, Space starts / any key stops / Escape cancels where the keyboard
+  option is on (not for the Versus halves), leaving the app drops an inspection, a cancel shows the rest text again; Scramble Only, Scramble Generator (<= 5000,
   `lib/scramble/batch.ts`, list shown only when done), Calculator (`lib/stats/calculator.ts`), Versus (user
   request, approved mock-up; `components/tools/versus/`, `lib/versus/`): two players on one device. Versus
   sessions (players, any event + scramble type, optional "play to" points) live in localStorage only
@@ -71,7 +73,9 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   (last five) and mean of the current event; last 10 rounds. Times in the "Times Displayed To" precision. The
   timer is `RoomTimer` (shared with Prestige: global hold / inspection, full screen while running, OK / +2 /
   DNF, Redo, Send, typed time). English only. Tests: `battle.test.ts`, `battleServer.test.ts` (PGlite),
-  `tests/e2e/battle.spec.ts` (two devices, needs E2E_DATABASE_URL).
+  `tests/e2e/battle.spec.ts` (two devices, needs E2E_DATABASE_URL). Battle and Prestige share the room model:
+  `lib/server/rooms.ts` (members, results, join / poll / leave, round close, sweep, version), `lib/server/roomRoute.ts`
+  (POST: size, Zod, rate limits, errors), `lib/rooms/client.ts` (identity, call, merge) and `useRoom` (polling, pause).
 - **Manchester Prestige** (Tools, user request, approved prototype v3, variant A: own API + Postgres with
   polling): several players on their own devices solve a 3x3 at the same time (own cubing.js scramble per
   device and round). Times are rounded half up to whole seconds (+2 included), the group's sum counts, the
@@ -94,7 +98,7 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   and 50 new rooms / hour per IP and tool (user decision; keys `ipmp:` / `newmp:` + a salted SHA-256 of the IP from
   `x-forwarded-for`, never the address itself). Creating a room deletes rate limit rows older than 2 hours (`pruneRateLimits`). The client
   polls every 2 s while visible (backoff on errors) and holds updates back while an attempt runs. Timer
-  (`RoomTimer`, shared with Cube Battle): the main machine via `useToolTimer` (hold, inspection, Space), result with OK / +2 / DNF, Redo, Send, or
+  (`RoomTimer`, shared with Cube Battle): the main machine via `useToolTimer` (hold, inspection, keyboard), result with OK / +2 / DNF, Redo, Send, or
   a typed time. Story mode (`lib/prestige/story.ts`): random seeded journey (start, 8-14 events, the sea),
   challenges scaled with the player count, water, compasses for big groups (absorb West Saharas), four
   levels (easy ~88 %, medium ~62 %, hard ~28 %, extreme ~6 % win rate, simulated in the unit test for 1, 6

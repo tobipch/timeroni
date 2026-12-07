@@ -7,7 +7,7 @@
 export type SwipeDirection = "left" | "right" | "up" | "down";
 
 /** CubeTime's "Gesture Activation Distance" default (setting range 20 ... 300 px). */
-export const N_DEFAULT_GESTURE_PX = 50;
+const N_DEFAULT_GESTURE_PX = 50;
 /** Minimum distance along the dominant axis for a swipe to trigger an action (default). */
 export const N_SWIPE_MIN_PX = N_DEFAULT_GESTURE_PX;
 /** Movement after which a press counts as a swipe and cancels the hold: half the activation distance. */

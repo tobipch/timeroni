@@ -94,7 +94,7 @@ const A_4X4_TYPES: readonly ScrambleType[] = [
   { id: "rruu", name: "<R, r, U, u>", group: "4x4x4", sNote: "random moves" },
 ];
 
-export const A_SCRAMBLE_TYPES: readonly ScrambleType[] = [
+const A_SCRAMBLE_TYPES: readonly ScrambleType[] = [
   ...A_3X3_TYPES,
   ...A_2X2_TYPES,
   ...A_PYRAMINX_SCRAMBLE_TYPES,
@@ -141,8 +141,8 @@ export function scrambleKey(event: EventId, sType: string | undefined, bldSpec?:
 }
 
 /** Easy cross / xcross: the cross (+ pair) placed by at most this many random turns (see easyCrossState). */
-export const A_EASY_TYPES = ["easyc", "easyxc"] as const;
-export type EasyId = (typeof A_EASY_TYPES)[number];
+const A_EASY_TYPES = ["easyc", "easyxc"] as const;
+type EasyId = (typeof A_EASY_TYPES)[number];
 
 export type ParsedType =
   | { kind: "3x3x3"; id: SubsetId }

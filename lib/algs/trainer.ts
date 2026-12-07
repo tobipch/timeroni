@@ -10,7 +10,7 @@ import { A_PLL_NAMES } from "./pll";
 const S_KEY = "timeroni.algtrainer.v1";
 export const N_TIMES_KEPT = 50;
 /** Mean over this many of a case's newest times (picker, weighting). */
-export const N_RECENT = 12;
+const N_RECENT = 12;
 
 const caseNames = z.array(z.string().max(16)).max(500);
 

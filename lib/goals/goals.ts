@@ -16,7 +16,7 @@ export type GoalType = (typeof A_GOAL_TYPES)[number];
 export const N_MAX_GOALS = 20;
 const N_DAY_MS = 86_400_000;
 
-export const goalSchema = z.object({
+const goalSchema = z.object({
   id: z.string().min(1).max(40),
   type: z.enum(A_GOAL_TYPES),
   /** Solves (solves), minutes (minutes), the N of AoN (avg) or the least number of solves (mean). */

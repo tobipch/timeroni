@@ -1,7 +1,7 @@
 import { encode } from "next-auth/jwt";
 
 /** Sync E2E (needs E2E_DATABASE_URL): the app server gets these settings and a test database. */
-export const S_E2E_AUTH_SECRET = "timeroni-e2e-only-secret-0123456789abcdef";
+const S_E2E_AUTH_SECRET = "timeroni-e2e-only-secret-0123456789abcdef";
 
 export function syncServerEnv(): Record<string, string> | null {
   const sUrl = process.env.E2E_DATABASE_URL;

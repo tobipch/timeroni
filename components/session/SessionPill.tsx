@@ -11,7 +11,7 @@ import { A_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
 import { effectiveScrambleType, scrambleTypesFor } from "@/lib/scramble/scrambleTypes";
 import { buildRounds } from "@/lib/stats/compsim";
 
-export const M_TYPE_NAME: Record<SessionType, string> = {
+const M_TYPE_NAME: Record<SessionType, string> = {
   standard: "Standard Session",
   multiphase: "Multiphase Session",
   compsim: "Compsim Session",

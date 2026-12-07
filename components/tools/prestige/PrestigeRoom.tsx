@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { lastRoundOf, type MpIdentity } from "@/lib/prestige/client";
+import type { MpIdentity } from "@/lib/prestige/client";
+import { lastRoundOf, type RoomProblem } from "@/lib/rooms/client";
 import type { MpLang, MpTexts } from "@/lib/prestige/i18n";
 import type { MpRoomState } from "@/lib/prestige/protocol";
 import { averageOf, formatMpTime, kindOf, roundedSeconds, roundInfo, rosterKey, segment, segmentStats, sumOf, type MpKind, type MpRound } from "@/lib/prestige/rules";
@@ -14,7 +15,7 @@ import { RoomTimer } from "@/components/tools/RoomTimer";
 import { playSound } from "./sound";
 import { LangToggle, Rules } from "./parts";
 import { StoryCard } from "./StoryCard";
-import { usePrestigeRoom, type MpProblem } from "./usePrestigeRoom";
+import { usePrestigeRoom } from "./usePrestigeRoom";
 
 interface Props {
   identity: MpIdentity;
@@ -25,7 +26,7 @@ interface Props {
   /** Device settings of the tool (sound, the unlocked secret journey). */
   onIdentity: (patch: Partial<Pick<MpIdentity, "bSound" | "bSecret">>) => void;
   /** The room is gone, the player left, or the device lost its place. */
-  onExit: (problem: MpProblem | null) => void;
+  onExit: (problem: RoomProblem | null) => void;
 }
 
 type FxKind = "ws" | "rootPlanted" | "root" | "pb";

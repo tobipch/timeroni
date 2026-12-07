@@ -95,8 +95,8 @@ function sticker(orbit: OrbitState, aFaces: readonly (readonly Face[])[], nSlot:
   return (aFaces[nPiece] as readonly Face[])[(nPos + (orbit.orientation[nSlot] as number)) % nLen] as Face;
 }
 
-export const cornerSticker = (state: CubeState, nSlot: number, face: Face) => sticker(state.CORNERS, A_CORNER_FACES, nSlot, face);
-export const edgeSticker = (state: CubeState, nSlot: number, face: Face) => sticker(state.EDGES, A_EDGE_FACES, nSlot, face);
+const cornerSticker = (state: CubeState, nSlot: number, face: Face) => sticker(state.CORNERS, A_CORNER_FACES, nSlot, face);
+const edgeSticker = (state: CubeState, nSlot: number, face: Face) => sticker(state.EDGES, A_EDGE_FACES, nSlot, face);
 
 /** Top layer seen from above: top 3x3 (rows back to front, columns left to right) and the side rows. */
 export interface TopStickers {

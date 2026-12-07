@@ -7,7 +7,7 @@ let sentinel: WakeLockSentinel | null = null;
 let pPending: Promise<boolean> | null = null;
 let bWanted = false;
 
-export function isWakeLockSupported(): boolean {
+function isWakeLockSupported(): boolean {
   return typeof navigator !== "undefined" && "wakeLock" in navigator;
 }
 

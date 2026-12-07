@@ -46,14 +46,14 @@ export function solvedSquare1(): Square1State {
 const nPrev = (u: number) => (u < 12 ? (u + 11) % 12 : 12 + ((u - 1) % 12));
 const bStart = (aUnits: readonly number[], u: number) => aUnits[u] !== aUnits[nPrev(u)];
 
-export function turnSquare1(state: Square1State, a: number, b: number): Square1State {
+function turnSquare1(state: Square1State, a: number, b: number): Square1State {
   const aUnits = state.aUnits.map((_, u) => (u < 12 ? (state.aUnits[(((u - a) % 12) + 12) % 12] as number) : (state.aUnits[12 + ((((u - 12 - b) % 12) + 12) % 12)] as number)));
   return { aUnits, nMiddle: state.nMiddle };
 }
 
-export const bSlashLegal = (s: Square1State) => [0, 6, 12, 18].every((u) => bStart(s.aUnits, u));
+const bSlashLegal = (s: Square1State) => [0, 6, 12, 18].every((u) => bStart(s.aUnits, u));
 
-export function slashSquare1(state: Square1State): Square1State {
+function slashSquare1(state: Square1State): Square1State {
   const aUnits = state.aUnits.map((n, u) => (u >= 6 && u < 12 ? (state.aUnits[u + 6] as number) : u >= 12 && u < 18 ? (state.aUnits[u - 6] as number) : n));
   return { aUnits, nMiddle: 1 - state.nMiddle };
 }
@@ -65,7 +65,7 @@ function parity(aSeq: readonly number[]): number {
 }
 
 /** Shape key: piece starts of the top (12 bits) and bottom (12 bits) and the reading parity. */
-export function shapeKey(state: Square1State): number {
+function shapeKey(state: Square1State): number {
   let nTop = 0;
   let nBottom = 0;
   const aRead: number[] = [];
@@ -384,7 +384,7 @@ function squareKey(state: Square1State): string {
  * is followed by one that starts with 1-3 random turns and slashes (a different square state for phase
  * 2; starts already tried are skipped). The budget grows every 20 attempts, so every state ends.
  */
-export function solveSquare1(state: Square1State, rand: () => number = Math.random): Move[] {
+function solveSquare1(state: Square1State, rand: () => number = Math.random): Move[] {
   const tried = new Set<string>();
   for (let nAttempt = 0; ; nAttempt++) {
     const aPrefix: Move[] = [];
@@ -406,7 +406,7 @@ export function solveSquare1(state: Square1State, rand: () => number = Math.rand
 }
 
 /** "(a, b) / (a, b) /": turns merged, (0, 0) dropped, amounts in -5 .. 6. */
-export function formatSquare1(aMoves: readonly Move[]): string {
+function formatSquare1(aMoves: readonly Move[]): string {
   const aOut: string[] = [];
   let a = 0;
   let b = 0;
@@ -429,7 +429,7 @@ export function formatSquare1(aMoves: readonly Move[]): string {
   return aOut.join(" ");
 }
 
-export function invertSquare1(aMoves: readonly Move[]): Move[] {
+function invertSquare1(aMoves: readonly Move[]): Move[] {
   return [...aMoves].reverse().map((m) => (m === "/" ? m : { a: -m.a, b: -m.b }));
 }
 

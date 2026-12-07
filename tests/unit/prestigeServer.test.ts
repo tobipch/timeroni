@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { mpRequestSchema, type MpRequest, type MpResponse, type MpRoomState } from "@/lib/prestige/protocol";
 import { N_MP_DNF } from "@/lib/prestige/rules";
 import * as schema from "@/lib/server/db/schema";
-import { handlePrestige, hashToken, MpError, N_INACTIVE_MS, N_ROOM_IDLE_MS, N_SEEN_WRITE_MS } from "@/lib/server/prestige";
+import { handlePrestige } from "@/lib/server/prestige";
+import { hashToken, N_INACTIVE_MS, N_ROOM_IDLE_MS, N_SEEN_WRITE_MS, RoomError } from "@/lib/server/rooms";
 import { takeRateLimit, type Db } from "@/lib/server/sync";
 
 async function serverDb(): Promise<Db> {
@@ -28,7 +29,7 @@ function state(response: MpResponse): MpRoomState {
   return response.state;
 }
 async function rejects(promise: Promise<unknown>, sCode: string) {
-  await expect(promise).rejects.toSatisfy((e: unknown) => e instanceof MpError && e.code === sCode);
+  await expect(promise).rejects.toSatisfy((e: unknown) => e instanceof RoomError && e.code === sCode);
 }
 
 async function room(db: Db) {

@@ -8,9 +8,9 @@ import { M_MOVE_TABLES, type CubeState } from "@/lib/scramble/subsets";
  * solution is collected; the caller picks the nicest.
  */
 
-export const A_FACES = ["U", "R", "F", "D", "L", "B"] as const;
+const A_FACES = ["U", "R", "F", "D", "L", "B"] as const;
 /** Move m = face * 3 + (turns - 1). */
-export const N_MOVES = 18;
+const N_MOVES = 18;
 const N_CP = 40320;
 const N_CO = 2187;
 const N_E6 = 665280 * 64;

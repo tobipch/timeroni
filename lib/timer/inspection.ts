@@ -1,8 +1,8 @@
 import type { Penalty } from "./time";
 
-export const N_INSPECTION_MS = 15000;
+const N_INSPECTION_MS = 15000;
 export const N_INSPECTION_DNF_MS = 17000;
-export const A_WARNING_MS = [8000, 12000] as const;
+const A_WARNING_MS = [8000, 12000] as const;
 
 export type InspectionWarning = (typeof A_WARNING_MS)[number];
 

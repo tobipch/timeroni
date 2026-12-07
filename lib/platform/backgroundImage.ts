@@ -8,7 +8,7 @@ const S_DB = "timeroni-media";
 const S_STORE = "files";
 const S_KEY = "background";
 /** Longest side of the stored picture (sharp on large phones and laptops, ~0.3-0.8 MB). */
-export const N_BG_MAX_PX = 2048;
+const N_BG_MAX_PX = 2048;
 /** Larger files are refused before decoding (a phone photo is 2-12 MB). */
 export const N_BG_FILE_MAX_BYTES = 40 * 1024 * 1024;
 

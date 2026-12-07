@@ -2,7 +2,7 @@ import { defaultSessionSettings, type Session, type Solve } from "@/lib/db/schem
 import type { ParsedImport } from "./parse";
 
 /** What an import will do per session (shown before confirming, and as the result). */
-export interface ImportSessionSummary {
+interface ImportSessionSummary {
   sName: string;
   event: Session["event"];
   bNewSession: boolean;

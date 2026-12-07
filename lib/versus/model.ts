@@ -10,7 +10,7 @@ import { sessionMean } from "@/lib/stats/summary";
 const resultSchema = z.object({ timeMs: z.number().int().min(0).max(36_000_000), penalty: z.enum(["none", "plus2", "dnf"]) });
 export type VersusResult = z.infer<typeof resultSchema>;
 
-export const versusRoundSchema = z.object({
+const versusRoundSchema = z.object({
   id: z.string().min(1).max(64),
   scramble: z.string().max(2000),
   /** Index 0 = player one (top half on a phone), 1 = player two. */

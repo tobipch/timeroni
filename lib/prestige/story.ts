@@ -115,7 +115,7 @@ export interface StageDef {
 export type EventKey = "storm" | "scorpion" | "carpet" | "oasis" | "kasbah" | "pass" | "souk" | "night" | "tents" | "cross" | "wish" | "dune" | "quicksand" | "well" | "djinn" | "echo";
 export type StageKey = EventKey | SecretKey | "start" | "end" | "secretStart" | "secretEnd";
 
-export const isEndStage = (key: StageKey): boolean => key === "end" || key === "secretEnd";
+const isEndStage = (key: StageKey): boolean => key === "end" || key === "secretEnd";
 
 /** The random events (the order matters: the seeded shuffle runs over it). */
 export const M_EVENTS: Record<EventKey, StageDef> = {
@@ -262,14 +262,14 @@ export const M_EVENTS: Record<EventKey, StageDef> = {
   },
 };
 
-export const START_STAGE: StageDef = {
+const START_STAGE: StageDef = {
   sArt: "start",
   title: ["Ufbruch i de D\u00e4mmerig", "Setting off at dawn"],
   text: ["D Karawane stoht parat, d Kamel schnaubed. De W\u00e4g zum Meer isch jedes Mal en anderi.", "The caravan is ready, the camels snort. The road to the sea is different every time."],
   challenge: () => ["Ufw\u00e4rme: eifach mal l\u00f6se.", "Warm-up: just solve."],
   run: () => 0,
 };
-export const END_STAGE: StageDef = {
+const END_STAGE: StageDef = {
   sArt: "sea",
   title: ["S Meer!", "The sea!"],
   text: ["D Muure vo de Hafestadt, M\u00f6we, Salzluft. Ihr hends gschafft.", "The harbour walls, gulls, salty air. You made it."],
@@ -311,7 +311,7 @@ export function journey(nSeed: number, nPicks: number, level: MpLevel = "easy"):
 }
 
 /** Extra lines of a log entry. */
-export type LogExtra = { type: "compass" } | { type: "ws"; nDelta: number } | { type: "root"; nDelta: number };
+type LogExtra = { type: "compass" } | { type: "ws"; nDelta: number } | { type: "root"; nDelta: number };
 
 export interface LogEntry {
   stage: StageKey;

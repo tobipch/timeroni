@@ -9,11 +9,11 @@ import { N_DAY_MS } from "@/lib/export/backupReminder";
  */
 
 export const N_NUDGE_MIN_SOLVES = 100;
-export const N_NUDGE_MIN_SESSION_SOLVES = 25;
-export const N_NUDGE_MIN_AGE_MS = 7 * N_DAY_MS;
-export const N_NUDGE_PAUSE_MS = 30 * N_DAY_MS;
-export const N_NUDGE_MAX_DISMISSALS = 3;
-export const N_NUDGE_BACKUP_GAP_MS = 7 * N_DAY_MS;
+const N_NUDGE_MIN_SESSION_SOLVES = 25;
+const N_NUDGE_MIN_AGE_MS = 7 * N_DAY_MS;
+const N_NUDGE_PAUSE_MS = 30 * N_DAY_MS;
+const N_NUDGE_MAX_DISMISSALS = 3;
+const N_NUDGE_BACKUP_GAP_MS = 7 * N_DAY_MS;
 /** The card follows the confetti after this delay. */
 export const N_NUDGE_DELAY_MS = 1500;
 

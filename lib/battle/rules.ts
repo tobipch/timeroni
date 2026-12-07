@@ -23,7 +23,7 @@ export interface CbRound {
 }
 
 /** Sort value of a result: a DNF is slower than any time. */
-export const sortValue = (nMs: number): number => (nMs === N_CB_DNF ? DNF : nMs);
+const sortValue = (nMs: number): number => (nMs === N_CB_DNF ? DNF : nMs);
 
 /** The players with the fastest time (ties: all of them); nobody when every result is a DNF. */
 export function winnersOf(aEntries: readonly CbEntry[]): string[] {

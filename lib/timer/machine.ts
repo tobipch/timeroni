@@ -10,7 +10,7 @@ import { truncateSingle, type Penalty } from "./time";
  */
 
 /** Multiphase: shortest phase after a split; presses earlier than this are ignored. */
-export const N_MIN_PHASE_MS = 300;
+const N_MIN_PHASE_MS = 300;
 
 export interface TimerConfig {
   nHoldMs: number;

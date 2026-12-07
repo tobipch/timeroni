@@ -25,7 +25,7 @@ export function windowEntries(aValues: readonly number[], nEnd: number, nSize: n
   return aIndices.map((nIndex) => ({ nIndex, bTrimmed: nTrim > 0 && mTrimmed.has(nIndex) }));
 }
 
-export interface DistributionBar {
+interface DistributionBar {
   kind: "below" | "bin" | "above";
   /** Lower bound of the bar ("<" bucket: the first regular value; ">" bucket: the last). */
   nFromMs: number;

@@ -28,7 +28,7 @@ export const N_BODY_MAX_BYTES = 4 * 1024 * 1024;
  */
 export const N_SYNC_RECORD_LIMIT = 500_000;
 
-export const recordKindSchema = z.enum(["session", "solve", "settings"]);
+const recordKindSchema = z.enum(["session", "solve", "settings"]);
 export type RecordKind = z.infer<typeof recordKindSchema>;
 
 /** Settings that follow the user to other devices (not device state such as the active session). */
@@ -36,7 +36,7 @@ export const A_SYNCED_SETTING_KEYS = A_SYNCED_KEYS;
 export const syncedSettingsSchema = settingsSchema.pick(Object.fromEntries(A_SYNCED_SETTING_KEYS.map((k) => [k, true])) as { [K in (typeof A_SYNCED_SETTING_KEYS)[number]]: true });
 export const S_SETTINGS_ID = "settings";
 
-export const wireRecordSchema = z.object({
+const wireRecordSchema = z.object({
   kind: recordKindSchema,
   id: z.string().min(1).max(64),
   updatedAt: z.number().int().min(0),

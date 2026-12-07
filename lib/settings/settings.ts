@@ -20,7 +20,6 @@ export {
   A_SYNCED_KEYS,
   defaultSettings,
   parseSettings,
-  settingsSchema,
   type Settings,
 } from "./schema";
 export { S_SETTINGS_KEY } from "./storageKey";

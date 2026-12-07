@@ -6,9 +6,9 @@ import { callBattle, loadBattleIdentity, saveBattleIdentity, type CbCallResult, 
 import type { CbRoomState } from "@/lib/battle/protocol";
 import { N_NAME_MAX } from "@/lib/prestige/protocol";
 import { BattleRoom } from "./BattleRoom";
-import type { CbProblem } from "./useBattleRoom";
+import type { RoomProblem } from "@/lib/rooms/client";
 
-function problemText(problem: CbProblem): string {
+function problemText(problem: RoomProblem): string {
   if (problem === "unavailable") return "Cube Battle is not available yet (the server has no database).";
   if (problem === "room") return "This room does not exist (any more).";
   if (problem === "offline") return "No connection. Check your internet and try again.";
@@ -24,7 +24,7 @@ function problemText(problem: CbProblem): string {
 export function BattleTool({ onClose }: { onClose: () => void }) {
   const [identity, setIdentity] = useState<CbIdentity>(() => loadBattleIdentity());
   const [joined, setJoined] = useState<CbRoomState | null>(null);
-  const [problem, setProblem] = useState<CbProblem | null>(null);
+  const [problem, setProblem] = useState<RoomProblem | null>(null);
   const [bBusy, setBusy] = useState(() => Boolean(identity.room && identity.name));
   const [sCode, setCode] = useState(identity.room ?? "");
 
@@ -82,7 +82,7 @@ export function BattleTool({ onClose }: { onClose: () => void }) {
     finish(bCreate ? await callBattle({ action: "create", ...auth }) : await callBattle({ action: "join", ...auth, code: sRoom }), sName);
   };
 
-  const onExit = (exitProblem: CbProblem | null) => {
+  const onExit = (exitProblem: RoomProblem | null) => {
     setJoined(null);
     setProblem(exitProblem);
     update({ room: null });

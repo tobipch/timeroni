@@ -25,9 +25,9 @@ export const nameSchema = z
   )
   .pipe(z.string().min(1).max(N_NAME_MAX));
 /** A result: DNF or up to one hour (+2 included). */
-export const N_MS_MAX = 3_600_000;
+const N_MS_MAX = 3_600_000;
 export const msSchema = z.union([z.literal(N_MP_DNF), z.number().int().min(1).max(N_MS_MAX)]);
-export const levelSchema = z.enum(["easy", "medium", "hard", "extreme", "secret"]) satisfies z.ZodType<MpLevel>;
+const levelSchema = z.enum(["easy", "medium", "hard", "extreme", "secret"]) satisfies z.ZodType<MpLevel>;
 
 const auth = { pid: pidSchema, token: tokenSchema };
 const inRoom = { ...auth, code: codeSchema };
@@ -46,11 +46,11 @@ export type MpRequest = z.input<typeof mpRequestSchema>;
 export type MpParsedRequest = z.output<typeof mpRequestSchema>;
 
 const entrySchema = z.object({ pid: z.string(), name: z.string(), ms: z.number().int() });
-export const roundSchema = z.object({ n: z.number().int(), roster: z.string(), entries: z.array(entrySchema) });
-export const memberSchema = z.object({ pid: z.string(), name: z.string(), bActive: z.boolean(), nSince: z.number().int() });
-export const storySchema = z.object({ bOn: z.boolean(), nStart: z.number().int(), nSeed: z.number().int(), level: levelSchema });
+const roundSchema = z.object({ n: z.number().int(), roster: z.string(), entries: z.array(entrySchema) });
+const memberSchema = z.object({ pid: z.string(), name: z.string(), bActive: z.boolean(), nSince: z.number().int() });
+const storySchema = z.object({ bOn: z.boolean(), nStart: z.number().int(), nSeed: z.number().int(), level: levelSchema });
 
-export const roomStateSchema = z.object({
+const roomStateSchema = z.object({
   code: z.string(),
   nVersion: z.number().int(),
   nRound: z.number().int(),

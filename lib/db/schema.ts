@@ -5,7 +5,7 @@ import { A_EVENT_IDS } from "@/lib/scramble/events";
 
 const N_MAX_TIME_MS = 24 * 60 * 60 * 1000;
 
-export const penaltySchema = z.enum(["none", "plus2", "dnf"]);
+const penaltySchema = z.enum(["none", "plus2", "dnf"]);
 
 /** Maximum comment length (characters). */
 export const N_COMMENT_MAX = 500;
@@ -47,7 +47,7 @@ export type SessionSettings = z.infer<typeof sessionSettingsSchema>;
 export const defaultSessionSettings: SessionSettings = { nHoldMs: 500, bInspection: false, bManualEntry: false };
 
 /** CubeTime's session types; playground changes its event from the timer, timeronly has no scrambles. */
-export const sessionTypeSchema = z.enum(["standard", "multiphase", "compsim", "playground", "timeronly"]);
+const sessionTypeSchema = z.enum(["standard", "multiphase", "compsim", "playground", "timeronly"]);
 export type SessionType = z.infer<typeof sessionTypeSchema>;
 
 export const N_MIN_PHASES = 2;

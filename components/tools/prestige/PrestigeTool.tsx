@@ -7,9 +7,9 @@ import { M_MP_TEXTS, type MpLang, type MpTexts } from "@/lib/prestige/i18n";
 import { N_NAME_MAX, type MpRoomState } from "@/lib/prestige/protocol";
 import { PrestigeRoom } from "./PrestigeRoom";
 import { LangToggle, Rules } from "./parts";
-import type { MpProblem } from "./usePrestigeRoom";
+import type { RoomProblem } from "@/lib/rooms/client";
 
-function problemText(t: MpTexts, problem: MpProblem): string {
+function problemText(t: MpTexts, problem: RoomProblem): string {
   if (problem === "unavailable") return t.unavailable;
   if (problem === "room") return t.noRoom;
   if (problem === "offline") return t.offline;
@@ -24,7 +24,7 @@ function problemText(t: MpTexts, problem: MpProblem): string {
 export function PrestigeTool({ onClose }: { onClose: () => void }) {
   const [identity, setIdentity] = useState<MpIdentity>(() => loadIdentity());
   const [joined, setJoined] = useState<MpRoomState | null>(null);
-  const [problem, setProblem] = useState<MpProblem | null>(null);
+  const [problem, setProblem] = useState<RoomProblem | null>(null);
   // Busy at once when the last room is joined again on open.
   const [bBusy, setBusy] = useState(() => Boolean(identity.room && identity.name));
   const [sCode, setCode] = useState(identity.room ?? "");
@@ -88,7 +88,7 @@ export function PrestigeTool({ onClose }: { onClose: () => void }) {
     void enter(bCreate, sRoom, sName);
   };
 
-  const onExit = (exitProblem: MpProblem | null) => {
+  const onExit = (exitProblem: RoomProblem | null) => {
     setJoined(null);
     setProblem(exitProblem);
     update({ room: null });

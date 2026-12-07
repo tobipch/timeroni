@@ -9,7 +9,7 @@ import { N_SCRAMBLE_MAX, RE_SCRAMBLE } from "@/lib/battle/rules";
  * version when nothing changed).
  */
 
-export const eventSchema = z.enum(A_EVENT_IDS);
+const eventSchema = z.enum(A_EVENT_IDS);
 export const scrambleSchema = z.string().min(1).max(N_SCRAMBLE_MAX).regex(RE_SCRAMBLE);
 
 const auth = { pid: pidSchema, token: tokenSchema };
@@ -32,12 +32,12 @@ export type CbRequest = z.input<typeof cbRequestSchema>;
 export type CbParsedRequest = z.output<typeof cbRequestSchema>;
 
 const entrySchema = z.object({ pid: z.string(), name: z.string(), ms: z.number().int() });
-export const cbRoundSchema = z.object({ n: z.number().int(), event: z.string(), scramble: z.string(), entries: z.array(entrySchema) });
+const cbRoundSchema = z.object({ n: z.number().int(), event: z.string(), scramble: z.string(), entries: z.array(entrySchema) });
 const memberSchema = z.object({ pid: z.string(), name: z.string(), bActive: z.boolean(), nSince: z.number().int() });
 /** The last event switch: who, to what, and the round it started. */
-export const noticeSchema = z.object({ pid: z.string(), name: z.string(), event: z.string(), nRound: z.number().int() });
+const noticeSchema = z.object({ pid: z.string(), name: z.string(), event: z.string(), nRound: z.number().int() });
 
-export const cbRoomStateSchema = z.object({
+const cbRoomStateSchema = z.object({
   code: z.string(),
   nVersion: z.number().int(),
   nRound: z.number().int(),
@@ -59,8 +59,6 @@ export const cbResponseSchema = z.union([
   z.object({ bUnchanged: z.literal(false), state: cbRoomStateSchema }),
 ]);
 export type CbResponse = z.infer<typeof cbResponseSchema>;
-
-export type CbErrorCode = "invalid" | "room" | "auth" | "rate" | "unavailable" | "server";
 
 /** A scramble can be long (Megaminx, 7x7). */
 export const N_CB_BODY_MAX_BYTES = 8192;
