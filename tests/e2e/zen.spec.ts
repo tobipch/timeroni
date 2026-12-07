@@ -50,7 +50,7 @@ test("confetti on a new best single (ties count), not on slower solves, off by s
   await expect(confetti).toHaveCount(1);
   await expect(confetti).toHaveCount(0, { timeout: 5000 });
 
-  await setSetting(page, "Show Confetti", false);
+  await setSetting(page, "Show Confetti", false, "Appearance");
   await enter("900");
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 4");
   await page.waitForTimeout(300);

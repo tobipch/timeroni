@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { consoleProblems, openTimer, setSetting } from "./helpers";
+import { consoleProblems, openSettings, openTimer, setSetting } from "./helpers";
 import { sessionCookie } from "./syncAuth";
 
 test.skip(!process.env.E2E_DATABASE_URL, "needs E2E_DATABASE_URL (Postgres) for the sync server");
@@ -13,7 +13,7 @@ async function device(browser: Browser, sUserId: string): Promise<Page> {
 }
 
 async function syncNow(page: Page) {
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page, "General");
   const card = page.getByTestId("account-card");
   await expect(card.getByTestId("account-name")).toHaveText("E2E Cuber");
   await card.getByRole("button", { name: "Sync Now" }).click();
@@ -62,7 +62,7 @@ test("two devices of one account: solves, deletes and settings sync through the 
 
 test("signed out: the account card offers WCA sign-in and nothing is synced", async ({ page }) => {
   await openTimer(page);
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page, "General");
   const card = page.getByTestId("account-card");
   await expect(card.getByRole("button", { name: "Sign in with WCA" })).toBeVisible();
   const response = await page.request.post("/api/sync", { data: { lastRev: 0, records: [] } });

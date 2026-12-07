@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType } from "react";
+import { closeGroup } from "@/components/settings/settingsGroup";
 import { ChartIcon, GearIcon, HourglassIcon, ListIcon, TimerIcon, type TabIconProps } from "@/components/Icons";
 
 const A_ITEMS: { sHref: string; sLabel: string; Icon: ComponentType<TabIconProps> }[] = [
@@ -37,6 +38,12 @@ export function AppNav() {
             title={sLabel}
             aria-current={bActive ? "page" : undefined}
             className="relative flex flex-1 items-center justify-center text-fg md:h-16 md:flex-none"
+            onClick={(e) => {
+              // The Settings tab inside a settings group returns to the cards (as in CubeTime); the router ignores the hash.
+              if (sHref !== "/settings" || sPath !== "/settings" || window.location.hash === "") return;
+              e.preventDefault();
+              closeGroup();
+            }}
           >
             <Icon bFilled={bActive} />
             {bActive && (

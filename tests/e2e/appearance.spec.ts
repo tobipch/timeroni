@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { consoleProblems, openTimer } from "./helpers";
+import { consoleProblems, openSettings, openTimer } from "./helpers";
 
 test.afterEach(async ({ page }) => {
   expect(consoleProblems(page)).toEqual([]);
@@ -11,7 +11,7 @@ test("appearance follows the system and can be overridden before the first paint
   await openTimer(page);
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(240, 242, 250)");
 
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page, "Appearance");
   await page.getByLabel("Override System Appearance").check();
   await expect(page.getByLabel("Dark Mode")).toBeChecked();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -37,7 +37,7 @@ test("tab bar marks the current tab", async ({ page }) => {
 
 test("Gradient: Dynamic follows the time of day (also before the first paint), Static restores the blue", async ({ page }) => {
   await openTimer(page);
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page, "Appearance");
   await page.getByRole("button", { name: "Gradient" }).click();
   const group = page.getByRole("radiogroup", { name: "Gradient" });
   await expect(group.getByRole("radio", { name: "STATIC GRADIENT" })).toHaveAttribute("aria-checked", "true");

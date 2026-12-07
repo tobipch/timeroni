@@ -34,7 +34,7 @@ export function AccountCard() {
     setHighlight(true);
     const bReduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     elCard.current?.scrollIntoView({ block: "center", behavior: bReduce ? "auto" : "smooth" });
-    window.history.replaceState(window.history.state, "", window.location.pathname);
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.hash);
   }, []);
 
   const run = async (fn: () => Promise<unknown>) => {
@@ -62,7 +62,7 @@ export function AccountCard() {
           disabled={bBusy}
           data-testid="wca-sign-in"
           className={`self-start rounded-lg bg-accent px-4 py-2 font-semibold text-white disabled:opacity-60${bHighlight ? " sync-pulse" : ""}`}
-          onClick={() => void run(() => signIn("wca", { redirectTo: "/settings" }))}
+          onClick={() => void run(() => signIn("wca", { redirectTo: "/settings#general" }))}
         >
           Sign in with WCA
         </button>
@@ -107,7 +107,7 @@ export function AccountCard() {
             onClick={() =>
               void run(async () => {
                 getSyncEngine().setUser(null);
-                await signOut({ redirectTo: "/settings" });
+                await signOut({ redirectTo: "/settings#general" });
               })
             }
           >

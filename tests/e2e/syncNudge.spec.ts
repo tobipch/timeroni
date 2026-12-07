@@ -91,7 +91,7 @@ test("sync nudge: after a new best for regular users without an account, rare, S
   await resetPause(page);
   await enterTime(page, "600");
   await nudge.getByRole("link", { name: "Sync now" }).click();
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/settings#general$/);
   await expect(page.getByTestId("account-card")).toHaveAttribute("data-highlight", "");
   await expect(page.getByTestId("wca-sign-in")).toHaveClass(/sync-pulse/);
   await expect(page.getByTestId("wca-sign-in")).toBeInViewport();

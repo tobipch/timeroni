@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { consoleProblems, expectPhase, openTimer, pointer, setSetting, startSolve } from "./helpers";
+import { consoleProblems, expectPhase, openSettings, openTimer, pointer, setSetting, startSolve } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await openTimer(page);
@@ -9,17 +9,37 @@ test.afterEach(async ({ page }) => {
   expect(consoleProblems(page)).toEqual([]);
 });
 
-test("Settings has CubeTime's sections", async ({ page }) => {
+test("Settings: CubeTime's cards open the groups General, Appearance and About", async ({ page }) => {
   await page.getByRole("link", { name: "Settings" }).click();
-  for (const sTitle of ["General", "Appearance", "Help & About Us"]) {
-    await expect(page.getByRole("heading", { name: sTitle, exact: true })).toBeVisible();
-  }
+  const cards = page.getByTestId("settings-groups");
+  await expect(cards.getByRole("button")).toHaveText(["General", "Appearance", "About"]);
+  await expect(page.getByTestId("account-card")).toHaveCount(0);
+
+  await cards.getByRole("button", { name: "Appearance" }).click();
+  await expect(page).toHaveURL(/\/settings#appearance$/);
+  for (const sTitle of ["Appearance", "Background Image"]) await expect(page.getByRole("heading", { level: 2, name: sTitle, exact: true })).toBeVisible();
+  // Back (button or browser) returns to the cards; the Settings tab does too.
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(cards).toBeVisible();
+  await cards.getByRole("button", { name: "About" }).click();
+  for (const sTitle of ["Help & About Us", "Storage", "Error log"]) await expect(page.getByRole("heading", { level: 2, name: sTitle, exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(cards).toBeVisible();
+  await cards.getByRole("button", { name: "About" }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(cards).toBeVisible();
+  await expect(page).toHaveURL(/\/settings$/);
+
+  await cards.getByRole("button", { name: "About" }).click();
   await expect(page.getByTestId("licenses")).toContainText("Recursive font: SIL OFL 1.1");
   await expect(page.getByTestId("licenses")).toContainText("Puzzle icons (cubing/icons): MIT");
   await expect(page.getByTestId("licenses")).toContainText("FTO solver (Chen Shuang, cs0x7f): MIT");
   await expect(page.getByTestId("privacy")).toContainText("Without sign-in, your sessions, times and settings stay on this device.");
   // Device values for diagnosing layout gaps (browser tab here, no safe areas).
   await expect(page.getByTestId("display-info")).toContainText(/browser · \d+x\d+ of \d+ · safe 0\/0/);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await cards.getByRole("button", { name: "General" }).click();
+  for (const sTitle of ["Account", "General"]) await expect(page.getByRole("heading", { level: 2, name: sTitle, exact: true })).toBeVisible();
   // Inspection options only appear with inspection on.
   await expect(page.getByLabel("Inspection Counts Down")).toHaveCount(0);
   await page.getByLabel("Use Inspection", { exact: true }).check();
@@ -58,21 +78,21 @@ test("without the deletion prompt a swipe left deletes at once (also right after
 test("Font Weight changes the Recursive weight; Reset Appearance Settings restores it", async ({ page }) => {
   const time = page.getByTestId("time");
   await expect(time).toHaveCSS("font-weight", "716");
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page, "Appearance");
   await page.getByLabel(/^Font Weight/).fill("600");
   await expect(page.getByText("Font Weight: 600")).toBeVisible();
   await page.getByRole("link", { name: "Timer" }).click();
   await expect(time).toHaveCSS("font-weight", "800");
   await page.reload();
   await expect(time).toHaveCSS("font-weight", "800");
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page, "Appearance");
   await page.getByRole("button", { name: "Reset Appearance Settings" }).click();
   await expect(page.getByText("Font Weight: 516")).toBeVisible();
 });
 
 test("without a sync server the account card says sign-in is not available", async ({ page }) => {
   test.skip(!!process.env.E2E_DATABASE_URL, "this server has sync configured");
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page, "General");
   await expect(page.getByTestId("account-card")).toContainText("Sign-in is not available yet.");
   expect((await page.request.post("/api/sync", { data: { lastRev: 0, records: [] } })).status()).toBe(503);
   expect((await page.request.get("/api/account")).status()).toBe(200);
@@ -84,7 +104,7 @@ test("Font Casualness and Cursive Font use the full Recursive file, loaded only 
     if (request.url().includes(".woff2")) aFonts.push(request.url());
   });
   const fullFont = () => page.evaluate(async () => (await document.fonts.ready, [...document.fonts].some((f) => f.family.includes("Recursive Full") && f.status === "loaded")));
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page, "Appearance");
   expect(await fullFont()).toBe(false);
 
   await page.getByLabel(/^Font Casualness/).fill("0.6");
@@ -129,7 +149,7 @@ async function pngBuffer(page: import("@playwright/test").Page): Promise<Buffer>
 }
 
 test("Theme presets recolour the app (also before the first paint); a background image shows behind the timer", async ({ page }) => {
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page, "Appearance");
   const html = page.locator("html");
   await page.getByTestId("theme-presets").getByRole("radio", { name: /Swisscubing/ }).click();
   await expect(page.getByTestId("theme-presets").getByRole("radio", { name: /Swisscubing/ })).toHaveAttribute("aria-checked", "true");
@@ -149,7 +169,7 @@ test("Theme presets recolour the app (also before the first paint); a background
   // After a reload the stored picture comes back.
   await page.reload();
   await expect(page.getByTestId("bg-layer")).toBeVisible();
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page, "Appearance");
   await expect(page.getByTestId("bg-layer")).toHaveCount(0);
   await page.getByLabel("Show On").selectOption("all");
   await expect(page.getByTestId("bg-layer")).toBeVisible();

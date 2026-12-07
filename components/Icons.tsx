@@ -359,3 +359,43 @@ export function BattleIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+/** Settings card "General": a large and a small gear. */
+export function GearsIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 48 40" width="64" height="54" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <g transform="translate(1 1) scale(1.15)">
+        <path d={S_GEAR} />
+        <circle cx="12" cy="12" r="3.2" />
+      </g>
+      <g transform="translate(24 16) scale(0.95)">
+        <path d={S_GEAR} />
+        <circle cx="12" cy="12" r="3.2" />
+      </g>
+    </svg>
+  );
+}
+
+/** Settings card "Appearance": a paint palette. */
+export function PaletteIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="64" height="64" strokeWidth="1.6" {...props}>
+      <path d="M12 3.5c-5.2 0-9.5 3.6-9.5 8.2 0 4.6 4.3 8.3 9.5 8.3 1.6 0 2.4-.9 2.4-2 0-.6-.3-1.1-.6-1.5-.4-.4-.6-.9-.6-1.5 0-1.1.9-1.9 2-1.9h2.2c2.9 0 5.1-2.1 5.1-4.6 0-3-4.3-5-10.5-5z" />
+      <circle cx="7" cy="12.5" r="1.2" fill="currentColor" />
+      <circle cx="9" cy="8.3" r="1.4" fill="currentColor" />
+      <circle cx="13.5" cy="7" r="1.2" fill="currentColor" />
+      <circle cx="17.3" cy="8.7" r="1.1" fill="currentColor" />
+      <circle cx="9.8" cy="15.8" r="1.6" />
+    </Icon>
+  );
+}
+
+/** Settings card "About": a serif "i". */
+export function InfoIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="48" height="48" strokeWidth="1.6" strokeLinecap="butt" {...props}>
+      <circle cx="12" cy="4.5" r="1.1" fill="currentColor" stroke="none" />
+      <path d="M8.5 9.5H12.5V20.5M7.5 20.5H17" />
+    </Icon>
+  );
+}

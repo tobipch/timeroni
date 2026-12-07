@@ -102,10 +102,16 @@ export async function openTimer(page: Page): Promise<void> {
   (page as Page & { aProblems?: string[] }).aProblems = aProblems;
 }
 
-/** Changes a setting of the active session on the settings page and returns to the timer. */
-/** Changes a global setting (checkbox or select option label) in Settings and returns to the timer. */
-export async function setSetting(page: Page, sLabel: string, value: boolean | string): Promise<void> {
+/** Opens the Settings tab and one of its groups (the cards on the top level). */
+export async function openSettings(page: Page, sGroup: "General" | "Appearance" | "About"): Promise<void> {
   await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByTestId("settings-groups").getByRole("button", { name: sGroup, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: sGroup, exact: true })).toBeVisible();
+}
+
+/** Changes a global setting (checkbox or select option label) in Settings and returns to the timer. */
+export async function setSetting(page: Page, sLabel: string, value: boolean | string, sGroup: "General" | "Appearance" = "General"): Promise<void> {
+  await openSettings(page, sGroup);
   const el = page.getByLabel(sLabel, { exact: true });
   if (typeof value === "boolean") await el.setChecked(value);
   else await el.selectOption({ label: value });

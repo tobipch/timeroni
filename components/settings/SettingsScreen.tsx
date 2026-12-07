@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { ChevronLeftIcon, GearsIcon, InfoIcon, PaletteIcon } from "@/components/Icons";
 import { AccountCard } from "./AccountCard";
+import { A_GROUPS, closeGroup, forgetOpenedFromCards, getGroup, openGroup, subscribeHash } from "./settingsGroup";
 import { FontPreview } from "./FontPreview";
 import { BackgroundSetting } from "./BackgroundSetting";
 import { GradientSetting } from "./GradientSetting";
@@ -111,7 +113,30 @@ function formatDate(nMs: number): string {
   return new Date(nMs).toISOString().replace("T", " ").slice(0, 19);
 }
 
+const S_CARD = "flex rounded-2xl bg-surface p-5 text-left text-[22px] leading-tight font-semibold";
+
+function GroupCards() {
+  return (
+    <div className="grid grid-cols-2 gap-4" data-testid="settings-groups">
+      <button type="button" className={`${S_CARD} aspect-[4/5] flex-col justify-between`} onClick={() => openGroup("general")}>
+        General
+        <GearsIcon />
+      </button>
+      <button type="button" className={`${S_CARD} aspect-[4/5] flex-col justify-between`} onClick={() => openGroup("appearance")}>
+        Appearance
+        <PaletteIcon />
+      </button>
+      <button type="button" className={`${S_CARD} col-span-2 h-32 items-start justify-between`} onClick={() => openGroup("about")}>
+        About
+        <InfoIcon />
+      </button>
+    </div>
+  );
+}
+
 export function SettingsScreen() {
+  const group = useSyncExternalStore(subscribeHash, getGroup, () => null);
+  useEffect(() => forgetOpenedFromCards, []);
   const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
   const data = useData();
   const [bSaveFailed, setSaveFailed] = useState(false);
@@ -144,285 +169,310 @@ export function SettingsScreen() {
   return (
     <main className="page-pad h-dvh overflow-y-auto">
       <div className="mx-auto flex max-w-xl flex-col gap-4 p-4 pt-[calc(env(safe-area-inset-top)+16px)]">
-        <h1 className="text-2xl font-semibold">Settings</h1>
+        {group === null ? (
+          <>
+            <h1 className="text-[34px] leading-tight font-bold">Settings</h1>
+            <GroupCards />
+          </>
+        ) : (
+          <>
+            <button type="button" className="-ml-1 flex items-center gap-0.5 self-start text-accent-text" onClick={closeGroup}>
+              <ChevronLeftIcon />
+              Settings
+            </button>
+            <h1 className="text-[34px] leading-tight font-bold">{A_GROUPS.find((g) => g.id === group)?.sTitle}</h1>
+            {bSaveFailed && (
+              <p role="alert" className="text-sm text-warn-12">
+                Settings could not be saved on this device. They apply until you reload.
+              </p>
+            )}
+          </>
+        )}
 
-        <ErrorBoundary name="Account" bCompact>
-          <AccountCard />
-        </ErrorBoundary>
+        {group === "general" && (
+          <>
+            <ErrorBoundary name="Account" bCompact>
+              <AccountCard />
+            </ErrorBoundary>
 
-        <Section sTitle="General">
-          <Row sLabel="Use Inspection">
-            <Toggle bChecked={settings.bInspection} onChange={(b) => save({ bInspection: b })} />
-          </Row>
-          {settings.bInspection && (
-            <>
-              <Row sLabel="Inspection Counts Down">
-                <Toggle bChecked={settings.bInspectionCountdown} onChange={(b) => save({ bInspectionCountdown: b })} />
+            <Section sTitle="General">
+              <Row sLabel="Use Inspection">
+                <Toggle bChecked={settings.bInspection} onChange={(b) => save({ bInspection: b })} />
               </Row>
-              <Row sLabel="Show Cancel Inspection">
-                <Toggle bChecked={settings.bShowCancelInspection} onChange={(b) => save({ bShowCancelInspection: b })} />
+              {settings.bInspection && (
+                <>
+                  <Row sLabel="Inspection Counts Down">
+                    <Toggle bChecked={settings.bInspectionCountdown} onChange={(b) => save({ bInspectionCountdown: b })} />
+                  </Row>
+                  <Row sLabel="Show Cancel Inspection">
+                    <Toggle bChecked={settings.bShowCancelInspection} onChange={(b) => save({ bShowCancelInspection: b })} />
+                  </Row>
+                  <Row sLabel="Inspection Alert">
+                    <Toggle bChecked={settings.inspectionAlert !== "off"} onChange={(b) => save({ inspectionAlert: b ? "voice" : "off" })} />
+                  </Row>
+                  {settings.inspectionAlert !== "off" && (
+                    <Row sLabel="Inspection Alert Type">
+                      <select
+                        aria-label="Inspection Alert Type"
+                        className={S_SELECT}
+                        value={settings.inspectionAlert}
+                        onChange={(e) => save({ inspectionAlert: e.target.value === "beep" ? "beep" : "voice" })}
+                      >
+                        <option value="voice">Voice</option>
+                        <option value="beep">Boop</option>
+                      </select>
+                    </Row>
+                  )}
+                </>
+              )}
+              <Row sLabel={`Hold Down Time: ${(settings.nHoldMs / 1000).toFixed(2)} s`}>
+                <Slider nMin={0} nMax={1000} nStep={50} nValue={settings.nHoldMs} onChange={(n) => save({ nHoldMs: n })} />
               </Row>
-              <Row sLabel="Inspection Alert">
-                <Toggle bChecked={settings.inspectionAlert !== "off"} onChange={(b) => save({ inspectionAlert: b ? "voice" : "off" })} />
+              <Row sLabel="Timer Mode">
+                <select aria-label="Timer Mode" className={S_SELECT} value={settings.timerMode} onChange={(e) => save({ timerMode: e.target.value === "typing" ? "typing" : "timer" })}>
+                  <option value="timer">Timer</option>
+                  <option value="typing">Typing</option>
+                </select>
               </Row>
-              {settings.inspectionAlert !== "off" && (
-                <Row sLabel="Inspection Alert Type">
+              {settings.timerMode === "timer" && (
+                <Row sLabel="Timer Update">
                   <select
-                    aria-label="Inspection Alert Type"
+                    aria-label="Timer Update"
                     className={S_SELECT}
-                    value={settings.inspectionAlert}
-                    onChange={(e) => save({ inspectionAlert: e.target.value === "beep" ? "beep" : "voice" })}
+                    value={settings.nTimerUpdate}
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      save({ nTimerUpdate: n === -1 || n === 0 || n === 1 || n === 2 ? n : 3 });
+                    }}
                   >
-                    <option value="voice">Voice</option>
-                    <option value="beep">Boop</option>
+                    <option value={-1}>None</option>
+                    <option value={0}>0 d.p.</option>
+                    <option value={1}>1 d.p.</option>
+                    <option value={2}>2 d.p.</option>
+                    <option value={3}>3 d.p.</option>
                   </select>
                 </Row>
               )}
-            </>
-          )}
-          <Row sLabel={`Hold Down Time: ${(settings.nHoldMs / 1000).toFixed(2)} s`}>
-            <Slider nMin={0} nMax={1000} nStep={50} nValue={settings.nHoldMs} onChange={(n) => save({ nHoldMs: n })} />
-          </Row>
-          <Row sLabel="Timer Mode">
-            <select aria-label="Timer Mode" className={S_SELECT} value={settings.timerMode} onChange={(e) => save({ timerMode: e.target.value === "typing" ? "typing" : "timer" })}>
-              <option value="timer">Timer</option>
-              <option value="typing">Typing</option>
-            </select>
-          </Row>
-          {settings.timerMode === "timer" && (
-            <Row sLabel="Timer Update">
-              <select
-                aria-label="Timer Update"
-                className={S_SELECT}
-                value={settings.nTimerUpdate}
-                onChange={(e) => {
-                  const n = Number(e.target.value);
-                  save({ nTimerUpdate: n === -1 || n === 0 || n === 1 || n === 2 ? n : 3 });
-                }}
-              >
-                <option value={-1}>None</option>
-                <option value={0}>0 d.p.</option>
-                <option value={1}>1 d.p.</option>
-                <option value={2}>2 d.p.</option>
-                <option value={3}>3 d.p.</option>
-              </select>
-            </Row>
-          )}
-          <Row sLabel="Show draw scramble on timer">
-            <Toggle bChecked={settings.bShowScrambleImage} onChange={(b) => save({ bShowScrambleImage: b })} />
-          </Row>
-          <Row sLabel="Show BLD memo letters">
-            <Toggle bChecked={settings.bShowBldMemoLetters} onChange={(b) => save({ bShowBldMemoLetters: b })} />
-          </Row>
-          <Row sLabel="Show stats on timer">
-            <Toggle bChecked={settings.bShowStatsOnTimer} onChange={(b) => save({ bShowStatsOnTimer: b })} />
-          </Row>
-          <Row sLabel="Show zen mode button">
-            <Toggle bChecked={settings.bShowZenMode} onChange={(b) => save({ bShowZenMode: b })} />
-          </Row>
-          <Row sLabel="Show Solve Deletion Prompt">
-            <Toggle bChecked={settings.bPromptDelete} onChange={(b) => save({ bPromptDelete: b })} />
-          </Row>
-          <Row sLabel="Haptic Feedback">
-            <Toggle bChecked={settings.bHaptics} onChange={(b) => save({ bHaptics: b })} />
-          </Row>
-          <Row sLabel={`Gesture Activation Distance: ${settings.nGestureDistance}`}>
-            <Slider nMin={20} nMax={300} nStep={10} nValue={settings.nGestureDistance} onChange={(n) => save({ nGestureDistance: n })} />
-          </Row>
-          <Row sLabel="Times Displayed To">
-            <select aria-label="Times Displayed To" className={S_SELECT} value={settings.nTimesDp} onChange={(e) => save({ nTimesDp: e.target.value === "2" ? 2 : 3 })}>
-              <option value="2">2 d.p.</option>
-              <option value="3">3 d.p.</option>
-            </select>
-          </Row>
-          <Row sLabel="Day Starts At">
-            <select
-              aria-label="Day Starts At"
-              className={S_SELECT}
-              value={settings.nDayStartHour}
-              onChange={(e) => save({ nDayStartHour: Math.min(6, Math.max(0, Number(e.target.value))) })}
-            >
-              {[0, 1, 2, 3, 4, 5, 6].map((n) => (
-                <option key={n} value={n}>
-                  {n === 0 ? "Midnight" : `${n}:00`}
-                </option>
-              ))}
-            </select>
-          </Row>
-          <Row sLabel="Record Crowns">
-            <Toggle bChecked={settings.bRecordCrowns} onChange={(b) => save({ bRecordCrowns: b })} />
-          </Row>
-          {settings.bRecordCrowns && (
-            <>
-              <Row sLabel="Record Country">
-                <select aria-label="Record Country" className={`${S_SELECT} max-w-[55%]`} value={settings.sRecordCountry} onChange={(e) => save({ sRecordCountry: e.target.value })}>
-                  <option value="">From WCA profile</option>
-                  {A_WCA_COUNTRIES.map((c) => (
-                    <option key={c.sIso2} value={c.sIso2}>
-                      {c.sName}
+              <Row sLabel="Show draw scramble on timer">
+                <Toggle bChecked={settings.bShowScrambleImage} onChange={(b) => save({ bShowScrambleImage: b })} />
+              </Row>
+              <Row sLabel="Show BLD memo letters">
+                <Toggle bChecked={settings.bShowBldMemoLetters} onChange={(b) => save({ bShowBldMemoLetters: b })} />
+              </Row>
+              <Row sLabel="Show stats on timer">
+                <Toggle bChecked={settings.bShowStatsOnTimer} onChange={(b) => save({ bShowStatsOnTimer: b })} />
+              </Row>
+              <Row sLabel="Show zen mode button">
+                <Toggle bChecked={settings.bShowZenMode} onChange={(b) => save({ bShowZenMode: b })} />
+              </Row>
+              <Row sLabel="Show Solve Deletion Prompt">
+                <Toggle bChecked={settings.bPromptDelete} onChange={(b) => save({ bPromptDelete: b })} />
+              </Row>
+              <Row sLabel="Haptic Feedback">
+                <Toggle bChecked={settings.bHaptics} onChange={(b) => save({ bHaptics: b })} />
+              </Row>
+              <Row sLabel={`Gesture Activation Distance: ${settings.nGestureDistance}`}>
+                <Slider nMin={20} nMax={300} nStep={10} nValue={settings.nGestureDistance} onChange={(n) => save({ nGestureDistance: n })} />
+              </Row>
+              <Row sLabel="Times Displayed To">
+                <select aria-label="Times Displayed To" className={S_SELECT} value={settings.nTimesDp} onChange={(e) => save({ nTimesDp: e.target.value === "2" ? 2 : 3 })}>
+                  <option value="2">2 d.p.</option>
+                  <option value="3">3 d.p.</option>
+                </select>
+              </Row>
+              <Row sLabel="Day Starts At">
+                <select
+                  aria-label="Day Starts At"
+                  className={S_SELECT}
+                  value={settings.nDayStartHour}
+                  onChange={(e) => save({ nDayStartHour: Math.min(6, Math.max(0, Number(e.target.value))) })}
+                >
+                  {[0, 1, 2, 3, 4, 5, 6].map((n) => (
+                    <option key={n} value={n}>
+                      {n === 0 ? "Midnight" : `${n}:00`}
                     </option>
                   ))}
                 </select>
               </Row>
-              <RecordsInfo bManual={settings.sRecordCountry !== ""} />
-            </>
-          )}
-          <Row sLabel="Time Trend Show">
-            <select
-              aria-label="Time Trend Show"
-              className={S_SELECT}
-              value={settings.nTimeTrendShow}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                save({ nTimeTrendShow: n === 25 || n === 50 || n === 100 || n === 200 ? n : 80 });
-              }}
-            >
-              {[25, 50, 80, 100, 200].map((n) => (
-                <option key={n} value={n}>
-                  {n} solves
-                </option>
-              ))}
-            </select>
-          </Row>
-          <button type="button" className={S_RESET} onClick={() => save(defaultsFor(A_GENERAL_KEYS))}>
-            Reset General Settings
-          </button>
-          {bSaveFailed && (
-            <p role="alert" className="py-2 text-sm text-warn-12">
-              Settings could not be saved on this device. They apply until you reload.
-            </p>
-          )}
-        </Section>
+              <Row sLabel="Record Crowns">
+                <Toggle bChecked={settings.bRecordCrowns} onChange={(b) => save({ bRecordCrowns: b })} />
+              </Row>
+              {settings.bRecordCrowns && (
+                <>
+                  <Row sLabel="Record Country">
+                    <select aria-label="Record Country" className={`${S_SELECT} max-w-[55%]`} value={settings.sRecordCountry} onChange={(e) => save({ sRecordCountry: e.target.value })}>
+                      <option value="">From WCA profile</option>
+                      {A_WCA_COUNTRIES.map((c) => (
+                        <option key={c.sIso2} value={c.sIso2}>
+                          {c.sName}
+                        </option>
+                      ))}
+                    </select>
+                  </Row>
+                  <RecordsInfo bManual={settings.sRecordCountry !== ""} />
+                </>
+              )}
+              <Row sLabel="Time Trend Show">
+                <select
+                  aria-label="Time Trend Show"
+                  className={S_SELECT}
+                  value={settings.nTimeTrendShow}
+                  onChange={(e) => {
+                    const n = Number(e.target.value);
+                    save({ nTimeTrendShow: n === 25 || n === 50 || n === 100 || n === 200 ? n : 80 });
+                  }}
+                >
+                  {[25, 50, 80, 100, 200].map((n) => (
+                    <option key={n} value={n}>
+                      {n} solves
+                    </option>
+                  ))}
+                </select>
+              </Row>
+              <button type="button" className={S_RESET} onClick={() => save(defaultsFor(A_GENERAL_KEYS))}>
+                Reset General Settings
+              </button>
+            </Section>
+          </>
+        )}
 
-        <Section sTitle="Appearance">
-          <ThemeSetting value={settings.themePreset} onChange={(id) => save({ themePreset: id })} />
-          <GradientSetting bStatic={settings.bStaticGradient} onChange={(b) => save({ bStaticGradient: b })} />
-          <Row sLabel="Graph Glow">
-            <Toggle bChecked={settings.bGraphGlow} onChange={(b) => save({ bGraphGlow: b })} />
-          </Row>
-          <Row sLabel="Graph Animation">
-            <Toggle bChecked={settings.bGraphAnimation} onChange={(b) => save({ bGraphAnimation: b })} />
-          </Row>
-          <Row sLabel="Show Confetti">
-            <Toggle bChecked={settings.bShowConfetti} onChange={(b) => save({ bShowConfetti: b })} />
-          </Row>
-          <Row sLabel="Override System Appearance">
-            <Toggle bChecked={settings.bOverrideAppearance} onChange={(b) => save({ bOverrideAppearance: b })} />
-          </Row>
-          {settings.bOverrideAppearance && (
-            <Row sLabel="Dark Mode">
-              <Toggle bChecked={settings.bDarkMode} onChange={(b) => save({ bDarkMode: b })} />
-            </Row>
-          )}
-          {/* CubeTime's "Font Settings" group. */}
-          <h3 className="pt-4 pb-1 text-xs font-semibold tracking-wide text-muted uppercase">Font Settings</h3>
-          <Row sLabel={`Scramble Size: ${settings.nScrambleFontSize}`}>
-            <Slider nMin={15} nMax={36} nStep={1} nValue={settings.nScrambleFontSize} onChange={(n) => save({ nScrambleFontSize: n })} />
-          </Row>
-          <FontPreview nScrambleSize={settings.nScrambleFontSize} onScrambleSize={(n) => save({ nScrambleFontSize: n })} />
-          <Row sLabel={`Font Weight: ${settings.nFontWeight}`}>
-            <Slider nMin={300} nMax={800} nStep={1} nValue={settings.nFontWeight} onChange={(n) => save({ nFontWeight: n })} />
-          </Row>
-          <Row sLabel={`Font Casualness: ${settings.nFontCasual.toFixed(2)}`}>
-            <Slider nMin={0} nMax={1} nStep={0.01} nValue={settings.nFontCasual} onChange={(n) => save({ nFontCasual: n })} />
-          </Row>
-          <Row sLabel="Cursive Font">
-            <Toggle bChecked={settings.bFontCursive} onChange={(b) => save({ bFontCursive: b })} />
-          </Row>
-          <button type="button" className={S_RESET} onClick={() => save(defaultsFor(A_APPEARANCE_KEYS))}>
-            Reset Appearance Settings
-          </button>
-        </Section>
+        {group === "appearance" && (
+          <>
+            <Section sTitle="Appearance">
+              <ThemeSetting value={settings.themePreset} onChange={(id) => save({ themePreset: id })} />
+              <GradientSetting bStatic={settings.bStaticGradient} onChange={(b) => save({ bStaticGradient: b })} />
+              <Row sLabel="Graph Glow">
+                <Toggle bChecked={settings.bGraphGlow} onChange={(b) => save({ bGraphGlow: b })} />
+              </Row>
+              <Row sLabel="Graph Animation">
+                <Toggle bChecked={settings.bGraphAnimation} onChange={(b) => save({ bGraphAnimation: b })} />
+              </Row>
+              <Row sLabel="Show Confetti">
+                <Toggle bChecked={settings.bShowConfetti} onChange={(b) => save({ bShowConfetti: b })} />
+              </Row>
+              <Row sLabel="Override System Appearance">
+                <Toggle bChecked={settings.bOverrideAppearance} onChange={(b) => save({ bOverrideAppearance: b })} />
+              </Row>
+              {settings.bOverrideAppearance && (
+                <Row sLabel="Dark Mode">
+                  <Toggle bChecked={settings.bDarkMode} onChange={(b) => save({ bDarkMode: b })} />
+                </Row>
+              )}
+              {/* CubeTime's "Font Settings" group. */}
+              <h3 className="pt-4 pb-1 text-xs font-semibold tracking-wide text-muted uppercase">Font Settings</h3>
+              <Row sLabel={`Scramble Size: ${settings.nScrambleFontSize}`}>
+                <Slider nMin={15} nMax={36} nStep={1} nValue={settings.nScrambleFontSize} onChange={(n) => save({ nScrambleFontSize: n })} />
+              </Row>
+              <FontPreview nScrambleSize={settings.nScrambleFontSize} onScrambleSize={(n) => save({ nScrambleFontSize: n })} />
+              <Row sLabel={`Font Weight: ${settings.nFontWeight}`}>
+                <Slider nMin={300} nMax={800} nStep={1} nValue={settings.nFontWeight} onChange={(n) => save({ nFontWeight: n })} />
+              </Row>
+              <Row sLabel={`Font Casualness: ${settings.nFontCasual.toFixed(2)}`}>
+                <Slider nMin={0} nMax={1} nStep={0.01} nValue={settings.nFontCasual} onChange={(n) => save({ nFontCasual: n })} />
+              </Row>
+              <Row sLabel="Cursive Font">
+                <Toggle bChecked={settings.bFontCursive} onChange={(b) => save({ bFontCursive: b })} />
+              </Row>
+              <button type="button" className={S_RESET} onClick={() => save(defaultsFor(A_APPEARANCE_KEYS))}>
+                Reset Appearance Settings
+              </button>
+            </Section>
 
-        <Section sTitle="Background Image">
-          <BackgroundSetting settings={settings} save={save} />
-        </Section>
+            <Section sTitle="Background Image">
+              <BackgroundSetting settings={settings} save={save} />
+            </Section>
+          </>
+        )}
 
-        <Section sTitle="Help & About Us">
-          <div className="flex flex-col gap-2 py-3 text-sm">
-            <p>
-              <span className="font-semibold">Timeroni</span>, a speedcubing timer. Its look and behaviour follow CubeTime; the code is
-              Timeroni&apos;s own.
-            </p>
-            <p>
-              Timeroni is free software under the GNU General Public License v3.0.
-            </p>
-            <h3 className="mt-2 font-semibold">Privacy</h3>
-            <ul className="flex list-disc flex-col gap-1 pl-5 text-muted" data-testid="privacy">
-              <li>Without sign-in, your sessions, times and settings stay on this device.</li>
-              <li>
-                With &quot;Sign in with WCA&quot;, they are synced to Timeroni&apos;s server (in Frankfurt) together with your WCA
-                name, WCA ID and avatar, so your other devices get them. Sign Out keeps them on this device.
-              </li>
-              <li>
-                Record crowns ask Timeroni&apos;s server for the records of your country (your WCA ID or the chosen country is
-                sent; the server asks the WCA).
-              </li>
-              <li>Cube Battle and Manchester Prestige send your player name and results to the room on the server.</li>
-              <li>
-                To stop abuse, the server counts requests to rooms, record crowns and speed numbers per IP address. Only a hash of the address is
-                kept, for at most two hours.
-              </li>
-              <li>
-                Each visit sends anonymous speed numbers once (load times, delay after a tap, start page, phone or computer, and a
-                rough session size like &quot;1k-9k solves&quot;), so slow spots can be found. No account, no device ID, no times; deleted
-                after 90 days. The rate limit above applies too.
-              </li>
-              <li>No ads, no tracking across visits.</li>
-            </ul>
-            <h3 className="mt-2 font-semibold">Open source licenses</h3>
-            <ul className="text-muted" data-testid="licenses">
-              {A_LICENSES.map(([sName, sLicense]) => (
-                <li key={sName}>
-                  {sName}: {sLicense}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </Section>
+        {group === "about" && (
+          <>
+            <Section sTitle="Help & About Us">
+              <div className="flex flex-col gap-2 py-3 text-sm">
+                <p>
+                  <span className="font-semibold">Timeroni</span>, a speedcubing timer. Its look and behaviour follow CubeTime; the code is
+                  Timeroni&apos;s own.
+                </p>
+                <p>
+                  Timeroni is free software under the GNU General Public License v3.0.
+                </p>
+                <h3 className="mt-2 font-semibold">Privacy</h3>
+                <ul className="flex list-disc flex-col gap-1 pl-5 text-muted" data-testid="privacy">
+                  <li>Without sign-in, your sessions, times and settings stay on this device.</li>
+                  <li>
+                    With &quot;Sign in with WCA&quot;, they are synced to Timeroni&apos;s server (in Frankfurt) together with your WCA
+                    name, WCA ID and avatar, so your other devices get them. Sign Out keeps them on this device.
+                  </li>
+                  <li>
+                    Record crowns ask Timeroni&apos;s server for the records of your country (your WCA ID or the chosen country is
+                    sent; the server asks the WCA).
+                  </li>
+                  <li>Cube Battle and Manchester Prestige send your player name and results to the room on the server.</li>
+                  <li>
+                    To stop abuse, the server counts requests to rooms, record crowns and speed numbers per IP address. Only a hash of the address is
+                    kept, for at most two hours.
+                  </li>
+                  <li>
+                    Each visit sends anonymous speed numbers once (load times, delay after a tap, start page, phone or computer, and a
+                    rough session size like &quot;1k-9k solves&quot;), so slow spots can be found. No account, no device ID, no times; deleted
+                    after 90 days. The rate limit above applies too.
+                  </li>
+                  <li>No ads, no tracking across visits.</li>
+                </ul>
+                <h3 className="mt-2 font-semibold">Open source licenses</h3>
+                <ul className="text-muted" data-testid="licenses">
+                  {A_LICENSES.map(([sName, sLicense]) => (
+                    <li key={sName}>
+                      {sName}: {sLicense}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </Section>
 
-        <Section sTitle="Storage">
-          <div className="flex min-h-12 items-center justify-between py-1" data-testid="persist-status">
-            <span>Persistent storage</span>
-            <span className="text-muted">{data.bPersisted === null ? "unknown" : data.bPersisted ? "yes" : "no"}</span>
-          </div>
-          <div className="flex min-h-12 items-center justify-between py-1">
-            <span>Solves in this session</span>
-            <span className="text-muted">{data.bSolvesComplete ? data.solves.length : "..."}</span>
-          </div>
-          <DisplayInfo />
-          <div className="flex min-h-12 items-center justify-between py-1">
-            <span>Unsaved changes</span>
-            <span className={data.pending.length > 0 ? "text-holding" : "text-muted"}>{data.pending.length}</span>
-          </div>
-        </Section>
+            <Section sTitle="Storage">
+              <div className="flex min-h-12 items-center justify-between py-1" data-testid="persist-status">
+                <span>Persistent storage</span>
+                <span className="text-muted">{data.bPersisted === null ? "unknown" : data.bPersisted ? "yes" : "no"}</span>
+              </div>
+              <div className="flex min-h-12 items-center justify-between py-1">
+                <span>Solves in this session</span>
+                <span className="text-muted">{data.bSolvesComplete ? data.solves.length : "..."}</span>
+              </div>
+              <DisplayInfo />
+              <div className="flex min-h-12 items-center justify-between py-1">
+                <span>Unsaved changes</span>
+                <span className={data.pending.length > 0 ? "text-holding" : "text-muted"}>{data.pending.length}</span>
+              </div>
+            </Section>
 
-        <Section sTitle="Error log">
-          <div className="flex gap-2 py-2">
-            <button type="button" className="rounded-lg bg-surface-2 px-3 py-2 text-sm" onClick={() => void copyLog()}>
-              Copy
-            </button>
-            <button
-              type="button"
-              className="rounded-lg bg-surface-2 px-3 py-2 text-sm"
-              onClick={() => void getDataStore().clearErrorLog().then(() => setLogVersion((n) => n + 1))}
-            >
-              Clear
-            </button>
-            {sCopyState && <span className="self-center text-sm text-muted">{sCopyState}</span>}
-          </div>
-          {aLog.length === 0 ? (
-            <p className="py-2 text-sm text-muted">No errors recorded.</p>
-          ) : (
-            <ul className="max-h-80 overflow-y-auto py-2 font-mono text-xs select-text" data-testid="error-log">
-              {aLog.map((entry, i) => (
-                <li key={entry.nId ?? i} className="py-1 break-words">
-                  <span className="text-muted">{formatDate(entry.createdAt)}</span> [{entry.source}] {entry.message}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
+            <Section sTitle="Error log">
+              <div className="flex gap-2 py-2">
+                <button type="button" className="rounded-lg bg-surface-2 px-3 py-2 text-sm" onClick={() => void copyLog()}>
+                  Copy
+                </button>
+                <button
+                  type="button"
+                  className="rounded-lg bg-surface-2 px-3 py-2 text-sm"
+                  onClick={() => void getDataStore().clearErrorLog().then(() => setLogVersion((n) => n + 1))}
+                >
+                  Clear
+                </button>
+                {sCopyState && <span className="self-center text-sm text-muted">{sCopyState}</span>}
+              </div>
+              {aLog.length === 0 ? (
+                <p className="py-2 text-sm text-muted">No errors recorded.</p>
+              ) : (
+                <ul className="max-h-80 overflow-y-auto py-2 font-mono text-xs select-text" data-testid="error-log">
+                  {aLog.map((entry, i) => (
+                    <li key={entry.nId ?? i} className="py-1 break-words">
+                      <span className="text-muted">{formatDate(entry.createdAt)}</span> [{entry.source}] {entry.message}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+          </>
+        )}
       </div>
     </main>
   );

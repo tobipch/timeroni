@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consoleProblems, openTimer, setSetting } from "./helpers";
+import { consoleProblems, openSettings, openTimer, setSetting } from "./helpers";
 
 // Record crowns: /api/records is mocked (sample values in the server's format, not real WCA records).
 const RECORDS = {
@@ -31,7 +31,7 @@ test("record crowns: NR / CR / WR crown and pop-up on the timer, nothing in Time
   await setSetting(page, "Timer Mode", "Typing");
   await setSetting(page, "Record Country", "Switzerland");
   await expect.poll(() => aQueries).toContain("?country=CH");
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page, "General");
   await expect(page.getByTestId("records-info")).toContainText("Records of Switzerland, updated today.");
   await page.getByRole("link", { name: "Timer" }).click();
 

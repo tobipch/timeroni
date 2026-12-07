@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { consoleProblems, openTimer, pointer, startSolve } from "./helpers";
+import { consoleProblems, openSettings, openTimer, pointer, startSolve } from "./helpers";
 
 test("a solve survives a reload", async ({ page }) => {
   await openTimer(page);
@@ -28,7 +28,7 @@ test("a solve survives closing the tab right after the stop", async ({ page, con
 
 test("timer settings are global (as in CubeTime) and survive a reload", async ({ page }) => {
   await openTimer(page);
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page, "General");
   await page.getByLabel("Use Inspection", { exact: true }).check();
   await page.getByLabel("Timer Mode", { exact: true }).selectOption({ label: "Typing" });
   await page.reload();
@@ -38,6 +38,7 @@ test("timer settings are global (as in CubeTime) and survive a reload", async ({
   await page.getByRole("button", { name: "Reset General Settings" }).click();
   await expect(page.getByLabel("Use Inspection", { exact: true })).not.toBeChecked();
   await expect(page.getByText("Hold Down Time: 0.50 s")).toBeVisible();
+  await openSettings(page, "About");
   await expect(page.getByTestId("persist-status")).toContainText(/yes|no|unknown/);
 });
 
@@ -51,7 +52,7 @@ test("Phase 1 settings keep their event, hold time and inspection", async ({ pag
   await page.goto("/");
   await expect(page.getByTestId("session-picker")).toContainText("Session 1");
   await expect(page.getByTestId("session-picker")).toContainText("2x2");
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page, "General");
   await expect(page.getByLabel("Use Inspection", { exact: true })).toBeChecked();
   await expect(page.getByText("Hold Down Time: 0.30 s")).toBeVisible();
 });

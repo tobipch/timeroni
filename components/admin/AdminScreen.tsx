@@ -125,7 +125,7 @@ export function AdminScreen() {
             <button type="button" className="rounded-lg bg-surface-2 px-3 py-1.5 font-semibold text-accent-text" onClick={() => void load()}>
               Refresh
             </button>
-            <Link href="/settings" className="rounded-lg bg-surface-2 px-3 py-1.5 font-semibold text-accent-text">
+            <Link href="/settings#general" className="rounded-lg bg-surface-2 px-3 py-1.5 font-semibold text-accent-text">
               Settings
             </Link>
           </div>

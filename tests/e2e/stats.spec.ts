@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consoleProblems, createSession, openTimer, setSetting } from "./helpers";
+import { consoleProblems, createSession, openSettings, openTimer, setSetting } from "./helpers";
 
 async function enterTimes(page: Page, aTimes: string[]) {
   const input = page.getByLabel("Enter time");
@@ -59,7 +59,7 @@ test("Times Displayed To: 2 d.p. truncates singles and rounds averages", async (
   await enterTimes(page, ["10.005", "10.006", "10.007", "10.008", "10.009"]);
   await expect(page.getByTestId("time")).toHaveText("10.009");
   await expect(page.getByTestId("stat-ao5")).toHaveText("10.007");
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page, "General");
   await page.getByLabel("Times Displayed To").selectOption("2");
   await page.getByRole("link", { name: "Timer" }).click();
   await expect(page.getByTestId("time")).toHaveText("10.00");
