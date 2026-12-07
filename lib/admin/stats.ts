@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 
 /** The admin page's numbers (GET /api/admin), shared by server and client. */
 export const adminStatsSchema = z.object({
@@ -32,7 +32,7 @@ export const adminStatsSchema = z.object({
   /** Accounts at or near the sync record limit (from 90 %), most records first: shown by name to judge them one by one. */
   limit: z.object({
     nRecordLimit: z.number(),
-    aAccounts: z.array(z.object({ sWcaId: z.string().nullable(), sName: z.string(), nRecords: z.number() })),
+    aAccounts: z.array(z.object({ sWcaId: z.nullable(z.string()), sName: z.string(), nRecords: z.number() })),
   }),
 });
 export type AdminStats = z.infer<typeof adminStatsSchema>;

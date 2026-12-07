@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 import type { CubeState, OrbitState } from "./subsets";
 
 /**
@@ -33,31 +33,25 @@ const M_BUFFER_ALLOWS: Record<BufferState, readonly ("ok" | "twisted" | "moved")
 };
 
 const range = (nMax: number) =>
-  z
-    .tuple([z.number().int(), z.number().int()])
-    .transform(([a, b]) => [Math.max(0, Math.min(a, b)), Math.min(nMax, Math.max(a, b))] as [number, number]);
+  z.pipe(z.tuple([z.number().check(z.int()), z.number().check(z.int())]), z.transform(([a, b]) => [Math.max(0, Math.min(a, b)), Math.min(nMax, Math.max(a, b))] as [number, number]));
 
 const pieceSpec = (nPieces: number, nMaxFlips: number, nMaxCycles: number, nMaxCodes: number, nDefaultBuffer: number) =>
-  z
-    .object({
-      nBuffer: z.number().int().min(0).max(nPieces - 1).catch(nDefaultBuffer),
-      buffer: z.enum(A_BUFFER_STATES).catch("any"),
-      aSolved: z.array(z.number().int().min(0).max(nPieces - 1)).max(nPieces).catch([]),
-      aTwisted: z.array(z.number().int().min(0).max(nPieces - 1)).max(nPieces).catch([]),
-      aFlips: range(nMaxFlips).catch([0, nMaxFlips]),
-      aCycles: range(nMaxCycles).catch([0, nMaxCycles]),
-      aCodes: range(nMaxCodes).catch([0, nMaxCodes]),
-    })
-    .catch({ nBuffer: nDefaultBuffer, buffer: "any", aSolved: [], aTwisted: [], aFlips: [0, nMaxFlips], aCycles: [0, nMaxCycles], aCodes: [0, nMaxCodes] });
+  z.catch(z.object({
+      nBuffer: z.catch(z.number().check(z.int(), z.gte(0), z.lte(nPieces - 1)), nDefaultBuffer),
+      buffer: z.catch(z.enum(A_BUFFER_STATES), "any"),
+      aSolved: z.catch(z.array(z.number().check(z.int(), z.gte(0), z.lte(nPieces - 1))).check(z.maxLength(nPieces)), []),
+      aTwisted: z.catch(z.array(z.number().check(z.int(), z.gte(0), z.lte(nPieces - 1))).check(z.maxLength(nPieces)), []),
+      aFlips: z.catch(range(nMaxFlips), [0, nMaxFlips]),
+      aCycles: z.catch(range(nMaxCycles), [0, nMaxCycles]),
+      aCodes: z.catch(range(nMaxCodes), [0, nMaxCodes]),
+    }), { nBuffer: nDefaultBuffer, buffer: "any", aSolved: [], aTwisted: [], aFlips: [0, nMaxFlips], aCycles: [0, nMaxCycles], aCodes: [0, nMaxCodes] });
 
 /** Limits as csTimer's: corners 7 twists, 3 extra cycles, 10 targets; edges 11, 5, 16. */
-export const bldSpecSchema = z
-  .object({
+export const bldSpecSchema = z.catch(z.object({
     corners: pieceSpec(8, 7, 3, 10, 0),
     edges: pieceSpec(12, 11, 5, 16, 0),
-    parity: z.enum(["any", "even", "odd"]).catch("any"),
-  })
-  .catch({
+    parity: z.catch(z.enum(["any", "even", "odd"]), "any"),
+  }), {
     corners: { nBuffer: 0, buffer: "any", aSolved: [], aTwisted: [], aFlips: [0, 7], aCycles: [0, 3], aCodes: [0, 10] },
     edges: { nBuffer: 0, buffer: "any", aSolved: [], aTwisted: [], aFlips: [0, 11], aCycles: [0, 5], aCodes: [0, 16] },
     parity: "any",

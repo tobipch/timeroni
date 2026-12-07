@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { TimePrecision } from "@/lib/timer/time";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { A_EVENT_IDS } from "@/lib/scramble/events";
 import { defaultSessionSettings } from "@/lib/db/schema";
 import { S_SETTINGS_KEY } from "./storageKey";
@@ -40,9 +40,9 @@ export function sessionValuesToGlobal(sessionSettings: { nHoldMs: number; bInspe
 }
 
 const legacySchema = z.object({
-  eventId: z.enum(A_EVENT_IDS).optional().catch(undefined),
-  nHoldMs: z.number().int().min(0).max(1000).optional().catch(undefined),
-  bInspection: z.boolean().optional().catch(undefined),
+  eventId: z.catch(z.optional(z.enum(A_EVENT_IDS)), undefined),
+  nHoldMs: z.catch(z.optional(z.number().check(z.int(), z.gte(0), z.lte(1000))), undefined),
+  bInspection: z.catch(z.optional(z.boolean()), undefined),
 });
 
 export interface LegacySessionValues {

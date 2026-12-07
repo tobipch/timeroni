@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type * as z from "zod/mini";
 import { getDb } from "@/lib/server/db/client";
 import { isPrestigeConfigured } from "@/lib/server/env";
 import { clientIpKey } from "@/lib/server/clientIp";
@@ -13,7 +13,7 @@ function error(nStatus: number, code: MpErrorCode): Response {
 
 interface RoomApi<Req extends { action: string; pid: string }> {
   sTool: "mp" | "cb";
-  schema: z.ZodType<Req>;
+  schema: z.ZodMiniType<Req>;
   nBodyMaxBytes: number;
   /** Requests per minute and device. */
   nRateMax: number;

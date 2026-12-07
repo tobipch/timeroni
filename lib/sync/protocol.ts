@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 import { sessionSchema, solveSchema } from "@/lib/db/schema";
 import { A_SYNCED_KEYS, settingsSchema } from "@/lib/settings/schema";
 import { decodeSolve, isCompactSolve } from "./compactSolve";
@@ -33,13 +33,13 @@ export type RecordKind = z.infer<typeof recordKindSchema>;
 
 /** Settings that follow the user to other devices (not device state such as the active session). */
 export const A_SYNCED_SETTING_KEYS = A_SYNCED_KEYS;
-export const syncedSettingsSchema = settingsSchema.pick(Object.fromEntries(A_SYNCED_SETTING_KEYS.map((k) => [k, true])) as { [K in (typeof A_SYNCED_SETTING_KEYS)[number]]: true });
+export const syncedSettingsSchema = z.pick(settingsSchema, Object.fromEntries(A_SYNCED_SETTING_KEYS.map((k) => [k, true])) as { [K in (typeof A_SYNCED_SETTING_KEYS)[number]]: true });
 export const S_SETTINGS_ID = "settings";
 
 const wireRecordSchema = z.object({
   kind: recordKindSchema,
-  id: z.string().min(1).max(64),
-  updatedAt: z.number().int().min(0),
+  id: z.string().check(z.minLength(1), z.maxLength(64)),
+  updatedAt: z.number().check(z.int(), z.gte(0)),
   deleted: z.boolean(),
   data: z.unknown(),
 });
@@ -70,25 +70,25 @@ export function expandRecord(record: WireRecord): WireRecord {
 }
 
 export const syncRequestSchema = z.object({
-  v: z.number().int().min(1).optional(),
-  lastRev: z.number().int().min(0),
-  records: z.array(wireRecordSchema).max(N_PUSH_MAX),
+  v: z.optional(z.number().check(z.int(), z.gte(1))),
+  lastRev: z.number().check(z.int(), z.gte(0)),
+  records: z.array(wireRecordSchema).check(z.maxLength(N_PUSH_MAX)),
 });
 export type SyncRequest = z.infer<typeof syncRequestSchema>;
 
 export const syncResponseSchema = z.object({
   /** Format of the returned records (missing = 1, full data). */
-  v: z.number().int().min(1).optional(),
+  v: z.optional(z.number().check(z.int(), z.gte(1))),
   /** Pushed records the server did not take: its own (winning) versions. */
   rejected: z.array(wireRecordSchema),
   /** Everything after lastRev (including what this push wrote), oldest first. */
   records: z.array(wireRecordSchema),
-  nRev: z.number().int().min(0),
+  nRev: z.number().check(z.int(), z.gte(0)),
   bMore: z.boolean(),
   /** Number of pushed records that were invalid and skipped. */
-  nInvalid: z.number().int().min(0),
+  nInvalid: z.number().check(z.int(), z.gte(0)),
   /** Pushed new records the server did not take because the account is at N_SYNC_RECORD_LIMIT ("kind:id"). */
-  aOverLimit: z.array(z.string()).optional(),
+  aOverLimit: z.optional(z.array(z.string())),
 });
 export type SyncResponse = z.infer<typeof syncResponseSchema>;
 

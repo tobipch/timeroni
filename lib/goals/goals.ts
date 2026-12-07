@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 import { A_EVENT_IDS } from "@/lib/scramble/events";
 import { DNF, effectiveMs, type TimedResult } from "@/lib/stats/average";
 import { bestWindow } from "@/lib/stats/daily";
@@ -17,25 +17,22 @@ export const N_MAX_GOALS = 20;
 const N_DAY_MS = 86_400_000;
 
 const goalSchema = z.object({
-  id: z.string().min(1).max(40),
+  id: z.string().check(z.minLength(1), z.maxLength(40)),
   type: z.enum(A_GOAL_TYPES),
   /** Solves (solves), minutes (minutes), the N of AoN (avg) or the least number of solves (mean). */
-  nCount: z.number().int().min(1).max(10_000),
+  nCount: z.number().check(z.int(), z.gte(1), z.lte(10_000)),
   /** Time to beat (avg, single, mean): "sub" = at or below. */
-  nTargetMs: z.number().int().min(1).max(N_DAY_MS).optional(),
+  nTargetMs: z.optional(z.number().check(z.int(), z.gte(1), z.lte(N_DAY_MS))),
   event: z.enum(A_EVENT_IDS),
-  aSessionIds: z.array(z.string().min(1).max(64)).max(50),
+  aSessionIds: z.array(z.string().check(z.minLength(1), z.maxLength(64))).check(z.maxLength(50)),
 });
 export type Goal = z.infer<typeof goalSchema>;
 
 /** Settings field: invalid goals are dropped one by one, never the whole list. */
-export const goalsSchema = z
-  .array(z.unknown())
-  .transform((a) => a.flatMap((raw) => {
+export const goalsSchema = z.catch(z.pipe(z.array(z.unknown()), z.transform((a) => a.flatMap((raw) => {
     const parsed = goalSchema.safeParse(raw);
     return parsed.success ? [parsed.data] : [];
-  }).slice(0, N_MAX_GOALS))
-  .catch([]);
+  }).slice(0, N_MAX_GOALS))), []);
 
 export const M_AVERAGE_SIZES = [3, 5, 12, 25, 50, 100] as const;
 

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 import { N_DAY_MS } from "@/lib/export/backupReminder";
 
 /*
@@ -20,8 +20,8 @@ export const N_NUDGE_DELAY_MS = 1500;
 const S_KEY = "timeroni.syncNudge.v1";
 
 const nudgeStateSchema = z.object({
-  nShownAt: z.number().int().min(0).catch(0),
-  nDismissed: z.number().int().min(0).catch(0),
+  nShownAt: z.catch(z.number().check(z.int(), z.gte(0)), 0),
+  nDismissed: z.catch(z.number().check(z.int(), z.gte(0)), 0),
 });
 export type NudgeState = z.infer<typeof nudgeStateSchema>;
 

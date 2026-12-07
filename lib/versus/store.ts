@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { versusSessionSchema, type VersusResult, type VersusSession } from "./model";
 
 /**
@@ -15,7 +15,7 @@ interface VersusState {
   bSaveFailed: boolean;
 }
 
-const storedSchema = z.object({ aSessions: z.array(z.unknown()), sActiveId: z.string().nullable() });
+const storedSchema = z.object({ aSessions: z.array(z.unknown()), sActiveId: z.nullable(z.string()) });
 
 let state: VersusState = { aSessions: [], sActiveId: null, bSaveFailed: false };
 let bLoaded = false;

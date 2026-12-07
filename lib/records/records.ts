@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 import { DNF, effectiveMs, meanOfValues, averageOfValues, type TimedResult } from "@/lib/stats/average";
 import { isMultiDnf, multiPoints } from "@/lib/stats/multi";
 import { countryByIso2, M_WCA_CONTINENTS } from "./countries";
@@ -14,7 +14,7 @@ import { countryByIso2, M_WCA_CONTINENTS } from "./countries";
 export type RecordTier = "nr" | "cr" | "wr";
 export type RecordKind = "single" | "average";
 
-const pairSchema = z.object({ single: z.number().int().positive().nullable().optional(), average: z.number().int().positive().nullable().optional() });
+const pairSchema = z.object({ single: z.optional(z.nullable(z.number().check(z.int(), z.positive()))), average: z.optional(z.nullable(z.number().check(z.int(), z.positive()))) });
 const byEventSchema = z.record(z.string(), pairSchema);
 /** GET https://www.worldcubeassociation.org/api/v0/records */
 export const wcaRecordsSchema = z.object({
@@ -24,16 +24,16 @@ export const wcaRecordsSchema = z.object({
 });
 export type WcaRecords = z.infer<typeof wcaRecordsSchema>;
 
-const valuesSchema = z.object({ single: z.number().int().positive().optional(), average: z.number().int().positive().optional() });
+const valuesSchema = z.object({ single: z.optional(z.number().check(z.int(), z.positive())), average: z.optional(z.number().check(z.int(), z.positive())) });
 type RecordValues = z.infer<typeof valuesSchema>;
 
 /** What a device needs: the three record levels of each event for one country. */
 export const regionRecordsSchema = z.object({
-  sCountryIso2: z.string().regex(/^[A-Z]{2}$/),
-  sCountryName: z.string().max(80),
-  sContinentName: z.string().max(40),
-  sContinentRecordName: z.string().max(8),
-  events: z.record(z.string().regex(/^[a-z0-9]{2,8}$/), z.object({ nr: valuesSchema, cr: valuesSchema, wr: valuesSchema })),
+  sCountryIso2: z.string().check(z.regex(/^[A-Z]{2}$/)),
+  sCountryName: z.string().check(z.maxLength(80)),
+  sContinentName: z.string().check(z.maxLength(40)),
+  sContinentRecordName: z.string().check(z.maxLength(8)),
+  events: z.record(z.string().check(z.regex(/^[a-z0-9]{2,8}$/)), z.object({ nr: valuesSchema, cr: valuesSchema, wr: valuesSchema })),
 });
 export type RegionRecords = z.infer<typeof regionRecordsSchema>;
 

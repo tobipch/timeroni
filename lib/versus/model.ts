@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 import { DNF, effectiveMs, averageOfValues } from "@/lib/stats/average";
 import { sessionMean } from "@/lib/stats/summary";
 
@@ -7,30 +7,30 @@ import { sessionMean } from "@/lib/stats/summary";
  * both have finished. Stored on this device only (localStorage, Zod-validated): not in the normal
  * sessions, not synced, not exported.
  */
-const resultSchema = z.object({ timeMs: z.number().int().min(0).max(36_000_000), penalty: z.enum(["none", "plus2", "dnf"]) });
+const resultSchema = z.object({ timeMs: z.number().check(z.int(), z.gte(0), z.lte(36_000_000)), penalty: z.enum(["none", "plus2", "dnf"]) });
 export type VersusResult = z.infer<typeof resultSchema>;
 
 const versusRoundSchema = z.object({
-  id: z.string().min(1).max(64),
-  scramble: z.string().max(2000),
+  id: z.string().check(z.minLength(1), z.maxLength(64)),
+  scramble: z.string().check(z.maxLength(2000)),
   /** Index 0 = player one (top half on a phone), 1 = player two. */
-  results: z.tuple([resultSchema.nullable(), resultSchema.nullable()]),
-  createdAt: z.number().int().min(0),
+  results: z.tuple([z.nullable(resultSchema), z.nullable(resultSchema)]),
+  createdAt: z.number().check(z.int(), z.gte(0)),
 });
 export type VersusRound = z.infer<typeof versusRoundSchema>;
 
 export const versusSessionSchema = z.object({
-  id: z.string().min(1).max(64),
-  name: z.string().max(50),
-  players: z.tuple([z.string().max(20), z.string().max(20)]),
-  event: z.string().max(16),
-  scrambleType: z.string().regex(/^[a-z0-9_]{1,32}$/).optional(),
+  id: z.string().check(z.minLength(1), z.maxLength(64)),
+  name: z.string().check(z.maxLength(50)),
+  players: z.tuple([z.string().check(z.maxLength(20)), z.string().check(z.maxLength(20))]),
+  event: z.string().check(z.maxLength(16)),
+  scrambleType: z.optional(z.string().check(z.regex(/^[a-z0-9_]{1,32}$/))),
   /** First to this many points wins the session; null = open end. */
-  nTarget: z.number().int().min(1).max(999).nullable(),
+  nTarget: z.nullable(z.number().check(z.int(), z.gte(1), z.lte(999))),
   /** Oldest first. */
-  rounds: z.array(versusRoundSchema).max(20_000),
-  createdAt: z.number().int().min(0),
-  updatedAt: z.number().int().min(0),
+  rounds: z.array(versusRoundSchema).check(z.maxLength(20_000)),
+  createdAt: z.number().check(z.int(), z.gte(0)),
+  updatedAt: z.number().check(z.int(), z.gte(0)),
 });
 export type VersusSession = z.infer<typeof versusSessionSchema>;
 

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 import { cbResponseSchema, type CbRequest, type CbResponse } from "@/lib/battle/protocol";
 import { codeSchema } from "@/lib/prestige/protocol";
 import { loadRoomIdentity, postRoomApi, roomIdentityShape, saveRoomIdentity, type RoomCallResult } from "@/lib/rooms/client";
@@ -6,7 +6,7 @@ import { loadRoomIdentity, postRoomApi, roomIdentityShape, saveRoomIdentity, typ
 /** Cube Battle in the browser: the device identity (with the last room) and the API call. */
 const S_KEY = "timeroni.battle.v1";
 
-const identitySchema = z.object({ ...roomIdentityShape, room: codeSchema.nullable().catch(null) });
+const identitySchema = z.object({ ...roomIdentityShape, room: z.catch(z.nullable(codeSchema), null) });
 export type CbIdentity = z.infer<typeof identitySchema>;
 
 export const loadBattleIdentity = (): CbIdentity => loadRoomIdentity(S_KEY, identitySchema, (pid, token) => ({ pid, token, name: "", room: null }));

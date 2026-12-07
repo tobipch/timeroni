@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 import Dexie from "dexie";
 import type { OutboxEntry, TimeroniDb } from "@/lib/db/database";
 import {
@@ -41,7 +41,7 @@ export interface SyncState {
   nLastRev: number;
 }
 
-const syncStateSchema = z.object({ sUserId: z.string().nullable(), nLastRev: z.number().int().min(0) });
+const syncStateSchema = z.object({ sUserId: z.nullable(z.string()), nLastRev: z.number().check(z.int(), z.gte(0)) });
 const S_SYNC_META_KEY = "sync";
 const S_DEFAULT_SESSION_KEY = "defaultSessionId";
 

@@ -117,7 +117,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
 
 ## Conventions
 
-- TypeScript strict, `noUncheckedIndexedAccess`, no `any`. Zod at system boundaries.
+- TypeScript strict, `noUncheckedIndexedAccess`, no `any`. Zod at system boundaries, always `import * as z from "zod/mini"`
+  (functional API, ~11 KB brotli less per page than classic `zod`; speed proposal V6).
 - Variable prefixes: `el` DOM elements, `n` numbers/indices, `b` booleans (also for props/fields).
   Other types (strings may use `s`, arrays `a`, maps `M_`) have no mandatory prefix. Not lint-enforced.
 - `const` by default, `let` only when reassigned. Small functions, comments only for non-obvious things.

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 import { countryByIso2 } from "@/lib/records/countries";
 import { buildRegionRecords, wcaRecordsSchema } from "@/lib/records/records";
 import { clientIpKey } from "@/lib/server/clientIp";
@@ -16,7 +16,7 @@ const RE_WCA_ID = /^\d{4}[A-Z]{4}\d{2}$/;
 const N_RECORDS_IP_RATE_MAX = 30;
 
 const personSchema = z.object({
-  person: z.object({ country_iso2: z.string().optional(), country: z.object({ iso2: z.string() }).optional() }),
+  person: z.object({ country_iso2: z.optional(z.string()), country: z.optional(z.object({ iso2: z.string() })) }),
 });
 
 async function wcaJson(sPath: string): Promise<unknown> {

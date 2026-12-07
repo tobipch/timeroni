@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 import { N_COMMENT_MAX, N_MAX_PHASES, N_MIN_PHASES, sessionSchema, solveSchema, type Session, type Solve } from "@/lib/db/schema";
 import { N_BACKUP_VERSION, S_BACKUP_FORMAT } from "@/lib/export/formats";
 import type { EventId } from "@/lib/scramble/events";
@@ -34,8 +34,8 @@ export class ImportError extends Error {}
 const backupSchema = z.object({
   format: z.literal(S_BACKUP_FORMAT),
   version: z.literal(N_BACKUP_VERSION),
-  sessions: z.array(z.unknown()).max(N_IMPORT_MAX_SESSIONS),
-  solves: z.array(z.unknown()).max(N_IMPORT_MAX_SOLVES),
+  sessions: z.array(z.unknown()).check(z.maxLength(N_IMPORT_MAX_SESSIONS)),
+  solves: z.array(z.unknown()).check(z.maxLength(N_IMPORT_MAX_SOLVES)),
 });
 
 /** Every record is validated on its own: invalid ones (and solves of unknown sessions) are skipped and counted. */
@@ -96,17 +96,15 @@ const M_CSTIMER_EVENT: Record<string, EventId> = {
   sq1h: "sq1",
 };
 
-const csTimerSolveSchema = z.tuple([z.array(z.number()).min(2), z.string(), z.string(), z.number()]).rest(z.unknown());
+const csTimerSolveSchema = z.tuple([z.array(z.number()).check(z.minLength(2)), z.string(), z.string(), z.number()], z.unknown());
 
 const sessionDataSchema = z.record(
   z.string(),
-  z
-    .object({
-      name: z.union([z.string(), z.number()]).optional(),
-      scrType: z.string().optional(),
-      opt: z.object({ scrType: z.string().optional() }).loose().optional(),
-    })
-    .loose(),
+  z.looseObject({
+      name: z.optional(z.union([z.string(), z.number()])),
+      scrType: z.optional(z.string()),
+      opt: z.optional(z.looseObject({ scrType: z.optional(z.string()) })),
+    }),
 );
 
 function csTimerSolve(row: unknown): ForeignSolve | null {

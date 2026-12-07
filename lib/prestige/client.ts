@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 import { codeSchema, mpResponseSchema, type MpRequest, type MpResponse } from "@/lib/prestige/protocol";
 import { loadRoomIdentity, postRoomApi, roomIdentityShape, saveRoomIdentity, type RoomCallResult } from "@/lib/rooms/client";
 
@@ -7,12 +7,12 @@ const S_KEY = "timeroni.prestige.v1";
 
 const identitySchema = z.object({
   ...roomIdentityShape,
-  lang: z.enum(["de", "en"]).catch("de"),
-  room: codeSchema.nullable().catch(null),
+  lang: z.catch(z.enum(["de", "en"]), "de"),
+  room: z.catch(z.nullable(codeSchema), null),
   /** Sounds of the effects (switch in the room). */
-  bSound: z.boolean().catch(true),
+  bSound: z.catch(z.boolean(), true),
   /** The secret journey is unlocked on this device (a won hard or extreme journey). */
-  bSecret: z.boolean().catch(false),
+  bSecret: z.catch(z.boolean(), false),
 });
 export type MpIdentity = z.infer<typeof identitySchema>;
 

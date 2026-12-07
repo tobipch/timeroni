@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 import { A_PLL_NAMES } from "./pll";
 
 /*
@@ -12,16 +12,16 @@ export const N_TIMES_KEPT = 50;
 /** Mean over this many of a case's newest times (picker, weighting). */
 const N_RECENT = 12;
 
-const caseNames = z.array(z.string().max(16)).max(500);
+const caseNames = z.array(z.string().check(z.maxLength(16))).check(z.maxLength(500));
 
 const trainerSchema = z.object({
-  sSet: z.string().regex(/^[a-z0-9]{2,8}$/).catch("pll"),
-  aSelected: caseNames.catch([...A_PLL_NAMES]),
+  sSet: z.catch(z.string().check(z.regex(/^[a-z0-9]{2,8}$/)), "pll"),
+  aSelected: z.catch(caseNames, [...A_PLL_NAMES]),
   /** Chosen cases of the other sets (a set without an entry uses its default). */
-  mSelected: z.record(z.string().regex(/^[a-z0-9]{2,8}$/), caseNames).catch({}),
-  bAuf: z.boolean().catch(true),
-  bWeighted: z.boolean().catch(true),
-  mTimes: z.record(z.string().max(24), z.array(z.number().int().min(0).max(3_600_000)).max(N_TIMES_KEPT)).catch({}),
+  mSelected: z.catch(z.record(z.string().check(z.regex(/^[a-z0-9]{2,8}$/)), caseNames), {}),
+  bAuf: z.catch(z.boolean(), true),
+  bWeighted: z.catch(z.boolean(), true),
+  mTimes: z.catch(z.record(z.string().check(z.maxLength(24)), z.array(z.number().check(z.int(), z.gte(0), z.lte(3_600_000))).check(z.maxLength(N_TIMES_KEPT))), {}),
 });
 export type TrainerState = z.infer<typeof trainerSchema>;
 

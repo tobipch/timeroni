@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 import { pidSchema, tokenSchema, type MpErrorCode } from "@/lib/prestige/protocol";
 
 /**
@@ -23,7 +23,7 @@ export interface RoomIdentityBase {
 }
 
 /** The identity fields every rooms tool stores (pid and token must have the wire format). */
-export const roomIdentityShape = { pid: pidSchema, token: tokenSchema, name: z.string().catch("") };
+export const roomIdentityShape = { pid: pidSchema, token: tokenSchema, name: z.catch(z.string(), "") };
 
 function randomId(nBytes: number): string {
   const a = new Uint8Array(nBytes);
@@ -44,7 +44,7 @@ export function saveRoomIdentity(sKey: string, identity: RoomIdentityBase): void
 }
 
 /** The stored identity, or a new one (saved) when there is none or it is not readable. */
-export function loadRoomIdentity<T extends RoomIdentityBase>(sKey: string, schema: z.ZodType<T>, fresh: (sPid: string, sToken: string) => T): T {
+export function loadRoomIdentity<T extends RoomIdentityBase>(sKey: string, schema: z.ZodMiniType<T>, fresh: (sPid: string, sToken: string) => T): T {
   try {
     const sRaw = localStorage.getItem(sKey);
     const parsed = sRaw ? schema.safeParse(JSON.parse(sRaw)) : null;
@@ -59,7 +59,7 @@ export function loadRoomIdentity<T extends RoomIdentityBase>(sKey: string, schem
 }
 
 /** POST to a rooms API: the parsed answer or an error code. */
-export async function postRoomApi<T>(sUrl: string, request: unknown, schema: z.ZodType<T>): Promise<RoomCallResult<T>> {
+export async function postRoomApi<T>(sUrl: string, request: unknown, schema: z.ZodMiniType<T>): Promise<RoomCallResult<T>> {
   let res: Response;
   try {
     res = await fetch(sUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), cache: "no-store" });

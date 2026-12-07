@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { z } from "zod";
+import * as z from "zod/mini";
 import { getDataStore } from "@/lib/data/client";
 import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
@@ -16,7 +16,7 @@ const N_MAX_AGE_MS = 24 * 3600_000;
 /** After a failed fetch, wait before the next try (offline, WCA down). */
 const N_RETRY_MS = 10 * 60_000;
 
-const cacheSchema = z.object({ sQuery: z.string().max(40), nFetchedAt: z.number().int().min(0), records: regionRecordsSchema });
+const cacheSchema = z.object({ sQuery: z.string().check(z.maxLength(40)), nFetchedAt: z.number().check(z.int(), z.gte(0)), records: regionRecordsSchema });
 type Cache = z.infer<typeof cacheSchema>;
 
 let cache: Cache | null | undefined;

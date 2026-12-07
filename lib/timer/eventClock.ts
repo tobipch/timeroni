@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod/mini";
 
 /*
  * The clock of FMC (60 minutes, counting down) and MultiBLD (counting up to the attempt's limit). It runs on
@@ -11,12 +11,12 @@ export const N_FMC_LIMIT_MS = 60 * 60_000;
 export const N_WARN_LEFT_MS = 5 * 60_000;
 
 const clockSchema = z.object({
-  sSessionId: z.string().min(1).max(64),
+  sSessionId: z.string().check(z.minLength(1), z.maxLength(64)),
   kind: z.enum(["fmc", "multi"]),
-  nStart: z.number().int().min(0),
-  nLimitMs: z.number().int().min(1).max(N_FMC_LIMIT_MS),
+  nStart: z.number().check(z.int(), z.gte(0)),
+  nLimitMs: z.number().check(z.int(), z.gte(1), z.lte(N_FMC_LIMIT_MS)),
   /** MultiBLD: the cube count the attempt was started with. */
-  nCubes: z.number().int().min(1).max(200).optional(),
+  nCubes: z.optional(z.number().check(z.int(), z.gte(1), z.lte(200))),
 });
 export type EventClockState = z.infer<typeof clockSchema>;
 
