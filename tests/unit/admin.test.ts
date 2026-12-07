@@ -64,7 +64,10 @@ describe("admin stats", () => {
     expect(stats.data).toEqual({ nSolves: 2, nDeletedSolves: 1, nSessions: 1, nSolvesChanged7: 2 });
     expect(stats.storage.nDatabaseBytes).toBeGreaterThan(stats.storage.nSyncBytes);
     expect(stats.storage.nSyncBytes).toBeGreaterThan(0);
-    expect(stats.rooms).toEqual({ nPrestigeRooms: 1, nPrestigePlayers: 1, nBattleRooms: 0, nBattlePlayers: 0 });
+    expect(stats.rooms).toEqual({ nPrestigeRooms: 1, nPrestigePlayers: 1, nBattleRooms: 0, nBattlePlayers: 0 });    expect(stats.limit).toEqual({ nRecordLimit: 500_000, aAccounts: [] });
+    // With a limit of 4 records, account 1 (4 records) is listed by WCA ID and name.
+    expect((await adminStats(db, N_NOW, 4)).limit).toEqual({ nRecordLimit: 4, aAccounts: [{ sWcaId: "2020TEST01", sName: "A", nRecords: 4 }] });
+    expect((await adminStats(db, N_NOW, 5)).limit.aAccounts).toHaveLength(0);
   });
 
   it("last sync is written at most every 10 minutes", async () => {

@@ -1,8 +1,8 @@
-import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "@/lib/server/db/schema";
 import { decodeSolve, encodeSolve, isCompactSolve, packUuid, unpackUuid } from "@/lib/sync/compactSolve";
-import { incomingWins, N_PROTOCOL_VERSION, N_PULL_MAX, validRecord, type RecordKind, type SyncRequest, type SyncResponse, type WireRecord } from "@/lib/sync/protocol";
+import { incomingWins, N_PROTOCOL_VERSION, N_PULL_MAX, N_SYNC_RECORD_LIMIT, validRecord, type RecordKind, type SyncRequest, type SyncResponse, type WireRecord } from "@/lib/sync/protocol";
 import type { Solve } from "@/lib/db/schema";
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -31,13 +31,23 @@ function withUpdatedAt(record: WireRecord, nUpdatedAt: number): WireRecord {
   return { ...record, updatedAt: nUpdatedAt, data: { ...(record.data as object), updatedAt: nUpdatedAt } };
 }
 
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** The new records that do not fit under the account's record limit (counted only when something is new). */
+async function overLimit(tx: Tx, sUserId: string, aNew: readonly WireRecord[], nLimit: number): Promise<Set<WireRecord>> {
+  if (aNew.length === 0) return new Set();
+  const [stored] = await tx.select({ n: sql<number>`count(*)` }).from(schema.syncRecords).where(eq(schema.syncRecords.userId, sUserId));
+  return new Set(aNew.slice(Math.max(0, nLimit - Number(stored?.n ?? 0))));
+}
+
 /**
  * One sync round for one user: validates and merges the pushed records in a transaction (with a
  * per-user lock, so revisions of a user grow in commit order), then returns everything after the
  * client's lastRev. Every query is restricted to the user. Idempotent: the same push twice changes
- * nothing the second time (equal updatedAt keeps the stored version).
+ * nothing the second time (equal updatedAt keeps the stored version). New records beyond nLimit stored
+ * records are not taken and come back in aOverLimit.
  */
-export async function handleSync(db: Db, sUserId: string, request: SyncRequest): Promise<SyncResponse> {
+export async function handleSync(db: Db, sUserId: string, request: SyncRequest, nLimit: number = N_SYNC_RECORD_LIMIT): Promise<SyncResponse> {
   const nVersion = Math.min(request.v ?? 1, N_PROTOCOL_VERSION);
   let nInvalid = 0;
   const mIncoming = new Map<string, WireRecord>();
@@ -54,6 +64,7 @@ export async function handleSync(db: Db, sUserId: string, request: SyncRequest):
   }
 
   const rejected: WireRecord[] = [];
+  const aOverLimit: string[] = [];
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${sUserId}))`);
     const aIncoming = [...mIncoming.values()];
@@ -77,10 +88,13 @@ export async function handleSync(db: Db, sUserId: string, request: SyncRequest):
       if (incomingWins(existing, record)) aWinners.push(withUpdatedAt(record, Math.max(record.updatedAt, existing?.updatedAt ?? 0)));
       else if (existing) rejected.push(toWire(existing, nVersion));
     }
-    if (aWinners.length === 0) return;
+    const setDropped = await overLimit(tx, sUserId, aWinners.filter((r) => !mExisting.has(`${r.kind}:${r.id}`)), nLimit);
+    for (const record of setDropped) aOverLimit.push(`${record.kind}:${record.id}`);
+    const aStore = aWinners.filter((r) => !setDropped.has(r));
+    if (aStore.length === 0) return;
     await tx
       .insert(schema.syncRecords)
-      .values(aWinners.map((r) => ({ userId: sUserId, kind: r.kind, id: packUuid(r.id), data: storedData(r), updatedAt: r.updatedAt, deleted: r.deleted })))
+      .values(aStore.map((r) => ({ userId: sUserId, kind: r.kind, id: packUuid(r.id), data: storedData(r), updatedAt: r.updatedAt, deleted: r.deleted })))
       .onConflictDoUpdate({
         target: [schema.syncRecords.userId, schema.syncRecords.kind, schema.syncRecords.id],
         set: {
@@ -99,7 +113,7 @@ export async function handleSync(db: Db, sUserId: string, request: SyncRequest):
     .orderBy(asc(schema.syncRecords.rev))
     .limit(N_PULL_MAX);
   const nRev = aRows.length > 0 ? (aRows[aRows.length - 1] as Row).rev : request.lastRev;
-  return { ...(nVersion >= 2 ? { v: nVersion } : {}), rejected, records: aRows.map((row) => toWire(row, nVersion)), nRev, bMore: aRows.length === N_PULL_MAX, nInvalid };
+  return { ...(nVersion >= 2 ? { v: nVersion } : {}), rejected, records: aRows.map((row) => toWire(row, nVersion)), nRev, bMore: aRows.length === N_PULL_MAX, nInvalid, ...(aOverLimit.length > 0 ? { aOverLimit } : {}) };
 }
 
 /** Creates or updates the WCA account row at sign-in (only WCA ID, name and avatar URL). */
@@ -121,12 +135,15 @@ export async function ensureUser(db: Db, user: { id: string; wcaId: string | nul
 export const N_RATE_WINDOW_MS = 60_000;
 export const N_RATE_MAX = 60;
 
-/** Counts a request in the user's current one-minute window; false when the limit is exceeded. */
-export async function takeRateLimit(db: Db, sUserId: string, nNow: number, nMax: number = N_RATE_MAX): Promise<boolean> {
-  const nWindow = nNow - (nNow % N_RATE_WINDOW_MS);
+/**
+ * Counts a request in the key's current window (default one minute); false when the limit is exceeded.
+ * Keys: a user id (sync), `mp:` / `cb:` + player id, `ip...:` + hashed IP (lib/server/clientIp.ts).
+ */
+export async function takeRateLimit(db: Db, sKey: string, nNow: number, nMax: number = N_RATE_MAX, nWindowMs: number = N_RATE_WINDOW_MS): Promise<boolean> {
+  const nWindow = nNow - (nNow % nWindowMs);
   const aRows = await db
     .insert(schema.rateLimits)
-    .values({ userId: sUserId, windowStart: nWindow, count: 1 })
+    .values({ userId: sKey, windowStart: nWindow, count: 1 })
     .onConflictDoUpdate({
       target: schema.rateLimits.userId,
       set: {
@@ -136,4 +153,12 @@ export async function takeRateLimit(db: Db, sUserId: string, nNow: number, nMax:
     })
     .returning({ count: schema.rateLimits.count });
   return (aRows[0]?.count ?? 1) <= nMax;
+}
+
+/** Rate limit rows older than this are deleted (longest window: one hour). */
+export const N_RATE_KEEP_MS = 2 * 3_600_000;
+
+/** Deletes old rate limit rows (made-up player ids would otherwise stay forever). Run when a room is created. */
+export async function pruneRateLimits(db: Db, nNow: number): Promise<void> {
+  await db.delete(schema.rateLimits).where(lt(schema.rateLimits.windowStart, nNow - N_RATE_KEEP_MS));
 }

@@ -9,7 +9,7 @@ function error(nStatus: number, sMessage: string): Response {
   return Response.json({ error: sMessage }, { status: nStatus, headers: { "Cache-Control": "no-store" } });
 }
 
-/** The admin page's numbers: only for the WCA IDs in ADMIN_WCA_IDS. Counts only, no personal data. */
+/** The admin page's numbers: only for the WCA IDs in ADMIN_WCA_IDS. Counts, plus WCA ID and name of accounts near the sync record limit. */
 export async function GET(): Promise<Response> {
   if (!isSyncConfigured()) return error(503, "Sign-in is not set up on this server.");
   const session = await auth();

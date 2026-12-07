@@ -14,6 +14,7 @@ const STATS = {
   data: { nSolves: 2_500_000, nDeletedSolves: 3000, nSessions: 4200, nSolvesChanged7: 81_000 },
   storage: { nDatabaseBytes: 850_000_000, nSyncBytes: 830_000_000, nLimitBytes: 1e9 },
   rooms: { nPrestigeRooms: 2, nPrestigePlayers: 7, nBattleRooms: 1, nBattlePlayers: 2 },
+  limit: { nRecordLimit: 500_000, aAccounts: [{ sWcaId: "2016ABCD01", sName: "Heavy User", nRecords: 500_000 }, { sWcaId: null, sName: "Near", nRecords: 460_000 }] },
 };
 
 test("admin page: link in the account card for admins, basic numbers, storage meter", async ({ page }) => {
@@ -29,6 +30,8 @@ test("admin page: link in the account card for admins, basic numbers, storage me
   await expect(page.getByTestId("admin-db-size")).toContainText("850.0 MB");
   await expect(page.getByTestId("admin-db-size")).toContainText("85.0 % of 1.00 GB");
   await expect(page.getByRole("meter", { name: "Database storage used" })).toHaveAttribute("aria-valuenow", "85");
+  await expect(page.getByTestId("admin-limit")).toContainText("Heavy User (2016ABCD01): 500,000 of 500,000 records, limit reached");
+  await expect(page.getByTestId("admin-limit")).toContainText("Near: 460,000 of 500,000 records");
 });
 
 test("admin page: others see the server's refusal and no link", async ({ page }) => {

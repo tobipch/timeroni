@@ -35,6 +35,13 @@ conventions apply here too.
     During a deploy the migration runs before the new functions are live; an old function writing in that
     minute adds a row with an unpacked id, which stays readable (worst case a duplicate the merge rule
     resolves).
+  - Record limit (security review, user decision 2026-12-07): `N_SYNC_RECORD_LIMIT` = 500,000 records per account
+    (sessions, solves incl. delete markers, settings). Counted only when a push brings new records; new records
+    beyond it are not stored and come back as `aOverLimit` ("kind:id"), changes to stored records still go
+    through. The client keeps those in the outbox (settings stay dirty), stops the round and shows the status
+    "full" in the Account card ("Sync limit reached ... The Timeroni team sees this and can raise the limit.").
+    The admin page lists accounts from 90 % of the limit with WCA ID, name and count; the limit is raised in
+    code (one constant). While full, the oldest outbox items are re-sent each sync (at most 499 per round).
   - Merge (`incomingWins`): a delete wins (and gets the newer updatedAt); otherwise last write wins by
     updatedAt; tie = server. A restore must be newer than the delete.
   - Settings: General + Appearance keys (`A_SYNCED_KEYS`) as one record, stamped `nSettingsUpdatedAt`,
@@ -66,7 +73,8 @@ conventions apply here too.
   (401 / 403 / 503 otherwise): accounts total / with data / new 7 + 30 days / active 1, 7, 30 days (by
   `users.last_sync_at`, migration 0004, written by /api/sync at most every 10 minutes per user), solves,
   sessions, deleted solves (tombstones), solves new or changed in 7 days (by updatedAt), database and
-  sync_records size against Neon Free's 1 GB (`N_DB_LIMIT_BYTES`), active Prestige / Battle rooms and players.
+  sync_records size against Neon Free's 1 GB (`N_DB_LIMIT_BYTES`), active Prestige / Battle rooms and players,
+  and the accounts near the sync record limit ("Sync limit" card).
   Only signed-in accounts are counted: devices without sign-in send nothing (no page-view analytics).
   Dropped by the user (2026-12-06): solves stored in blocks on the server, cleaning up old tombstones,
   not syncing scrambles (never), Vercel Web Analytics (not for now).

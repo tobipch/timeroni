@@ -1,8 +1,8 @@
 import type { OutboxItem, SyncState } from "@/lib/data/dataStore";
 import { expandRecord, N_PROTOCOL_VERSION, N_PUSH_MAX, type SyncRequest, type SyncResponse, type WireRecord } from "./protocol";
 
-/** What the sync shows (spec: synced / pending / offline / error; "off" = not signed in). */
-export type SyncStatus = "off" | "syncing" | "synced" | "pending" | "offline" | "error";
+/** What the sync shows (spec: synced / pending / offline / error; "off" = not signed in; "full" = record limit reached). */
+export type SyncStatus = "off" | "syncing" | "synced" | "pending" | "offline" | "error" | "full";
 
 export interface SyncStore {
   isPaused(): boolean;
@@ -127,7 +127,7 @@ export class SyncEngine {
       if (result === null) this.request(N_LOCKED_RETRY_MS);
       this.nAttempt = 0;
       const bPending = (await this.deps.store.countOutbox()) > 0 || this.deps.settings.dirtyRecord() !== null;
-      this.setStatus(bPending ? "pending" : "synced", null);
+      this.setStatus(result === "full" ? "full" : bPending ? "pending" : "synced", null);
     } catch (error: unknown) {
       this.onFailure(error);
     } finally {
@@ -139,7 +139,8 @@ export class SyncEngine {
     }
   }
 
-  private async syncRounds(sUserId: string): Promise<true> {
+  /** "full": the server did not take some new records (account at its record limit); they stay in the outbox. */
+  private async syncRounds(sUserId: string): Promise<"done" | "full"> {
     const { store, settings } = this.deps;
     let state = await store.getSyncState();
     const bFirstSync = state.sUserId !== sUserId;
@@ -153,25 +154,28 @@ export class SyncEngine {
     for (;;) {
       if (store.isPaused()) {
         this.request(N_PAUSED_RETRY_MS);
-        return true;
+        return "done";
       }
       const aItems = await store.readOutbox(N_PUSH_MAX - 1);
       const settingsRecord = settings.dirtyRecord();
       const aRecords = aItems.flatMap((item) => (item.record ? [item.record] : []));
       if (settingsRecord) aRecords.push(settingsRecord);
       const response = await this.deps.send({ v: N_PROTOCOL_VERSION, lastRev: state.nLastRev, records: aRecords });
-      await store.clearOutbox(aItems);
-      if (settingsRecord) settings.clearDirty(settingsRecord.updatedAt);
+      const setOver = new Set(response.aOverLimit ?? []);
+      await store.clearOutbox(aItems.filter((item) => !setOver.has(item.sKey)));
+      if (settingsRecord && !setOver.has(`settings:${settingsRecord.id}`)) settings.clearDirty(settingsRecord.updatedAt);
       const aIncoming = [...response.rejected, ...response.records].map(expandRecord);
       for (const record of aIncoming) if (record.kind === "settings") settings.applyRemote(record);
       if (!(await store.applyRemote(aIncoming))) throw new Error("Could not store the synced changes.");
       state = { sUserId, nLastRev: response.nRev };
       await store.setSyncState(state);
       if (response.nInvalid > 0) this.deps.onError?.(`The server skipped ${response.nInvalid} invalid record(s).`);
+      // At the limit the outbox keeps the records the server did not take: pushing again would not help.
+      if (setOver.size > 0 && !response.bMore) return "full";
       if (aItems.length < N_PUSH_MAX - 1 && !response.bMore) {
         // One more round uploads the deletion of an unused default session.
         if (bFirstSync && (await store.dropUnusedDefaultSession())) continue;
-        return true;
+        return "done";
       }
     }
   }

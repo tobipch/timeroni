@@ -92,7 +92,7 @@ lib/battle/           Cube Battle: rules.ts (winners, ranking, standings), proto
 lib/admin/            stats.ts (Zod model of the admin numbers, formatBytes)
 lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (rooms),
                       admin.ts (admin WCA IDs, touchLastSync, adminStats),
-                      battle.ts (Cube Battle rooms), env.ts,
+                      battle.ts (Cube Battle rooms), env.ts, clientIp.ts (hashed IP for rate limits), roomLimits.ts,
                       db/schema.ts (Drizzle), db/client.ts (postgres.js); migrations in drizzle/
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator)
 lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,

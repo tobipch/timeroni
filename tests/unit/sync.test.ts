@@ -194,6 +194,44 @@ describe("sync between two devices", () => {
   }, 20_000);
 });
 
+describe("record limit", () => {
+  it("at the limit new records stay in the outbox and the status says so; a higher limit uploads them", async () => {
+    const server = await serverDb();
+    let nLimit = 4;
+    const send = async (req: SyncRequest) => syncResponseSchema.parse(JSON.parse(JSON.stringify(await handleSync(server, "u1", JSON.parse(JSON.stringify(req)) as SyncRequest, nLimit))));
+    const a = await client(server, 0, send);
+    for (const nMs of [1000, 2000, 3000]) await a.store.addSolve({ ...input, timeMs: nMs });
+    await a.engine.run();
+    expect(a.engine.getStatus()).toEqual({ status: "full", sError: null });
+    expect(await server.select().from(schema.syncRecords)).toHaveLength(4);
+    // Session, 3 solves and the settings: the last one (the settings record) did not fit and stays dirty.
+    expect(await a.store.countOutbox()).toBe(0);
+    expect(a.getSettings().bSettingsDirty).toBe(true);
+    nLimit = 10;
+    await a.engine.run();
+    expect(a.engine.getStatus()).toEqual({ status: "synced", sError: null });
+    expect(await server.select().from(schema.syncRecords)).toHaveLength(5);
+    expect(a.getSettings().bSettingsDirty).toBe(false);
+  });
+
+  it("a solve over the limit stays in the outbox", async () => {
+    const server = await serverDb();
+    let nLimit = 2;
+    const send = async (req: SyncRequest) => syncResponseSchema.parse(JSON.parse(JSON.stringify(await handleSync(server, "u1", JSON.parse(JSON.stringify(req)) as SyncRequest, nLimit))));
+    const a = await client(server, 0, send);
+    await a.engine.run();
+    expect(a.engine.getStatus().status).toBe("synced");
+    await a.store.addSolve(input);
+    await a.engine.run();
+    expect(a.engine.getStatus().status).toBe("full");
+    expect(await a.store.countOutbox()).toBe(1);
+    nLimit = 3;
+    await a.engine.run();
+    expect(a.engine.getStatus().status).toBe("synced");
+    expect(await a.store.countOutbox()).toBe(0);
+  });
+});
+
 describe("first sync of a new device", () => {
   it("drops the device's own untouched Session 1 when the account has sessions, and the deletion syncs", async () => {
     const server = await serverDb();

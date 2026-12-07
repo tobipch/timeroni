@@ -61,7 +61,7 @@ export function AdminScreen() {
       </p>
     );
   else {
-    const { accounts, data, storage, rooms } = state.stats;
+    const { accounts, data, storage, rooms, limit } = state.stats;
     const nPercent = (storage.nDatabaseBytes / storage.nLimitBytes) * 100;
     const nRows = data.nSolves + data.nDeletedSolves + data.nSessions;
     body = (
@@ -87,6 +87,22 @@ export function AdminScreen() {
         <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="meter" aria-label="Database storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(nPercent)}>
           <div className={`h-full ${nPercent > 80 ? "bg-holding" : "bg-accent"}`} style={{ width: `${Math.min(100, nPercent)}%` }} />
         </div>
+        <section className="rounded-2xl bg-surface p-4" aria-label="Sync limit" data-testid="admin-limit">
+          <h2 className="mb-3 text-sm font-semibold tracking-wide text-muted uppercase">Sync limit</h2>
+          {limit.aAccounts.length === 0 ? (
+            <p className="text-sm text-muted">No account is near the limit of {nf.format(limit.nRecordLimit)} records.</p>
+          ) : (
+            <ul role="alert" className="flex flex-col gap-1 text-sm">
+              {limit.aAccounts.map((account, i) => (
+                <li key={account.sWcaId ?? `${account.sName}-${i}`} className={account.nRecords >= limit.nRecordLimit ? "text-holding" : ""}>
+                  <span className="font-semibold">{account.sName}</span>
+                  {account.sWcaId ? ` (${account.sWcaId})` : ""}: {nf.format(account.nRecords)} of {nf.format(limit.nRecordLimit)} records
+                  {account.nRecords >= limit.nRecordLimit ? ", limit reached: new solves are not synced" : ""}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
         <Card sTitle="Rooms right now">
           <Tile sTestId="admin-prestige" sLabel="Prestige" value={rooms.nPrestigeRooms} sHint={`${nf.format(rooms.nPrestigePlayers)} players`} />
           <Tile sTestId="admin-battle" sLabel="Cube Battle" value={rooms.nBattleRooms} sHint={`${nf.format(rooms.nBattlePlayers)} players`} />

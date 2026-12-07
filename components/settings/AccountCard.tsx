@@ -12,6 +12,7 @@ const M_STATUS: Record<SyncStatus, string> = {
   pending: "Changes waiting to sync",
   offline: "Offline: changes sync when you are back online",
   error: "Sync failed, retrying",
+  full: "Sync limit reached: new solves stay on this device for now. The Timeroni team sees this and can raise the limit.",
 };
 
 /**

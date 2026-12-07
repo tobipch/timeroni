@@ -29,6 +29,11 @@ export const adminStatsSchema = z.object({
     nBattleRooms: z.number(),
     nBattlePlayers: z.number(),
   }),
+  /** Accounts at or near the sync record limit (from 90 %), most records first: shown by name to judge them one by one. */
+  limit: z.object({
+    nRecordLimit: z.number(),
+    aAccounts: z.array(z.object({ sWcaId: z.string().nullable(), sName: z.string(), nRecords: z.number() })),
+  }),
 });
 export type AdminStats = z.infer<typeof adminStatsSchema>;
 

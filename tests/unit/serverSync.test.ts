@@ -4,7 +4,7 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { describe, expect, it } from "vitest";
 import type { Session, Solve } from "@/lib/db/schema";
 import * as schema from "@/lib/server/db/schema";
-import { ensureUser, handleSync, N_RATE_MAX, N_RATE_WINDOW_MS, takeRateLimit, upsertUser, type Db } from "@/lib/server/sync";
+import { ensureUser, handleSync, N_RATE_KEEP_MS, N_RATE_MAX, N_RATE_WINDOW_MS, pruneRateLimits, takeRateLimit, upsertUser, type Db } from "@/lib/server/sync";
 import { N_PULL_MAX, type WireRecord } from "@/lib/sync/protocol";
 
 async function serverDb(): Promise<Db> {
@@ -108,7 +108,36 @@ describe("handleSync", () => {
   });
 });
 
-describe("takeRateLimit and upsertUser", () => {
+describe("record limit", () => {
+  it("takes no new records beyond the limit but still takes changes to stored ones", async () => {
+    const db = await serverDb();
+    const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const first = await handleSync(db, "1", { lastRev: 0, records: [wire(solve(A)), wire(solve(B)), wire(solve(C))] }, 2);
+    expect(first.aOverLimit).toEqual([`solve:${C}`]);
+    expect(first.records.map((r) => r.id).sort()).toEqual([A, B]);
+    const change = await handleSync(db, "1", { lastRev: first.nRev, records: [wire(solve(A, { updatedAt: 20, penalty: "dnf" })), wire(solve(C))] }, 2);
+    expect(change.aOverLimit).toEqual([`solve:${C}`]);
+    expect(change.records.map((r) => r.id)).toEqual([A]);
+    // Other accounts have their own limit; below it nothing is reported.
+    const other = await handleSync(db, "2", { lastRev: 0, records: [wire(solve(C))] }, 2);
+    expect(other.aOverLimit).toBeUndefined();
+  });
+});
+
+describe("takeRateLimit, pruneRateLimits and upsertUser", () => {
+  it("counts in longer windows too and deletes rows older than two hours", async () => {
+    const db = await serverDb();
+    const nHour = 3_600_000;
+    expect(await takeRateLimit(db, "new:x", 0, 2, nHour)).toBe(true);
+    expect(await takeRateLimit(db, "new:x", 30 * 60_000, 2, nHour)).toBe(true);
+    expect(await takeRateLimit(db, "new:x", 59 * 60_000, 2, nHour)).toBe(false);
+    expect(await takeRateLimit(db, "new:x", nHour, 2, nHour)).toBe(true);
+    await takeRateLimit(db, "old", 0);
+    await pruneRateLimits(db, nHour + N_RATE_KEEP_MS);
+    expect((await db.select().from(schema.rateLimits)).map((r) => r.userId)).toEqual(["new:x"]);
+  });
+
   it("allows N_RATE_MAX requests per minute and user", async () => {
     const db = await serverDb();
     for (let i = 0; i < N_RATE_MAX; i++) expect(await takeRateLimit(db, "1", 1000)).toBe(true);

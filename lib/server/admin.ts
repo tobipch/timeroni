@@ -1,7 +1,8 @@
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import type { AdminStats } from "@/lib/admin/stats";
 import * as schema from "@/lib/server/db/schema";
 import type { Db } from "@/lib/server/sync";
+import { N_SYNC_RECORD_LIMIT } from "@/lib/sync/protocol";
 
 const N_DAY_MS = 86_400_000;
 /** Neon Free: 1 GB of storage per project (since October 2026). */
@@ -31,8 +32,14 @@ export async function touchLastSync(db: Db, sUserId: string, nNow: number): Prom
 
 const num = (value: unknown): number => Number(value ?? 0);
 
-/** Counts over the whole database: accounts, synced data, storage and the rooms of the tools. */
-export async function adminStats(db: Db, nNow: number): Promise<AdminStats> {
+/** Accounts listed on the admin page from this share of the sync record limit. */
+export const N_LIMIT_WARN_SHARE = 0.9;
+
+/**
+ * Counts over the whole database: accounts, synced data, storage and the rooms of the tools, plus the
+ * accounts at or near the sync record limit (WCA ID and name, so the admin can judge each case).
+ */
+export async function adminStats(db: Db, nNow: number, nRecordLimit: number = N_SYNC_RECORD_LIMIT): Promise<AdminStats> {
   const u = schema.users;
   const r = schema.syncRecords;
   const [accounts] = await db
@@ -66,6 +73,14 @@ export async function adminStats(db: Db, nNow: number): Promise<AdminStats> {
     .select({ nRooms: sql<number>`count(distinct ${schema.cbMembers.room})`, nPlayers: sql<number>`count(*)` })
     .from(schema.cbMembers)
     .where(eq(schema.cbMembers.active, true));
+  const nRecords = sql<number>`count(*)`;
+  const aNearLimit = await db
+    .select({ sWcaId: u.wcaId, sName: u.name, nRecords })
+    .from(r)
+    .innerJoin(u, eq(u.id, r.userId))
+    .groupBy(u.id, u.wcaId, u.name)
+    .having(sql`count(*) >= ${Math.ceil(nRecordLimit * N_LIMIT_WARN_SHARE)}`)
+    .orderBy(desc(nRecords));
   return {
     nGeneratedAt: nNow,
     accounts: {
@@ -80,5 +95,6 @@ export async function adminStats(db: Db, nNow: number): Promise<AdminStats> {
     data: { nSolves: num(data?.nSolves), nDeletedSolves: num(data?.nDeletedSolves), nSessions: num(data?.nSessions), nSolvesChanged7: num(data?.nSolvesChanged7) },
     storage: { nDatabaseBytes: num(storage?.nDatabaseBytes), nSyncBytes: num(storage?.nSyncBytes), nLimitBytes: N_DB_LIMIT_BYTES },
     rooms: { nPrestigeRooms: num(prestige?.nRooms), nPrestigePlayers: num(prestige?.nPlayers), nBattleRooms: num(battle?.nRooms), nBattlePlayers: num(battle?.nPlayers) },
+    limit: { nRecordLimit, aAccounts: aNearLimit.map((row) => ({ sWcaId: row.sWcaId, sName: row.sName, nRecords: num(row.nRecords) })) },
   };
 }

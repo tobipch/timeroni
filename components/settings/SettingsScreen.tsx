@@ -359,6 +359,10 @@ export function SettingsScreen() {
                 sent; the server asks the WCA).
               </li>
               <li>Cube Battle and Manchester Prestige send your player name and results to the room on the server.</li>
+              <li>
+                To stop abuse, the server counts requests to rooms and record crowns per IP address. Only a hash of the address is
+                kept, for at most two hours.
+              </li>
               <li>No analytics, no ads, no tracking.</li>
             </ul>
             <h3 className="mt-2 font-semibold">Open source licenses</h3>

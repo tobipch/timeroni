@@ -56,8 +56,8 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   `npx tsx scripts/gen-algs/write.ts`. Recognition-only mode and own algorithms not built.
 - **Cube Battle** (Tools, user request, approved prototype "Cube Battle"): Versus over rooms, each player on
   their own device. Same model as Manchester Prestige (own API `/api/battle`, Postgres, 2 s polling, device id +
-  token in localStorage `timeroni.battle.v1`, 4-letter codes, 90 s inactivity, empty rooms deleted (as Prestige), rate limit
-  `cb:<pid>`, needs only DATABASE_URL). Tables `cb_rooms` (event, open round's scramble, last event-switch
+  token in localStorage `timeroni.battle.v1`, 4-letter codes, 90 s inactivity, empty rooms deleted (as Prestige), rate limits
+  `cb:<pid>` and per IP as Prestige (`ipcb:`, `newcb:`), needs only DATABASE_URL). Tables `cb_rooms` (event, open round's scramble, last event-switch
   notice), `cb_members`, `cb_results`, `cb_rounds` (event, scramble, entries), migration 0003. Same scramble
   for everyone: while the open round has none, the first active player's device generates a WCA random-state
   scramble (cubing.js) and sends it (action `scramble`); the others step in after 3 s; the server keeps the
@@ -87,7 +87,10 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   also kick, story), each in a transaction with the room row locked; a round closes once every active
   member with since <= round has a result (first answer counts); players silent for 90 s are set
   inactive; every change bumps the version, a poll with the current version gets `{bUnchanged}`; rounds
-  after `nSinceRound` only. Rate limit 150 / minute per device (`rate_limits` key `mp:<pid>`). The client
+  after `nSinceRound` only. Rate limit 150 / minute per device (`rate_limits` key `mp:<pid>`); since player ids are
+  made up by the client, also per IP address (security review 2026-12-07, `lib/server/roomLimits.ts`): 600 requests / minute
+  and 50 new rooms / hour per IP and tool (user decision; keys `ipmp:` / `newmp:` + a salted SHA-256 of the IP from
+  `x-forwarded-for`, never the address itself). Creating a room deletes rate limit rows older than 2 hours (`pruneRateLimits`). The client
   polls every 2 s while visible (backoff on errors) and holds updates back while an attempt runs. Timer
   (`RoomTimer`, shared with Cube Battle): the main machine via `useHalfTimer` (hold, inspection, Space), result with OK / +2 / DNF, Redo, Send, or
   a typed time. Story mode (`lib/prestige/story.ts`): random seeded journey (start, 8-14 events, the sea),

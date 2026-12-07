@@ -21,6 +21,12 @@ export const N_PUSH_MAX = 500;
 export const N_PULL_MAX = 1000;
 /** Request bodies above this are rejected before parsing (500 records of at most ~6 KB each). */
 export const N_BODY_MAX_BYTES = 4 * 1024 * 1024;
+/**
+ * Records (sessions, solves incl. delete markers, settings) one account may store on the server (user
+ * decision 2026-12-07). Beyond it new records are not taken (changes to stored ones still are); the admin
+ * page lists the accounts near it, so the limit can be raised case by case.
+ */
+export const N_SYNC_RECORD_LIMIT = 500_000;
 
 export const recordKindSchema = z.enum(["session", "solve", "settings"]);
 export type RecordKind = z.infer<typeof recordKindSchema>;
@@ -82,6 +88,8 @@ export const syncResponseSchema = z.object({
   bMore: z.boolean(),
   /** Number of pushed records that were invalid and skipped. */
   nInvalid: z.number().int().min(0),
+  /** Pushed new records the server did not take because the account is at N_SYNC_RECORD_LIMIT ("kind:id"). */
+  aOverLimit: z.array(z.string()).optional(),
 });
 export type SyncResponse = z.infer<typeof syncResponseSchema>;
 
