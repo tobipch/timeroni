@@ -37,6 +37,7 @@ import {
   type Precision,
 } from "@/lib/timer/time";
 import { SolveDetail } from "./SolveDetail";
+import { sessionData } from "@/lib/stats/sessionCache";
 
 const N_COLUMNS = 3;
 const N_CELL = 55;
@@ -259,7 +260,7 @@ export function TimesScreen() {
       ? aRounds[0]
       : null;
   const aOlderRounds = currentRound ? aRounds.slice(1) : aRounds;
-  const aOldestFirst = useMemo(() => [...data.solves].reverse(), [data.solves]);
+  const { aOldestFirst } = useMemo(() => sessionData(data.solves), [data.solves]);
   const aTargets = data.sessions.filter(
     (s) => s.id !== session?.id && s.event === session?.event,
   );

@@ -74,3 +74,39 @@ describe("daily stats", () => {
     expect(heatLevel(100, 100)).toBe(4);
   });
 });
+
+describe("summarizeDays day keys", () => {
+  it("groups exactly as dayKey, also across time zones with DST changes", () => {
+    const nStart = new Date(2026, 2, 20).getTime();
+    const aSolves: DailySolve[] = Array.from({ length: 4000 }, (_, i) => ({ timeMs: 9000, penalty: "none", createdAt: nStart + i * 977_311 }));
+    for (const nHour of [0, 3, 6]) {
+      const mDays = summarizeDays(aSolves, nHour);
+      const mExpected = new Map<string, number>();
+      for (const s of aSolves) mExpected.set(dayKey(s.createdAt, nHour), (mExpected.get(dayKey(s.createdAt, nHour)) ?? 0) + 1);
+      expect([...mDays].map(([k, d]) => [k, d.nCount])).toEqual([...mExpected]);
+    }
+  });
+});
+
+describe("bestWindow equals the naive search", () => {
+  it("for random days with DNFs", async () => {
+    const fc = (await import("fast-check")).default;
+    const { averageOfValues } = await import("@/lib/stats/average");
+    const naive = (aValues: number[], nSize: number) => {
+      let nBest: number | null = null;
+      for (let i = 0; i + nSize <= aValues.length; i++) {
+        const nAvg = averageOfValues(aValues.slice(i, i + nSize));
+        if (nAvg === null) continue;
+        if (nBest === null || nBest === DNF || (nAvg !== DNF && nAvg < nBest)) nBest = nAvg;
+      }
+      return nBest === DNF ? null : nBest;
+    };
+    const arbValue = fc.oneof({ weight: 8, arbitrary: fc.integer({ min: 1, max: 99_999 }) }, { weight: 1, arbitrary: fc.constant(DNF) });
+    fc.assert(
+      fc.property(fc.array(arbValue, { maxLength: 60 }), fc.constantFrom(3, 5, 12), (aValues, nSize) => {
+        expect(bestWindow(aValues, nSize)).toBe(naive(aValues, nSize));
+      }),
+      { numRuns: 300 },
+    );
+  });
+});

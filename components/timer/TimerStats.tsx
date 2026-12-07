@@ -10,7 +10,8 @@ import { formatMulti, multiSummary } from "@/lib/stats/multi";
 import { buildRounds } from "@/lib/stats/compsim";
 import { bpaWpa, targetForNext } from "@/lib/stats/prediction";
 import { bestStat, currentStat, parseStat, sessionStats, statLabel, type StatSpec } from "@/lib/stats/customAverages";
-import { effectiveMs } from "@/lib/stats/average";
+import { sessionData } from "@/lib/stats/sessionCache";
+import type { AverageKey } from "@/lib/stats/summary";
 import { bestProximity, type BestProximity } from "@/lib/stats/bestProximity";
 import { CrownIcon } from "@/components/Icons";
 import { RecordCrown } from "./RecordCrown";
@@ -123,7 +124,7 @@ export function TimerStats({ session, solves, records = null, bWide = false, onC
   const sGrid = bWide ? "grid h-full grid-flow-col auto-cols-fr items-center gap-x-2 px-3" : "grid h-full grid-cols-2 grid-rows-[1fr_auto_1fr] gap-x-2 px-3 py-2";
   const divider = bWide ? null : <div className="col-span-2 mx-2 h-px bg-surface-2" />;
   const nDp = precisionFor(session?.event, usePrecision());
-  const aOldestFirst = useMemo(() => [...solves].reverse(), [solves]);
+  const { aOldestFirst, stats } = useMemo(() => sessionData(solves), [solves]);
   const [average, setAverage] = useState<AverageRef | null>(null);
   const [sDetailId, setDetailId] = useState<string | null>(null);
   // Best window per stat (AoN / MoN / WoN; null for the others), recomputed only when the solves change.
@@ -131,12 +132,25 @@ export function TimerStats({ session, solves, records = null, bWide = false, onC
   const sStatIds = sessionStats(session?.stats, bBldSession).join(",");
   const aBestMs = useMemo(() => {
     if (session?.type === "compsim") return [];
-    const aValues = aOldestFirst.map(effectiveMs);
     return sStatIds.split(",").map((sId) => {
       const spec = parseStat(sId);
-      return spec ? (bestStat(spec, aValues)?.nValue ?? null) : null;
+      if (!spec) return null;
+      // The usual averages are kept by the shared session statistics (extended per solve, not recomputed).
+      const shared = spec.kind === "ao" || spec.kind === "mo" ? stats.averages[`${spec.kind}${spec.nSize}` as AverageKey] : undefined;
+      return shared ? (shared.best?.nValue ?? null) : (bestStat(spec, stats.values)?.nValue ?? null);
     });
-  }, [aOldestFirst, sStatIds, session?.type]);
+  }, [stats, sStatIds, session?.type]);
+  // Current values per stat and the WCA average of the event: once per change of the solves, not per render
+  // (the timer renders several times after each solve; "mean" and the event filter go over every solve).
+  const aCurrent = useMemo(() => sStatIds.split(",").map((sId) => {
+    const spec = parseStat(sId);
+    return spec ? currentStat(spec, solves) : null;
+  }), [sStatIds, solves]);
+  const sSessionEvent = session?.event;
+  const nWcaAverageMs = useMemo(
+    () => (sSessionEvent ? (averageValue(solves.filter((s) => s.event === sSessionEvent), sSessionEvent)?.nValue ?? null) : null),
+    [solves, sSessionEvent],
+  );
   const round = useMemo(() => (session?.type === "compsim" ? (buildRounds(solves)[0] ?? null) : null), [session, solves]);
 
   if (session?.event === "333mbf") {
@@ -178,7 +192,7 @@ export function TimerStats({ session, solves, records = null, bWide = false, onC
   const aIds = sStatIds.split(",");
   const cells = aIds.map((sId, nIndex) => {
     const spec = parseStat(sId) as StatSpec;
-    const value = currentStat(spec, solves);
+    const value = aCurrent[nIndex] ?? currentStat(spec, solves);
     const sValue = value.kind === "rate" ? (value.nRate === null ? "-" : `${(value.nRate * 100).toFixed(2)}%`) : formatStat(value.nMs, nDp, spec.kind === "best");
     // As in CubeTime, tapping an average opens the Stats Detail of its current window.
     const onClick =
@@ -190,7 +204,7 @@ export function TimerStats({ session, solves, records = null, bWide = false, onC
     // The event's WCA average (Ao5, or Mo3 for 6x6 / 7x7 / 4BLD / 5BLD / FMC) at or under a record gets its crown.
     const size = session ? averageSize(session.event) : null;
     const bWcaAverage = size !== null && "nSize" in spec && spec.nSize === size.nSize && spec.kind === (size.bMean ? "mo" : "ao");
-    const tier = bWcaAverage && session ? recordTier(averageValue(solves.filter((s) => s.event === session.event), session.event)?.nValue ?? null, "average", records, session.event) : null;
+    const tier = bWcaAverage && session ? recordTier(nWcaAverageMs, "average", records, session.event) : null;
     return { cell: { sLabel: statLabel(sId), sValue, sTestId: `stat-${sId}` }, onClick, proximity, tier };
   });
   // 1-2 values: one row; 3-4: two rows of two; 5: three on top, two below (approved mock-up 2).

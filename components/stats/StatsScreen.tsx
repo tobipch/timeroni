@@ -12,7 +12,8 @@ import { getDataStore, useData } from "@/lib/data/client";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
 import { distribution, trend, windowEntries } from "@/lib/stats/charts";
 import { buildRounds, compsimStats, type Round } from "@/lib/stats/compsim";
-import { accuracyBuckets, computeStats, phaseMeans, smoothRates, type AverageKey } from "@/lib/stats/summary";
+import { sessionData } from "@/lib/stats/sessionCache";
+import { accuracyBuckets, phaseMeans, smoothRates, type AverageKey } from "@/lib/stats/summary";
 import { bestStat, currentStat, parseStat, sessionStats, statLabel, type StatSpec } from "@/lib/stats/customAverages";
 import { formatResult } from "@/lib/timer/time";
 import { effectiveMs } from "@/lib/stats/average";
@@ -61,8 +62,7 @@ export function StatsScreen() {
   const dismissUndo = useCallback(() => setUndoId(null), []);
 
   // Statistics are computed oldest first; the data store keeps newest first.
-  const aOldestFirst = useMemo(() => [...data.solves].reverse(), [data.solves]);
-  const stats = useMemo(() => computeStats(aOldestFirst), [aOldestFirst]);
+  const { aOldestFirst, stats } = useMemo(() => sessionData(data.solves), [data.solves]);
   const bCompsim = session?.type === "compsim";
   const nTargetMs = session?.settings.nTargetAo5Ms;
   const compsim = useMemo(() => (bCompsim ? compsimStats(buildRounds(data.solves), nTargetMs) : null), [bCompsim, data.solves, nTargetMs]);

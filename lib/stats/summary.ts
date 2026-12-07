@@ -1,5 +1,5 @@
 import { DNF, effectiveMs, meanOfValues, weightedOfValues, type TimedResult } from "./average";
-import { bestOf, rollingAverage, rollingMean, type BestValue } from "./rolling";
+import { bestOf, lastAverage, lastMean, rollingAverage, rollingMean, type BestValue } from "./rolling";
 
 export interface StatInput extends TimedResult {
   phasesMs?: readonly number[];
@@ -69,6 +69,36 @@ export function computeStats(aSolves: readonly StatInput[]): SessionStats {
     nStdDevMs: standardDeviation(values),
     bestSingle: bestOf(values),
     nCurrentSingle: values.at(-1) ?? null,
+    averages,
+    values,
+  };
+}
+
+/**
+ * computeStats of the same solves plus one newer solve, from the earlier result: O(window) per average
+ * instead of a pass over every solve (after each solve on the timer). Gives exactly computeStats' result.
+ */
+export function appendSolve(prev: SessionStats, solve: StatInput): SessionStats {
+  const nValue = effectiveMs(solve);
+  const values = [...prev.values, nValue];
+  const nIndex = values.length - 1;
+  const nDnf = prev.nDnf + (nValue === DNF ? 1 : 0);
+  const better = (best: BestValue | null, nNew: number | null): BestValue | null =>
+    nNew !== null && (!best || nNew <= best.nValue) ? { nValue: nNew, nIndex } : best;
+  const averages = {} as Record<AverageKey, AverageStat>;
+  for (const { key, nSize, bMean } of A_AVERAGES) {
+    const nNew = bMean ? lastMean(values, nSize) : lastAverage(values, nSize);
+    const prevStat = prev.averages[key];
+    averages[key] = { best: better(prevStat.best, nNew), nCurrent: nNew, series: [...prevStat.series, nNew] };
+  }
+  return {
+    nCount: values.length,
+    nDnf,
+    nDnfRate: nDnf / values.length,
+    nMeanMs: sessionMean(values),
+    nStdDevMs: standardDeviation(values),
+    bestSingle: better(prev.bestSingle, nValue),
+    nCurrentSingle: nValue,
     averages,
     values,
   };

@@ -1,4 +1,5 @@
 import { averageOfValues, DNF, effectiveMs, type TimedResult } from "./average";
+import { rollingAverage } from "./rolling";
 import { sessionMean } from "./summary";
 
 /*
@@ -57,13 +58,17 @@ export function weekdayOf(sKey: string): number {
 
 /** Best average of N consecutive results within a list (DNF averages only if nothing else exists). */
 export function bestWindow(aValues: readonly number[], nSize: number): number | null {
-  let nBest: number | null = null;
-  for (let i = 0; i + nSize <= aValues.length; i++) {
-    const nAvg = averageOfValues(aValues.slice(i, i + nSize));
-    if (nAvg === null) continue;
-    if (nBest === null || nBest === DNF || (nAvg !== DNF && nAvg < nBest)) nBest = nAvg;
-  }
-  return nBest === DNF ? null : nBest;
+  // Rolling windows (sorted window, no per-window sort), then the exact rounded value of the best one:
+  // rounding is monotonic, so the best rounded average is the rounded best raw average.
+  let nBestIndex = -1;
+  let nBestRaw = DNF;
+  rollingAverage(aValues, nSize).forEach((nRaw, i) => {
+    if (nRaw !== null && nRaw !== DNF && nRaw < nBestRaw) {
+      nBestRaw = nRaw;
+      nBestIndex = i;
+    }
+  });
+  return nBestIndex < 0 ? null : averageOfValues(aValues.slice(nBestIndex + 1 - nSize, nBestIndex + 1));
 }
 
 function summarize(sKey: string, aSolves: readonly DailySolve[]): DaySummary {
@@ -83,8 +88,20 @@ function summarize(sKey: string, aSolves: readonly DailySolve[]): DaySummary {
 /** Solves (any order) grouped by day; the solves of a day are taken oldest first. */
 export function summarizeDays(aSolves: readonly DailySolve[], nDayStartHour: number): Map<string, DaySummary> {
   const mGroups = new Map<string, DailySolve[]>();
+  // Sorted solves come day by day: a new key (Date work) only when a solve leaves the current local date.
+  // The range is in the same shifted time dayKey uses, so the key is always the one dayKey gives.
+  let nFrom = 0;
+  let nTo = -1;
+  let sDayKey = "";
   for (const solve of [...aSolves].sort((a, b) => a.createdAt - b.createdAt)) {
-    const sKey = dayKey(solve.createdAt, nDayStartHour);
+    const nShifted = solve.createdAt - nDayStartHour * N_HOUR_MS;
+    if (nShifted < nFrom || nShifted >= nTo) {
+      const date = new Date(nShifted);
+      sDayKey = localKey(date);
+      nFrom = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+      nTo = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime();
+    }
+    const sKey = sDayKey;
     const aDay = mGroups.get(sKey);
     if (aDay) aDay.push(solve);
     else mGroups.set(sKey, [solve]);

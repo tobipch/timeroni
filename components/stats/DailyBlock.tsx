@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getDataStore } from "@/lib/data/client";
 import type { Solve } from "@/lib/db/schema";
-import { dayKey, heatLevel, heatmapKeys, practiceStreak, shiftKey, summarizeDays, type DaySummary } from "@/lib/stats/daily";
+import { dayKey, heatLevel, heatmapKeys, practiceStreak, shiftKey, summarizeDays, type DailySolve, type DaySummary } from "@/lib/stats/daily";
 import { formatStat } from "@/lib/stats/format";
 import type { Precision } from "@/lib/timer/time";
 import { StatsBlock, S_GRADIENT_TEXT } from "./StatsBlock";
@@ -22,6 +22,16 @@ const minutesText = (nMs: number) => `${Math.round(nMs / 60_000)} min`;
  * practice streak, the chosen day's numbers and the last 7 days. "All sessions" mixes events, so it shows
  * counts and time only.
  */
+/** Day summaries per solves array (a new array after every change): opening Stats again computes nothing. */
+const M_DAYS = new WeakMap<readonly DailySolve[], { nDayStartHour: number; mDays: Map<string, DaySummary> }>();
+function cachedDays(aSolves: readonly DailySolve[], nDayStartHour: number): Map<string, DaySummary> {
+  const cached = M_DAYS.get(aSolves);
+  if (cached && cached.nDayStartHour === nDayStartHour) return cached.mDays;
+  const mDays = summarizeDays(aSolves, nDayStartHour);
+  M_DAYS.set(aSolves, { nDayStartHour, mDays });
+  return mDays;
+}
+
 export function DailyBlock({
   aSessionSolves,
   nDp,
@@ -61,7 +71,7 @@ export function DailyBlock({
   }, []);
 
   const aSolves = useMemo(() => (bAll ? (aAll ?? []) : aSessionSolves), [bAll, aAll, aSessionSolves]);
-  const mDays = useMemo(() => summarizeDays(aSolves, nDayStartHour), [aSolves, nDayStartHour]);
+  const mDays = useMemo(() => cachedDays(aSolves, nDayStartHour), [aSolves, nDayStartHour]);
   const sToday = dayKey(nNow, nDayStartHour);
   const aKeys = useMemo(() => heatmapKeys(sToday, N_WEEKS), [sToday]);
   const nMax = Math.max(1, ...aKeys.map((k) => (k ? (mDays.get(k)?.nCount ?? 0) : 0)));

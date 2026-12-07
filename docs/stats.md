@@ -3,6 +3,11 @@
 Average rules, the Stats tab, daily stats, custom stats and record crowns. Moved from CLAUDE.md; its rules
 and conventions apply here too.
 
+- **Shared session statistics** (speed proposals V3 / V4, 2026-12-07): `lib/stats/sessionCache.ts`
+  `sessionData(solves)` gives oldest-first solves and `computeStats` once per solves array (WeakMap), used
+  by the timer card, Stats and Times. After exactly one new solve it extends the last result with
+  `appendSolve` (property test: identical to `computeStats`). The timer card takes its AoN / Mo3 bests from
+  there; Daily summaries are cached per array too, `bestWindow` uses the rolling windows.
 - **Statistics** (`lib/stats/`, pure, integer ms in, exact values out, rounded only for display):
   - Trimming as in CubeTime (user decision, deviates from the original spec for ao50): 1 per end up to
     12 solves, otherwise floor(N / 20) per end (ao50: 2, ao100: 5, ao1000: 50). More DNFs than trimmed

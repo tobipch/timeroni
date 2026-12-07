@@ -82,6 +82,22 @@ export function rollingMean(aValues: readonly number[], nSize: number): (number 
   return aOut;
 }
 
+/** aoN of the last N values: the value rollingAverage gives for its last window (null below N). */
+export function lastAverage(aValues: readonly number[], nSize: number): number | null {
+  if (nSize < 3 || aValues.length < nSize) return null;
+  const aWindow = aValues.slice(-nSize).sort((a, b) => a - b);
+  const nTrim = trimEachEnd(nSize);
+  if (aWindow.filter((n) => n === DNF).length > nTrim) return DNF;
+  return sumRange(aWindow, nTrim, nSize - nTrim) / (nSize - 2 * nTrim);
+}
+
+/** Mean of the last N values: the value rollingMean gives for its last window (null below N). */
+export function lastMean(aValues: readonly number[], nSize: number): number | null {
+  if (nSize < 1 || aValues.length < nSize) return null;
+  const aWindow = aValues.slice(-nSize);
+  return aWindow.includes(DNF) ? DNF : sumRange(aWindow, 0, nSize) / nSize;
+}
+
 export interface BestValue {
   nValue: number;
   /** Index of the window end (or the single); on ties the later one wins (as in CubeTime). */
