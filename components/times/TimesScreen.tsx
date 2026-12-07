@@ -38,6 +38,7 @@ import {
 } from "@/lib/timer/time";
 import { SolveDetail } from "./SolveDetail";
 import { sessionData } from "@/lib/stats/sessionCache";
+import { PageMain } from "@/components/shell/PageMain";
 
 const N_COLUMNS = 3;
 const N_CELL = 55;
@@ -388,7 +389,7 @@ export function TimesScreen() {
   );
 
   return (
-    <main className="page-pad fixed inset-0 flex flex-col">
+    <PageMain sClassName="flex flex-col">
       <div className="flex flex-col gap-3 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-3">
         <div className="flex items-center justify-between gap-2 pt-6">
           <div className="flex items-center gap-2">
@@ -952,6 +953,6 @@ export function TimesScreen() {
           onDismiss={dismissUndo}
         />
       )}
-    </main>
+    </PageMain>
   );
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { BattleIcon, CamelIcon, ChevronLeftIcon, CubeIcon, FunctionIcon, GridIcon, StackIcon, TargetIcon, TimerIcon, VersusIcon, WrenchIcon } from "@/components/Icons";
 import dynamic from "next/dynamic";
+import { PageMain } from "@/components/shell/PageMain";
 
 /*
  * Each tool is its own chunk, loaded when it is opened: the list itself stays small (Manchester
@@ -83,7 +84,7 @@ export function ToolsScreen() {
   if (tool === "prestige") return <PrestigeTool onClose={close} />;
 
   return (
-    <main className="page-pad fixed inset-0 overflow-y-auto">
+    <PageMain>
       <div className="mx-auto flex max-w-xl flex-col px-4 pt-[env(safe-area-inset-top)] pb-24">
         <div className="relative flex h-11 items-center justify-center">
           <Link href="/sessions" className="absolute left-0 flex items-center gap-0.5 text-accent-text">
@@ -106,6 +107,6 @@ export function ToolsScreen() {
           ))}
         </ul>
       </div>
-    </main>
+    </PageMain>
   );
 }

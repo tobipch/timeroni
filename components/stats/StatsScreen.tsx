@@ -25,6 +25,7 @@ import { BigValue, NotEnough, SmallValue, StatsBlock, TimeList } from "./StatsBl
 import { StatsDetail, type AverageRef } from "./StatsDetail";
 import { TrendChart } from "./TrendChart";
 import { TrendDetail } from "./TrendDetail";
+import { PageMain } from "@/components/shell/PageMain";
 
 /**
  * Phase colours (user request: the phases must be clearly different): accent blue, orange, green,
@@ -150,7 +151,7 @@ export function StatsScreen() {
   const nPhaseTotal = aPhaseMeans.reduce<number>((n, m) => n + (m ?? 0), 0);
 
   return (
-    <main className="page-pad fixed inset-0 overflow-y-auto">
+    <PageMain>
       <div className="mx-auto flex max-w-3xl flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-4">
         <h1 className="pt-6 text-[34px] font-bold">Stats</h1>
         <div className="flex items-center justify-between gap-2">
@@ -359,6 +360,6 @@ export function StatsScreen() {
           onDismiss={dismissUndo}
         />
       )}
-    </main>
+    </PageMain>
   );
 }

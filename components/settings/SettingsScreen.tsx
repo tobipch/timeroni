@@ -24,6 +24,7 @@ import {
   updateSettings,
   type Settings,
 } from "@/lib/settings/settings";
+import { PageMain } from "@/components/shell/PageMain";
 
 function Section({ sTitle, children }: { sTitle: string; children: ReactNode }) {
   return (
@@ -147,7 +148,7 @@ export function SettingsScreen() {
   };
 
   return (
-    <main className="page-pad fixed inset-0 overflow-y-auto">
+    <PageMain>
       <div className="mx-auto flex max-w-xl flex-col gap-4 p-4 pt-[calc(env(safe-area-inset-top)+16px)]">
         {group === null ? (
           <>
@@ -457,6 +458,6 @@ export function SettingsScreen() {
           </>
         )}
       </div>
-    </main>
+    </PageMain>
   );
 }

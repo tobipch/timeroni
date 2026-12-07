@@ -8,6 +8,7 @@ import { getDataStore } from "@/lib/data/client";
 import { ImportError, N_IMPORT_MAX_BYTES, parseImport, type ParsedImport } from "@/lib/import/parse";
 import type { ImportPlan } from "@/lib/import/plan";
 import { getEvent } from "@/lib/scramble/events";
+import { PageMain } from "@/components/shell/PageMain";
 
 type Step =
   | { sName: "pick"; sError: string | null }
@@ -70,7 +71,7 @@ export function ImportScreen() {
   const preview = step.sName === "preview" || step.sName === "importing" ? step : null;
   const nNew = preview ? preview.plan.solves.length : 0;
   return (
-    <main className="page-pad fixed inset-0 overflow-y-auto">
+    <PageMain>
       <div className="mx-auto flex max-w-xl flex-col px-4 pt-[env(safe-area-inset-top)] pb-40">
         <div className="relative flex h-11 items-center justify-center">
           <Link href="/sessions" className="absolute left-0 flex items-center gap-0.5 text-accent-text">
@@ -155,6 +156,6 @@ export function ImportScreen() {
           {nNew > 0 && step.sName !== "importing" && <ArrowRightIcon />}
         </button>
       )}
-    </main>
+    </PageMain>
   );
 }

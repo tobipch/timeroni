@@ -3,6 +3,7 @@ import Link from "next/link";
 import { VitalsCard } from "./VitalsCard";
 import { useCallback, useEffect, useState } from "react";
 import { adminStatsSchema, formatBytes, type AdminStats } from "@/lib/admin/stats";
+import { PageMain } from "@/components/shell/PageMain";
 
 type State = { status: "loading" } | { status: "error"; sMessage: string } | { status: "ready"; stats: AdminStats };
 
@@ -117,7 +118,7 @@ export function AdminScreen() {
   }
 
   return (
-    <main className="page-pad fixed inset-0 overflow-y-auto">
+    <PageMain>
       <div className="mx-auto flex max-w-xl flex-col gap-4 p-4 pt-[calc(env(safe-area-inset-top)+16px)]">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-2xl font-semibold">Admin</h1>
@@ -132,6 +133,6 @@ export function AdminScreen() {
         </div>
         {body}
       </div>
-    </main>
+    </PageMain>
   );
 }

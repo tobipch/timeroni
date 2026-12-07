@@ -14,6 +14,7 @@ import { formatMs } from "@/lib/timer/time";
 import { snoozeBackup } from "@/lib/export/backupReminder";
 import { checkBackupReminder, exportSessions } from "@/lib/export/run";
 import { updateSettings } from "@/lib/settings/settings";
+import { PageMain } from "@/components/shell/PageMain";
 
 /** CubeTime's session types: name in the list and bubbles, and what they are for (own wording). */
 const M_TYPES: Record<SessionType, { sName: string; sBubble: string; sDescription: string }> = {
@@ -211,7 +212,7 @@ export function SessionsScreen() {
   };
 
   return (
-    <main className="page-pad fixed inset-0 overflow-y-auto">
+    <PageMain>
       <div className="mx-auto flex max-w-xl flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-24">
         {/* CubeTime's toolbar bubble above the large title. */}
         <div className="flex h-[30px] justify-between">
@@ -367,7 +368,7 @@ export function SessionsScreen() {
           onDismiss={dismissToast}
         />
       )}
-    </main>
+    </PageMain>
   );
 }
 
