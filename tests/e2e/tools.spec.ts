@@ -25,6 +25,8 @@ async function surfacePointer(page: Page, type: "pointerdown" | "pointerup"): Pr
 test("timer only times a solve and records nothing", async ({ page }) => {
   await page.getByRole("button", { name: /Timer Only/ }).click();
   const root = page.getByTestId("timer-only");
+  // Tools are loaded when opened: wait for the surface before touching it.
+  await expect(root).toBeVisible();
   await surfacePointer(page, "pointerdown");
   await expect(root).toHaveAttribute("data-phase", "ready");
   const nStart = await surfacePointer(page, "pointerup");

@@ -2,16 +2,23 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { BattleIcon, CamelIcon, ChevronLeftIcon, CubeIcon, FunctionIcon, GridIcon, StackIcon, TargetIcon, TimerIcon, VersusIcon, WrenchIcon } from "@/components/Icons";
-import { AlgTrainerTool } from "@/components/tools/algs/AlgTrainerTool";
-import { GoalsTool } from "@/components/tools/goals/GoalsTool";
-import { SolverTool } from "@/components/tools/solver/SolverTool";
-import { CalculatorTool } from "@/components/tools/CalculatorTool";
-import { ScrambleGeneratorTool } from "@/components/tools/ScrambleGeneratorTool";
-import { ScrambleOnlyTool } from "@/components/tools/ScrambleOnlyTool";
-import { TimerOnlyTool } from "@/components/tools/TimerOnlyTool";
-import { VersusTool } from "@/components/tools/versus/VersusTool";
-import { PrestigeTool } from "@/components/tools/prestige/PrestigeTool";
-import { BattleTool } from "@/components/tools/battle/BattleTool";
+import dynamic from "next/dynamic";
+
+/*
+ * Each tool is its own chunk, loaded when it is opened: the list itself stays small (Manchester
+ * Prestige alone is ~60 KB gzip). The chunks are still precached by the service worker, so tools
+ * open offline too.
+ */
+const TimerOnlyTool = dynamic(() => import("@/components/tools/TimerOnlyTool").then((m) => m.TimerOnlyTool));
+const ScrambleOnlyTool = dynamic(() => import("@/components/tools/ScrambleOnlyTool").then((m) => m.ScrambleOnlyTool));
+const ScrambleGeneratorTool = dynamic(() => import("@/components/tools/ScrambleGeneratorTool").then((m) => m.ScrambleGeneratorTool));
+const CalculatorTool = dynamic(() => import("@/components/tools/CalculatorTool").then((m) => m.CalculatorTool));
+const GoalsTool = dynamic(() => import("@/components/tools/goals/GoalsTool").then((m) => m.GoalsTool));
+const SolverTool = dynamic(() => import("@/components/tools/solver/SolverTool").then((m) => m.SolverTool));
+const AlgTrainerTool = dynamic(() => import("@/components/tools/algs/AlgTrainerTool").then((m) => m.AlgTrainerTool));
+const VersusTool = dynamic(() => import("@/components/tools/versus/VersusTool").then((m) => m.VersusTool));
+const BattleTool = dynamic(() => import("@/components/tools/battle/BattleTool").then((m) => m.BattleTool));
+const PrestigeTool = dynamic(() => import("@/components/tools/prestige/PrestigeTool").then((m) => m.PrestigeTool));
 
 type ToolId = "timer" | "scramble" | "generator" | "calculator" | "goals" | "solver" | "algs" | "versus" | "battle" | "prestige";
 

@@ -4,7 +4,9 @@ The Tools list: Timer Only, Scramble Only / Generator, Calculator, Versus, Goals
 Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions apply here too.
 
 - **Tools** (package 6c, CubeTime's ToolsList): "Tools" bubble top right in Sessions -> /tools (Sessions tab
-  stays selected). Each tool covers the screen (`html[data-tool]` hides the tab bar): Timer Only (same
+  stays selected). Every tool is its own chunk (`next/dynamic` in `ToolsScreen`), loaded when opened, so
+  /tools ships only the list (speed proposal V2, 2026-12-07: -56 KB brotli); the service worker precaches the
+  chunks, so tools still open offline. Each tool covers the screen (`html[data-tool]` hides the tab bar): Timer Only (same
   machine, global hold / inspection, nothing saved), Scramble Only, Scramble Generator (<= 5000,
   `lib/scramble/batch.ts`, list shown only when done), Calculator (`lib/stats/calculator.ts`), Versus (user
   request, approved mock-up; `components/tools/versus/`, `lib/versus/`): two players on one device. Versus
