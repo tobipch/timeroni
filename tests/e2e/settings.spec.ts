@@ -16,6 +16,8 @@ test("Settings has CubeTime's sections", async ({ page }) => {
   }
   await expect(page.getByTestId("licenses")).toContainText("Recursive font: SIL OFL 1.1");
   await expect(page.getByTestId("licenses")).toContainText("Puzzle icons (cubing/icons): MIT");
+  await expect(page.getByTestId("licenses")).toContainText("FTO solver (Chen Shuang, cs0x7f): MIT");
+  await expect(page.getByTestId("privacy")).toContainText("Without sign-in, your sessions, times and settings stay on this device.");
   // Device values for diagnosing layout gaps (browser tab here, no safe areas).
   await expect(page.getByTestId("display-info")).toContainText(/browser · \d+x\d+ of \d+ · safe 0\/0/);
   // Inspection options only appear with inspection on.

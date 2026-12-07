@@ -99,9 +99,12 @@ const S_RESET = "my-2 self-start rounded-lg bg-surface-2 px-3 py-2 text-sm font-
 const A_LICENSES: readonly [string, string][] = [
   ["Recursive font", "SIL OFL 1.1"],
   ["cubing.js", "MPL-2.0 or GPL-3.0-or-later"],
+  ["FTO solver (Chen Shuang, cs0x7f)", "MIT"],
   ["Puzzle icons (cubing/icons)", "MIT"],
   ["Next.js, React, Zod", "MIT"],
-  ["Dexie", "Apache-2.0"],
+  ["Dexie, Drizzle ORM", "Apache-2.0"],
+  ["Auth.js", "ISC"],
+  ["postgres.js, random-uint-below", "Unlicense"],
 ];
 
 function formatDate(nMs: number): string {
@@ -341,7 +344,23 @@ export function SettingsScreen() {
               <span className="font-semibold">Timeroni</span>, a speedcubing timer. Its look and behaviour follow CubeTime; the code is
               Timeroni&apos;s own.
             </p>
-            <p className="text-muted">Privacy: your times stay on this device. Nothing is sent anywhere.</p>
+            <p>
+              Timeroni is free software under the GNU General Public License v3.0.
+            </p>
+            <h3 className="mt-2 font-semibold">Privacy</h3>
+            <ul className="flex list-disc flex-col gap-1 pl-5 text-muted" data-testid="privacy">
+              <li>Without sign-in, your sessions, times and settings stay on this device.</li>
+              <li>
+                With &quot;Sign in with WCA&quot;, they are synced to Timeroni&apos;s server (in Frankfurt) together with your WCA
+                name, WCA ID and avatar, so your other devices get them. Sign Out keeps them on this device.
+              </li>
+              <li>
+                Record crowns ask Timeroni&apos;s server for the records of your country (your WCA ID or the chosen country is
+                sent; the server asks the WCA).
+              </li>
+              <li>Cube Battle and Manchester Prestige send your player name and results to the room on the server.</li>
+              <li>No analytics, no ads, no tracking.</li>
+            </ul>
             <h3 className="mt-2 font-semibold">Open source licenses</h3>
             <ul className="text-muted" data-testid="licenses">
               {A_LICENSES.map(([sName, sLicense]) => (

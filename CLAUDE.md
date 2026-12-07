@@ -6,8 +6,7 @@ Speedcubing timer as a PWA (Next.js). UI language: English only.
 the web allows. Where the original project spec and CubeTime disagree, CubeTime wins. Data safety
 (WAL, soft delete/trash), offline support and timing accuracy stay. Implementation is our own code
 ("variant 2"): CubeTime's source (GPL-3.0) may be read to understand behaviour, but its code is never
-copied or translated line by line, so Timeroni stays free to choose its license (App Store via
-Capacitor). Assets only under their own licenses: SF Symbols are not allowed (Apple license) -> use
+copied or translated line by line. Timeroni's license is GPL-3.0 (`LICENSE`, user decision 2026-12-07). Assets only under their own licenses: SF Symbols are not allowed (Apple license) -> use
 the closest free icons; the Recursive font (SIL OFL) is allowed.
 
 ## Commands
@@ -203,8 +202,10 @@ there (not here) in the same style. Add a new file and a row below for a new are
 - Phase 4 (PWA and offline): done.
 - Phase 5 (import / export): done (export package 6e, import, backup reminder, round-trip tests).
 - Phase 6 (WCA login and sync): done and live (env variables set, Neon in Frankfurt, functions fra1).
-- Phase 7 (settings and polish): in progress. Done: Gradient (accent) setting, font settings (preview,
+- Phase 7 (settings and polish): done (2026-12-07). Gradient (accent) setting, font settings (preview,
   casualness, cursive), detailed time trend, no duplicate "Session 1" on new devices, accessibility
   check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`), Manchester Prestige tool, Cube Battle tool,
   theme presets and background image, Goals / Solver / Alg Trainer tools (PLL, OLL, COLL, ZBLL, CMLL, CLL, EG, L4E) and daily stats, FMC /
-  MultiBLD entry with event clock, empty room cleanup, record crowns.
+  MultiBLD entry with event clock, empty room cleanup, record crowns, Help & About (privacy text for sync, record
+  crowns and rooms; license list incl. the FTO solver's MIT notice). Left open on purpose (web limits): haptic
+  intensity / type (only `vibrate`), "Show Previous Time" (iPad-only panel in CubeTime).
