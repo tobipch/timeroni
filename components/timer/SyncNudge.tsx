@@ -27,7 +27,7 @@ export function SyncNudge({ onNotNow, onSyncNow }: { onNotNow: () => void; onSyn
         <button type="button" className="h-11 rounded-[10px] bg-surface-2 px-4 font-semibold" onClick={onNotNow}>
           Not now
         </button>
-        <Link href="/settings?highlight=sync#general" className="flex h-11 items-center rounded-[10px] bg-accent px-[18px] font-semibold text-white" onClick={onSyncNow}>
+        <Link href="/settings?highlight=sync#sync" className="flex h-11 items-center rounded-[10px] bg-accent px-[18px] font-semibold text-white" onClick={onSyncNow}>
           Sync now
         </Link>
       </div>

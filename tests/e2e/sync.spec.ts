@@ -13,7 +13,7 @@ async function device(browser: Browser, sUserId: string): Promise<Page> {
 }
 
 async function syncNow(page: Page) {
-  await openSettings(page, "General");
+  await openSettings(page, "WCA Sync");
   const card = page.getByTestId("account-card");
   await expect(card.getByTestId("account-name")).toHaveText("E2E Cuber");
   await card.getByRole("button", { name: "Sync Now" }).click();
@@ -62,7 +62,7 @@ test("two devices of one account: solves, deletes and settings sync through the 
 
 test("signed out: the account card offers WCA sign-in and nothing is synced", async ({ page }) => {
   await openTimer(page);
-  await openSettings(page, "General");
+  await openSettings(page, "WCA Sync");
   const card = page.getByTestId("account-card");
   await expect(card.getByRole("button", { name: "Sign in with WCA" })).toBeVisible();
   const response = await page.request.post("/api/sync", { data: { lastRev: 0, records: [] } });

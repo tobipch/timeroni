@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { ChevronLeftIcon, GearsIcon, InfoIcon, PaletteIcon } from "@/components/Icons";
+import { ChevronLeftIcon } from "@/components/Icons";
 import { AccountCard } from "./AccountCard";
-import { A_GROUPS, closeGroup, forgetOpenedFromCards, getGroup, openGroup, subscribeHash } from "./settingsGroup";
+import { SettingsOverview } from "./SettingsOverview";
+import { A_GROUPS, closeGroup, forgetOpenedFromCards, getGroup, subscribeHash } from "./settingsGroup";
 import { FontPreview } from "./FontPreview";
 import { BackgroundSetting } from "./BackgroundSetting";
 import { GradientSetting } from "./GradientSetting";
@@ -113,27 +114,6 @@ function formatDate(nMs: number): string {
   return new Date(nMs).toISOString().replace("T", " ").slice(0, 19);
 }
 
-const S_CARD = "flex rounded-2xl bg-surface p-5 text-left text-[22px] leading-tight font-semibold";
-
-function GroupCards() {
-  return (
-    <div className="grid grid-cols-2 gap-4" data-testid="settings-groups">
-      <button type="button" className={`${S_CARD} aspect-[4/5] flex-col justify-between`} onClick={() => openGroup("general")}>
-        General
-        <GearsIcon />
-      </button>
-      <button type="button" className={`${S_CARD} aspect-[4/5] flex-col justify-between`} onClick={() => openGroup("appearance")}>
-        Appearance
-        <PaletteIcon />
-      </button>
-      <button type="button" className={`${S_CARD} col-span-2 h-32 items-start justify-between`} onClick={() => openGroup("about")}>
-        About
-        <InfoIcon />
-      </button>
-    </div>
-  );
-}
-
 export function SettingsScreen() {
   const group = useSyncExternalStore(subscribeHash, getGroup, () => null);
   useEffect(() => forgetOpenedFromCards, []);
@@ -172,7 +152,7 @@ export function SettingsScreen() {
         {group === null ? (
           <>
             <h1 className="text-[34px] leading-tight font-bold">Settings</h1>
-            <GroupCards />
+            <SettingsOverview />
           </>
         ) : (
           <>
@@ -189,11 +169,14 @@ export function SettingsScreen() {
           </>
         )}
 
+        {group === "sync" && (
+          <ErrorBoundary name="Account" bCompact>
+            <AccountCard />
+          </ErrorBoundary>
+        )}
+
         {group === "general" && (
           <>
-            <ErrorBoundary name="Account" bCompact>
-              <AccountCard />
-            </ErrorBoundary>
 
             <Section sTitle="General">
               <Row sLabel="Use Inspection">

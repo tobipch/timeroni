@@ -62,7 +62,7 @@ export function AccountCard() {
           disabled={bBusy}
           data-testid="wca-sign-in"
           className={`self-start rounded-lg bg-accent px-4 py-2 font-semibold text-white disabled:opacity-60${bHighlight ? " sync-pulse" : ""}`}
-          onClick={() => void run(() => signIn("wca", { redirectTo: "/settings#general" }))}
+          onClick={() => void run(() => signIn("wca", { redirectTo: "/settings#sync" }))}
         >
           Sign in with WCA
         </button>
@@ -107,7 +107,7 @@ export function AccountCard() {
             onClick={() =>
               void run(async () => {
                 getSyncEngine().setUser(null);
-                await signOut({ redirectTo: "/settings#general" });
+                await signOut({ redirectTo: "/settings#sync" });
               })
             }
           >

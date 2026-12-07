@@ -360,42 +360,43 @@ export function BattleIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-/** Settings card "General": a large and a small gear. */
-export function GearsIcon(props: SVGProps<SVGSVGElement>) {
+/** Settings list "General": three sliders. */
+export function SlidersIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 48 40" width="64" height="54" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" aria-hidden="true" {...props}>
-      <g transform="translate(1 1) scale(1.15)">
-        <path d={S_GEAR} />
-        <circle cx="12" cy="12" r="3.2" />
-      </g>
-      <g transform="translate(24 16) scale(0.95)">
-        <path d={S_GEAR} />
-        <circle cx="12" cy="12" r="3.2" />
-      </g>
-    </svg>
-  );
-}
-
-/** Settings card "Appearance": a paint palette. */
-export function PaletteIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon width="64" height="64" strokeWidth="1.6" {...props}>
-      <path d="M12 3.5c-5.2 0-9.5 3.6-9.5 8.2 0 4.6 4.3 8.3 9.5 8.3 1.6 0 2.4-.9 2.4-2 0-.6-.3-1.1-.6-1.5-.4-.4-.6-.9-.6-1.5 0-1.1.9-1.9 2-1.9h2.2c2.9 0 5.1-2.1 5.1-4.6 0-3-4.3-5-10.5-5z" />
-      <circle cx="7" cy="12.5" r="1.2" fill="currentColor" />
-      <circle cx="9" cy="8.3" r="1.4" fill="currentColor" />
-      <circle cx="13.5" cy="7" r="1.2" fill="currentColor" />
-      <circle cx="17.3" cy="8.7" r="1.1" fill="currentColor" />
-      <circle cx="9.8" cy="15.8" r="1.6" />
+    <Icon width="20" height="20" strokeWidth="2" {...props}>
+      <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" />
+      <circle cx="15" cy="6" r="2" />
+      <circle cx="9" cy="12" r="2" />
+      <circle cx="17" cy="18" r="2" />
     </Icon>
   );
 }
 
-/** Settings card "About": a serif "i". */
-export function InfoIcon(props: SVGProps<SVGSVGElement>) {
+/** Settings list "Appearance": a half-filled circle. */
+export function ContrastIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <Icon width="48" height="48" strokeWidth="1.6" strokeLinecap="butt" {...props}>
-      <circle cx="12" cy="4.5" r="1.1" fill="currentColor" stroke="none" />
-      <path d="M8.5 9.5H12.5V20.5M7.5 20.5H17" />
+    <Icon width="20" height="20" strokeWidth="2" {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" />
+    </Icon>
+  );
+}
+
+/** Settings list "About": an "i" in a circle. */
+export function InfoCircleIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" strokeWidth="2" {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5.5" />
+      <circle cx="12" cy="7.8" r="0.6" fill="currentColor" />
+    </Icon>
+  );
+}
+
+export function ChevronRightIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="18" height="18" strokeWidth="2.2" {...props}>
+      <path d="M9 5l7 7-7 7" />
     </Icon>
   );
 }

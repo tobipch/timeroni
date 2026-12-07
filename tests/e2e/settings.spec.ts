@@ -9,10 +9,10 @@ test.afterEach(async ({ page }) => {
   expect(consoleProblems(page)).toEqual([]);
 });
 
-test("Settings: CubeTime's cards open the groups General, Appearance and About", async ({ page }) => {
+test("Settings: the list opens the groups WCA Sync, General, Appearance and About", async ({ page }) => {
   await page.getByRole("link", { name: "Settings" }).click();
   const cards = page.getByTestId("settings-groups");
-  await expect(cards.getByRole("button")).toHaveText(["General", "Appearance", "About"]);
+  await expect(cards.getByRole("button")).toHaveText(["WCA SyncBack up your solves", "General", "Appearance", "About"]);
   await expect(page.getByTestId("account-card")).toHaveCount(0);
 
   await cards.getByRole("button", { name: "Appearance" }).click();
@@ -38,8 +38,12 @@ test("Settings: CubeTime's cards open the groups General, Appearance and About",
   // Device values for diagnosing layout gaps (browser tab here, no safe areas).
   await expect(page.getByTestId("display-info")).toContainText(/browser · \d+x\d+ of \d+ · safe 0\/0/);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await cards.getByTestId("account-row").click();
+  await expect(page.getByRole("heading", { level: 1, name: "WCA Sync" })).toBeVisible();
+  await expect(page.getByTestId("account-card")).toBeVisible();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await cards.getByRole("button", { name: "General" }).click();
-  for (const sTitle of ["Account", "General"]) await expect(page.getByRole("heading", { level: 2, name: sTitle, exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "General", exact: true })).toBeVisible();
   // Inspection options only appear with inspection on.
   await expect(page.getByLabel("Inspection Counts Down")).toHaveCount(0);
   await page.getByLabel("Use Inspection", { exact: true }).check();
@@ -92,7 +96,7 @@ test("Font Weight changes the Recursive weight; Reset Appearance Settings restor
 
 test("without a sync server the account card says sign-in is not available", async ({ page }) => {
   test.skip(!!process.env.E2E_DATABASE_URL, "this server has sync configured");
-  await openSettings(page, "General");
+  await openSettings(page, "WCA Sync");
   await expect(page.getByTestId("account-card")).toContainText("Sign-in is not available yet.");
   expect((await page.request.post("/api/sync", { data: { lastRev: 0, records: [] } })).status()).toBe(503);
   expect((await page.request.get("/api/account")).status()).toBe(200);

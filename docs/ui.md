@@ -17,13 +17,15 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   per-session hold / inspection / manual entry values were copied to the global ones once
   (`useSessionValuesMigration`); Phase 1 values still go into the first session and from there here.
   "Hide time while solving" became Timer Update: None ("..." while running).
-- **Settings groups** (user request 2026-12-07, CubeTime's top level): /settings shows three cards, General
-  and Appearance side by side (gears / palette icon bottom left) and a wide About card ("i" right). A card
-  opens its group: General = Account + General, Appearance = Appearance + Background Image, About = Help &
-  About Us + Storage + Error log. The open group is the URL hash (`#general`, `#appearance`, `#about`,
-  `components/settings/settingsGroup.ts`), so reload, links (sign-in redirect, sync nudge, admin page) and the
-  browser's Back work; the "< Settings" button and the Settings tab return to the cards. Deviation: the third
-  card is called "About" (CubeTime: "Help & About Us"), as the user named the group.
+- **Settings groups** (user request 2026-12-07; CubeTime's groups, shown as a list like the iOS Settings app,
+  user choice "variant C"): /settings shows an account row, then General and Appearance in one block and
+  About in its own block (`SettingsOverview`, own icons on solid coloured squares, no gradients). The account
+  row reads "WCA Sync" / "Back up your solves" with a grey cloud-up icon until signed in, then the WCA avatar,
+  name and the sync state. Each row opens its group: WCA Sync = Account card, General, Appearance = Appearance
+  + Background Image, About = Help & About Us + Storage + Error log. The open group is the URL hash (`#sync`,
+  `#general`, `#appearance`, `#about`; `components/settings/settingsGroup.ts`), so reload, links (sign-in
+  redirect, sync nudge, admin page) and the browser's Back work; the "< Settings" button and the Settings tab
+  return to the list.
 - **PWA / offline**: own small service worker instead of Serwist (Serwist's Turbopack integration pulls
   @swc/core + esbuild-wasm, ~60 MB, to produce the same thing). `app/sw.js/route.ts` is a static route
   that runs at build time, lists `.next/static`, `public/vendor`, `public/icons`, the manifest and the
