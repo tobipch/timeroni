@@ -35,7 +35,8 @@ describe("room limits", () => {
     // Another IP and the other tool have their own counters.
     expect(await takeRoomLimits(db, "mp", "ip2", "fresh", 150, false, 1000)).toBe(true);
     expect(await takeRoomLimits(db, "cb", "ip1", "fresh", 150, false, 1000)).toBe(true);
-  });
+    // 600 sequential PGlite round trips: about 5 s on a CI runner, more than the default timeout.
+  }, 30_000);
 
   it("allows N_ROOM_CREATE_IP_MAX new rooms per hour and IP, and keeps the per-player limit", async () => {
     const db = await serverDb();
