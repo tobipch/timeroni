@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, type ReactNode } from "react";
+import { getDataStore } from "@/lib/data/client";
 import { startSync } from "@/lib/sync/client";
+import { startVitals } from "@/lib/vitals/collect";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppNav } from "./AppNav";
 import { BackgroundLayer } from "./BackgroundLayer";
@@ -13,8 +15,15 @@ import { useSessionValuesMigration } from "./useSessionValuesMigration";
 export function AppShell({ children }: { children: ReactNode }) {
   useAppearance();
   useSessionValuesMigration();
-  // Optional WCA account sync (Phase 6): without sign-in nothing leaves the device.
+  // Optional WCA account sync (Phase 6): without sign-in no solves or settings leave the device.
   useEffect(() => startSync(), []);
+  // Anonymous speed numbers of the visit (speed proposal V7): no account, no device id, no solves.
+  useEffect(() => {
+    startVitals(() => {
+      const snapshot = getDataStore().getSnapshot();
+      return snapshot.bSolvesComplete ? snapshot.solves.length : null;
+    });
+  }, []);
   return (
     <>
       <ErrorBoundary name="Background">

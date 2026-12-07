@@ -360,10 +360,15 @@ export function SettingsScreen() {
               </li>
               <li>Cube Battle and Manchester Prestige send your player name and results to the room on the server.</li>
               <li>
-                To stop abuse, the server counts requests to rooms and record crowns per IP address. Only a hash of the address is
+                To stop abuse, the server counts requests to rooms, record crowns and speed numbers per IP address. Only a hash of the address is
                 kept, for at most two hours.
               </li>
-              <li>No analytics, no ads, no tracking.</li>
+              <li>
+                Each visit sends anonymous speed numbers once (load times, delay after a tap, start page, phone or computer, and a
+                rough session size like &quot;1k-9k solves&quot;), so slow spots can be found. No account, no device ID, no times; deleted
+                after 90 days. The rate limit above applies too.
+              </li>
+              <li>No ads, no tracking across visits.</li>
             </ul>
             <h3 className="mt-2 font-semibold">Open source licenses</h3>
             <ul className="text-muted" data-testid="licenses">

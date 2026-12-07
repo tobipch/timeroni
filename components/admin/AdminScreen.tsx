@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { VitalsCard } from "./VitalsCard";
 import { useCallback, useEffect, useState } from "react";
 import { adminStatsSchema, formatBytes, type AdminStats } from "@/lib/admin/stats";
 
@@ -107,8 +108,9 @@ export function AdminScreen() {
           <Tile sTestId="admin-prestige" sLabel="Prestige" value={rooms.nPrestigeRooms} sHint={`${nf.format(rooms.nPrestigePlayers)} players`} />
           <Tile sTestId="admin-battle" sLabel="Cube Battle" value={rooms.nBattleRooms} sHint={`${nf.format(rooms.nBattlePlayers)} players`} />
         </Card>
+        <VitalsCard vitals={state.stats.vitals} />
         <p className="text-xs text-muted">
-          As of {new Date(state.stats.nGeneratedAt).toLocaleString("en-GB")}. Counts signed-in accounts only: devices without sign-in send nothing to the server.
+          As of {new Date(state.stats.nGeneratedAt).toLocaleString("en-GB")}. Accounts and data count signed-in accounts only; the speed numbers come from every visit, anonymously.
         </p>
       </>
     );

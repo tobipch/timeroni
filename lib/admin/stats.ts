@@ -1,4 +1,5 @@
 import * as z from "zod/mini";
+import { vitalsStatsSchema } from "@/lib/vitals/protocol";
 
 /** The admin page's numbers (GET /api/admin), shared by server and client. */
 export const adminStatsSchema = z.object({
@@ -30,6 +31,8 @@ export const adminStatsSchema = z.object({
     nBattlePlayers: z.number(),
   }),
   /** Accounts at or near the sync record limit (from 90 %), most records first: shown by name to judge them one by one. */
+  /** Speed of real visits (speed proposal V7). */
+  vitals: vitalsStatsSchema,
   limit: z.object({
     nRecordLimit: z.number(),
     aAccounts: z.array(z.object({ sWcaId: z.nullable(z.string()), sName: z.string(), nRecords: z.number() })),

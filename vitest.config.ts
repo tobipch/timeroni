@@ -8,7 +8,7 @@ export default defineConfig({
     environment: "node",
     coverage: {
       provider: "v8",
-      include: ["lib/timer/**/*.ts", "lib/stats/**/*.ts", "lib/db/**/*.ts", "lib/data/dataStore.ts", "lib/scramble/scrambleQueue.ts", "lib/scramble/batch.ts", "lib/export/formats.ts", "lib/export/zip.ts", "lib/export/backupReminder.ts", "lib/import/**/*.ts", "lib/sync/engine.ts", "lib/sync/protocol.ts", "lib/sync/settingsSync.ts", "lib/sync/syncNudge.ts", "lib/server/sync.ts", "lib/server/prestige.ts", "lib/server/battle.ts", "lib/battle/rules.ts", "lib/battle/protocol.ts", "lib/prestige/rules.ts", "lib/prestige/story.ts", "lib/prestige/secret.ts", "lib/prestige/protocol.ts", "lib/prestige/i18n.ts", "lib/pwa/**/*.ts", "lib/goals/goals.ts", "lib/records/records.ts", "lib/records/countries.ts", "lib/algs/**/*.ts", "lib/solver/**/*.ts"],
+      include: ["lib/timer/**/*.ts", "lib/stats/**/*.ts", "lib/db/**/*.ts", "lib/data/dataStore.ts", "lib/scramble/scrambleQueue.ts", "lib/scramble/batch.ts", "lib/export/formats.ts", "lib/export/zip.ts", "lib/export/backupReminder.ts", "lib/import/**/*.ts", "lib/sync/engine.ts", "lib/sync/protocol.ts", "lib/sync/settingsSync.ts", "lib/sync/syncNudge.ts", "lib/server/sync.ts", "lib/server/prestige.ts", "lib/server/battle.ts", "lib/server/vitals.ts", "lib/vitals/**/*.ts", "lib/battle/rules.ts", "lib/battle/protocol.ts", "lib/prestige/rules.ts", "lib/prestige/story.ts", "lib/prestige/secret.ts", "lib/prestige/protocol.ts", "lib/prestige/i18n.ts", "lib/pwa/**/*.ts", "lib/goals/goals.ts", "lib/records/records.ts", "lib/records/countries.ts", "lib/algs/**/*.ts", "lib/solver/**/*.ts"],
       thresholds: {
         lines: 95,
         functions: 95,

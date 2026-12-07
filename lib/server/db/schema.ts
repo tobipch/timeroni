@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, index, integer, json, pgSequence, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, json, pgSequence, pgTable, primaryKey, real, text } from "drizzle-orm/pg-core";
 
 /** Global revision counter: every write of a sync record takes the next value (pull cursor, spec). */
 export const syncRev = pgSequence("sync_rev");
@@ -166,4 +166,26 @@ export const cbRounds = pgTable(
     entries: json("entries").notNull(),
   },
   (t) => [primaryKey({ columns: [t.room, t.n] })],
+);
+
+/**
+ * Speed of real page loads (speed proposal V7, user decision): one anonymous row per page visit, no
+ * account, IP or device id. Rows older than N_VITALS_KEEP_MS are deleted (lib/server/vitals.ts).
+ */
+export const vitals = pgTable(
+  "vitals",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    at: bigint("at", { mode: "number" }).notNull(),
+    route: text("route").notNull(),
+    device: text("device").notNull(),
+    solves: text("solves").notNull(),
+    lcp: integer("lcp"),
+    fcp: integer("fcp"),
+    ttfb: integer("ttfb"),
+    inp: integer("inp"),
+    cls: real("cls"),
+    scramble: integer("scramble"),
+  },
+  (t) => [index("vitals_at").on(t.at)],
 );

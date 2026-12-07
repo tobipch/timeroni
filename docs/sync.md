@@ -79,3 +79,12 @@ conventions apply here too.
   Dropped by the user (2026-12-06): solves stored in blocks on the server, cleaning up old tombstones,
   not syncing scrambles (never), Vercel Web Analytics (not for now).
   Tests: `admin.test.ts` (PGlite), `tests/e2e/admin.spec.ts` (mocked API).
+- **Speed of real visits** (speed proposal V7, user decision 2026-12-07: own measurement instead of Vercel
+  Speed Insights, whose data cannot be read on the Hobby plan): `lib/vitals/collect.ts` measures LCP, FCP,
+  TTFB, INP, CLS and the time to the first scramble (`performance.mark` in TimerScreen, only when the visit
+  starts on the timer) with PerformanceObserver and sends one anonymous report per visit on page hide
+  (sendBeacon, else keepalive fetch) to `POST /api/vitals`: start page, mobile / desktop, session size
+  bucket, the values. No account, device id or times; IP only as the hashed rate-limit key (20 / min).
+  Table `vitals` (migration 0005), rows older than 90 days are deleted. `/admin` shows p75 for 7 and 28
+  days and per device, start page and session size (the last one answers whether V5 is worth it).
+  Privacy text in Help & About says so ("No ads, no tracking across visits").

@@ -36,6 +36,7 @@ import { getServerSettings, getSettings, subscribeSettings, type Settings } from
 import { DNF } from "@/lib/stats/average";
 import { buildRounds } from "@/lib/stats/compsim";
 import { isBestSingle } from "@/lib/stats/summary";
+import { S_SCRAMBLE_MARK } from "@/lib/vitals/collect";
 import { formatStat, precisionFor, solveText } from "@/lib/stats/format";
 import { isBestMulti, multiPenalty } from "@/lib/stats/multi";
 import { crossedWarning, formatInspection, inspectionStage, inspectionSuffix } from "@/lib/timer/inspection";
@@ -115,7 +116,10 @@ export function TimerScreen() {
   const scrambleSlot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
   // The Solver tool starts from the scramble shown here.
   useEffect(() => {
-    if (scrambleSlot.status === "ready") setShownScramble({ sKey: scrambleSlot.eventId, sScramble: scrambleSlot.scramble });
+    if (scrambleSlot.status !== "ready") return;
+    setShownScramble({ sKey: scrambleSlot.eventId, sScramble: scrambleSlot.scramble });
+    // Speed report: when the first scramble of the visit was on screen.
+    if (performance.getEntriesByName(S_SCRAMBLE_MARK).length === 0) performance.mark(S_SCRAMBLE_MARK);
   }, [scrambleSlot]);
 
   const [sLastSolveId, setLastSolveIdState] = useState<string | null>(null);
