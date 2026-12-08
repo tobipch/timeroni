@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consoleProblems, openSettings, openTimer, setSetting } from "./helpers";
+import { consoleProblems, expectPhase, openSettings, openTimer, pointer, setSetting, startSolve, swipe } from "./helpers";
 
 // Record crowns: /api/records is mocked (sample values in the server's format, not real WCA records).
 const RECORDS = {
@@ -91,4 +91,23 @@ test("record crowns: a practice scramble type gives no record", async ({ page })
   await expect(page.getByTestId("record-crown-single")).toHaveCount(0);
   await expect(page.getByTestId("record-crown-stat-ao5")).toHaveCount(0);
   await expect(page.getByTestId("record-toast")).toHaveCount(0);
+});
+
+test("record crowns: deleting the record solve hides the pop-up at once", async ({ page }) => {
+  await page.route("**/api/records?*", (route) => route.fulfill({ json: RECORDS }));
+  await openTimer(page);
+  await setSetting(page, "Record Country", "Switzerland");
+  await page.getByRole("link", { name: "Timer" }).click();
+  // A synthetic solve takes milliseconds: a WR single.
+  await startSolve(page);
+  await pointer(page, "pointerdown");
+  await pointer(page, "pointerup");
+  await expectPhase(page, "result");
+  await expect(page.getByTestId("record-toast")).toHaveAttribute("data-tier", "wr");
+  await swipe(page, "left");
+  await page.getByRole("dialog", { name: "Delete solve?" }).getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
+  // Well before the pop-up's own 5 s.
+  await expect(page.getByTestId("record-toast")).toHaveCount(0, { timeout: 1000 });
+  await expect(page.getByTestId("record-crown-single")).toHaveCount(0);
 });

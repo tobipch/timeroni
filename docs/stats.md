@@ -64,7 +64,7 @@ and conventions apply here too.
   with a shine, glow; fixed colours so it stands apart from the theme-coloured PB crown on every preset)
   above the time (instead of the PB crown) and above the matching stats card cell, plus `RecordToast` after
   the save ("World Record" / "Continental Record" / "National Record", one line per record, e.g. "Single 5.21 . Switzerland NR 5.48"; 5 s, tap
-  closes; a goal pop-up waits for it) with confetti in the tier colour and white. Only the highest tier shows;
+  closes, deleting the solve hides it at once (user request); a goal pop-up waits for it) with confetti in the tier colour and white. Only the highest tier shows;
   a tie counts. Only official scrambles count (user request, `isOfficialScramble`): no scramble type (WCA random
   state) or 2x2 Optimal; a single of a practice type (e.g. 3BLD edges only) and an average with one such solve get
   nothing. Values in WCA units (`lib/records/records.ts`): singles truncated / averages rounded to

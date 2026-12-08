@@ -143,6 +143,8 @@ export function TimerScreen() {
   const recordsRef = useRef<RegionRecords | null>(records);
   const [recordNews, setRecordNews] = useState<RecordNews | null>(null);
   const dismissRecordNews = useCallback(() => setRecordNews(null), []);
+  // A deleted record solve takes its pop-up with it at once (user request), wherever it was deleted.
+  const shownRecordNews = recordNews && data.solves.some((s) => s.id === recordNews.sId) ? recordNews : null;
   // Sync nudge (user request): after a real new best, for regular users without an account; rare.
   const [bSyncNudge, setSyncNudge] = useState(false);
   const nudgeTimeoutRef = useRef<number | null>(null);
@@ -734,7 +736,10 @@ export function TimerScreen() {
     if (!sId || bAwaitingSaveRef.current) return;
     // Then the solve before it is shown, exactly as it ended (time, +2 or DNF), so it can be edited too.
     const store = getDataStore();
-    if (await store.deleteSolves([sId])) setLastSolveId(store.getSnapshot().solves[0]?.id ?? null);
+    if (await store.deleteSolves([sId])) {
+      setLastSolveId(store.getSnapshot().solves[0]?.id ?? null);
+      setRecordNews((news) => (news?.sId === sId ? null : news));
+    }
   };
   /** Deletes without asking (keyboard, or with the prompt off); right after a stop it waits for the save. */
   const deleteNow = async () => {
@@ -1051,11 +1056,11 @@ export function TimerScreen() {
           </button>
         )}
 
-        {recordNews && <RecordToast news={recordNews} onDismiss={dismissRecordNews} />}
+        {shownRecordNews && <RecordToast news={shownRecordNews} onDismiss={dismissRecordNews} />}
         {/* A goal pop-up waits until the record pop-up is gone. */}
-        {goalNews && !recordNews && <GoalToast news={goalNews} onDismiss={dismissGoalNews} />}
+        {goalNews && !shownRecordNews && <GoalToast news={goalNews} onDismiss={dismissGoalNews} />}
         {/* The sync nudge waits for the record and goal pop-ups. */}
-        {bSyncNudge && !recordNews && !goalNews && (
+        {bSyncNudge && !shownRecordNews && !goalNews && (
           <SyncNudge
             onNotNow={() => {
               markNudgeDismissed();
