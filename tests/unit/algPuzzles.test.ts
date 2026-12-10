@@ -35,7 +35,8 @@ describe("alg sets: listed algorithms", () => {
       for (const c of aCases) {
         expect(c.sName.length, c.sName).toBeLessThanOrEqual(32);
         expect(c.aAlgs.length, `${set.sId} ${c.sName}`).toBeGreaterThan(0);
-        expect(c.aAlgs.length).toBeLessThanOrEqual(4);
+        // speedcubedb: the 4 most voted; the user's sheets keep every entry.
+        if (set.sSource === "Most used") expect(c.aAlgs.length).toBeLessThanOrEqual(4);
         expect(c.sAlg).toBe(c.aAlgs[0]);
         for (const sAlg of c.aAlgs) expect(checkAlg(set, c, sAlg), `${set.sId} ${c.sName}: ${sAlg}`).toEqual({ bOk: true });
       }
@@ -130,6 +131,22 @@ describe("Skewb model", () => {
     const sDiagram = skewbDiagram(skewbCase("R' r R r'"));
     expect(sDiagram).toHaveLength(25);
     expect(sDiagram).not.toContain("D");
+  });
+
+  it("has every Skewb case once (same state up to a rotation and the colours)", async () => {
+    const canonical = (sAlg: string) =>
+      skewbRotations(skewbCase(sAlg))
+        .map((st) => {
+          const aSeen: number[] = [];
+          return st.map((n) => (aSeen.includes(n) ? aSeen.indexOf(n) : aSeen.push(n) - 1)).join("");
+        })
+        .sort()[0];
+    for (const [sId, nCases] of [["skns", 131], ["skeg2", 136]] as const) {
+      const aCases = await casesOf(getAlgSet(sId));
+      expect(aCases).toHaveLength(nCases);
+      expect(getAlgSet(sId).nCases).toBe(nCases);
+      expect(new Set(aCases.map((c) => canonical(c.sBase))).size, sId).toBe(nCases);
+    }
   });
 
   it("sets up every case with WCA moves from a solved Skewb (any hold), for each face it can start from", async () => {

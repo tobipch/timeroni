@@ -71,7 +71,11 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   Defaults of the old sets: the top-voted speedcubedb algorithm, deduplicated alternatives by votes (AUF / y
   variants of one algorithm count once), our own generated algorithm appended when there is room; every one is
   checked (`algPuzzles.test.ts`). Cases without community algorithms (CLL 2, L4E 2) keep ours, untagged.
-  New sets: **Skewb NS** 131 and **Skewb EG2** 430 (user's sheets; EG2 grouped by top case), **5x5 L2E** 13
+  New sets: **Skewb NS** 131 and **Skewb EG2** 136 (user's sheets; EG2: one case per top case, tabs Pi 60 /
+  Peanut 60 / L5C 16; the sheet lists several "move - algorithm" entries per case, all solve the same state:
+  they are the case's alternatives (every entry kept, the first is the default); a test checks that no Skewb
+  case appears twice up to rotation and colours; a saved case choice in which no name exists any more falls back to the
+  set's default choice), **5x5 L2E** 13
   (speedcubedb; only the case is scrambled: the case's set-up from solved with random U turns around it, no
   3x3 scramble on top, user decision), **FTO TCP** 18 (user's document; our own diagrams, its images are not
   copied; recognition text kept as note; set-up from solved with random U turns). FTO L3T and Square-1 OBL /
@@ -80,7 +84,7 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   Skewb model (`lib/algs/skewb.ts`): sheet notation R / B / F / L = top corners, r / b / f / l the bottom
   corners under them, every plain move clockwise, S = R' F R F', H = F R' F' R. The sheets do not state their
   orientation; we use the frame in which every algorithm solves its case with plain clockwise moves and the
-  layer at the bottom (assumption, all 561 cases x alternatives check). Scramble: the case is set up by a
+  layer at the bottom (assumption, every case and alternative checks). Scramble: the case is set up by a
   random rotation (uniform face on U) and the WCA corners (fixed URF), then cubing.js gives a random-state
   Skewb scramble of that state; the solved layer is white on top after the scramble, the hint says to turn it
   to the bottom. FTO (`fto.ts`): CIF-like notation with wide (w) and slice (s) turns; a set-up is reduced to

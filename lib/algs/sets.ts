@@ -222,7 +222,7 @@ export const A_ALG_SETS: readonly AlgSet[] = [
     sId: "skeg2",
     sName: "EG2",
     puzzle: "skewb",
-    nCases: 430,
+    nCases: 136,
     sDesc: "Both layers from a solved face",
     sHint: "Scramble with white on top, green in front; then hold the white face at the bottom",
     sSource: "Sheet",

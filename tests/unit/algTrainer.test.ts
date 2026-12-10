@@ -100,6 +100,9 @@ describe("trainer state", () => {
     expect(selectedOf(state, "zbll", [])).toEqual([]);
     const chosen = withSelected(state, "oll", ["C", "gone"]);
     expect(selectedOf(chosen, "oll", aCases)).toEqual(["C"]);
+    // Only renamed cases left: the default again; "None" stays empty.
+    expect(selectedOf(withSelected(state, "oll", ["gone"]), "oll", aCases)).toEqual(["A", "B", "C"]);
+    expect(selectedOf(withSelected(state, "oll", []), "oll", aCases)).toEqual([]);
     expect(selectedOf(withSelected(state, "pll", ["T"]), "pll", [{ sName: "T", sGroup: "x" }])).toEqual(["T"]);
     expect(withSelected(state, "pll", ["T"]).aSelected).toEqual(["T"]);
     expect(timesKey("pll", "T")).toBe("T");

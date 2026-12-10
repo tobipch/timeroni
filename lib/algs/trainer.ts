@@ -56,7 +56,9 @@ export function timesKey(sSet: string, sCase: string): string {
 export function selectedOf(state: TrainerState, sSet: string, aCases: readonly { sName: string; sGroup: string }[]): string[] {
   const aNames = aCases.map((c) => c.sName);
   const aChosen = sSet === "pll" ? state.aSelected : state.mSelected[sSet];
-  if (aChosen) return aChosen.filter((s) => aNames.includes(s));
+  const aKept = aChosen?.filter((s) => aNames.includes(s));
+  // A choice of renamed cases only (a set's data changed) falls back to the default; "None" stays empty.
+  if (aChosen && aKept && (aKept.length > 0 || aChosen.length === 0)) return aKept;
   if (aCases.length <= 60) return aNames;
   const sFirst = aCases[0]?.sGroup;
   return aCases.filter((c) => c.sGroup === sFirst).map((c) => c.sName);
