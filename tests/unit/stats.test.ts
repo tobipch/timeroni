@@ -12,7 +12,7 @@ import {
 import type { Penalty } from "@/lib/timer/time";
 import { bpaWpa, targetForNext } from "@/lib/stats/prediction";
 import { bestOf, rollingAverage, rollingMean } from "@/lib/stats/rolling";
-import { accuracyBuckets, computeStats, isBestSingle, phaseMeans, rollingWeighted, sessionMean, smoothRates, standardDeviation } from "@/lib/stats/summary";
+import { accuracyBuckets, computeStats, isBestSingle, N_TOP_RANK_MIN_SOLVES, phaseMeans, rollingWeighted, sessionMean, smoothRates, standardDeviation, topSingleRank } from "@/lib/stats/summary";
 
 const ok = (timeMs: number): TimedResult => ({ timeMs, penalty: "none" });
 const p2 = (timeMs: number): TimedResult => ({ timeMs, penalty: "plus2" });
@@ -205,5 +205,35 @@ describe("isBestSingle (confetti)", () => {
     expect(isBestSingle(aSolves, ok(9500))).toBe(false);
     expect(isBestSingle([...aSolves, dnf()], dnf())).toBe(false);
     expect(isBestSingle([dnf(), ok(12000)], ok(12000))).toBe(true);
+  });
+});
+
+describe("topSingleRank (PB n! badge)", () => {
+  type EventSolve = { timeMs: number; penalty: Penalty; event: string };
+  const solve = (timeMs: number, penalty: Penalty = "none", event = "333"): EventSolve => ({ timeMs, penalty, event });
+  // 299 solves from 10.000 s up, so a new one makes 300.
+  const base = Array.from({ length: N_TOP_RANK_MIN_SOLVES - 1 }, (_, i) => solve(10_000 + i * 10));
+
+  it("gives the place among the session's singles of the event, ties sharing the better place", () => {
+    const fresh = solve(10_055);
+    expect(topSingleRank([fresh, ...base], fresh)).toBe(7);
+    const best = solve(9_000);
+    expect(topSingleRank([best, ...base], best)).toBe(1);
+    const tied = solve(10_020);
+    expect(topSingleRank([tied, ...base], tied)).toBe(3);
+    const plus2 = solve(8_070, "plus2");
+    expect(topSingleRank([plus2, ...base], plus2)).toBe(8);
+  });
+
+  it("is null outside the top 10, for DNFs and below 300 solves of the event", () => {
+    const slow = solve(10_095);
+    expect(topSingleRank([slow, ...base], slow)).toBeNull();
+    const dnf = solve(5_000, "dnf");
+    expect(topSingleRank([dnf, ...base], dnf)).toBeNull();
+    const early = solve(10_055);
+    expect(topSingleRank([early, ...base.slice(1)], early)).toBeNull();
+    // Playground: other events do not count.
+    const other = solve(10_055, "none", "222");
+    expect(topSingleRank([other, ...base], other)).toBeNull();
   });
 });

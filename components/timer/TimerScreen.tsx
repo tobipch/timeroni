@@ -35,7 +35,7 @@ import { parseScrambleKey, scrambleKey } from "@/lib/scramble/scrambleTypes";
 import { getServerSettings, getSettings, subscribeSettings, type Settings } from "@/lib/settings/settings";
 import { DNF } from "@/lib/stats/average";
 import { buildRounds } from "@/lib/stats/compsim";
-import { isBestSingle } from "@/lib/stats/summary";
+import { isBestSingle, topSingleRank } from "@/lib/stats/summary";
 import { S_SCRAMBLE_MARK } from "@/lib/vitals/collect";
 import { formatStat, precisionFor, solveText } from "@/lib/stats/format";
 import { isBestMulti, multiPenalty } from "@/lib/stats/multi";
@@ -348,6 +348,9 @@ export function TimerScreen() {
         // Entered results (FMC, MultiBLD) have no time on screen: the confetti starts in the middle.
         const point = stopPointRef.current ?? (rect ? { nX: rect.left + rect.width / 2, nY: rect.top + rect.height / 2 } : { nX: window.innerWidth / 2, nY: window.innerHeight / 2 });
         if (point) launchConfetti(point.nX, point.nY, aConfetti);
+        triggerHaptic("success");
+      } else if (saved && !saved.solve.multi && getDataStore().getSnapshot().bSolvesComplete && (topSingleRank(aWithNew, saved.solve) ?? 0) > 1) {
+        // A top-10 single of a long session ("PB n!" badge above the time): a haptic, no confetti.
         triggerHaptic("success");
       }
       stopPointRef.current = null;
@@ -804,6 +807,11 @@ export function TimerScreen() {
   const bBestSingle = lastSolve !== null && lastSolve.penalty !== "dnf" && isBestSingle(data.solves, lastSolve);
   // A record single wears the record crown instead (NR / CR / WR, user request).
   const singleTier = lastSolve ? recordTier(singleValue(lastSolve), "single", records, lastSolve.event) : null;
+  // Places 2-10 of a session with 300+ solves get a "PB n!" badge (user request; place 1 keeps the crown).
+  const nTopRank = useMemo(
+    () => (lastSolve && !lastSolve.multi && data.bSolvesComplete ? topSingleRank(data.solves, lastSolve) : null),
+    [lastSolve, data.solves, data.bSolvesComplete],
+  );
   const timeElement = (
     <div className="relative">
       {singleTier && lastSolve && (
@@ -826,6 +834,16 @@ export function TimerScreen() {
           className="best-crown hide-when-active pointer-events-none absolute bottom-full left-1/2 -mb-1 -translate-x-1/2"
           data-testid="best-single-crown"
         />
+      )}
+      {nTopRank !== null && nTopRank > 1 && !bBestSingle && !singleTier && lastSolve && (
+        <span
+          key={lastSolve.id}
+          data-testid="pb-rank"
+          // Overlaps the empty top of the line box (leading-none) like the crown, so it stays close to the digits.
+          className="pb-rank hide-when-active pointer-events-none absolute bottom-full left-1/2 -mb-1 -translate-x-1/2"
+        >
+          PB {nTopRank}!
+        </span>
       )}
       <div ref={elTime} data-testid="time" className="time-display leading-none">
         0.000

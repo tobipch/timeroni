@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consoleProblems, createSession, openSettings, openTimer, setSetting } from "./helpers";
+import { consoleProblems, createSession, openSettings, openTimer, seedSolves, setSetting } from "./helpers";
 
 async function enterTimes(page: Page, aTimes: string[]) {
   const input = page.getByLabel("Enter time");
@@ -33,6 +33,24 @@ test("timer stats card: ao5 and mean", async ({ page }) => {
   if (await hint.isVisible()) await hint.getByRole("button", { name: "Dismiss" }).click();
   await page.getByTestId("stat-ao5").click();
   await expect(page.getByRole("dialog", { name: "Stats Detail" }).getByTestId("stats-detail-average")).toHaveText("12.000");
+});
+
+test("PB n! badge: places 2-10 of a session with 300+ solves, place 1 keeps the crown", async ({ page }) => {
+  // 299 solves from 10.000 s in 10 ms steps: the next one makes 300.
+  await seedSolves(page, Array.from({ length: 299 }, (_, i) => 10_000 + i * 10));
+  const badge = page.getByTestId("pb-rank");
+  await expect(badge).toHaveCount(0);
+  // 10.05 has five faster singles: place 6.
+  await enterTimes(page, ["1005"]);
+  await expect(badge).toHaveText("PB 6!");
+  await expect(page.getByTestId("best-single-crown")).toHaveCount(0);
+  // Outside the top 10: no badge.
+  await enterTimes(page, ["2000"]);
+  await expect(badge).toHaveCount(0);
+  // A new best: the crown, not "PB 1!".
+  await enterTimes(page, ["900"]);
+  await expect(page.getByTestId("best-single-crown")).toBeVisible();
+  await expect(badge).toHaveCount(0);
 });
 
 test("timer stats card: crown and proximity line at a best average, crown at a best single", async ({ page }) => {

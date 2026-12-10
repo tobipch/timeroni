@@ -533,6 +533,59 @@ html[data-tool] :is(.app-nav, .app-banners) {
 }
 
 /*
+ * "PB n!" badge (user request): places 2-10 of a session with 300+ solves. Accent fill (white text stays AA),
+ * a glow in the gradient colour; it bounces in, a shine runs over it twice and the glow breathes once.
+ */
+.pb-rank {
+  isolation: isolate;
+  overflow: hidden;
+  white-space: nowrap;
+  border-radius: 9999px;
+  padding: 0.15em 0.6em;
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--color-gradient-from) 55%, transparent);
+  transform-origin: bottom;
+}
+.pb-rank::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%);
+  transform: translateX(-120%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pb-rank {
+    animation:
+      pb-rank-pop 650ms cubic-bezier(0.3, 1.7, 0.5, 1),
+      pb-rank-glow 1.6s ease-out 650ms;
+  }
+  .pb-rank::after {
+    animation: record-shine 1.1s ease-in-out 450ms 2;
+  }
+}
+@keyframes pb-rank-pop {
+  0% {
+    opacity: 0;
+    scale: 0.2;
+  }
+  60% {
+    opacity: 1;
+    scale: 1.18;
+  }
+}
+@keyframes pb-rank-glow {
+  30% {
+    box-shadow: 0 0 26px color-mix(in srgb, var(--color-gradient-from) 90%, transparent);
+  }
+}
+
+/*
  * Record crowns (NR / CR / WR, user request): a fixed tier colour, white outline and gems, a letter badge
  * with a shine and a glow, so they stand apart from the theme-coloured PB crown on every theme preset.
  */

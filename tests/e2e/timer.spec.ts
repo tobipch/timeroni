@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { consoleProblems, createSession, dismissInstallHint, expectPhase, format, openTimer, pointer, setSetting, startSolve, swipe } from "./helpers";
+import { consoleProblems, createSession, dismissInstallHint, expectPhase, format, openTimer, pointer, seedSolves, setSetting, startSolve, swipe } from "./helpers";
 
 test.beforeEach(async ({ page, browserName, isMobile }) => {
   await openTimer(page);
@@ -202,46 +202,6 @@ test("inspection: Cancel under the time ends the inspection", async ({ page }) =
   await expect(cancel).toBeHidden();
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 0");
 });
-
-/** Writes solves with the given times into the first session (straight into IndexedDB) and reloads. */
-async function seedSolves(page: import("@playwright/test").Page, aTimesMs: number[], nTotal = aTimesMs.length) {
-  // Later batches get later dates, so they are the newest solves.
-  const nFirst = nTotal - aTimesMs.length;
-  await page.evaluate(async ([aTimes, nFirstIndex]) => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("timeroni");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const sessions = await new Promise<{ id: string }[]>((resolve, reject) => {
-      const request = db.transaction("sessions").objectStore("sessions").getAll();
-      request.onsuccess = () => resolve(request.result as { id: string }[]);
-      request.onerror = () => reject(request.error);
-    });
-    const tx = db.transaction("solves", "readwrite");
-    const nStart = 1_700_000_000_000 + nFirstIndex * 60_000;
-    aTimes.forEach((nTimeMs, i) =>
-      tx.objectStore("solves").put({
-        id: crypto.randomUUID(),
-        sessionId: sessions[0]?.id ?? "",
-        timeMs: nTimeMs,
-        penalty: "none",
-        scramble: "R U R' U'",
-        event: "333",
-        createdAt: nStart + i * 60_000,
-        updatedAt: nStart + i * 60_000,
-        deleted: false,
-      }),
-    );
-    await new Promise<void>((resolve, reject) => {
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  }, [aTimesMs, nFirst] as const);
-  await page.reload();
-  await expect(page.getByTestId("solve-count")).toHaveText(`Solves: ${nTotal}`);
-}
 
 test("stats card: long averages (minutes, hours) shrink to fit their cells", async ({ page }) => {
   const card = page.getByTestId("timer-stats");

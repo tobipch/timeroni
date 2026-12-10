@@ -51,6 +51,11 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   the gradient text and an own SVG crown (`CrownIcon`, gradient from the theme) sits above the label. A best
   single (`isBestSingle`, never DNF) puts a larger crown above the time (hidden during an attempt). Crowns pop
   in (`best-crown`, not with reduced motion). Cells without a best keep a faint empty track.
+- **"PB n!" badge** (user request): places 2-10 among the session's singles of the event (`topSingleRank` in
+  `lib/stats/summary.ts`, ties share the better place, never DNF / MultiBLD) once the session has 300 solves of
+  that event (`N_TOP_RANK_MIN_SOLVES`) get an accent pill "PB 7!" in the crown's spot above the time (`.pb-rank`:
+  bounces in, a shine runs over it twice, the glow breathes once; no animation with reduced motion) and a success
+  haptic after the save. Place 1 keeps the crown + confetti; a record crown wins over both.
 - **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than half the
   "Gesture Activation Distance" (default 50 px) turns a press into a swipe (aborts the hold / just-started
   inspection, never starts the timer); at release the dominant axis >= the distance decides. Without the

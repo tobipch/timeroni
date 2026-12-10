@@ -168,3 +168,26 @@ export function isBestSingle(aSolves: readonly TimedResult[], solve: TimedResult
   if (nValue === DNF) return false;
   return aSolves.every((other) => effectiveMs(other) >= nValue);
 }
+
+/** Sessions need this many solves of the event before a top-10 single gets its "PB n!" badge (user request). */
+export const N_TOP_RANK_MIN_SOLVES = 300;
+export const N_TOP_RANK_MAX = 10;
+
+/**
+ * Place of a single among the session's singles of its event (1 = best; ties share the better place), or
+ * null when it is a DNF, outside the top N_TOP_RANK_MAX or the session has fewer than N_TOP_RANK_MIN_SOLVES
+ * solves of that event. `aSolves` must contain the solve itself.
+ */
+export function topSingleRank<T extends TimedResult & { event: string }>(aSolves: readonly T[], solve: T): number | null {
+  const nValue = effectiveMs(solve);
+  if (nValue === DNF) return null;
+  let nCount = 0;
+  let nFaster = 0;
+  for (const other of aSolves) {
+    if (other.event !== solve.event) continue;
+    nCount++;
+    if (effectiveMs(other) < nValue) nFaster++;
+  }
+  if (nCount < N_TOP_RANK_MIN_SOLVES || nFaster >= N_TOP_RANK_MAX) return null;
+  return nFaster + 1;
+}
