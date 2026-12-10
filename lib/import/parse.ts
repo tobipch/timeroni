@@ -1,6 +1,7 @@
 import * as z from "zod/mini";
 import { N_COMMENT_MAX, N_MAX_PHASES, N_MIN_PHASES, sessionSchema, solveSchema, type Session, type Solve } from "@/lib/db/schema";
 import { N_BACKUP_VERSION, S_BACKUP_FORMAT } from "@/lib/export/formats";
+import { algEditsSchema } from "@/lib/settings/schema";
 import type { EventId } from "@/lib/scramble/events";
 import type { Penalty } from "@/lib/timer/time";
 
@@ -24,7 +25,7 @@ interface ForeignSolve {
 }
 
 export type ParsedImport =
-  | { format: "backup"; sessions: Session[]; solves: Solve[]; nInvalid: number }
+  | { format: "backup"; sessions: Session[]; solves: Solve[]; nInvalid: number; algEdits: Record<string, string> }
   | { format: "cstimer"; sessions: { sName: string; event: EventId; bKnownEvent: boolean; solves: ForeignSolve[] }[]; nInvalid: number };
 
 export class ImportError extends Error {}
@@ -36,6 +37,7 @@ const backupSchema = z.object({
   version: z.literal(N_BACKUP_VERSION),
   sessions: z.array(z.unknown()).check(z.maxLength(N_IMPORT_MAX_SESSIONS)),
   solves: z.array(z.unknown()).check(z.maxLength(N_IMPORT_MAX_SOLVES)),
+  algEdits: z.optional(z.unknown()),
 });
 
 /** Every record is validated on its own: invalid ones (and solves of unknown sessions) are skipped and counted. */
@@ -56,7 +58,7 @@ function parseBackup(raw: unknown): ParsedImport {
     if (solve.success && sessionIds.has(solve.data.sessionId)) solves.push(solve.data);
     else nInvalid++;
   }
-  return { format: "backup", sessions, solves, nInvalid };
+  return { format: "backup", sessions, solves, nInvalid, algEdits: algEditsSchema.parse(parsed.data.algEdits ?? {}) };
 }
 
 // ---------- csTimer ----------

@@ -1,39 +1,46 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { GridIcon } from "@/components/Icons";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ChevronLeftIcon, GridIcon } from "@/components/Icons";
+import { Modal } from "@/components/Modal";
+import { PuzzleIcon } from "@/components/PuzzleIcon";
 import { ToolHeader } from "@/components/tools/ToolHeader";
 import { useToolTimer } from "@/components/tools/useToolTimer";
 import { getDataStore } from "@/lib/data/client";
-import { A_ALG_SETS, caseSetup, getAlgSet, groupsOf, type AlgCase, type AlgSet } from "@/lib/algs/sets";
+import { checkAlg } from "@/lib/algs/check";
+import { A_ALG_SETS, A_PUZZLES, caseSetup, getAlgSet, groupsOf, type AlgCase, type AlgSet, type Puzzle } from "@/lib/algs/sets";
 import { addTime, loadTrainer, pickCase, recentMean, saveTrainer, selectedOf, timesKey, withSelected, type TrainerState } from "@/lib/algs/trainer";
 import { scrambleForCase } from "@/lib/scramble/cubing";
 import { CaseDiagram } from "./CaseDiagram";
-import { usePrecision } from "@/lib/settings/settings";
+import { getSettings, subscribeSettings, updateSettings, usePrecision } from "@/lib/settings/settings";
 import { formatAverageMs, formatMs } from "@/lib/timer/time";
-
-function Toggle({ sLabel, bOn, onChange }: { sLabel: string; bOn: boolean; onChange: (b: boolean) => void }) {
-  return (
-    <label className="flex items-center justify-between gap-3 py-2">
-      <span>{sLabel}</span>
-      <input type="checkbox" role="switch" className="h-5 w-5 accent-[var(--color-accent)]" checked={bOn} onChange={(e) => onChange(e.target.checked)} />
-    </label>
-  );
-}
 
 interface Attempt {
   sCase: string;
   sScramble: string | null;
 }
 
+type Edits = Readonly<Record<string, string>>;
+const M_NO_EDITS: Edits = {};
+const editKey = (set: AlgSet, c: AlgCase) => `${set.sId}:${c.sName}`;
+
+/** The user's own algorithms (synced settings). */
+function useEdits(): Edits {
+  return useSyncExternalStore(
+    subscribeSettings,
+    () => getSettings().algEdits,
+    () => M_NO_EDITS,
+  );
+}
+const algOf = (edits: Edits, set: AlgSet, c: AlgCase) => edits[editKey(set, c)] ?? c.sAlg;
+
 /** "T perm" for PLL, the case name elsewhere. */
 const caseLabel = (set: AlgSet, sName: string) => (set.sId === "pll" ? `${sName} perm` : sName);
+/** In a section (Skewb EG2: "Pi U + skip"), a case is named by what follows the section's name. */
+const shortName = (c: AlgCase) => (c.sSub && c.sName.startsWith(`${c.sSub} / `) ? c.sName.slice(c.sSub.length + 3) : c.sName);
 
 /** The cases of a set, loaded on demand (ZBLL and the others are separate chunks). */
 function useCases(set: AlgSet): AlgCase[] | null {
-  const [loaded, setLoaded] = useState<{
-    sId: string;
-    aCases: AlgCase[];
-  } | null>(null);
+  const [loaded, setLoaded] = useState<{ sId: string; aCases: AlgCase[] } | null>(null);
   useEffect(() => {
     let bLive = true;
     set
@@ -49,21 +56,28 @@ function useCases(set: AlgSet): AlgCase[] | null {
   return loaded?.sId === set.sId ? loaded.aCases : null;
 }
 
+type Level = "puzzles" | "sets" | "cases";
+
 /**
- * Alg Trainer (user request, approved prototype "Timeroni Tools"; sets added on request): PLL, OLL, COLL,
- * ZBLL, CMLL, CLL, EG-1, EG-2 and L4E. Pick a set and cases, then each attempt shows a random-state
- * scramble that sets up one of them (random U turns before and after); the case and its algorithm are
- * revealed after the stop. Times stay on the device.
+ * Alg Trainer (user request; rebuilt after the approved prototype "Alg Trainer rebuild"): pick the puzzle,
+ * then the set, then the cases. Train: each attempt shows a scramble that sets up one of the chosen cases;
+ * the case and its algorithm are revealed after the stop. Algs: every case with its algorithm; pick
+ * another one or type your own (checked on a virtual puzzle), kept in the synced settings.
  */
 export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
   const [state, setState] = useState<TrainerState>(() => loadTrainer());
+  const [level, setLevel] = useState<Level>("cases");
+  const [tab, setTab] = useState<"train" | "algs">("train");
   const [bTraining, setTraining] = useState(false);
   const set = getAlgSet(state.sSet);
+  const [puzzle, setPuzzle] = useState<Puzzle>(set.puzzle);
   const aCases = useCases(set);
+  const edits = useEdits();
   const update = (next: TrainerState) => {
     setState(next);
     saveTrainer(next);
   };
+  const sPuzzleName = A_PUZZLES.find((p) => p.puzzle === puzzle)?.sName ?? "";
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-bg" data-testid="alg-trainer">
@@ -73,43 +87,113 @@ export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
         </span>
       </ToolHeader>
       {bTraining && aCases ? (
-        <TrainView set={set} aCases={aCases} state={state} onState={update} onBack={() => setTraining(false)} />
+        <TrainView set={set} aCases={aCases} state={state} edits={edits} onState={update} onBack={() => setTraining(false)} />
       ) : (
-        <PickView set={set} aCases={aCases} state={state} onState={update} onStart={() => setTraining(true)} />
+        <>
+          <div className="mx-auto mt-3 flex w-full max-w-xl gap-1 px-4" role="group" aria-label="View">
+            {(["train", "algs"] as const).map((s) => (
+              <button key={s} type="button" aria-pressed={tab === s} className={`flex-1 rounded-lg py-1.5 text-[15px] font-semibold ${tab === s ? "bg-accent text-white" : "bg-surface text-muted"}`} onClick={() => setTab(s)}>
+                {s === "train" ? "Train" : "Algs"}
+              </button>
+            ))}
+          </div>
+          {level !== "puzzles" && (
+            <nav className="mx-auto flex w-full max-w-xl items-center gap-1 px-3 pt-2 text-[15px]" aria-label="Breadcrumb" data-testid="alg-crumb">
+              <button type="button" aria-label="Back" className="flex h-8 w-8 items-center justify-center text-accent-text" onClick={() => setLevel(level === "cases" ? "sets" : "puzzles")}>
+                <ChevronLeftIcon />
+              </button>
+              <button type="button" className="font-medium text-accent-text" onClick={() => setLevel("sets")}>
+                {sPuzzleName}
+              </button>
+              {level === "cases" && (
+                <>
+                  <span className="text-muted">&rsaquo;</span>
+                  <span className="font-semibold">{set.sName}</span>
+                </>
+              )}
+            </nav>
+          )}
+          {level === "puzzles" && (
+            <PuzzleList
+              onPick={(p) => {
+                setPuzzle(p);
+                setLevel("sets");
+              }}
+            />
+          )}
+          {level === "sets" && (
+            <SetList
+              puzzle={puzzle}
+              current={set}
+              onPick={(sId) => {
+                update({ ...state, sSet: sId });
+                setLevel("cases");
+              }}
+            />
+          )}
+          {level === "cases" &&
+            (tab === "train" ? (
+              <PickView set={set} aCases={aCases} state={state} onState={update} onStart={() => setTraining(true)} />
+            ) : (
+              <AlgsView set={set} aCases={aCases} edits={edits} />
+            ))}
+        </>
       )}
     </div>
   );
 }
 
-const M_PUZZLE_NAME = {
-  "333": "3x3",
-  "222": "2x2",
-  pyram: "Pyraminx",
-} as const;
-
-function SetPicker({ set, onPick }: { set: AlgSet; onPick: (sId: string) => void }) {
+function PuzzleList({ onPick }: { onPick: (p: Puzzle) => void }) {
   return (
-    <div className="grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-2" role="group" aria-label="Algorithm set">
-      {(["333", "222", "pyram"] as const).map((puzzle) => (
-        <div key={puzzle} className="contents">
-          <span className="pt-1.5 text-xs font-medium text-muted">{M_PUZZLE_NAME[puzzle]}</span>
-          <div className="flex flex-wrap gap-1.5">
-            {A_ALG_SETS.filter((x) => x.puzzle === puzzle).map((x) => (
-              <button
-                key={x.sId}
-                type="button"
-                aria-pressed={x.sId === set.sId}
-                className={`rounded-lg px-2.5 py-1 text-sm font-semibold ${x.sId === set.sId ? "bg-accent text-white" : "bg-surface"}`}
-                onClick={() => onPick(x.sId)}
-              >
-                {x.sName}
-                <span className={`ml-1 text-xs font-normal ${x.sId === set.sId ? "text-white/80" : "text-muted"}`}>{x.nCases}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+    <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-2 overflow-y-auto px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+24px)]">
+      <p className="text-[13px] font-medium text-muted">PUZZLE</p>
+      <div className="grid grid-cols-2 gap-2">
+        {A_PUZZLES.map(({ puzzle, sName }) => (
+          <button key={puzzle} type="button" aria-label={sName} className="flex flex-col items-start gap-1 rounded-xl bg-surface p-3 text-left" onClick={() => onPick(puzzle)}>
+            <PuzzleIcon event={puzzle} nSize={30} />
+            <b className="text-[17px]">{sName}</b>
+            <span className="text-xs text-muted">
+              {A_ALG_SETS.filter((s) => s.puzzle === puzzle)
+                .map((s) => s.sName)
+                .join(" \u00b7 ")}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SetList({ puzzle, current, onPick }: { puzzle: Puzzle; current: AlgSet; onPick: (sId: string) => void }) {
+  return (
+    <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-2 overflow-y-auto px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+24px)]">
+      <p className="text-[13px] font-medium text-muted">SET</p>
+      {A_ALG_SETS.filter((s) => s.puzzle === puzzle).map((s) => (
+        <button
+          key={s.sId}
+          type="button"
+          aria-label={s.sName}
+          aria-current={s.sId === current.sId}
+          className={`flex items-center gap-3 rounded-xl bg-surface px-4 py-3 text-left ${s.sId === current.sId ? "outline-2 outline-accent" : ""}`}
+          onClick={() => onPick(s.sId)}
+        >
+          <span className="min-w-0 flex-1">
+            <b className="block text-[17px]">{s.sName}</b>
+            <span className="block text-sm text-muted">{s.sDesc}</span>
+          </span>
+          <span className="text-sm text-muted">{s.nCases} cases</span>
+        </button>
       ))}
     </div>
+  );
+}
+
+function Switch({ sLabel, bOn, onChange }: { sLabel: string; bOn: boolean; onChange: (b: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" role="switch" className="h-4 w-4 accent-[var(--color-accent)]" checked={bOn} onChange={(e) => onChange(e.target.checked)} />
+      <span>{sLabel}</span>
+    </label>
   );
 }
 
@@ -161,80 +245,215 @@ function PickView({ set, aCases, state, onState, onStart }: { set: AlgSet; aCase
         data-testid="alg-case"
       >
         <CaseDiagram set={set} c={c} nSize={56} />
-        <span className="text-sm font-semibold">{c.sName}</span>
+        <span className="text-center text-sm leading-tight font-semibold">{shortName(c)}</span>
         <span className="font-mono text-xs text-muted">{nMean !== null ? `${formatAverageMs(nMean, nDp)} (${aTimes?.length ?? 0})` : "-"}</span>
       </button>
     );
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3 overflow-y-auto px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+24px)]">
-      <SetPicker set={set} onPick={(sId) => onState({ ...state, sSet: sId })} />
-      {aCases === null ? (
-        <p className="py-8 text-center text-sm text-muted">Loading cases...</p>
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Select cases">
-            <button type="button" className="rounded-full bg-surface px-3 py-1 text-sm font-medium" onClick={() => setSelected(aAll.map((c) => c.sName))}>
-              All
-            </button>
-            <button type="button" className="rounded-full bg-surface px-3 py-1 text-sm font-medium" onClick={() => setSelected([])}>
-              None
-            </button>
-            {groupsOf(aAll).map((sGroup) => {
-              const aGroup = namesOf((c) => c.sGroup === sGroup);
-              const bAll = aGroup.every((s) => aSelected.has(s));
+    <>
+      <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3 overflow-y-auto px-4 pt-2 pb-4">
+        {aCases === null ? (
+          <p className="py-8 text-center text-sm text-muted">Loading cases...</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Select cases">
+              <button type="button" className="rounded-full bg-surface px-3 py-1 text-sm font-medium" onClick={() => setSelected(aAll.map((c) => c.sName))}>
+                All
+              </button>
+              <button type="button" className="rounded-full bg-surface px-3 py-1 text-sm font-medium" onClick={() => setSelected([])}>
+                None
+              </button>
+              {groupsOf(aAll).map((sGroup) => {
+                const aGroup = namesOf((c) => c.sGroup === sGroup);
+                const bAll = aGroup.every((s) => aSelected.has(s));
+                return (
+                  <button
+                    key={sGroup}
+                    type="button"
+                    aria-pressed={bAll}
+                    className={`rounded-full px-3 py-1 text-sm font-medium ${bAll ? "bg-accent text-white" : "bg-surface text-muted"}`}
+                    onClick={() => toggleGroup(aGroup)}
+                  >
+                    {sGroup}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[13px] font-medium text-muted" data-testid="alg-selected-count">
+              {aSelected.size} OF {aAll.length} CASES
+            </p>
+            {aSections.map((sSection) => {
+              const aIn = aAll.filter((c) => (c.sSub ?? "") === sSection);
+              const aNames = aIn.map((c) => c.sName);
               return (
-                <button
-                  key={sGroup}
-                  type="button"
-                  aria-pressed={bAll}
-                  className={`rounded-full px-3 py-1 text-sm font-medium ${bAll ? "bg-accent text-white" : "bg-surface text-muted"}`}
-                  onClick={() => toggleGroup(aGroup)}
-                >
-                  {sGroup}
-                </button>
+                <section key={sSection} className="flex flex-col gap-2">
+                  {sSection && (
+                    <button type="button" className="flex items-baseline justify-between text-left" onClick={() => toggleGroup(aNames)} aria-label={`Select ${sSection}`}>
+                      <b className="text-[15px]">{sSection}</b>
+                      <span className="text-xs text-muted">
+                        {aNames.filter((s) => aSelected.has(s)).length} / {aNames.length}
+                      </span>
+                    </button>
+                  )}
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-2">{aIn.map(caseButton)}</div>
+                </section>
               );
             })}
-          </div>
-          <p className="text-[13px] font-medium text-muted" data-testid="alg-selected-count">
-            {aSelected.size} OF {aAll.length} CASES
-          </p>
-          {aSections.map((sSection) => {
-            const aIn = aAll.filter((c) => (c.sSub ?? "") === sSection);
-            const aNames = aIn.map((c) => c.sName);
-            return (
-              <section key={sSection} className="flex flex-col gap-2">
-                {sSection && (
-                  <button type="button" className="flex items-baseline justify-between text-left" onClick={() => toggleGroup(aNames)} aria-label={`Select ${sSection}`}>
-                    <b className="text-[15px]">{sSection}</b>
-                    <span className="text-xs text-muted">
-                      {aNames.filter((s) => aSelected.has(s)).length} / {aNames.length}
-                    </span>
-                  </button>
-                )}
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-2">{aIn.map(caseButton)}</div>
-              </section>
-            );
-          })}
-        </>
-      )}
-      <section className="rounded-xl bg-surface px-3 py-1">
-        <Toggle sLabel={set.puzzle === "pyram" ? "Random top turn" : "Random AUF"} bOn={state.bAuf} onChange={(b) => onState({ ...state, bAuf: b })} />
-        <Toggle sLabel="Slower cases come more often" bOn={state.bWeighted} onChange={(b) => onState({ ...state, bWeighted: b })} />
-      </section>
-      <button type="button" disabled={aSelected.size === 0} className="rounded-xl bg-accent py-3 text-lg font-semibold text-white disabled:opacity-40" onClick={onStart}>
-        Start
-      </button>
-      <p className="px-1 text-xs text-muted">
-        Each scramble sets up one of the chosen cases. Times are kept on this device only, apart from your sessions.
-        {set.sId !== "pll" && set.sId !== "oll" ? " Algorithms were found by our own search (short, R and U first); yours may differ." : ""}
-      </p>
+            <p className="px-1 text-xs text-muted">Each scramble sets up one of the chosen cases. Times are kept on this device only, apart from your sessions.</p>
+          </>
+        )}
+      </div>
+      <footer className="mx-auto flex w-full max-w-xl shrink-0 flex-col gap-2 border-t border-surface-2 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+12px)]">
+        <div className="flex flex-wrap gap-x-5 gap-y-1">
+          {set.puzzle !== "skewb" && <Switch sLabel={set.puzzle === "pyram" ? "Random top turn" : "Random AUF"} bOn={state.bAuf} onChange={(b) => onState({ ...state, bAuf: b })} />}
+          <Switch sLabel="Slower cases more often" bOn={state.bWeighted} onChange={(b) => onState({ ...state, bWeighted: b })} />
+        </div>
+        <button type="button" disabled={aSelected.size === 0 || aCases === null} className="rounded-xl bg-accent py-3 text-lg font-semibold text-white disabled:opacity-40" onClick={onStart}>
+          Start &middot; {aSelected.size} {aSelected.size === 1 ? "case" : "cases"}
+        </button>
+      </footer>
+    </>
+  );
+}
+
+function AlgsView({ set, aCases, edits }: { set: AlgSet; aCases: AlgCase[] | null; edits: Edits }) {
+  const [sQuery, setQuery] = useState("");
+  const [bEdited, setEdited] = useState(false);
+  const [open, setOpen] = useState<AlgCase | null>(null);
+  const aAll = aCases ?? [];
+  const bIsEdited = (c: AlgCase) => editKey(set, c) in edits;
+  const sQ = sQuery.trim().toLowerCase();
+  const aShown = aAll.filter((c) => (!bEdited || bIsEdited(c)) && (!sQ || c.sName.toLowerCase().includes(sQ) || algOf(edits, set, c).toLowerCase().includes(sQ)));
+  const nEdited = aAll.filter(bIsEdited).length;
+  return (
+    <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-2 overflow-y-auto px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+24px)]">
+      <input
+        type="search"
+        aria-label="Search cases or moves"
+        placeholder="Search cases or moves"
+        className="rounded-lg bg-surface px-3 py-2 text-base"
+        value={sQuery}
+        onChange={(e) => setQuery(e.target.value)}
+        autoComplete="off"
+      />
+      <div className="flex gap-1.5" role="group" aria-label="Filter">
+        <button type="button" aria-pressed={!bEdited} className={`rounded-full px-3 py-1 text-sm font-medium ${!bEdited ? "bg-accent text-white" : "bg-surface text-muted"}`} onClick={() => setEdited(false)}>
+          All {aAll.length}
+        </button>
+        <button type="button" aria-pressed={bEdited} className={`rounded-full px-3 py-1 text-sm font-medium ${bEdited ? "bg-accent text-white" : "bg-surface text-muted"}`} onClick={() => setEdited(true)}>
+          Edited {nEdited}
+        </button>
+      </div>
+      {aCases === null && <p className="py-8 text-center text-sm text-muted">Loading cases...</p>}
+      {groupsOf(aShown).map((sGroup) => (
+        <section key={sGroup} className="flex flex-col gap-1.5">
+          <h3 className="pt-2 text-[13px] font-medium text-muted">{sGroup.toUpperCase()}</h3>
+          {aShown
+            .filter((c) => c.sGroup === sGroup)
+            .map((c) => (
+              <button key={c.sName} type="button" aria-label={caseLabel(set, c.sName)} className="flex items-center gap-3 rounded-xl bg-surface p-2 text-left" onClick={() => setOpen(c)} data-testid="alg-row">
+                <CaseDiagram set={set} c={c} nSize={48} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <b>{caseLabel(set, c.sName)}</b>
+                    {bIsEdited(c) && <span className="rounded bg-accent px-1 text-[11px] font-semibold text-white">EDITED</span>}
+                  </span>
+                  {c.sNote && <span className="block text-xs text-muted">{c.sNote}</span>}
+                  <code className="block font-mono text-[13px] break-words">{algOf(edits, set, c)}</code>
+                </span>
+              </button>
+            ))}
+        </section>
+      ))}
+      {aCases !== null && aShown.length === 0 && <p className="py-6 text-center text-sm text-muted">No case matches.</p>}
+      {open && <AlgSheet key={open.sName} set={set} c={open} edits={edits} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
-function TrainView({ set, aCases, state, onState, onBack }: { set: AlgSet; aCases: AlgCase[]; state: TrainerState; onState: (s: TrainerState) => void; onBack: () => void }) {
+/** Pick one of the listed algorithms or type your own; saved in the synced settings. */
+function AlgSheet({ set, c, edits, onClose }: { set: AlgSet; c: AlgCase; edits: Edits; onClose: () => void }) {
+  const sKey = editKey(set, c);
+  const sEdit = edits[sKey];
+  const nListed = sEdit === undefined ? 0 : c.aAlgs.indexOf(sEdit);
+  const [pick, setPick] = useState<number | "own">(nListed >= 0 ? nListed : "own");
+  const [sOwn, setOwn] = useState(nListed >= 0 ? "" : (sEdit ?? ""));
+  const check = pick === "own" ? checkAlg(set, c, sOwn) : null;
+  const write = (sAlg: string | null) => {
+    const next: Record<string, string> = { ...edits };
+    if (sAlg === null || sAlg === c.sAlg) delete next[sKey];
+    else next[sKey] = sAlg;
+    updateSettings({ algEdits: next });
+    onClose();
+  };
+  const option = (bOn: boolean, onPick: () => void, content: ReactNode) => (
+    <button type="button" aria-pressed={bOn} className={`flex w-full items-center gap-3 rounded-xl bg-surface-2 px-3 py-2.5 text-left ${bOn ? "outline-2 outline-accent" : ""}`} onClick={onPick}>
+      <span className={`h-4 w-4 shrink-0 rounded-full border-2 ${bOn ? "border-accent bg-accent" : "border-muted"}`} aria-hidden="true" />
+      {content}
+    </button>
+  );
+  return (
+    <Modal sTitle={caseLabel(set, c.sName)} bOpen onClose={onClose}>
+      <div className="flex flex-col gap-2" data-testid="alg-sheet">
+        <div className="flex items-center gap-3">
+          <CaseDiagram set={set} c={c} nSize={76} />
+          <p className="text-sm text-muted">
+            {set.sName} &middot; {c.sGroup}
+            {c.sNote ? ` \u00b7 ${c.sNote}` : ""}
+          </p>
+        </div>
+        <p className="pt-1 text-[13px] font-medium text-muted">ALGORITHM</p>
+        {c.aAlgs.map((sAlg, i) => (
+          <div key={sAlg}>
+            {option(
+              pick === i,
+              () => setPick(i),
+              <>
+                <code className="min-w-0 flex-1 font-mono text-[14px] break-words">{sAlg}</code>
+                {i === 0 && c.bSourced && <span className="shrink-0 rounded bg-accent px-1.5 text-[11px] font-semibold text-white">{set.sSource}</span>}
+              </>,
+            )}
+          </div>
+        ))}
+        {option(pick === "own", () => setPick("own"), <span className="flex-1">Your own</span>)}
+        {pick === "own" && (
+          <>
+            <textarea
+              aria-label="Your algorithm"
+              rows={2}
+              className="rounded-lg bg-surface-2 px-3 py-2 font-mono text-base"
+              value={sOwn}
+              onChange={(e) => setOwn(e.target.value)}
+              spellCheck={false}
+              autoComplete="off"
+              autoCapitalize="off"
+            />
+            <p role="status" className={`text-sm ${check?.bOk ? "text-[#30d158]" : "text-[#ff453a]"}`} data-testid="alg-check">
+              {check?.bOk ? "\u2713 Solves this case" : `\u2717 ${check?.sWhy ?? ""}`}
+            </p>
+          </>
+        )}
+        <div className="flex gap-2 pt-2">
+          <button type="button" className="flex-1 rounded-xl bg-surface-2 py-2.5 font-semibold disabled:opacity-40" disabled={sEdit === undefined} onClick={() => write(null)}>
+            Reset to default
+          </button>
+          <button
+            type="button"
+            className="flex-1 rounded-xl bg-accent py-2.5 font-semibold text-white disabled:opacity-40"
+            disabled={check !== null && !check.bOk}
+            onClick={() => write(pick === "own" ? sOwn.trim().replace(/\s+/g, " ") : (c.aAlgs[pick] ?? c.sAlg))}
+          >
+            Save
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet; aCases: AlgCase[]; state: TrainerState; edits: Edits; onState: (s: TrainerState) => void; onBack: () => void }) {
   const nDp = usePrecision();
   const elRoot = useRef<HTMLDivElement>(null);
   const elSurface = useRef<HTMLDivElement>(null);
@@ -291,6 +510,7 @@ function TrainView({ set, aCases, state, onState, onBack }: { set: AlgSet; aCase
   const lastCase = last ? caseOf(last.sCase) : undefined;
   const aLastTimes = last ? state.mTimes[timesKey(set.sId, last.sCase)] : undefined;
   const nLastMean = recentMean(aLastTimes);
+  const bOwn = lastCase !== undefined && editKey(set, lastCase) in edits;
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3 overflow-y-auto px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+24px)]">
@@ -303,7 +523,7 @@ function TrainView({ set, aCases, state, onState, onBack }: { set: AlgSet; aCase
           <p className="hide-when-active text-center font-mono text-[17px] leading-snug font-semibold" data-testid="alg-scramble">
             {attempt?.sScramble ?? "Generating scramble..."}
           </p>
-          <p className="hide-when-active text-xs text-muted">{set.sHint}</p>
+          <p className="hide-when-active text-center text-xs text-muted">{set.sHint}</p>
           <div ref={elTime} className="time-display leading-none">
             {formatMs(0, nDp)}
           </div>
@@ -315,13 +535,17 @@ function TrainView({ set, aCases, state, onState, onBack }: { set: AlgSet; aCase
           <CaseDiagram set={set} c={lastCase} nSize={72} />
           <div className="min-w-0 flex-1">
             <p className="flex items-baseline justify-between gap-2">
-              <b className="text-lg" data-testid="alg-reveal-name">
-                {caseLabel(set, lastCase.sName)}
-              </b>
+              <span className="flex items-center gap-2">
+                <b className="text-lg" data-testid="alg-reveal-name">
+                  {caseLabel(set, lastCase.sName)}
+                </b>
+                {bOwn && <span className="rounded bg-accent px-1 text-[11px] font-semibold text-white">YOUR ALG</span>}
+              </span>
               <span className="font-mono font-semibold">{formatMs(last.nMs, nDp)}</span>
             </p>
-            <p className="font-mono text-[15px] [word-spacing:2px]" data-testid="alg-reveal-alg">
-              {lastCase.sAlg}
+            {lastCase.sNote && <p className="text-xs text-muted">{lastCase.sNote}</p>}
+            <p className="font-mono text-[15px] break-words [word-spacing:2px]" data-testid="alg-reveal-alg">
+              {algOf(edits, set, lastCase)}
             </p>
             <p className="text-xs text-muted">
               Mean {nLastMean !== null ? formatAverageMs(nLastMean, nDp) : "-"} of the last {Math.min(12, aLastTimes?.length ?? 0)}

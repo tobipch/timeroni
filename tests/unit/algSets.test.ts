@@ -19,6 +19,9 @@ import { solvedCube, applyScramble } from "@/lib/scramble/bldMemo";
 import { solvedPyraminx, turnVertex, type PyraminxState } from "@/lib/scramble/pyraminx";
 import { solvedState, type CubeState } from "@/lib/scramble/subsets";
 
+/** The sets built from our own search (stored states); the others are tested in algPuzzles.test.ts. */
+const A_OWN = A_ALG_SETS.filter((s) => s.puzzle === "333" || s.puzzle === "222" || s.puzzle === "pyram");
+
 const mCases = new Map<string, AlgCase[]>();
 async function casesOf(set: AlgSet): Promise<AlgCase[]> {
   const aCached = mCases.get(set.sId);
@@ -97,7 +100,7 @@ function classKey(set: AlgSet, sState: string): string {
 
 describe("alg sets", () => {
   it("have the announced number of different cases with unique names and groups", async () => {
-    for (const set of A_ALG_SETS) {
+    for (const set of A_OWN) {
       const aCases = await casesOf(set);
       expect(aCases, set.sId).toHaveLength(set.nCases);
       expect(new Set(aCases.map((c) => c.sName)).size, set.sId).toBe(set.nCases);
@@ -110,9 +113,9 @@ describe("alg sets", () => {
   });
 
   it("solve their cases: every algorithm reaches the set's goal from the stored state", async () => {
-    for (const set of A_ALG_SETS.filter((s) => s.puzzle !== "pyram")) {
+    for (const set of A_OWN.filter((s) => s.puzzle !== "pyram")) {
       const goal = M_GOAL[set.sId] as (s: CubeState) => boolean;
-      for (const c of await casesOf(set)) expect(goal(await after(decodeState(c.sState), c.sAlg)), `${set.sId} ${c.sName}`).toBe(true);
+      for (const c of await casesOf(set)) expect(goal(await after(decodeState(c.sState), c.sBase)), `${set.sId} ${c.sName}`).toBe(true);
     }
   });
 
@@ -120,7 +123,7 @@ describe("alg sets", () => {
     const kpuzzle = await cube3x3x3.kpuzzle();
     for (const sId of ["oll", "pll"]) {
       for (const c of await casesOf(getAlgSet(sId))) {
-        const data = kpuzzle.defaultPattern().applyAlg(new Alg(c.sAlg).invert()).patternData;
+        const data = kpuzzle.defaultPattern().applyAlg(new Alg(c.sBase).invert()).patternData;
         expect(
           encodeState({
             EDGES: data.EDGES as CubeState["EDGES"],
@@ -138,13 +141,13 @@ describe("alg sets", () => {
     const kpuzzle = await (puzzles.pyraminx as NonNullable<typeof puzzles.pyraminx>).kpuzzle();
     for (const c of await casesOf(getAlgSet("l4e"))) {
       const state = decodePyraminx(c.sState);
-      const solvedByModel = applyPyraminxAlg(state, c.sAlg) as PyraminxState;
+      const solvedByModel = applyPyraminxAlg(state, c.sBase) as PyraminxState;
       expect(pyraminxSolvedAtU(solvedByModel), c.sName).toBe(true);
       const data = new KPattern(kpuzzle, {
         ...kpuzzle.defaultPattern().patternData,
         EDGES: state.EDGES,
         CORNERS: state.CORNERS,
-      }).applyAlg(c.sAlg).patternData;
+      }).applyAlg(c.sBase).patternData;
       expect(data.EDGES, c.sName).toEqual(solvedByModel.EDGES);
       expect(data.CORNERS?.orientation, c.sName).toEqual(solvedByModel.CORNERS.orientation);
       // The diagram shows the stored state: its top turn, then the inverse algorithm.
@@ -159,6 +162,9 @@ describe("alg sets", () => {
         sName: "x",
         sGroup: "x",
         sAlg: "R",
+        aAlgs: ["R"],
+        bSourced: false,
+        sBase: "R",
         sState: "0123450000000000",
       }),
     ).toHaveLength(36);
@@ -172,21 +178,22 @@ describe("case setups (scrambles)", () => {
       nSeed = (nSeed * 16807) % 2147483647;
       return nSeed / 2147483647;
     };
-    for (const set of A_ALG_SETS) {
+    for (const set of A_OWN) {
       const aCases = await casesOf(set);
       for (const c of aCases.slice(0, 12)) {
         const setup = caseSetup(set, c, true, rand);
         if (setup.puzzle === "pyram") {
           // Some top turn first, then the algorithm.
-          const bSolvable = ["", "U", "U'"].some((sPre) => pyraminxSolvedAtU(applyPyraminxAlg(setup.state, `${sPre} ${c.sAlg}`) as PyraminxState));
+          const bSolvable = ["", "U", "U'"].some((sPre) => pyraminxSolvedAtU(applyPyraminxAlg(setup.state, `${sPre} ${c.sBase}`) as PyraminxState));
           expect(bSolvable, `${set.sId} ${c.sName}`).toBe(true);
           expect(setup.state.CORNERS2.orientation.every((n) => n >= 0 && n < 3)).toBe(true);
           continue;
         }
+        if (setup.puzzle !== "222" && setup.puzzle !== "333") throw new Error(`${set.sId}: unexpected set-up`);
         const state: CubeState = setup.puzzle === "222" ? { EDGES: solvedState().EDGES, CORNERS: setup.corners } : setup.state;
         const goal = M_GOAL[set.sId] as (s: CubeState) => boolean;
         let bSolvable = false;
-        for (const sPre of ["", "U", "U2", "U'"]) if (goal(await after(state, `${sPre} ${c.sAlg}`))) bSolvable = true;
+        for (const sPre of ["", "U", "U2", "U'"]) if (goal(await after(state, `${sPre} ${c.sBase}`))) bSolvable = true;
         expect(bSolvable, `${set.sId} ${c.sName}`).toBe(true);
       }
     }

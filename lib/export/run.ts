@@ -14,7 +14,7 @@ export async function exportSessions(aSessions: readonly Session[], aFormats: re
   const store = getDataStore();
   const aExported = await Promise.all(aSessions.map(async (session) => ({ session, solves: await store.getSessionSolves(session.id) })));
   const nNow = Date.now();
-  const result = await saveFiles(A_EXPORT_FORMATS.filter((f) => aFormats.includes(f.id)).map((f) => buildExport(f.id, aExported, nNow)));
+  const result = await saveFiles(A_EXPORT_FORMATS.filter((f) => aFormats.includes(f.id)).map((f) => buildExport(f.id, aExported, nNow, getSettings().algEdits)));
   const bAllSessions = store.getSnapshot().sessions.every((s) => aSessions.some((chosen) => chosen.id === s.id));
   if (result === "saved" && aFormats.includes("backup") && bAllSessions) updateSettings(afterBackup(nNow));
   return result;

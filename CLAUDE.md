@@ -76,9 +76,10 @@ lib/records/          Record crowns: countries.ts (WCA countries / continents), 
 lib/goals/            goals.ts (Zod model in the settings, progress, titles), client.ts (today's solves, announce once)
 lib/solver/           firstSteps.ts (optimal cross / xcross / xxcross / eocross / first block / 2x2x2 / 2x2x3 /
                       eoline, 2x2 face / layer; tables + IDA*)
-lib/algs/             pll.ts (21 PLL cases), sets.ts (the sets, corner shapes, case setups), cube.ts (state codes,
-                      AUF, top stickers), pyraminx.ts (moves, sticker model, net), data/*.ts (generated cases),
-                      trainer.ts (device state per set, weighted pick)
+lib/algs/             pll.ts (21 PLL cases), sets.ts (puzzles, sets, corner shapes, case setups), cube.ts (state codes,
+                      AUF, top stickers), pyraminx.ts (moves, sticker model, net), skewb.ts, fto.ts, nxn.ts (5x5)
+                      (models, set-ups, nets), check.ts (own algorithm check), data/*.ts (cases; *Algs.ts the
+                      alternatives), trainer.ts (device state per set, weighted pick)
 lib/db/               schema.ts (Zod model), database.ts (Dexie schema versions), wal.ts (write-ahead log)
 lib/data/             dataStore.ts (local-first data layer), client.ts (singleton + useData hook)
 lib/export/           formats.ts (CSV, ODS, csTimer JSON, Timeroni backup), zip.ts (stored zip), run.ts,

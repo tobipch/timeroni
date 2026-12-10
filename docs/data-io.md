@@ -8,7 +8,8 @@ Export formats, import, backup reminder. Moved from CLAUDE.md; its rules and con
   columns plus Penalty; Time = raw seconds, Date = ISO UTC; one file per session, several zipped; text
   that starts like a formula gets a leading '), "ODF (MS Excel/Google Sheets)" (one sheet per session,
   own stored-zip writer), "JSON (csTimer)" (csTimer's session layout and scramble type ids), "JSON
-  (Timeroni backup)" (every field, also solves in the trash). Only the backup contains trashed solves.
+  (Timeroni backup)" (every field, also solves in the trash; optional `algEdits`, the Alg Trainer's own algorithms). Only the
+  backup contains trashed solves.
   Phases (user request; CubeTime exports none): CSV and ODS add "Phase 1".."Phase n" (durations in
   seconds) when a session has multiphase solves; csTimer JSON appends the cumulative split points newest
   first after the time ([0, 40000, 25000, 10000]). The csTimer import reads them back (any order) and

@@ -12,7 +12,7 @@ export const N_TIMES_KEPT = 50;
 /** Mean over this many of a case's newest times (picker, weighting). */
 const N_RECENT = 12;
 
-const caseNames = z.array(z.string().check(z.maxLength(16))).check(z.maxLength(500));
+const caseNames = z.array(z.string().check(z.maxLength(32))).check(z.maxLength(500));
 
 const trainerSchema = z.object({
   sSet: z.catch(z.string().check(z.regex(/^[a-z0-9]{2,8}$/)), "pll"),
@@ -21,7 +21,7 @@ const trainerSchema = z.object({
   mSelected: z.catch(z.record(z.string().check(z.regex(/^[a-z0-9]{2,8}$/)), caseNames), {}),
   bAuf: z.catch(z.boolean(), true),
   bWeighted: z.catch(z.boolean(), true),
-  mTimes: z.catch(z.record(z.string().check(z.maxLength(24)), z.array(z.number().check(z.int(), z.gte(0), z.lte(3_600_000))).check(z.maxLength(N_TIMES_KEPT))), {}),
+  mTimes: z.catch(z.record(z.string().check(z.maxLength(48)), z.array(z.number().check(z.int(), z.gte(0), z.lte(3_600_000))).check(z.maxLength(N_TIMES_KEPT))), {}),
 });
 export type TrainerState = z.infer<typeof trainerSchema>;
 

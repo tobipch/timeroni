@@ -52,6 +52,7 @@ describe("settings parsing", () => {
       nTimesDp: 3,
       nDayStartHour: 0,
       goals: [],
+      algEdits: {},
       bShowZenMode: false,
       bShowConfetti: true,
       bOverrideAppearance: false,

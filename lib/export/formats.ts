@@ -251,8 +251,11 @@ export function csTimerJson(aExported: readonly ExportSession[]): string {
 export const S_BACKUP_FORMAT = "timeroni-backup";
 export const N_BACKUP_VERSION = 1;
 
-/** Timeroni's own format: sessions and all their solves (also those in the trash), every field. */
-export function backupJson(aExported: readonly ExportSession[], nNow: number): string {
+/**
+ * Timeroni's own format: sessions and all their solves (also those in the trash), every field, and the
+ * user's own Alg Trainer algorithms (optional field, older backups have none).
+ */
+export function backupJson(aExported: readonly ExportSession[], nNow: number, algEdits: Readonly<Record<string, string>> = {}): string {
   return JSON.stringify(
     {
       format: S_BACKUP_FORMAT,
@@ -260,6 +263,7 @@ export function backupJson(aExported: readonly ExportSession[], nNow: number): s
       exportedAt: nNow,
       sessions: aExported.map((e) => e.session),
       solves: aExported.flatMap((e) => e.solves),
+      ...(Object.keys(algEdits).length ? { algEdits } : {}),
     },
     null,
     1,
@@ -272,7 +276,7 @@ export function backupJson(aExported: readonly ExportSession[], nNow: number): s
  * The file for one format: CSV is one file per session (several are zipped, as CubeTime's folder).
  * Only the backup keeps solves that are in the trash.
  */
-export function buildExport(format: ExportFormatId, aAll: readonly ExportSession[], nNow: number): ExportFile {
+export function buildExport(format: ExportFormatId, aAll: readonly ExportSession[], nNow: number, algEdits: Readonly<Record<string, string>> = {}): ExportFile {
   const aExported = format === "backup" ? aAll : aAll.map((e) => ({ ...e, solves: e.solves.filter((s) => !s.deleted) }));
   switch (format) {
     case "csv": {
@@ -304,6 +308,6 @@ export function buildExport(format: ExportFormatId, aAll: readonly ExportSession
     case "cstimer":
       return { sName: "Timeroni Export (csTimer).json", sMime: "application/json", data: encoder.encode(csTimerJson(aExported)) };
     case "backup":
-      return { sName: "Timeroni Backup.json", sMime: "application/json", data: encoder.encode(backupJson(aExported, nNow)) };
+      return { sName: "Timeroni Backup.json", sMime: "application/json", data: encoder.encode(backupJson(aExported, nNow, algEdits)) };
   }
 }

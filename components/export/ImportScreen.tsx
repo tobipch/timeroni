@@ -10,6 +10,7 @@ import type { ImportPlan } from "@/lib/import/plan";
 import { getEvent } from "@/lib/scramble/events";
 import { PageMain } from "@/components/shell/PageMain";
 import { S_SHARE_PARAM, takeSharedFile } from "@/lib/pwa/shareTarget";
+import { getSettings, updateSettings } from "@/lib/settings/settings";
 
 type Step =
   | { sName: "pick"; sError: string | null }
@@ -67,7 +68,10 @@ export function ImportScreen() {
   const confirm = async (parsed: ParsedImport, plan: ImportPlan, sFileName: string) => {
     setStep({ sName: "importing", parsed, plan, sFileName });
     // The store re-plans against the current data and writes all or nothing (errors go to its banner).
-    setStep({ sName: "finished", plan: await getDataStore().importData(parsed) });
+    const result = await getDataStore().importData(parsed);
+    // Own Alg Trainer algorithms from a backup: added where this device has none for the case.
+    if (parsed.format === "backup" && Object.keys(parsed.algEdits).length) updateSettings({ algEdits: { ...parsed.algEdits, ...getSettings().algEdits } });
+    setStep({ sName: "finished", plan: result });
   };
 
   if (step.sName === "finished") {

@@ -8,6 +8,21 @@ import { goalsSchema } from "../goals/goals";
  * storage is validated with Zod; invalid fields fall back to their defaults.
  */
 
+/** Invalid entries are dropped one by one, never the whole map. */
+export const algEditsSchema = z.catch(
+  z.pipe(
+    z.record(z.string(), z.unknown()),
+    z.transform((m) =>
+      Object.fromEntries(
+        Object.entries(m)
+          .filter((e): e is [string, string] => /^[a-z0-9]{2,8}:.{1,32}$/.test(e[0]) && typeof e[1] === "string" && e[1].trim().length > 0 && e[1].length <= 300)
+          .slice(0, 2000),
+      ),
+    ),
+  ),
+  {},
+);
+
 const clamp = (nMin: number, nMax: number) => (n: number) => Math.min(nMax, Math.max(nMin, n));
 
 export const settingsSchema = z.object({
@@ -70,6 +85,8 @@ export const settingsSchema = z.object({
   nDayStartHour: z.catch(z.pipe(z.number().check(z.int()), z.transform(clamp(0, 6))), 0),
   /** Goals tool (lib/goals/goals.ts); synced, not part of a reset. */
   goals: goalsSchema,
+  /** Alg Trainer: the user's own algorithm per case ("set:case"); synced and in the backup. */
+  algEdits: algEditsSchema,
   /** Record crowns (user request): NR / CR / WR crowns and pop-ups; the country from the WCA profile, or picked (ISO code). */
   bRecordCrowns: z.catch(z.boolean(), true),
   sRecordCountry: z.catch(z.string().check(z.regex(/^([A-Z]{2})?$/)), ""),
@@ -139,5 +156,5 @@ export const A_APPEARANCE_KEYS = [
 export const A_BACKGROUND_KEYS = ["nBgDim", "nBgBlur", "nBgCardOpacity", "bgScope"] as const satisfies readonly (keyof Settings)[];
 
 /** Settings that follow the user to other devices (General and Appearance; not device state). */
-export const A_SYNCED_KEYS = [...A_GENERAL_KEYS, ...A_APPEARANCE_KEYS, "bldScrambleSpec", "goals"] as const;
+export const A_SYNCED_KEYS = [...A_GENERAL_KEYS, ...A_APPEARANCE_KEYS, "bldScrambleSpec", "goals", "algEdits"] as const;
 

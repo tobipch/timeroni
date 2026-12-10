@@ -176,26 +176,37 @@ test("solver: shortest crosses for every colour of a typed scramble", async ({ p
   await expect(tool.getByTestId("solver-row")).toHaveCount(1);
 });
 
-test("alg trainer: sets, pick cases, a set-up scramble, the case is shown after the stop", async ({ page }) => {
+test("alg trainer: puzzle, set, cases; a set-up scramble, the case after the stop; own algorithms", async ({ page }) => {
   await page.getByRole("button", { name: /^Alg Trainer/ }).click();
   const tool = page.getByTestId("alg-trainer");
-  // Other sets load on demand; each keeps its own choice.
-  await tool.getByRole("button", { name: /^EG-1/ }).click();
-  await expect(tool.getByTestId("alg-set-badge")).toHaveText("EG-1");
+  const back = tool.getByRole("button", { name: "Back" });
+  const openSet = async (sPuzzle: string, sSet: string) => {
+    while (await back.isVisible()) await back.click();
+    await tool.getByRole("button", { name: sPuzzle, exact: true }).click();
+    await tool.getByRole("button", { name: sSet, exact: true }).click();
+    await expect(tool.getByTestId("alg-set-badge")).toHaveText(sSet);
+  };
+  // Opens on the last set (PLL at first); other sets load on demand and keep their own choice.
+  await expect(tool.getByTestId("alg-set-badge")).toHaveText("PLL");
+  await openSet("2x2", "EG-1");
   await expect(tool.getByTestId("alg-selected-count")).toHaveText("40 OF 40 CASES");
   await tool.getByRole("button", { name: "Sune", exact: true }).click();
   await expect(tool.getByTestId("alg-selected-count")).toHaveText("34 OF 40 CASES");
-  await tool.getByRole("button", { name: /^L4E/ }).click();
+  await openSet("Pyraminx", "L4E");
   await expect(tool.getByTestId("alg-selected-count")).toHaveText("35 OF 35 CASES");
-  await tool.getByRole("button", { name: /^EG-1/ }).click();
+  await openSet("2x2", "EG-1");
   await expect(tool.getByTestId("alg-selected-count")).toHaveText("34 OF 40 CASES");
-  await tool.getByRole("button", { name: /^PLL/ }).click();
+  await openSet("3x3", "PLL");
   await tool.getByRole("button", { name: "None" }).click();
   await expect(tool.getByTestId("alg-selected-count")).toHaveText("0 OF 21 CASES");
-  await expect(tool.getByRole("button", { name: "Start" })).toBeDisabled();
+  const start = tool.getByRole("button", { name: /^Start/ });
+  await expect(start).toBeDisabled();
   await tool.getByRole("button", { name: "T perm" }).click();
   await expect(tool.getByTestId("alg-selected-count")).toHaveText("1 OF 21 CASES");
-  await tool.getByRole("button", { name: "Start" }).click();
+  // The Start button stays on screen without scrolling.
+  await expect(start).toBeInViewport();
+  await expect(start).toHaveText(/1 case$/);
+  await start.click();
   await expect(tool.getByTestId("alg-scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
 
   const touch = (sType: "pointerdown" | "pointerup") =>
@@ -205,17 +216,61 @@ test("alg trainer: sets, pick cases, a set-up scramble, the case is shown after 
       el.dispatchEvent(new PointerEvent(sType, { pointerId: 7, pointerType: "touch", isPrimary: true, button: 0, bubbles: true, cancelable: true }));
     }, sType);
   const timer = tool.getByTestId("alg-timer");
-  await touch("pointerdown");
-  await expect(timer).toHaveAttribute("data-phase", "ready");
-  await touch("pointerup");
-  // No inspection in the trainer, whatever the setting.
-  await expect(timer).toHaveAttribute("data-phase", "running");
-  await page.waitForTimeout(200);
-  await touch("pointerdown");
-  await touch("pointerup");
-  await expect(timer).toHaveAttribute("data-phase", "result");
+  const solveOnce = async () => {
+    await touch("pointerdown");
+    await expect(timer).toHaveAttribute("data-phase", "ready");
+    await touch("pointerup");
+    // No inspection in the trainer, whatever the setting.
+    await expect(timer).toHaveAttribute("data-phase", "running");
+    await page.waitForTimeout(200);
+    await touch("pointerdown");
+    await touch("pointerup");
+    await expect(timer).toHaveAttribute("data-phase", "result");
+  };
+  await solveOnce();
   await expect(tool.getByTestId("alg-reveal-name")).toHaveText("T perm");
+  // The most used algorithm.
+  await expect(tool.getByTestId("alg-reveal-alg")).toHaveText("R U R' U' R' F R2 U' R' U' R U R' F'");
 
   await tool.getByRole("button", { name: /Cases/ }).click();
   await expect(tool.getByRole("button", { name: "T perm" })).toContainText("(1)");
+
+  // Algs: type an own algorithm; it is checked, saved (synced settings) and shown after the next attempt.
+  await tool.getByRole("button", { name: "Algs", exact: true }).click();
+  await tool.getByLabel("Search cases or moves").fill("F R2");
+  await tool.getByTestId("alg-row").filter({ hasText: "T perm" }).click();
+  const sheet = page.getByTestId("alg-sheet");
+  await expect(sheet.getByText("Most used")).toBeVisible();
+  await sheet.getByRole("button", { name: "Your own" }).click();
+  await sheet.getByLabel("Your algorithm").fill("R U R'");
+  await expect(sheet.getByTestId("alg-check")).toHaveText(/Doesn't solve this case/);
+  await expect(sheet.getByRole("button", { name: "Save" })).toBeDisabled();
+  await sheet.getByLabel("Your algorithm").fill("U2 y2 L' U' L U L F' L2 U L U L' U' L F");
+  await expect(sheet.getByTestId("alg-check")).toHaveText(/Solves this case/);
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await tool.getByLabel("Search cases or moves").fill("");
+  await tool.getByRole("button", { name: "Edited 1" }).click();
+  await expect(tool.getByTestId("alg-row")).toHaveCount(1);
+  await expect(tool.getByTestId("alg-row")).toContainText("EDITED");
+  await tool.getByRole("button", { name: "Train", exact: true }).click();
+  await start.click();
+  await expect(tool.getByTestId("alg-scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+  await solveOnce();
+  await expect(tool.getByTestId("alg-reveal-alg")).toHaveText("U2 y2 L' U' L U L F' L2 U L U L' U' L F");
+  await expect(tool.getByTestId("alg-reveal")).toContainText("YOUR ALG");
+  await tool.getByRole("button", { name: /Cases/ }).click();
+
+  // New puzzles: Skewb (random-state scramble of the case), FTO and 5x5 (the case's set-up).
+  await openSet("Skewb", "NS");
+  await expect(tool.getByTestId("alg-selected-count")).toHaveText(/ OF 131 CASES$/);
+  await start.click();
+  await expect(tool.getByTestId("alg-scramble")).toHaveText(/^[RULB]/, { timeout: 30_000 });
+  await tool.getByRole("button", { name: /Cases/ }).click();
+  await openSet("FTO", "TCP");
+  await start.click();
+  await expect(tool.getByTestId("alg-scramble")).toHaveText(/^(U|R|L|B|F|D|BR|BL)/);
+  await tool.getByRole("button", { name: /Cases/ }).click();
+  await openSet("5x5", "L2E");
+  await tool.getByRole("button", { name: "Algs", exact: true }).click();
+  await expect(tool.getByTestId("alg-row")).toHaveCount(13);
 });

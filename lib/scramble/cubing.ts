@@ -120,10 +120,12 @@ export function loadTwisty(): Promise<TwistyModule> {
   return loadOnce(() => pTwisty, (p) => (pTwisty = p), S_TWISTY_URL);
 }
 
-/** A random-state scramble for an Alg Trainer case (3x3x3, 2x2x2 corners or Pyraminx). */
+/** A scramble for an Alg Trainer case: random-state (3x3x3, 2x2x2 corners, Pyraminx, Skewb) or the set-up (5x5, FTO). */
 export async function scrambleForCase(setup: CaseSetup): Promise<string> {
+  if ("sScramble" in setup) return setup.sScramble;
   const mod = await loadOnce(() => pScramble, (p) => (pScramble = p), S_SCRAMBLE_URL);
   if (setup.puzzle === "222") return mod.scrambleFor2x2x2State(setup.corners);
   if (setup.puzzle === "pyram") return mod.scrambleForPyraminxState(setup.state);
+  if (setup.puzzle === "skewb") return mod.scrambleForSkewbAlg(setup.sAlg);
   return mod.scrambleFor3x3x3State(setup.state);
 }

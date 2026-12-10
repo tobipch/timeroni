@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import { decodeState, topStickers, type Face, type TopStickers } from "@/lib/algs/cube";
+import { ftoNet, type FtoFace } from "@/lib/algs/fto";
 import { A_PYRAMINX_SPOTS, netCorners } from "@/lib/algs/pyraminx";
 import { pyraminxCaseStickers, type AlgCase, type AlgSet } from "@/lib/algs/sets";
 
@@ -77,12 +79,100 @@ function PyraminxNet({ aStickers, nSize }: { aStickers: number[]; nSize: number 
   );
 }
 
+/** FTO colours (start orientation: U on top, F in front). */
+const M_FTO_COLOUR: Record<FtoFace, string> = { U: "#ffd500", F: "#e0262f", R: "#00a650", L: "#8f5bd8", B: "#2b62e0", BR: "#ff7a1a", BL: "#f4f4f4", D: "#8e8e93" };
+let aFtoNet: [number, number[]][] | null = null;
+
+/** Cross net: U in the middle, B above, L left, R right, F below; side faces turned so their top touches U. */
+function CrossNet({ nSize, face }: { nSize: number; face: (nFace: number, nSide: number) => ReactNode }) {
+  const nSide = 20;
+  const nGap = 2;
+  const M_PLACE: Record<string, [number, number, number]> = { U: [1, 1, 0], F: [1, 2, 0], R: [2, 1, -90], B: [1, 0, 180], L: [0, 1, 90] };
+  return (
+    <svg viewBox={`0 0 ${3 * nSide + 2 * nGap} ${3 * nSide + 2 * nGap}`} width={nSize} height={nSize} aria-hidden="true">
+      {(["U", "F", "R", "B", "L"] as const).map((sFace, i) => {
+        const [nX, nY, nRot] = M_PLACE[sFace] as [number, number, number];
+        return (
+          <g key={sFace} transform={`translate(${nX * (nSide + nGap)} ${nY * (nSide + nGap)}) rotate(${nRot} ${nSide / 2} ${nSide / 2})`}>
+            {face(i, nSide)}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+const colourOf = (sLetter: string | undefined) => M_FACE_COLOUR[(sLetter ?? "U") as Face] ?? S_GREY;
+
+/** Skewb: each face as its centre square and four corner triangles. */
+function SkewbNet({ sState, nSize }: { sState: string; nSize: number }) {
+  return (
+    <CrossNet
+      nSize={nSize}
+      face={(nFace, n) => {
+        const a = sState.slice(nFace * 5, nFace * 5 + 5);
+        const h = n / 2;
+        const aTris = [`0,0 ${h},0 0,${h}`, `${h},0 ${n},0 ${n},${h}`, `0,${h} 0,${n} ${h},${n}`, `${n},${h} ${n},${n} ${h},${n}`];
+        return (
+          <>
+            <polygon points={`${h},0 ${n},${h} ${h},${n} 0,${h}`} fill={colourOf(a[0])} stroke="var(--color-bg, #000)" strokeWidth="1" />
+            {aTris.map((sPoints, i) => (
+              <polygon key={i} points={sPoints} fill={colourOf(a[i + 1])} stroke="var(--color-bg, #000)" strokeWidth="1" />
+            ))}
+          </>
+        );
+      }}
+    />
+  );
+}
+
+/** 5x5: the five upper faces as grids. */
+function BigCubeNet({ sState, nSize }: { sState: string; nSize: number }) {
+  const aFaces = sState.split("|");
+  return (
+    <CrossNet
+      nSize={nSize}
+      face={(nFace, n) => {
+        const s = aFaces[nFace] ?? "";
+        const w = n / 5;
+        return Array.from({ length: 25 }, (_, i) => (
+          <rect key={i} x={(i % 5) * w + 0.3} y={Math.floor(i / 5) * w + 0.3} width={w - 0.6} height={w - 0.6} rx="0.6" fill={colourOf(s[i])} />
+        ));
+      }}
+    />
+  );
+}
+
+/** FTO: U with the three faces next to it and F below the front corner. */
+function FtoNet({ sState, nSize }: { sState: string; nSize: number }) {
+  aFtoNet ??= ftoNet();
+  const aColours = sState.split(",") as FtoFace[];
+  const aAll = aFtoNet.flatMap(([, a]) => a);
+  const aX = aAll.filter((_, i) => i % 2 === 0);
+  const aY = aAll.filter((_, i) => i % 2 === 1);
+  const nX0 = Math.min(...aX);
+  const nY0 = Math.min(...aY);
+  const nW = Math.max(...aX) - nX0;
+  const nH = Math.max(...aY) - nY0;
+  const nM = 0.04;
+  return (
+    <svg viewBox={`${nX0 - nM} ${nY0 - nM} ${nW + 2 * nM} ${nH + 2 * nM}`} width={nSize} height={nSize} aria-hidden="true">
+      {aFtoNet.map(([nSlot, aPoints]) => (
+        <polygon key={nSlot} points={aPoints.join(" ")} fill={M_FTO_COLOUR[aColours[nSlot] ?? "D"] ?? S_GREY} stroke="var(--color-bg, #000)" strokeWidth="0.025" strokeLinejoin="round" />
+      ))}
+    </svg>
+  );
+}
+
 /**
  * The case as solvers see it: OLL in yellow / grey, CMLL with the top edges grey (they do not matter),
- * the other cube sets in full colour; Pyraminx as a net.
+ * the other cube sets in full colour; Pyraminx, Skewb, 5x5 and FTO as nets.
  */
 export function CaseDiagram({ set, c, nSize = 64 }: { set: AlgSet; c: AlgCase; nSize?: number }) {
   if (set.puzzle === "pyram") return <PyraminxNet aStickers={pyraminxCaseStickers(c)} nSize={nSize} />;
+  if (set.puzzle === "skewb") return <SkewbNet sState={c.sState} nSize={nSize} />;
+  if (set.puzzle === "555") return <BigCubeNet sState={c.sState} nSize={nSize} />;
+  if (set.puzzle === "fto") return <FtoNet sState={c.sState} nSize={nSize} />;
   const s = topStickers(decodeState(c.sState));
   const paint: Paint =
     set.sId === "oll" ? (face) => (face === "U" ? M_FACE_COLOUR.U : S_GREY) : set.sId === "cmll" ? (face, bEdge) => (bEdge ? S_GREY : M_FACE_COLOUR[face]) : (face) => M_FACE_COLOUR[face];

@@ -37,8 +37,7 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   kpuzzle in `solver.test.ts`. Worst ~400 ms (XXCross, 6 colours), so it runs on the main thread colour by
   colour. Scramble from the timer (`lib/scramble/shownScramble.ts`, sessionStorage), typed or new.
 - **Alg Trainer** (Tools; sets added on user request): 3x3 PLL 21, OLL 57, COLL 40, ZBLL 472, CMLL 42;
-  2x2 CLL 42, EG-1 40, EG-2 40; Pyraminx L4E 35 ("NS" from the request was unclear and is not built). Set chips
-  per puzzle, then cases by group (corner shape O / H / Pi / U / T / L / Sune / Antisune; OLL by the usual
+  2x2 CLL 42, EG-1 40, EG-2 40; Pyraminx L4E 35 (more sets: see Alg Trainer rebuild below). Cases by group (corner shape O / H / Pi / U / T / L / Sune / Antisune; OLL by the usual
   groups; ZBLL also sections per COLL case), diagrams (`CaseDiagram`: top view with side stickers in yellow-top /
   green-front colours, OLL yellow / grey, CMLL edges grey, 2x2 2x2, Pyraminx as a net), recent mean; options
   Random AUF and weighting (mean squared, untried = slowest, never the same case twice). Data: PLL from pll.ts,
@@ -57,7 +56,36 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   the stop. Times device only (localStorage `timeroni.algtrainer.v1`: `sSet`, PLL keeps `aSelected` and bare
   time keys, other sets `mSelected` and "set:name" keys; 50 per case). Regenerate: `npx tsx
   scripts/gen-algs/gen.ts <set> [part parts]` (tables cached in /tmp/alg-tables, ZBLL ~30 min on 3 cores), then
-  `npx tsx scripts/gen-algs/write.ts`. Recognition-only mode and own algorithms not built.
+  `npx tsx scripts/gen-algs/write.ts`. Recognition-only mode not built.
+- **Alg Trainer rebuild** (user request, approved prototype 2, 2026-12-10). Navigation: puzzle list (3x3, 2x2,
+  Pyraminx, Skewb, 5x5, FTO) -> set list (description, case count) -> cases; breadcrumb with Back; it opens on
+  the cases of the last set. The Start button ("Start . n cases") is a footer that never scrolls away (ZBLL).
+  Tabs Train / Algs. **Algs**: every case with its algorithm, search over names and moves, chips All / Edited.
+  A case opens a sheet with up to 4 alternatives (the default tagged "Most used", or "Sheet" for sets from the
+  user's sheets) and "Your own": live check (`lib/algs/check.ts`: parse, then the algorithm must reach the
+  set's goal from the case state up to AUF, with y / U pre-moves as the set allows), Save only when it solves,
+  "Reset to default"; picking the default removes the edit. Edits live in the setting `algEdits` ("set:case" ->
+  algorithm, max 2000, Zod drops bad entries one by one), sync like the other settings and go into the
+  Timeroni backup (optional `algEdits`; import merges, the device's own edits win). The reveal after an attempt
+  shows the edited algorithm with the tag "YOUR ALG"; TCP also shows the recognition note.
+  Defaults of the old sets: the top-voted speedcubedb algorithm, deduplicated alternatives by votes (AUF / y
+  variants of one algorithm count once), our own generated algorithm appended when there is room; every one is
+  checked (`algPuzzles.test.ts`). Cases without community algorithms (CLL 2, L4E 2) keep ours, untagged.
+  New sets: **Skewb NS** 131 and **Skewb EG2** 430 (user's sheets; EG2 grouped by top case), **5x5 L2E** 13
+  (speedcubedb; only the case is scrambled: the case's set-up from solved with random U turns around it, no
+  3x3 scramble on top, user decision), **FTO TCP** 18 (user's document; our own diagrams, its images are not
+  copied; recognition text kept as note; set-up from solved with random U turns). FTO L3T and Square-1 OBL /
+  PBL were left out (no sheet). Data in `lib/algs/data/{skns,skeg2,l2e,tcp}.ts` and `*Algs.ts`, written once by
+  a throw-away script from the sheets and speedcubedb; edit the files directly.
+  Skewb model (`lib/algs/skewb.ts`): sheet notation R / B / F / L = top corners, r / b / f / l the bottom
+  corners under them, every plain move clockwise, S = R' F R F', H = F R' F' R. The sheets do not state their
+  orientation; we use the frame in which every algorithm solves its case with plain clockwise moves and the
+  layer at the bottom (assumption, all 561 cases x alternatives check). Scramble: the case is set up by a
+  random rotation (uniform face on U) and the WCA corners (fixed URF), then cubing.js gives a random-state
+  Skewb scramble of that state; the solved layer is white on top after the scramble, the hint says to turn it
+  to the bottom. FTO (`fto.ts`): CIF-like notation with wide (w) and slice (s) turns; a set-up is reduced to
+  face turns by search (net rotation must be identity). 5x5 (`nxn.ts`): general NxN model, SiGN (r = second
+  layer on N>3), set-ups with rotations folded into the face names ("3R", "2L'").
 - **Cube Battle** (Tools, user request, approved prototype "Cube Battle"): Versus over rooms, each player on
   their own device. Same model as Manchester Prestige (own API `/api/battle`, Postgres, 2 s polling, device id +
   token in localStorage `timeroni.battle.v1`, 4-letter codes, 90 s inactivity, empty rooms deleted (as Prestige), rate limits
