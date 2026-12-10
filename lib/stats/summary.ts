@@ -171,7 +171,7 @@ export function isBestSingle(aSolves: readonly TimedResult[], solve: TimedResult
 
 /** Sessions need this many solves of the event before a top-10 single gets its "PB n!" badge (user request). */
 export const N_TOP_RANK_MIN_SOLVES = 300;
-export const N_TOP_RANK_MAX = 10;
+const N_TOP_RANK_MAX = 10;
 
 /**
  * Place of a single among the session's singles of its event (1 = best; ties share the better place), or
