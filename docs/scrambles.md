@@ -64,5 +64,18 @@ and conventions apply here too.
   / PLL parity (each 1/2, conjugated by a random U turn so corners stay; WCA moves, 2R = Rw R'), then the 3x3
   part from cubing.js; tested on cubing.js's 4x4 (only last-layer pieces move, centers keep their colours).
   TPR-4x4x4-Solver (cs0x7f, dual GPLv3 / MIT) was considered for full 4x4 states but is too heavy for the
-  browser (20 MB tables, seconds of init). Dropped by the user: 4x4 edges / centers only and big-cube edges
-  (no JS solver for big-cube states; commutator scrambles would be 80-150 moves).
+  browser (20 MB tables, seconds of init). Dropped by the user: 4x4 edges / centers only (no JS solver for
+  big-cube states).
+- **5x5 / 6x6 / 7x7 method types** (user request 2026-12-11, `lib/scramble/bigCubeMethods.ts`; group chips =
+  method tabs): Yau "Yau L8E" (all centers and the white cross solved; cross on U in scramble orientation),
+  "Yau cross edges" (white and yellow centers solved), Redux "Redux edges" (all centers solved), Hoya "Hoya
+  cross edges" (white, orange, red, blue solved = the two opposite side centers, white and one more next to
+  white; yellow and green mixed, so after z2 the last two centers are U and F; colour choice is ours, the
+  request named no colours). No solver exists for big-cube states in the browser, so these are random-move
+  scrambles (WCA notation, wide up to Rw on 5x5 and 3Rw on 6x6 / 7x7) made only of moves that keep those
+  pieces: outer turns; Yau cross: plus wide U / D turns; Redux / L8E: segments "wide turn, 1-2 triggers P X P'
+  (X on the wide turn's axis, L8E: X = D and P a quarter turn), wide turn back" (P' restores its face's
+  centers, so the centers come back), L8E only D turns and triggers between segments; Hoya: Rw F Rw' / Rw' D Rw
+  and the Lw mirrors (strips move only between F and D). Lengths about WCA's (60 / 80 / 100, L8E and Redux
+  up to ~110 on 7x7). `bigCubeMethods.test.ts`: kept pieces on the NxN sticker model and cubing.js's big
+  cubes, free edge / corner stickers on their own face about as often as in a random state (~1/6).

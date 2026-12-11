@@ -2,6 +2,7 @@ import type { randomScrambleForEvent } from "cubing/scramble";
 import type { TwistyPlayer } from "cubing/twisty";
 import type { CaseSetup } from "@/lib/algs/sets";
 import { parseScrambleKey } from "./scrambleTypes";
+import { bigMethodScramble } from "./bigCubeMethods";
 import { moveSubsetScramble } from "./moveScrambles";
 import { randomPyraminxState, type PyraminxState } from "./pyraminx";
 import { randomSkewbWalk } from "./skewb";
@@ -90,6 +91,7 @@ export async function generateScramble(sKey: string): Promise<string> {
   if (type?.kind === "3x3x3") return mod.scrambleFor3x3x3State(randomSubsetState(M_SUBSETS[type.id]));
   if (type?.kind === "2x2x2") return mod.scrambleFor2x2x2State(random2x2State(type.id));
   if (type?.kind === "moves") return moveSubsetScramble(type.id);
+  if (type?.kind === "bigmethod") return bigMethodScramble(type.id, Number(sEvent[0]));
   if (type?.kind === "pyraminx") return mod.scrambleForPyraminxState(randomPyraminxState(type.id));
   if (type?.kind === "bld") {
     const state = randomBldState(type.spec);

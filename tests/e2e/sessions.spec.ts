@@ -417,3 +417,25 @@ test("2-gen <R, U> scramble type uses only R and U", async ({ page }) => {
   await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^2-gen/ }).click();
   await expect(page.getByTestId("scramble")).toHaveText(/^([RU][2']? ?){25}$/, { timeout: 30_000 });
 });
+
+test("5x5 to 7x7 have method scramble types: Yau, Redux and Hoya tabs", async ({ page }) => {
+  test.setTimeout(120_000);
+  await createSession(page, "Five", "Standard", "5x5");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await page.getByTestId("scramble-type").click();
+  const sheet = page.getByRole("dialog", { name: "Scramble Type" });
+  for (const sGroup of ["Yau", "Redux", "Hoya"]) await expect(sheet.getByRole("button", { name: sGroup, exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "Yau", exact: true }).click();
+  await expect(sheet.getByRole("button", { name: /^Redux edges/ })).toHaveCount(0);
+  await sheet.getByRole("button", { name: /^Yau L8E/ }).click();
+  await expect(page.getByTestId("scramble-type")).toHaveText("Yau L8E");
+  // L8E keeps the white cross: no U turns, only wide U / D turns, D and side turns.
+  await expect(page.getByTestId("scramble")).toHaveText(/^(([UD]w|[DRLFB])[2']? ?){30,90}$/, { timeout: 30_000 });
+
+  await createSession(page, "Seven", "Standard", "7x7");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await page.getByTestId("scramble-type").click();
+  await sheet.getByRole("button", { name: /^Hoya cross edges/ }).click();
+  await expect(page.getByTestId("scramble-type")).toHaveText("Hoya cross edges");
+  await expect(page.getByTestId("scramble")).toHaveText(/^(3?[UDRLFB]w?[2']? ?){60,110}$/, { timeout: 30_000 });
+});

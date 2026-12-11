@@ -6,6 +6,7 @@ import { A_SQUARE1_TYPES, type Square1TypeId } from "./square1";
 import { A_MEGAMINX_TYPES, type MegaminxTypeId } from "./megaminx";
 import { A_FTO_TYPES, type FtoTypeId } from "./fto";
 import { A_4X4_LL_TYPES, type BigCubeTypeId } from "./bigCube";
+import { A_BIG_METHOD_TYPES, type BigMethodTypeId } from "./bigCubeMethods";
 import { bldSpecSchema, type BldSpec } from "./bldScrambles";
 import { A_2X2_SUBSETS, M_SUBSETS, type Subset2x2Id, type SubsetId } from "./subsets";
 
@@ -14,9 +15,9 @@ import { A_2X2_SUBSETS, M_SUBSETS, type Subset2x2Id, type SubsetId } from "./sub
  * stores one (Session.scrambleType, none = WCA); every solve stores the type its scramble had.
  */
 export interface ScrambleType {
-  id: SubsetId | Subset2x2Id | EasyId | MoveSubsetId | "2gll" | PyraminxTypeId | SkewbTypeId | Square1TypeId | MegaminxTypeId | FtoTypeId | BigCubeTypeId | "bldspec";
+  id: SubsetId | Subset2x2Id | EasyId | MoveSubsetId | "2gll" | PyraminxTypeId | SkewbTypeId | Square1TypeId | MegaminxTypeId | FtoTypeId | BigCubeTypeId | BigMethodTypeId | "bldspec";
   name: string;
-  group: "3x3x3" | "BLD" | "CFOP" | "Roux" | "Subsets" | "2x2x2" | "Pyraminx" | "Skewb" | "Square-1" | "Megaminx" | "4x4x4" | "FTO";
+  group: "3x3x3" | "BLD" | "CFOP" | "Roux" | "Subsets" | "2x2x2" | "Pyraminx" | "Skewb" | "Square-1" | "Megaminx" | "4x4x4" | "FTO" | "Yau" | "Redux" | "Hoya";
   sNote?: string;
 }
 
@@ -94,6 +95,14 @@ const A_4X4_TYPES: readonly ScrambleType[] = [
   { id: "rruu", name: "<R, r, U, u>", group: "4x4x4", sNote: "random moves" },
 ];
 
+/** 5x5x5 to 7x7x7 by method (user request; random moves that keep the step's pieces, lib/scramble/bigCubeMethods.ts). */
+const A_BIG_CUBE_TYPES: readonly ScrambleType[] = [
+  { id: "yaul8e", name: "Yau L8E", group: "Yau", sNote: "last 8 edges: centers and white cross solved (cross on top)" },
+  { id: "yaucross", name: "Yau cross edges", group: "Yau", sNote: "white and yellow centers solved" },
+  { id: "redges", name: "Redux edges", group: "Redux", sNote: "all centers solved" },
+  { id: "hoyacross", name: "Hoya cross edges", group: "Hoya", sNote: "white, orange, red and blue centers solved" },
+];
+
 const A_SCRAMBLE_TYPES: readonly ScrambleType[] = [
   ...A_3X3_TYPES,
   ...A_2X2_TYPES,
@@ -103,6 +112,7 @@ const A_SCRAMBLE_TYPES: readonly ScrambleType[] = [
   ...A_MEGAMINX_SCRAMBLE_TYPES,
   ...A_4X4_TYPES,
   ...A_FTO_SCRAMBLE_TYPES,
+  ...A_BIG_CUBE_TYPES,
 ];
 
 /** The 3x3x3 types apply to every 3x3x3 event (3x3, OH, BLD, FMC), the 2x2x2 types to 2x2. */
@@ -117,6 +127,7 @@ export function scrambleTypesFor(event: EventId): readonly ScrambleType[] {
   if (event === "minx") return A_MEGAMINX_SCRAMBLE_TYPES;
   if (event === "444") return A_4X4_TYPES;
   if (event === "fto") return A_FTO_SCRAMBLE_TYPES;
+  if (event === "555" || event === "666" || event === "777") return A_BIG_CUBE_TYPES;
   return [];
 }
 
@@ -156,6 +167,7 @@ export type ParsedType =
   | { kind: "megaminx"; id: MegaminxTypeId }
   | { kind: "fto"; id: FtoTypeId }
   | { kind: "bigll"; id: BigCubeTypeId }
+  | { kind: "bigmethod"; id: BigMethodTypeId }
   | { kind: "bld"; id: "bldspec"; spec: BldSpec };
 
 export function parseScrambleKey(sKey: string): { sEvent: string; sType: ScrambleType["id"] | null; type: ParsedType | null } {
@@ -176,6 +188,7 @@ export function parseScrambleKey(sKey: string): { sEvent: string; sType: Scrambl
   if (sType !== undefined && (A_MEGAMINX_TYPES as readonly string[]).includes(sType)) return { sEvent, sType: sType as MegaminxTypeId, type: { kind: "megaminx", id: sType as MegaminxTypeId } };
   if (sType !== undefined && (A_FTO_TYPES as readonly string[]).includes(sType)) return { sEvent, sType: sType as FtoTypeId, type: { kind: "fto", id: sType as FtoTypeId } };
   if (sType !== undefined && (A_4X4_LL_TYPES as readonly string[]).includes(sType)) return { sEvent, sType: sType as BigCubeTypeId, type: { kind: "bigll", id: sType as BigCubeTypeId } };
+  if (sType !== undefined && (A_BIG_METHOD_TYPES as readonly string[]).includes(sType)) return { sEvent, sType: sType as BigMethodTypeId, type: { kind: "bigmethod", id: sType as BigMethodTypeId } };
   if (sType === "2gll") return { sEvent, sType, type: { kind: "2gll", id: "2gll" } };
   if (sType !== undefined && (A_MOVE_SUBSETS as readonly string[]).includes(sType)) return { sEvent, sType: sType as MoveSubsetId, type: { kind: "moves", id: sType as MoveSubsetId } };
   if (sType !== undefined && (A_EASY_TYPES as readonly string[]).includes(sType)) return { sEvent, sType: sType as EasyId, type: { kind: "easy", id: sType as EasyId } };
