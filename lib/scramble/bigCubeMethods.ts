@@ -1,44 +1,46 @@
 /**
  * Big-cube method types for 5x5x5, 6x6x6 and 7x7x7 (user request): scrambles that leave the pieces a step of
- * Yau, Redux or Hoya starts from solved. No browser-sized solver exists for big-cube states, so these are
- * random-move scrambles built from moves that keep those pieces (R, Rw, 3Rw; 2U / 3D = one inner layer):
- * - outer turns keep every center's colour (a face turn only spins its own center);
- * - Yau cross edges: outer turns and single inner U / D layers never touch the white and yellow centers;
- * - Redux edges and Yau last 8 edges: inner layers of one axis are turned independently and stay open while
- *   "triggers" P X P' run in between (X a face turn on that axis, P a turn of a side face): P' undoes P on its
- *   face's centers and X does not touch the side centers, so the centers come back once every layer is turned
- *   back, at random points of the walk (not one layer out and back at a time, which looks like edge pairing
- *   backwards and leaves blocks of wings). L8E: X = D and P a quarter turn, which never moves a U-layer edge
- *   for good, so the white cross on U stays;
- * - Hoya: Rw F Rw' (and its mirrors) swaps strips between the F and D centers only, so the white (U), orange (L),
- *   red (R) and blue (B) centers stay.
- * tests/unit/bigCubeMethods.test.ts checks the kept pieces on an NxN sticker model and how well the rest mixes
- * (single stickers and neighbouring wings that still look paired).
+ * Yau, Redux or Hoya starts from solved, in WCA notation (R, Uw, 3Dw). No browser-sized solver exists for
+ * whole big-cube states, so:
+ * - Yau cross edges (white and yellow centers): random outer turns and wide U / D turns, which never touch
+ *   the U and D centers.
+ * - Redux edges and Yau last 8 edges: a guided walk, then a search that solves what has to be solved.
+ *   The walk uses outer U / D turns, wide U / D turns (Uw, 3Dw), half turns of the side faces, quarter turns
+ *   of side faces whose center is one colour, and triggers P X P' (P a quarter turn of a side face, X a U or
+ *   D turn: P' turns P's center back, X touches no side center). With these moves every side center stays
+ *   made of whole rows of one colour each (a half turn only mirrors the rows), so the centers are a small
+ *   puzzle of their own: rows of 4 side faces, which IDA* solves exactly (pruning tables per pair of rows a
+ *   half turn swaps). Each step of the walk is the best of several random candidates on a model of all edge
+ *   pieces (fewest neighbouring wings still alike per turn), so about 40-65 turns mix the edges as much as a
+ *   random state. L8E keeps the white cross edges whole: they never sit in a vertical (E-layer) slot while a
+ *   wide turn runs, so after the centers they are solved like a 3x3 cross (table of all cross states).
+ * - Hoya cross edges: Rw F Rw' (and its mirrors) swaps strips between the F and D centers only, so the white
+ *   (U), orange (L), red (R) and blue (B) centers stay.
+ * tests/unit/bigCubeMethods.test.ts checks the kept pieces on an NxN sticker model and on cubing.js, and how
+ * well the rest mixes (single stickers, neighbouring wings that still look paired).
  */
 export const A_BIG_METHOD_TYPES = ["yaul8e", "yaucross", "redges", "hoyacross"] as const;
 export type BigMethodTypeId = (typeof A_BIG_METHOD_TYPES)[number];
 
 type Face = "U" | "D" | "R" | "L" | "F" | "B";
-/**
- * A turn: face, layers from that face (1 = outer only, 2 = Rw, 3 = 3Rw) and quarter turns (1, 2, 3); bSlice:
- * only the layer at that depth (2U, 3D).
- */
+type Vec = readonly [number, number, number];
+/** A turn: face, layers from that face (1 = outer only, 2 = Rw, 3 = 3Rw) and quarter turns (1, 2, 3). */
 interface Move {
   sFace: Face;
   nDepth: number;
   k: number;
-  bSlice?: boolean;
 }
 
 const A_FACES: readonly Face[] = ["U", "D", "R", "L", "F", "B"];
-const M_AXIS: Record<Face, number> = { U: 0, D: 0, R: 1, L: 1, F: 2, B: 2 };
-const M_OPPOSITE: Record<Face, Face> = { U: "D", D: "U", R: "L", L: "R", F: "B", B: "F" };
+/** Side faces in the order a U turn carries their rows: F to L to B to R. */
+const A_SIDES: readonly Face[] = ["F", "L", "B", "R"];
+const M_AXIS: Record<Face, number> = { U: 1, D: 1, R: 0, L: 0, F: 2, B: 2 };
+const M_SIGN: Record<Face, 1 | -1> = { U: 1, D: -1, R: 1, L: -1, F: 1, B: -1 };
 
 const randInt = (n: number, rand: () => number) => Math.floor(rand() * n);
 const pick = <T>(a: readonly T[], rand: () => number): T => a[randInt(a.length, rand)] as T;
 const power = (rand: () => number) => 1 + randInt(3, rand);
 const inverse = (m: Move): Move => ({ ...m, k: 4 - m.k });
-const sides = (sAxisFace: Face) => A_FACES.filter((f) => M_AXIS[f] !== M_AXIS[sAxisFace]);
 
 /** Wide depths of WCA scrambles: Rw on 5x5, up to 3Rw on 6x6 and 7x7. */
 const wideDepths = (nSize: number) => Array.from({ length: Math.floor(nSize / 2) - 1 }, (_, i) => i + 2);
@@ -48,7 +50,7 @@ function merged(aMoves: readonly Move[]): Move[] {
   const aOut: Move[] = [];
   for (const m of aMoves) {
     const prev = aOut[aOut.length - 1];
-    if (prev && prev.sFace === m.sFace && prev.nDepth === m.nDepth && Boolean(prev.bSlice) === Boolean(m.bSlice)) {
+    if (prev && prev.sFace === m.sFace && prev.nDepth === m.nDepth) {
       prev.k = (prev.k + m.k) % 4;
       if (prev.k === 0) aOut.pop();
     } else aOut.push({ ...m });
@@ -56,20 +58,7 @@ function merged(aMoves: readonly Move[]): Move[] {
   return aOut;
 }
 
-const S_SUFFIX = ["", "", "2", "'"] as const;
-const notation = (m: Move) =>
-  m.bSlice ? `${m.nDepth}${m.sFace}${S_SUFFIX[m.k] as string}` : `${m.nDepth > 2 ? m.nDepth : ""}${m.sFace}${m.nDepth > 1 ? "w" : ""}${S_SUFFIX[m.k] as string}`;
-
-/**
- * The inner layer nLayer (2..N-1, counted from sAxis) turned k quarter turns the way sAxis turns, named from
- * the nearer face (layer 6 of a 7x7 from U is 2D, turned the other way); the middle layer keeps sAxis.
- */
-function slice(nSize: number, sAxis: Face, nLayer: number, k: number): Move {
-  if (nLayer * 2 <= nSize + 1) return { sFace: sAxis, nDepth: nLayer, k, bSlice: true };
-  return { sFace: M_OPPOSITE[sAxis], nDepth: nSize + 1 - nLayer, k: (4 - k) % 4, bSlice: true };
-}
-
-const innerLayers = (nSize: number) => Array.from({ length: nSize - 2 }, (_, i) => i + 2);
+const notation = (m: Move) => `${m.nDepth > 2 ? m.nDepth : ""}${m.sFace}${m.nDepth > 1 ? "w" : ""}${["", "", "2", "'"][m.k] as string}`;
 
 /** A random outer or wide turn, not on the face of the previous turn. */
 function freeTurn(aFaces: readonly Face[], aDepths: readonly number[], prev: Move | undefined, rand: () => number): Move {
@@ -80,86 +69,365 @@ function freeTurn(aFaces: readonly Face[], aDepths: readonly number[], prev: Mov
   }
 }
 
+/* ---------- Side centers as rows ---------- */
+
 /**
- * P X P' with P a quarter turn of a side face of X's axis (a half turn would swap U- and D-layer edges and
- * never bring one into the ring the inner layers turn); sometimes P is two opposite side faces at once.
+ * Labels (colour = index into A_SIDES) of the center rows 2..N-1 of the four side faces, face by face. A wide
+ * U / D turn carries rows to the next face, a half turn mirrors a face's rows; nothing else moves them.
  */
-function trigger(aX: readonly Face[], rand: () => number): Move[] {
-  const sX = pick(aX, rand);
-  const x: Move = { sFace: sX, nDepth: 1, k: power(rand) };
-  const p: Move = { sFace: pick(sides(sX), rand), nDepth: 1, k: pick([1, 3], rand) };
-  if (rand() < 0.3) {
-    const q: Move = { sFace: M_OPPOSITE[p.sFace], nDepth: 1, k: pick([1, 3], rand) };
-    return [p, q, x, inverse(q), inverse(p)];
+type Rows = number[];
+const solvedRows = (nSize: number): Rows => A_SIDES.flatMap((_, f) => Array.from({ length: nSize - 2 }, () => f));
+
+function turnRows(rows: Rows, nSize: number, m: Move): Rows {
+  const nRows = nSize - 2;
+  const out = [...rows];
+  if (m.sFace === "U" || m.sFace === "D") {
+    if (m.nDepth < 2) return out;
+    // Rows (counted from 1 at U) the wide turn holds, and how many faces it carries them (U direction).
+    const nFrom = m.sFace === "U" ? 2 : nSize - m.nDepth + 1;
+    const nTo = m.sFace === "U" ? m.nDepth : nSize - 1;
+    const nShift = m.sFace === "U" ? m.k : 4 - m.k;
+    for (let r = nFrom; r <= nTo; r++)
+      for (let f = 0; f < 4; f++) out[((f + nShift) % 4) * nRows + r - 2] = rows[f * nRows + r - 2] as number;
+    return out;
   }
-  return [p, x, inverse(p)];
+  if (m.k !== 2) return out;
+  const f = A_SIDES.indexOf(m.sFace);
+  for (let r = 2; r <= nSize - 1; r++) out[f * nRows + r - 2] = rows[f * nRows + (nSize + 1 - r) - 2] as number;
+  return out;
 }
 
-function shuffled<T>(a: readonly T[], rand: () => number): T[] {
-  const aOut = [...a];
-  for (let i = aOut.length - 1; i > 0; i--) {
-    const j = randInt(i + 1, rand);
-    [aOut[i], aOut[j]] = [aOut[j] as T, aOut[i] as T];
+function oneColour(rows: Rows, nSize: number, sFace: Face): boolean {
+  const nRows = nSize - 2;
+  const f = A_SIDES.indexOf(sFace);
+  const a = rows.slice(f * nRows, (f + 1) * nRows);
+  return a.every((v) => v === a[0]);
+}
+
+/** Moves of the center search: wide U / D turns and side half turns. */
+const centerMoves = (nSize: number): Move[] => [
+  ...wideDepths(nSize).flatMap((nDepth) => (["U", "D"] as const).flatMap((sFace) => [1, 2, 3].map((k) => ({ sFace, nDepth, k })))),
+  ...A_SIDES.map((sFace) => ({ sFace, nDepth: 1, k: 2 })),
+];
+
+/** Pairs of rows a half turn swaps (2 and N-1, 3 and N-2, ...); the middle row of odd cubes never moves. */
+const rowPairs = (nSize: number) => Array.from({ length: Math.floor((nSize - 2) / 2) }, (_, i) => [i + 2, nSize - 1 - i] as const);
+
+/** Index of one pair's 8 labels (base 4). */
+function pairKey(rows: Rows, nSize: number, pair: readonly [number, number]): number {
+  const nRows = nSize - 2;
+  let n = 0;
+  for (let f = 0; f < 4; f++) for (const r of pair) n = n * 4 + (rows[f * nRows + r - 2] as number);
+  return n;
+}
+
+const M_PRUNE = new Map<number, Uint8Array[]>();
+/** Distance tables per row pair (the other rows ignored), by breadth-first search from solved. */
+function pruneTables(nSize: number): Uint8Array[] {
+  const cached = M_PRUNE.get(nSize);
+  if (cached) return cached;
+  const aMoves = centerMoves(nSize);
+  const aTables = rowPairs(nSize).map((pair) => {
+    const table = new Uint8Array(4 ** 8).fill(255);
+    let aFront: Rows[] = [solvedRows(nSize)];
+    table[pairKey(solvedRows(nSize), nSize, pair)] = 0;
+    for (let nDist = 1; aFront.length; nDist++) {
+      const aNext: Rows[] = [];
+      for (const rows of aFront)
+        for (const m of aMoves) {
+          const next = turnRows(rows, nSize, m);
+          const nKey = pairKey(next, nSize, pair);
+          if (table[nKey] !== 255) continue;
+          table[nKey] = nDist;
+          aNext.push(next);
+        }
+      aFront = aNext;
+    }
+    return table;
+  });
+  M_PRUNE.set(nSize, aTables);
+  return aTables;
+}
+
+/** Shortest move sequence that solves the side centers (IDA* over the rows). */
+function solveCenters(start: Rows, nSize: number): Move[] {
+  const aTables = pruneTables(nSize);
+  const aPairs = rowPairs(nSize);
+  const aMoves = centerMoves(nSize);
+  const h = (rows: Rows) => Math.max(0, ...aPairs.map((pair, i) => (aTables[i] as Uint8Array)[pairKey(rows, nSize, pair)] as number));
+  const aPath: Move[] = [];
+  const search = (rows: Rows, nLeft: number, prev: Move | undefined): boolean => {
+    const nH = h(rows);
+    if (nH === 0) return true;
+    if (nH > nLeft) return false;
+    for (const m of aMoves) {
+      if (prev && prev.sFace === m.sFace && prev.nDepth === m.nDepth) continue;
+      aPath.push(m);
+      if (search(turnRows(rows, nSize, m), nLeft - 1, m)) return true;
+      aPath.pop();
+    }
+    return false;
+  };
+  for (let nDepth = 0; ; nDepth++) if (search(start, nDepth, undefined)) return aPath;
+}
+
+/* ---------- White cross edges (L8E) as whole 3x3 edges ---------- */
+
+/** An edge: its place and the direction of its white sticker. */
+interface Edge {
+  p: Vec;
+  w: Vec;
+}
+
+/** Quarter turn right-handed about an axis. */
+function rot(v: Vec, nAxis: number): Vec {
+  const [x, y, z] = v;
+  if (nAxis === 0) return [x, -z, y];
+  if (nAxis === 1) return [z, y, -x];
+  return [-y, x, z];
+}
+
+/** An outer turn on a 3x3 edge (clockwise seen from the face). */
+function turnEdge(e: Edge, sFace: Face, k: number): Edge {
+  const nAxis = M_AXIS[sFace];
+  if (e.p[nAxis] !== M_SIGN[sFace]) return e;
+  let { p, w } = e;
+  // Clockwise seen from the + side is three right-handed quarter turns.
+  const nTimes = (M_SIGN[sFace] > 0 ? 3 * k : k) % 4;
+  for (let i = 0; i < nTimes; i++) {
+    p = rot(p, nAxis);
+    w = rot(w, nAxis);
+  }
+  return { p, w };
+}
+
+const A_CROSS_HOME: readonly Edge[] = [
+  { p: [0, 1, 1], w: [0, 1, 0] },
+  { p: [1, 1, 0], w: [0, 1, 0] },
+  { p: [0, 1, -1], w: [0, 1, 0] },
+  { p: [-1, 1, 0], w: [0, 1, 0] },
+];
+/** The 24 edge slots (place + white sticker direction); a cross state is 4 slot numbers. */
+const A_SLOTS: readonly Edge[] = [-1, 0, 1].flatMap((x) =>
+  [-1, 0, 1].flatMap((y) =>
+    [-1, 0, 1].flatMap((z): Edge[] => {
+      const p: Vec = [x, y, z];
+      if (p.filter((v) => v !== 0).length !== 2) return [];
+      return [0, 1, 2].filter((d) => p[d] !== 0).map((d) => ({ p, w: [d === 0 ? x : 0, d === 1 ? y : 0, d === 2 ? z : 0] }));
+    }),
+  ),
+);
+const same = (a: Vec, b: Vec) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+const slotOf = (e: Edge) => A_SLOTS.findIndex((s) => same(s.p, e.p) && same(s.w, e.w));
+const crossKey = (aSlots: readonly number[]) => aSlots.reduce((n, s) => n * 24 + s, 0);
+
+const A_OUTER_MOVES: readonly Move[] = A_FACES.flatMap((sFace) => [1, 2, 3].map((k) => ({ sFace, nDepth: 1, k })));
+let crossCache: { table: Uint8Array; aSlotMoves: number[][] } | null = null;
+
+/** Distance of every cross state to solved (breadth-first search over outer turns), built once. */
+function crossTable(): { table: Uint8Array; aSlotMoves: number[][] } {
+  if (crossCache) return crossCache;
+  const aSlotMoves = A_OUTER_MOVES.map((m) => A_SLOTS.map((s) => slotOf(turnEdge(s, m.sFace, m.k))));
+  const table = new Uint8Array(24 ** 4).fill(255);
+  const aHome = A_CROSS_HOME.map(slotOf);
+  let aFront = [aHome];
+  table[crossKey(aHome)] = 0;
+  for (let nDist = 1; aFront.length; nDist++) {
+    const aNext: number[][] = [];
+    for (const a of aFront)
+      for (const aMove of aSlotMoves) {
+        const next = a.map((s) => aMove[s] as number);
+        const nKey = crossKey(next);
+        if (table[nKey] !== 255) continue;
+        table[nKey] = nDist;
+        aNext.push(next);
+      }
+    aFront = aNext;
+  }
+  crossCache = { table, aSlotMoves };
+  return crossCache;
+}
+
+/** Shortest outer-turn sequence that brings the cross edges home (the centers are solved by then). */
+function solveCross(aCross: readonly Edge[]): Move[] {
+  const { table, aSlotMoves } = crossTable();
+  let a = aCross.map(slotOf);
+  const aOut: Move[] = [];
+  for (let nDist = table[crossKey(a)] as number; nDist > 0; nDist--) {
+    const i = aSlotMoves.findIndex((aMove) => table[crossKey(a.map((s) => aMove[s] as number))] === nDist - 1);
+    const aMove = aSlotMoves[i] as number[];
+    aOut.push(A_OUTER_MOVES[i] as Move);
+    a = a.map((s) => aMove[s] as number);
   }
   return aOut;
 }
 
-/** Yau cross edges: white (U) and yellow (D) centers solved: outer turns plus single inner U / D layers. */
+/* ---------- Edge pieces (wings, midges) to measure mixing ---------- */
+
+/** Steps of the walk: 25 on 5x5, 7 more per size; each the best of 10 random candidates. */
+const N_STEPS = 25;
+const N_STEPS_PER_SIZE = 7;
+const N_CANDIDATES = 10;
+/** Score per turn a candidate costs, and the weight of pairs in vertical slots (the centers' solution moves them). */
+const N_TURN_COST = 0.3;
+const N_RING_WEIGHT = 0.5;
+
+
+/** An edge piece: place (doubled coordinates, -(N-1)..N-1) and its two stickers (direction, colour = home face). */
+interface Wing {
+  p: Vec;
+  a: Vec;
+  b: Vec;
+  ca: Face;
+  cb: Face;
+}
+
+const faceOfVec = (v: Vec): Face => (A_FACES.find((f) => v[M_AXIS[f]] === M_SIGN[f]) as Face);
+
+function solvedWings(nSize: number): Wing[] {
+  const nH = nSize - 1;
+  const aOut: Wing[] = [];
+  for (let d = 0; d < 3; d++)
+    for (const s1 of [-1, 1])
+      for (const s2 of [-1, 1])
+        for (let t = -nH + 2; t <= nH - 2; t += 2) {
+          const [d1, d2] = [0, 1, 2].filter((x) => x !== d) as [number, number];
+          const p = [0, 0, 0];
+          p[d] = t;
+          p[d1] = s1 * nH;
+          p[d2] = s2 * nH;
+          const a = [0, 0, 0];
+          a[d1] = s1;
+          const b = [0, 0, 0];
+          b[d2] = s2;
+          aOut.push({ p: p as unknown as Vec, a: a as unknown as Vec, b: b as unknown as Vec, ca: faceOfVec(a as unknown as Vec), cb: faceOfVec(b as unknown as Vec) });
+        }
+  return aOut;
+}
+
+function turnWings(aWings: readonly Wing[], nSize: number, m: Move): Wing[] {
+  const nAxis = M_AXIS[m.sFace];
+  const nSign = M_SIGN[m.sFace];
+  const nMin = nSize - 1 - 2 * (m.nDepth - 1);
+  const nTimes = (nSign > 0 ? 3 * m.k : m.k) % 4;
+  return aWings.map((w) => {
+    if (nSign * (w.p[nAxis] as number) < nMin) return w;
+    let { p, a, b } = w;
+    for (let i = 0; i < nTimes; i++) {
+      p = rot(p, nAxis);
+      a = rot(a, nAxis);
+      b = rot(b, nAxis);
+    }
+    return { ...w, p, a, b };
+  });
+}
+
+/**
+ * Neighbouring edge pieces on one edge that still look alike (same colours on the same faces); pairs in
+ * vertical slots count N_RING_WEIGHT.
+ */
+function alikePairs(aWings: readonly Wing[], nSize: number): number {
+  const nOff = nSize;
+  const nKey = (p: Vec) => ((p[0] + nOff) * 64 + p[1] + nOff) * 64 + p[2] + nOff;
+  const look = (w: Wing) => {
+    const x = A_FACES.indexOf(faceOfVec(w.a)) * 6 + A_FACES.indexOf(w.ca);
+    const y = A_FACES.indexOf(faceOfVec(w.b)) * 6 + A_FACES.indexOf(w.cb);
+    return x < y ? x * 36 + y : y * 36 + x;
+  };
+  const mAt = new Map<number, number>();
+  for (const w of aWings) mAt.set(nKey(w.p), look(w));
+  let n = 0;
+  for (const w of aWings) {
+    const nAlong = [0, 1, 2].find((d) => Math.abs(w.p[d] as number) !== nSize - 1) as number;
+    const q = [...w.p] as [number, number, number];
+    q[nAlong] = (q[nAlong] as number) + 2;
+    if (mAt.get(nKey(q)) === look(w)) n += Math.abs(w.p[1]) !== nSize - 1 ? N_RING_WEIGHT : 1;
+  }
+  return n;
+}
+
+/* ---------- The walk ---------- */
+
+/** Whether an edge sits in a vertical (E-layer) slot, where a wide U / D turn would split it. */
+const bVertical = (e: Edge) => e.p[1] === 0;
+
+/**
+ * Redux edges / Yau L8E: a guided walk on the moves that keep the side centers in rows, then the exact
+ * solution of the centers (and the L8E cross). Each step is the best of a few random candidates (wide U / D
+ * turn, outer U / D turn, side half turn, quarter turn of a one-colour side face, trigger P X P'): the one
+ * that leaves the fewest neighbouring wings still alike, counted on a model of all edge pieces, per turn it
+ * costs. Wings in vertical slots count half, since the wide turns of the centers' solution move them again.
+ * L8E keeps the white cross edges whole: no wide turn while one sits in a vertical slot, and no step ends
+ * with one there.
+ */
+function walkAndSolve(nSize: number, bL8e: boolean, rand: () => number): Move[] {
+  let rows = solvedRows(nSize);
+  let aCross: Edge[] = A_CROSS_HOME.map((e) => ({ ...e }));
+  let aWings = solvedWings(nSize);
+  const aOut: Move[] = [];
+  /** The state after a step, or null when L8E would split a cross edge or leave one in a vertical slot. */
+  const tryStep = (aMoves: readonly Move[]) => {
+    let next = { rows, aCross, aWings };
+    for (const m of aMoves) {
+      if (bL8e && m.nDepth > 1 && next.aCross.some(bVertical)) return null;
+      next = {
+        rows: turnRows(next.rows, nSize, m),
+        aCross: next.aCross.map((e) => turnEdge(e, m.sFace, m.k)),
+        aWings: turnWings(next.aWings, nSize, m),
+      };
+    }
+    return bL8e && next.aCross.some(bVertical) ? null : next;
+  };
+  const randomStep = (prev: Move | undefined): Move[] => {
+    const r = rand();
+    if (r < 0.3) return [freeTurn(["U", "D"], wideDepths(nSize), prev, rand)];
+    if (r < 0.33) return [freeTurn(["U", "D"], [1], prev, rand)];
+    if (r < 0.38) return [{ sFace: pick(A_SIDES, rand), nDepth: 1, k: 2 }];
+    if (r < 0.4) {
+      const aOne = A_SIDES.filter((f) => oneColour(rows, nSize, f));
+      return aOne.length ? [{ sFace: pick(aOne, rand), nDepth: 1, k: pick([1, 3], rand) }] : [];
+    }
+    const p: Move = { sFace: pick(A_SIDES, rand), nDepth: 1, k: pick([1, 3], rand) };
+    return [p, { sFace: pick(["U", "D"] as const, rand), nDepth: 1, k: power(rand) }, inverse(p)];
+  };
+  const nSteps = N_STEPS + N_STEPS_PER_SIZE * (nSize - 5);
+  for (let nDone = 0; nDone < nSteps; ) {
+    const prev = aOut[aOut.length - 1];
+    let best: { aStep: Move[]; next: NonNullable<ReturnType<typeof tryStep>> } | null = null;
+    let nBest = Infinity;
+    for (let nTry = 0; nTry < N_CANDIDATES; nTry++) {
+      const aStep = randomStep(prev);
+      if (!aStep.length || aStep[0]?.sFace === prev?.sFace) continue;
+      const next = tryStep(aStep);
+      if (!next) continue;
+      const nScore = alikePairs(next.aWings, nSize) + N_TURN_COST * aStep.length + rand() * 0.5;
+      if (nScore < nBest) {
+        best = { aStep, next };
+        nBest = nScore;
+      }
+    }
+    if (!best) continue;
+    ({ rows, aCross, aWings } = best.next);
+    aOut.push(...best.aStep);
+    nDone++;
+  }
+  const aCenters = solveCenters(rows, nSize);
+  aOut.push(...aCenters);
+  if (bL8e) {
+    // The centers' solution only turns U / D layers and half turns sides; the cross edges stay whole.
+    for (const m of aCenters) aCross = aCross.map((e) => turnEdge(e, m.sFace, m.k));
+    aOut.push(...solveCross(aCross));
+  }
+  return aOut;
+}
+
+/** Yau cross edges: white (U) and yellow (D) centers solved: outer turns plus wide U and D turns. */
 function yauCross(nSize: number, rand: () => number): Move[] {
   const aOut: Move[] = [];
-  const nLength = 70 + 20 * (nSize - 5);
+  const nLength = 60 + 20 * (nSize - 5);
   while (aOut.length < nLength) {
     const prev = aOut[aOut.length - 1];
-    const m = rand() < 0.45 ? slice(nSize, "U", pick(innerLayers(nSize), rand), power(rand)) : freeTurn(A_FACES, [1], prev, rand);
-    if (prev && prev.sFace === m.sFace && prev.nDepth === m.nDepth) continue;
-    aOut.push(m);
-  }
-  return aOut;
-}
-
-/**
- * Inner layers of one axis turned independently (55 % of the steps), triggers (38 %) and turns of the axis'
- * faces in between; open layers are turned back by later random turns, the rest at the end (each after a
- * trigger). Measured on the sticker model: neighbouring wings that still look paired drop to near a random
- * state's rate, unlike one wide turn out and back around each trigger (3 times as many blocks).
- */
-function sliceWalk(nSize: number, sAxis: Face, aX: readonly Face[], nSteps: number, rand: () => number): Move[] {
-  const mOpen = new Map<number, number>();
-  const aOut: Move[] = [];
-  let nLast = 0;
-  const turnLayer = (nLayer: number, k: number) => {
-    aOut.push(slice(nSize, sAxis, nLayer, k));
-    mOpen.set(nLayer, ((mOpen.get(nLayer) ?? 0) + k) % 4);
-    nLast = nLayer;
-  };
-  for (let i = 0; i < nSteps; i++) {
-    const r = rand();
-    if (r < 0.55) {
-      turnLayer(pick(innerLayers(nSize).filter((n) => n !== nLast), rand), power(rand));
-      continue;
-    }
-    aOut.push(...(r < 0.93 ? trigger(aX, rand) : [{ sFace: pick(aX, rand), nDepth: 1, k: power(rand) }]));
-    nLast = 0;
-  }
-  for (const nLayer of shuffled([...mOpen].filter(([, k]) => k !== 0).map(([n]) => n), rand)) {
-    aOut.push(...trigger(aX, rand));
-    turnLayer(nLayer, 4 - (mOpen.get(nLayer) as number));
-  }
-  return aOut;
-}
-
-/** Yau last 8 edges: centers and the white cross on U solved; inner U / D layers with D triggers. */
-const yauL8e = (nSize: number, rand: () => number): Move[] => sliceWalk(nSize, "U", ["D"], 32 + 12 * (nSize - 5), rand);
-
-/**
- * Redux edges: all centers solved. One axis' layers only mix the four edges of its ring (plus those the
- * triggers bring in), so there is a walk on each axis, in random order, outer turns in between.
- */
-function reduxEdges(nSize: number, rand: () => number): Move[] {
-  const aOut: Move[] = [];
-  for (const sAxis of shuffled<Face>(["U", "R", "F"], rand)) {
-    aOut.push(freeTurn(A_FACES, [1], aOut[aOut.length - 1], rand));
-    aOut.push(...sliceWalk(nSize, sAxis, [sAxis, M_OPPOSITE[sAxis]], 8 + 3 * (nSize - 5), rand));
+    aOut.push(rand() < 0.4 ? freeTurn(["U", "D"], wideDepths(nSize), prev, rand) : freeTurn(A_FACES, [1], prev, rand));
   }
   return aOut;
 }
@@ -189,7 +457,11 @@ function hoyaCross(nSize: number, rand: () => number): Move[] {
 
 /** A scramble of a big-cube method type for an N x N x N cube (5, 6 or 7). */
 export function bigMethodScramble(sId: BigMethodTypeId, nSize: number, rand: () => number = Math.random): string {
-  const M_MAKE: Record<BigMethodTypeId, (nSize: number, rand: () => number) => Move[]> = { yaul8e: yauL8e, yaucross: yauCross, redges: reduxEdges, hoyacross: hoyaCross };
-  const aMoves = M_MAKE[sId](nSize, rand);
-  return merged(aMoves).map(notation).join(" ");
+  const M_MAKE: Record<BigMethodTypeId, () => Move[]> = {
+    yaul8e: () => walkAndSolve(nSize, true, rand),
+    yaucross: () => yauCross(nSize, rand),
+    redges: () => walkAndSolve(nSize, false, rand),
+    hoyacross: () => hoyaCross(nSize, rand),
+  };
+  return merged(M_MAKE[sId]()).map(notation).join(" ");
 }

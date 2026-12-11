@@ -430,7 +430,7 @@ test("5x5 to 7x7 have method scramble types: Yau, Redux and Hoya tabs", async ({
   await sheet.getByRole("button", { name: /^Yau L8E/ }).click();
   await expect(page.getByTestId("scramble-type")).toHaveText("Yau L8E");
   // L8E keeps the white cross: no U turns, only inner U / D layers (2U, 3D), D and side turns.
-  await expect(page.getByTestId("scramble")).toHaveText(/^(([23][UD]|[DRLFB])[2']? ?){40,100}$/, { timeout: 30_000 });
+  await expect(page.getByTestId("scramble")).toHaveText(/^([UDRLFB]w?[2']? ?){25,60}$/, { timeout: 30_000 });
 
   await createSession(page, "Seven", "Standard", "7x7");
   await page.getByRole("link", { name: "Timer" }).click();

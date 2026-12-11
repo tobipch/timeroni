@@ -69,7 +69,7 @@ describe("big-cube method scrambles", () => {
         let nBlocks = 0;
         for (let i = 0; i < 12; i++) {
           const sScramble = bigMethodScramble(sId, nSize, rand);
-          expect(sScramble).toMatch(nSize === 5 ? /^([23]?[UDRLFB]w?[2']? ?)+$/ : /^([234]?[UDRLFB]w?[2']? ?)+$/);
+          expect(sScramble).toMatch(nSize === 5 ? /^([UDRLFB]w?[2']? ?)+$/ : /^(3?[UDRLFB]w?[2']? ?)+$/);
           // Merged: never two turns of the same layers in a row.
           const aTokens = sScramble.split(" ");
           aTokens.forEach((s, j) => expect(s.replace(/[2']$/, "")).not.toBe((aTokens[j + 1] ?? "").replace(/[2']$/, "")));
@@ -89,10 +89,12 @@ describe("big-cube method scrambles", () => {
         }
         // A random state has about 1/6 (L8E: about 1/5) of the free edge and corner stickers on their own face.
         expect(nHome / nFree, `${sId} ${nSize}`).toBeLessThan(0.27);
-        // A random state: about 0.04-0.07; one wide turn out and back around each trigger left 0.2-0.47.
-        // Hoya (wide turns, approved as it is) leaves more.
-        expect(nBlocks / 12, `${sId} ${nSize} blocks`).toBeLessThan(sId === "hoyacross" ? 0.3 : 0.16);
-        expect(nLength / 12, `${sId} ${nSize}`).toBeLessThanOrEqual(90 + 25 * (nSize - 5));
+        // A random state: about 0.04-0.07; one wide turn out and back around each trigger left 0.2-0.47, a blind
+        // walk 0.25-0.32. The guided walk (L8E, Redux) measures 0.02-0.05 in 40-65 turns, shorter than WCA
+        // scrambles. Yau cross and Hoya (random turns, approved as they are) leave more.
+        const bGuided = sId === "yaul8e" || sId === "redges";
+        expect(nBlocks / 12, `${sId} ${nSize} blocks`).toBeLessThan(bGuided ? 0.08 : sId === "hoyacross" ? 0.3 : 0.16);
+        expect(nLength / 12, `${sId} ${nSize}`).toBeLessThanOrEqual(bGuided ? 50 + 15 * (nSize - 5) : 90 + 25 * (nSize - 5));
       }
   });
 

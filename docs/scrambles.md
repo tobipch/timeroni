@@ -71,18 +71,25 @@ and conventions apply here too.
   "Yau cross edges" (white and yellow centers solved), Redux "Redux edges" (all centers solved), Hoya "Hoya
   cross edges" (white, orange, red, blue solved = the two opposite side centers, white and one more next to
   white; yellow and green mixed, so after z2 the last two centers are U and F; colour choice is ours, the
-  request named no colours). No solver exists for big-cube states in the browser, so these are random-move
-  scrambles made only of moves that keep those pieces (R, Rw, 3Rw; 2U / 3D = one inner layer, as SiGN and
-  cubing.js read it): outer turns; Yau cross: plus single inner U / D layers (70 / 90 / 110 moves); Redux /
-  L8E: a "slice walk" per axis: inner layers of the axis turned independently and left open while triggers
-  P X P' run (X on the axis, P a quarter turn of a side face: P' restores its face's centers, X touches no side
-  center), open layers turned back at random later points and the rest at the end; L8E: X = D only, which
-  never moves a U-layer edge for good (cross stays); Redux: one walk per axis in random order (one axis only
-  mixes its ring's four edges), outer turns between. Hoya: Rw F Rw' / Rw' D Rw and the Lw mirrors (strips move
-  only between F and D), 60 / 80 / 100 moves. The first version turned one wide layer block out and
-  back around each trigger: the user found L8E "way too blocky, reverse edge building" (same day); measured
-  share of neighbouring wings that still look paired: old 0.20-0.27 (L8E) / 0.37-0.47 (Redux), now about
-  0.08-0.10 (L8E, ~70 / 95 / 120 moves) and 0.08-0.13 (Redux, ~80 / 105 / 130 moves), a random state 0.04-0.07.
-  Hoya kept as it was (approved). `bigCubeMethods.test.ts`: kept pieces on the NxN sticker model and on
-  cubing.js's big cubes (24-piece center orbits; its fixed centers are ordered differently), free stickers on
-  their own face about as often as in a random state (~1/6), the block share below 0.16 (Hoya 0.3).
+  request named no colours). No solver exists for whole big-cube states in the browser, so these are
+  scrambles made only of moves that keep those pieces, in WCA notation (R, Uw, 3Dw; no single inner layers,
+  user decision): Yau cross: random outer turns plus wide U / D turns (60 / 80 / 100 moves). Redux / L8E: a
+  guided walk plus a solver. Walk moves: wide and outer U / D turns, side half turns, quarter turns of a side
+  face whose center is one colour, triggers P X P' (P a side quarter turn, X a U / D turn). These keep every
+  side center made of whole one-colour rows, so the centers are a small puzzle (labels of the rows of the
+  4 side faces) that IDA* solves exactly at the end (BFS pruning tables per pair of rows a half turn swaps,
+  ~1-20 ms). Each walk step is the best of 10 random candidates, scored on a model of all edge pieces: fewest
+  neighbouring wings that still look alike, plus 0.3 per turn; wings in vertical slots count half (the
+  centers' solution moves them again). 25 / 32 / 39 steps. L8E: no wide turn while a white cross edge sits in
+  a vertical slot and no step ends with one there, so the cross stays whole and a BFS table of all cross
+  states (24^4) solves it with outer turns at the end. Hoya: Rw F Rw' / Rw' D Rw and the Lw mirrors (strips
+  move only between F and D), 60 / 80 / 100 moves. History: v1 turned one wide block out and back around
+  each trigger ("way too blocky, reverse edge building"), v2 turned single inner layers (2U / 3D) open and
+  closed them later ("should be Dw, not slices; a completely different, more efficient algorithm", both
+  2026-12-11). Share of neighbouring wings that still look paired (random state 0.04-0.07): v1 0.20-0.27 (L8E)
+  / 0.37-0.47 (Redux), v2 0.08-0.13 in 70-130 moves, a blind walk of the same moves 0.25-0.32, v3 (guided)
+  0.02-0.05 in about 40 / 55 / 62 moves (L8E) and 43 / 55 / 64 (Redux), shorter than WCA scrambles. Hoya
+  kept as it was (approved). `bigCubeMethods.test.ts`: kept pieces on the NxN sticker model and on cubing.js's
+  big cubes (24-piece center orbits; its fixed centers are ordered differently), free stickers on their own
+  face about as often as in a random state (~1/6), block share (L8E / Redux below 0.08, Yau cross 0.16, Hoya
+  0.3) and length (L8E / Redux at most 50 / 65 / 80).
