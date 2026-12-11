@@ -1,25 +1,33 @@
 /**
  * Big-cube method types for 5x5x5, 6x6x6 and 7x7x7 (user request): scrambles that leave the pieces a step of
  * Yau, Redux or Hoya starts from solved. No browser-sized solver exists for big-cube states, so these are
- * random-move scrambles built from moves that keep those pieces (WCA notation: R, Rw, 3Rw):
+ * random-move scrambles built from moves that keep those pieces (R, Rw, 3Rw; 2U / 3D = one inner layer):
  * - outer turns keep every center's colour (a face turn only spins its own center);
- * - a wide turn S, a few "triggers" P X P' (X a face turn on S's axis, P a turn of a side face) and S' again
- *   keep the centers too: P' undoes P on its face's centers, and X does not touch the side centers;
+ * - Yau cross edges: outer turns and single inner U / D layers never touch the white and yellow centers;
+ * - Redux edges and Yau last 8 edges: inner layers of one axis are turned independently and stay open while
+ *   "triggers" P X P' run in between (X a face turn on that axis, P a turn of a side face): P' undoes P on its
+ *   face's centers and X does not touch the side centers, so the centers come back once every layer is turned
+ *   back, at random points of the walk (not one layer out and back at a time, which looks like edge pairing
+ *   backwards and leaves blocks of wings). L8E: X = D and P a quarter turn, which never moves a U-layer edge
+ *   for good, so the white cross on U stays;
  * - Hoya: Rw F Rw' (and its mirrors) swaps strips between the F and D centers only, so the white (U), orange (L),
- *   red (R) and blue (B) centers stay;
- * - Yau last 8 edges: like Redux, but only D turns as X and quarter turns as P, which never move a U-layer edge
- *   for good, so the white cross on U stays.
- * tests/unit/bigCubeMethods.test.ts checks the kept pieces on an NxN sticker model and how well the rest mixes.
+ *   red (R) and blue (B) centers stay.
+ * tests/unit/bigCubeMethods.test.ts checks the kept pieces on an NxN sticker model and how well the rest mixes
+ * (single stickers and neighbouring wings that still look paired).
  */
 export const A_BIG_METHOD_TYPES = ["yaul8e", "yaucross", "redges", "hoyacross"] as const;
 export type BigMethodTypeId = (typeof A_BIG_METHOD_TYPES)[number];
 
 type Face = "U" | "D" | "R" | "L" | "F" | "B";
-/** A turn: face, layers from that face (1 = outer only, 2 = Rw, 3 = 3Rw) and quarter turns (1, 2, 3). */
+/**
+ * A turn: face, layers from that face (1 = outer only, 2 = Rw, 3 = 3Rw) and quarter turns (1, 2, 3); bSlice:
+ * only the layer at that depth (2U, 3D).
+ */
 interface Move {
   sFace: Face;
   nDepth: number;
   k: number;
+  bSlice?: boolean;
 }
 
 const A_FACES: readonly Face[] = ["U", "D", "R", "L", "F", "B"];
@@ -40,7 +48,7 @@ function merged(aMoves: readonly Move[]): Move[] {
   const aOut: Move[] = [];
   for (const m of aMoves) {
     const prev = aOut[aOut.length - 1];
-    if (prev && prev.sFace === m.sFace && prev.nDepth === m.nDepth) {
+    if (prev && prev.sFace === m.sFace && prev.nDepth === m.nDepth && Boolean(prev.bSlice) === Boolean(m.bSlice)) {
       prev.k = (prev.k + m.k) % 4;
       if (prev.k === 0) aOut.pop();
     } else aOut.push({ ...m });
@@ -48,7 +56,20 @@ function merged(aMoves: readonly Move[]): Move[] {
   return aOut;
 }
 
-const notation = (m: Move) => `${m.nDepth > 2 ? m.nDepth : ""}${m.sFace}${m.nDepth > 1 ? "w" : ""}${["", "", "2", "'"][m.k] as string}`;
+const S_SUFFIX = ["", "", "2", "'"] as const;
+const notation = (m: Move) =>
+  m.bSlice ? `${m.nDepth}${m.sFace}${S_SUFFIX[m.k] as string}` : `${m.nDepth > 2 ? m.nDepth : ""}${m.sFace}${m.nDepth > 1 ? "w" : ""}${S_SUFFIX[m.k] as string}`;
+
+/**
+ * The inner layer nLayer (2..N-1, counted from sAxis) turned k quarter turns the way sAxis turns, named from
+ * the nearer face (layer 6 of a 7x7 from U is 2D, turned the other way); the middle layer keeps sAxis.
+ */
+function slice(nSize: number, sAxis: Face, nLayer: number, k: number): Move {
+  if (nLayer * 2 <= nSize + 1) return { sFace: sAxis, nDepth: nLayer, k, bSlice: true };
+  return { sFace: M_OPPOSITE[sAxis], nDepth: nSize + 1 - nLayer, k: (4 - k) % 4, bSlice: true };
+}
+
+const innerLayers = (nSize: number) => Array.from({ length: nSize - 2 }, (_, i) => i + 2);
 
 /** A random outer or wide turn, not on the face of the previous turn. */
 function freeTurn(aFaces: readonly Face[], aDepths: readonly number[], prev: Move | undefined, rand: () => number): Move {
@@ -59,39 +80,86 @@ function freeTurn(aFaces: readonly Face[], aDepths: readonly number[], prev: Mov
   }
 }
 
-/** P X P' with P a quarter (or any) turn of a side face of X's axis. */
-function trigger(aX: readonly Face[], bQuarterP: boolean, rand: () => number): Move[] {
+/**
+ * P X P' with P a quarter turn of a side face of X's axis (a half turn would swap U- and D-layer edges and
+ * never bring one into the ring the inner layers turn); sometimes P is two opposite side faces at once.
+ */
+function trigger(aX: readonly Face[], rand: () => number): Move[] {
   const sX = pick(aX, rand);
-  const p: Move = { sFace: pick(sides(sX), rand), nDepth: 1, k: bQuarterP ? pick([1, 3], rand) : power(rand) };
-  return [p, { sFace: sX, nDepth: 1, k: power(rand) }, inverse(p)];
+  const x: Move = { sFace: sX, nDepth: 1, k: power(rand) };
+  const p: Move = { sFace: pick(sides(sX), rand), nDepth: 1, k: pick([1, 3], rand) };
+  if (rand() < 0.3) {
+    const q: Move = { sFace: M_OPPOSITE[p.sFace], nDepth: 1, k: pick([1, 3], rand) };
+    return [p, q, x, inverse(q), inverse(p)];
+  }
+  return [p, x, inverse(p)];
 }
 
-/** Yau cross edges: white (U) and yellow (D) centers solved: outer turns plus wide U and D turns. */
-function yauCross(nSize: number, rand: () => number): Move[] {
-  const aOut: Move[] = [];
-  const nLength = 60 + 20 * (nSize - 5);
-  while (aOut.length < nLength) {
-    const prev = aOut[aOut.length - 1];
-    const bWide = rand() < 0.4;
-    aOut.push(bWide ? freeTurn(["U", "D"], wideDepths(nSize), prev, rand) : freeTurn(A_FACES, [1], prev, rand));
+function shuffled<T>(a: readonly T[], rand: () => number): T[] {
+  const aOut = [...a];
+  for (let i = aOut.length - 1; i > 0; i--) {
+    const j = randInt(i + 1, rand);
+    [aOut[i], aOut[j]] = [aOut[j] as T, aOut[i] as T];
   }
   return aOut;
 }
 
-/** Redux edges (all centers solved) and Yau last 8 edges (centers and the white cross on U solved). */
-function edgeSegments(nSize: number, bL8e: boolean, rand: () => number): Move[] {
+/** Yau cross edges: white (U) and yellow (D) centers solved: outer turns plus single inner U / D layers. */
+function yauCross(nSize: number, rand: () => number): Move[] {
   const aOut: Move[] = [];
-  const nSegments = (bL8e ? 7 : 8) + 3 * (nSize - 5);
-  for (let i = 0; i < nSegments; i++) {
-    const sAxis: Face = bL8e ? "U" : pick(A_FACES, rand);
-    const s: Move = { sFace: rand() < 0.5 ? sAxis : M_OPPOSITE[sAxis], nDepth: pick(wideDepths(nSize), rand), k: power(rand) };
-    const aX: readonly Face[] = bL8e ? ["D"] : [sAxis, M_OPPOSITE[sAxis]];
-    aOut.push(s, ...trigger(aX, bL8e, rand));
-    if (rand() < 0.5) aOut.push(...trigger(aX, bL8e, rand));
-    aOut.push(inverse(s));
-    // Between segments: L8E keeps the cross, so only D turns and triggers; Redux any outer turn.
-    if (bL8e) aOut.push(...(rand() < 0.5 ? [{ sFace: "D" as const, nDepth: 1, k: power(rand) }] : trigger(["D"], true, rand)));
-    else aOut.push(freeTurn(A_FACES, [1], aOut[aOut.length - 1], rand));
+  const nLength = 70 + 20 * (nSize - 5);
+  while (aOut.length < nLength) {
+    const prev = aOut[aOut.length - 1];
+    const m = rand() < 0.45 ? slice(nSize, "U", pick(innerLayers(nSize), rand), power(rand)) : freeTurn(A_FACES, [1], prev, rand);
+    if (prev && prev.sFace === m.sFace && prev.nDepth === m.nDepth) continue;
+    aOut.push(m);
+  }
+  return aOut;
+}
+
+/**
+ * Inner layers of one axis turned independently (55 % of the steps), triggers (38 %) and turns of the axis'
+ * faces in between; open layers are turned back by later random turns, the rest at the end (each after a
+ * trigger). Measured on the sticker model: neighbouring wings that still look paired drop to near a random
+ * state's rate, unlike one wide turn out and back around each trigger (3 times as many blocks).
+ */
+function sliceWalk(nSize: number, sAxis: Face, aX: readonly Face[], nSteps: number, rand: () => number): Move[] {
+  const mOpen = new Map<number, number>();
+  const aOut: Move[] = [];
+  let nLast = 0;
+  const turnLayer = (nLayer: number, k: number) => {
+    aOut.push(slice(nSize, sAxis, nLayer, k));
+    mOpen.set(nLayer, ((mOpen.get(nLayer) ?? 0) + k) % 4);
+    nLast = nLayer;
+  };
+  for (let i = 0; i < nSteps; i++) {
+    const r = rand();
+    if (r < 0.55) {
+      turnLayer(pick(innerLayers(nSize).filter((n) => n !== nLast), rand), power(rand));
+      continue;
+    }
+    aOut.push(...(r < 0.93 ? trigger(aX, rand) : [{ sFace: pick(aX, rand), nDepth: 1, k: power(rand) }]));
+    nLast = 0;
+  }
+  for (const nLayer of shuffled([...mOpen].filter(([, k]) => k !== 0).map(([n]) => n), rand)) {
+    aOut.push(...trigger(aX, rand));
+    turnLayer(nLayer, 4 - (mOpen.get(nLayer) as number));
+  }
+  return aOut;
+}
+
+/** Yau last 8 edges: centers and the white cross on U solved; inner U / D layers with D triggers. */
+const yauL8e = (nSize: number, rand: () => number): Move[] => sliceWalk(nSize, "U", ["D"], 32 + 12 * (nSize - 5), rand);
+
+/**
+ * Redux edges: all centers solved. One axis' layers only mix the four edges of its ring (plus those the
+ * triggers bring in), so there is a walk on each axis, in random order, outer turns in between.
+ */
+function reduxEdges(nSize: number, rand: () => number): Move[] {
+  const aOut: Move[] = [];
+  for (const sAxis of shuffled<Face>(["U", "R", "F"], rand)) {
+    aOut.push(freeTurn(A_FACES, [1], aOut[aOut.length - 1], rand));
+    aOut.push(...sliceWalk(nSize, sAxis, [sAxis, M_OPPOSITE[sAxis]], 8 + 3 * (nSize - 5), rand));
   }
   return aOut;
 }
@@ -121,7 +189,7 @@ function hoyaCross(nSize: number, rand: () => number): Move[] {
 
 /** A scramble of a big-cube method type for an N x N x N cube (5, 6 or 7). */
 export function bigMethodScramble(sId: BigMethodTypeId, nSize: number, rand: () => number = Math.random): string {
-  const aMoves =
-    sId === "yaucross" ? yauCross(nSize, rand) : sId === "hoyacross" ? hoyaCross(nSize, rand) : edgeSegments(nSize, sId === "yaul8e", rand);
+  const M_MAKE: Record<BigMethodTypeId, (nSize: number, rand: () => number) => Move[]> = { yaul8e: yauL8e, yaucross: yauCross, redges: reduxEdges, hoyacross: hoyaCross };
+  const aMoves = M_MAKE[sId](nSize, rand);
   return merged(aMoves).map(notation).join(" ");
 }

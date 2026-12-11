@@ -17,6 +17,29 @@ function kindOf(s: Sticker, nSize: number): { sKind: "center" | "edge" | "corner
   return { sKind: nOuter === 0 ? "center" : nOuter === 1 ? "edge" : "corner", bTop: s.p[1] === nH };
 }
 
+/**
+ * Share of neighbouring edge pieces (wings, midges) on one edge that still look alike (same colours, same
+ * way round): blocks of wings an unmixed scramble leaves. Edges in the U layer count only when bTop.
+ */
+function blockShare(st: readonly Sticker[], nSize: number, bTop: boolean): number {
+  const nH = (nSize - 1) / 2;
+  const mAt = new Map<string, Sticker[]>();
+  for (const s of st) mAt.set(s.p.join(","), [...(mAt.get(s.p.join(",")) ?? []), s]);
+  const look = (a: readonly Sticker[]) => a.map((s) => faceOf(s.n) + s.c).sort().join("");
+  let nPairs = 0;
+  let nAlike = 0;
+  for (const a of mAt.values()) {
+    const p = (a[0] as Sticker).p;
+    if (a.length !== 2 || (!bTop && p[1] === nH)) continue;
+    const nAlong = [0, 1, 2].find((d) => Math.abs(p[d] as number) !== nH) as number;
+    const next = mAt.get(p.map((v, d) => (d === nAlong ? v + 1 : v)).join(","));
+    if (next?.length !== 2) continue;
+    nPairs++;
+    if (look(a) === look(next)) nAlike++;
+  }
+  return nAlike / nPairs;
+}
+
 /** Faces whose centers stay solved, and whether the U-layer edges (white cross) stay. */
 const M_KEPT: Record<BigMethodTypeId, { aCenters: readonly Face[]; bCross: boolean }> = {
   yaul8e: { aCenters: ["U", "D", "R", "L", "F", "B"], bCross: true },
@@ -43,14 +66,17 @@ describe("big-cube method scrambles", () => {
         let nFree = 0;
         let nHome = 0;
         let nLength = 0;
+        let nBlocks = 0;
         for (let i = 0; i < 12; i++) {
           const sScramble = bigMethodScramble(sId, nSize, rand);
-          expect(sScramble).toMatch(nSize === 5 ? /^([UDRLFB]w?[2']? ?)+$/ : /^(3?[UDRLFB]w?[2']? ?)+$/);
+          expect(sScramble).toMatch(nSize === 5 ? /^([23]?[UDRLFB]w?[2']? ?)+$/ : /^([234]?[UDRLFB]w?[2']? ?)+$/);
           // Merged: never two turns of the same layers in a row.
           const aTokens = sScramble.split(" ");
           aTokens.forEach((s, j) => expect(s.replace(/[2']$/, "")).not.toBe((aTokens[j + 1] ?? "").replace(/[2']$/, "")));
           nLength += aTokens.length;
-          for (const s of nxnAfter(nSize, sScramble)) {
+          const st = nxnAfter(nSize, sScramble);
+          nBlocks += blockShare(st, nSize, !kept.bCross);
+          for (const s of st) {
             const { sKind, bTop } = kindOf(s, nSize);
             const sFace = faceOf(s.n);
             const bKept = sKind === "center" ? kept.aCenters.includes(sFace) : kept.bCross && sKind === "edge" && bTop;
@@ -63,7 +89,10 @@ describe("big-cube method scrambles", () => {
         }
         // A random state has about 1/6 (L8E: about 1/5) of the free edge and corner stickers on their own face.
         expect(nHome / nFree, `${sId} ${nSize}`).toBeLessThan(0.27);
-        expect(nLength / 12, `${sId} ${nSize}`).toBeLessThanOrEqual(110 + 10 * (nSize - 5));
+        // A random state: about 0.04-0.07; one wide turn out and back around each trigger left 0.2-0.47.
+        // Hoya (wide turns, approved as it is) leaves more.
+        expect(nBlocks / 12, `${sId} ${nSize} blocks`).toBeLessThan(sId === "hoyacross" ? 0.3 : 0.16);
+        expect(nLength / 12, `${sId} ${nSize}`).toBeLessThanOrEqual(90 + 25 * (nSize - 5));
       }
   });
 
@@ -79,7 +108,8 @@ describe("big-cube method scrambles", () => {
         for (let i = 0; i < 4; i++) {
           const data = kpuzzle.defaultPattern().applyAlg(bigMethodScramble(sId, nSize, rand)).patternData;
           for (const [sOrbit, orbit] of Object.entries(data)) {
-            if (!sOrbit.startsWith("CENTERS")) continue;
+            // The fixed centers (an orbit of 6) are ordered differently in cubing.js; the sticker model checks them.
+            if (!sOrbit.startsWith("CENTERS") || orbit.pieces.length === 6) continue;
             const nPer = orbit.pieces.length / 6;
             orbit.pieces.forEach((p, j) => {
               const sFace = A_CUBING_FACES[Math.floor(j / nPer)] as Face;
