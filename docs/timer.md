@@ -32,7 +32,9 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   (Unlock! / Cancel; Unlock! also gives a new scramble). Top right: lock icon (tap = same dialog) or a
   spinner while no scramble is there. The lock ends when the session changes. Scramble text everywhere
   (`components/ScrambleText.tsx`) wraps only between moves: a Square-1 move "(1, 0) /" is one no-wrap
-  unit (user report: brackets split across lines); the text itself, and so copying, is unchanged.
+  unit (user report: brackets split across lines); a scramble with line breaks (WCA Megaminx from cubing.js:
+  7 lines "R++ D-- ... U'") shows each line whole and left-aligned in a centred block, smaller where a line
+  would not fit (user report: lines broke after any R++); the text itself, and so copying, is unchanged.
 - **Scramble image** (`ScramblePreview`): cubing.js 2D for every puzzle except Square-1, which is our own SVG
   as in CubeTime / TNoodle (user request with a CubeTime screenshot, 2026-12-12; `lib/scramble/square1Image.ts`,
   `Square1Image`): a net of the top layer seen from above, the front of the middle layer (cut tan 15 left

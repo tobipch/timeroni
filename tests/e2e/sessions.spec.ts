@@ -376,6 +376,12 @@ test("megaminx and 4x4 scramble types give their puzzle's scrambles", async ({ p
   test.setTimeout(120_000);
   await createSession(page, "Minx", "Standard", "Megaminx");
   await page.getByRole("link", { name: "Timer" }).click();
+  // WCA scramble: 7 whole lines "R++ D-- ... U'", each ending with U or U' and fitting the width.
+  const lines = page.getByTestId("scramble").getByTestId("scramble-lines").locator(":scope > span");
+  await expect(lines).toHaveCount(7, { timeout: 30_000 });
+  for (const s of await lines.allTextContents()) expect(s).toMatch(/^([RD](\+\+|--) ){10}U'?$/);
+  const aFit = await lines.evaluateAll((a) => a.map((el) => el.getBoundingClientRect().right <= window.innerWidth && el.getBoundingClientRect().left >= 0));
+  expect(aFit.every(Boolean)).toBe(true);
   await page.getByTestId("scramble-type").click();
   await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^PLL/ }).click();
   await expect(page.getByTestId("scramble-type")).toHaveText("PLL");
