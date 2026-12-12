@@ -356,6 +356,10 @@ test("square-1 PLL scramble type is solved in a worker and gives a square-1 scra
   const aRects = await page.getByTestId("scramble").locator("span.whitespace-nowrap").evaluateAll((a) => a.map((el) => el.getClientRects().length));
   expect(aRects.length).toBeGreaterThan(1);
   expect(aRects.every((n) => n === 1)).toBe(true);
+  // Own CubeTime-style image: middle (2 parts), 8 corners (3 polygons), 8 edges (2).
+  await expect(page.locator("svg[data-testid=scramble-preview] polygon").first()).toBeVisible();
+  await expect(page.locator("svg[data-testid=scramble-preview]").first().locator("polygon")).toHaveCount(42);
+  if (process.env.SQ1_SHOT) await page.screenshot({ path: process.env.SQ1_SHOT });
 });
 
 test("2x2 scrambles turn only R, U and F", async ({ page }) => {

@@ -33,6 +33,12 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   spinner while no scramble is there. The lock ends when the session changes. Scramble text everywhere
   (`components/ScrambleText.tsx`) wraps only between moves: a Square-1 move "(1, 0) /" is one no-wrap
   unit (user report: brackets split across lines); the text itself, and so copying, is unchanged.
+- **Scramble image** (`ScramblePreview`): cubing.js 2D for every puzzle except Square-1, which is our own SVG
+  as in CubeTime / TNoodle (user request with a CubeTime screenshot, 2026-12-12; `lib/scramble/square1Image.ts`,
+  `Square1Image`): a net of the top layer seen from above, the front of the middle layer (cut tan 15 left
+  of the centre; flipped: the right part in the back colour, shorter) and the bottom layer seen from below
+  (front up); wedges with their side stickers, black outlines, TNoodle's colours (U yellow, F red, R green,
+  B orange, L blue, D white). An illegal slash shows "Scramble image unavailable."
 - **Zen mode / confetti** (CubeTime): "Show zen mode button" (default off) adds a moon button top right;
   zen hides everything but the time (also the tab bar via `html[data-zen]`), a close button ends it.
   "Show Confetti" (default on): after a solve is committed, `isBestSingle` (incl. penalty, ties count,
