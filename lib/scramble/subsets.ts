@@ -160,7 +160,9 @@ const A_DIAGONAL_SWAPS: readonly [number, number][] = [[4, 6], [5, 7]];
 export function random2x2State(sId: Subset2x2Id, rand: () => number = Math.random): OrbitState {
   const pick = <T,>(a: readonly T[]): T => a[Math.floor(rand() * a.length)] as T;
   if (sId === "o222") {
-    return { pieces: permute(8, A_ALL_CORNERS, rand), orientation: orient(8, A_ALL_CORNERS, 3, rand) };
+    // Random state with the down-back-left corner home: scrambles turn only R, U and F.
+    const aFree = without(A_ALL_CORNERS, [6]);
+    return { pieces: permute(8, aFree, rand), orientation: orient(8, aFree, 3, rand) };
   }
   if (sId === "ls222") {
     // Last slot: the bottom layer solved except the front right corner.

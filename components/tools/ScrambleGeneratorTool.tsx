@@ -1,4 +1,5 @@
 "use client";
+import { ScrambleText } from "@/components/ScrambleText";
 import { useEffect, useRef, useState } from "react";
 import { StackIcon } from "@/components/Icons";
 import { PuzzleSelect, ToolHeader } from "@/components/tools/ToolHeader";
@@ -121,7 +122,9 @@ export function ScrambleGeneratorTool({ onClose }: { onClose: () => void }) {
               {run.aScrambles.map((sScramble, i) => (
                 <li key={i} className="flex items-start gap-2 pb-1.5">
                   <span className="shrink-0 pt-px text-sm font-semibold text-accent-text">{i + 1}.</span>
-                  <span className="font-mono text-[17px] font-medium break-words select-text">{sScramble}</span>
+                  <span className="font-mono text-[17px] font-medium break-words select-text">
+                    <ScrambleText sScramble={sScramble} />
+                  </span>
                 </li>
               ))}
             </ol>

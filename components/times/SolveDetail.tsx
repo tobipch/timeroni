@@ -1,4 +1,5 @@
 "use client";
+import { ScrambleText } from "@/components/ScrambleText";
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { CircleCheckIcon, CircleXIcon } from "@/components/Icons";
@@ -122,7 +123,7 @@ function DetailBody({ solve, commitRef, onClose, onDeleted }: BodyProps) {
           <PuzzleIcon event={solve.event} nSize={16} sClassName="mr-1 align-[-2px]" />
           {event.name} <span className="text-muted">|</span> {formatWhen(solve.createdAt)}
         </p>
-        <p className="mt-2 font-mono text-[17px] font-semibold break-words whitespace-pre-line select-text">{solve.scramble || "Retrieving scramble failed."}</p>
+        <p className="mt-2 font-mono text-[17px] font-semibold break-words whitespace-pre-line select-text">{solve.scramble ? <ScrambleText sScramble={solve.scramble} /> : "Retrieving scramble failed."}</p>
         {solve.scramble && !solve.multi && (
           <div className="mx-auto mt-2 h-40 max-w-60">
             <ErrorBoundary name="Scramble image" bCompact>

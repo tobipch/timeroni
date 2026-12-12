@@ -45,15 +45,25 @@ const inverse = (m: Move): Move => ({ ...m, k: 4 - m.k });
 /** Wide depths of WCA scrambles: Rw on 5x5, up to 3Rw on 6x6 and 7x7. */
 const wideDepths = (nSize: number) => Array.from({ length: Math.floor(nSize / 2) - 1 }, (_, i) => i + 2);
 
-/** Moves after merging repeated turns of the same layers (R R -> R2, R R' -> nothing). */
+const bSameBlock = (a: Move, b: Move) => a.sFace === b.sFace && a.nDepth === b.nDepth;
+
+/**
+ * Moves after merging turns of the same layers within each run of turns on one axis (user report: "Dw Uw
+ * Dw" on 7x7). Turns on one axis commute, so in such a run every layer block (U, Uw, 3Uw, D, Dw, 3Dw) turns
+ * at most once: R R -> R2, Dw Uw Dw -> Dw2 Uw, R L R' -> L. On cubes up to 7x7 the blocks of a run are then
+ * independent (no shorter way to write it).
+ */
 function merged(aMoves: readonly Move[]): Move[] {
   const aOut: Move[] = [];
   for (const m of aMoves) {
-    const prev = aOut[aOut.length - 1];
-    if (prev && prev.sFace === m.sFace && prev.nDepth === m.nDepth) {
-      prev.k = (prev.k + m.k) % 4;
-      if (prev.k === 0) aOut.pop();
-    } else aOut.push({ ...m });
+    let i = aOut.length - 1;
+    while (i >= 0 && M_AXIS[(aOut[i] as Move).sFace] === M_AXIS[m.sFace] && !bSameBlock(aOut[i] as Move, m)) i--;
+    const same = i >= 0 && bSameBlock(aOut[i] as Move, m) ? (aOut[i] as Move) : null;
+    if (!same) aOut.push({ ...m });
+    else {
+      same.k = (same.k + m.k) % 4;
+      if (same.k === 0) aOut.splice(i, 1);
+    }
   }
   return aOut;
 }
@@ -453,6 +463,36 @@ function hoyaCross(nSize: number, rand: () => number): Move[] {
     aOut.push(s, { sFace: bToF ? "F" : "D", nDepth: 1, k: power(rand) }, inverse(s));
   }
   return aOut;
+}
+
+/**
+ * WCA scramble for 5x5x5 to 7x7x7: 60 / 80 / 100 random turns (outer and wide, up to 3Rw), as TNoodle
+ * makes them. Own generator instead of cubing.js's, whose scrambles repeat blocks within a run of turns on
+ * one axis ("3Lw' R 3Rw'", user report): here each block turns at most once per run, and on even cubes the
+ * two half-cube blocks (3Uw, 3Dw on 6x6) never share a run (together they are a cube rotation and a turn).
+ */
+export function randomMoveScramble(nSize: number, rand: () => number = Math.random): string {
+  const nHalf = Math.floor(nSize / 2);
+  const aOut: Move[] = [];
+  while (aOut.length < 60 + 20 * (nSize - 5)) {
+    const m: Move = { sFace: pick(A_FACES, rand), nDepth: 1 + randInt(nHalf, rand), k: power(rand) };
+    const aRun: Move[] = [];
+    for (let i = aOut.length - 1; i >= 0 && M_AXIS[(aOut[i] as Move).sFace] === M_AXIS[m.sFace]; i--) aRun.push(aOut[i] as Move);
+    if (aRun.some((r) => bSameBlock(r, m))) continue;
+    if (nSize % 2 === 0 && m.nDepth === nHalf && aRun.some((r) => r.nDepth === nHalf)) continue;
+    aOut.push(m);
+  }
+  return aOut.map(notation).join(" ");
+}
+
+/**
+ * 5BLD: the 5x5x5 scramble, then a random one of the 24 orientations as wide turns (3Rw / 3Fw picks the top
+ * face, 3Uw the front), as cubing.js and TNoodle end their 5BLD scrambles.
+ */
+export function bld5Scramble(rand: () => number = Math.random): string {
+  const sTop = pick(["", "3Rw", "3Rw2", "3Rw'", "3Fw", "3Fw'"], rand);
+  const sFront = pick(["", "3Uw", "3Uw2", "3Uw'"], rand);
+  return [randomMoveScramble(5, rand), sTop, sFront].filter(Boolean).join(" ");
 }
 
 /** A scramble of a big-cube method type for an N x N x N cube (5, 6 or 7). */

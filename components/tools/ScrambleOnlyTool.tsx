@@ -1,4 +1,5 @@
 "use client";
+import { ScrambleText } from "@/components/ScrambleText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CubeIcon, SpinnerIcon } from "@/components/Icons";
 import { PuzzleSelect, ToolHeader } from "@/components/tools/ToolHeader";
@@ -53,7 +54,7 @@ export function ScrambleOnlyTool({ onClose }: { onClose: () => void }) {
       <button type="button" aria-label="Next scramble" className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)]" onClick={next}>
         {slot.status === "ready" && (
           <p className="text-center font-mono text-[24px] font-medium break-words" data-testid="scramble-only-text">
-            {slot.sScramble}
+            <ScrambleText sScramble={slot.sScramble} />
           </p>
         )}
         {slot.status === "loading" && (

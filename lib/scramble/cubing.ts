@@ -2,7 +2,7 @@ import type { randomScrambleForEvent } from "cubing/scramble";
 import type { TwistyPlayer } from "cubing/twisty";
 import type { CaseSetup } from "@/lib/algs/sets";
 import { parseScrambleKey } from "./scrambleTypes";
-import { bigMethodScramble } from "./bigCubeMethods";
+import { bigMethodScramble, bld5Scramble, randomMoveScramble } from "./bigCubeMethods";
 import { moveSubsetScramble } from "./moveScrambles";
 import { randomPyraminxState, type PyraminxState } from "./pyraminx";
 import { randomSkewbWalk } from "./skewb";
@@ -11,7 +11,8 @@ import { randomMegaminxState, type MegaminxState } from "./megaminx";
 import type { FtoTypeId } from "./fto";
 import { M_3X3_PART, parityPrefix } from "./bigCube";
 import { randomBldState } from "./bldScrambles";
-import { easyCrossState, M_SUBSETS, random2gllState, random2x2State, randomSubsetState, type CubeState, type OrbitState } from "./subsets";
+import { easyCrossState, M_SUBSETS, random2gllState, random2x2State, randomSubsetState, type CubeState, type Subset2x2Id } from "./subsets";
+import { scramble2x2 } from "./solve2x2";
 
 /*
  * cubing.js is bundled separately with esbuild (scripts/build-cubing.mjs) and
@@ -23,7 +24,6 @@ interface ScrambleModule {
   randomScrambleForEvent: typeof randomScrambleForEvent;
   /** scripts/cubing-scramble-entry.ts: scramble for a 3x3x3 state (edges and corners, centers solved). */
   scrambleFor3x3x3State: (data: CubeState) => Promise<string>;
-  scrambleFor2x2x2State: (corners: OrbitState) => Promise<string>;
   scrambleForPyraminxState: (state: PyraminxState) => Promise<string>;
   scrambleForSkewbAlg: (sAlg: string) => Promise<string>;
   scrambleForMegaminxState: (state: MegaminxState) => Promise<string>;
@@ -84,12 +84,20 @@ function workerScramble(sKind: "square1" | "fto", sType: Square1TypeId | FtoType
   });
 }
 
+/** A 2x2x2 scramble in R, U, F; random states (WCA, "Optimal") need at least 4 moves, as in WCA scrambles. */
+function random2x2Scramble(sId: Subset2x2Id): string {
+  for (;;) {
+    const sScramble = scramble2x2(random2x2State(sId));
+    if (sId !== "o222" || sScramble.split(" ").length >= 4) return sScramble;
+  }
+}
+
 /** A scramble for a queue key: "333" (WCA random state) or "333:pll" (a subset, lib/scramble/subsets.ts). */
 export async function generateScramble(sKey: string): Promise<string> {
   const mod = await loadOnce(() => pScramble, (p) => (pScramble = p), S_SCRAMBLE_URL);
   const { sEvent, type } = parseScrambleKey(sKey);
   if (type?.kind === "3x3x3") return mod.scrambleFor3x3x3State(randomSubsetState(M_SUBSETS[type.id]));
-  if (type?.kind === "2x2x2") return mod.scrambleFor2x2x2State(random2x2State(type.id));
+  if (type?.kind === "2x2x2") return random2x2Scramble(type.id);
   if (type?.kind === "moves") return moveSubsetScramble(type.id);
   if (type?.kind === "bigmethod") return bigMethodScramble(type.id, Number(sEvent[0]));
   if (type?.kind === "pyraminx") return mod.scrambleForPyraminxState(randomPyraminxState(type.id));
@@ -113,6 +121,9 @@ export async function generateScramble(sKey: string): Promise<string> {
     const bX = type.id === "easyxc";
     return mod.scrambleFor3x3x3State(easyCrossState((bX ? 3 : 2) + Math.floor(Math.random() * 3), bX));
   }
+  if (sEvent === "222") return random2x2Scramble("o222");
+  if (sEvent === "555" || sEvent === "666" || sEvent === "777") return randomMoveScramble(Number(sEvent[0]));
+  if (sEvent === "555bf") return bld5Scramble();
   // MultiBLD attempts are made of 3BLD scrambles (one per cube).
   const alg = await mod.randomScrambleForEvent(sEvent === "333mbf" ? "333bf" : sEvent);
   return alg.toString();
@@ -126,7 +137,7 @@ export function loadTwisty(): Promise<TwistyModule> {
 export async function scrambleForCase(setup: CaseSetup): Promise<string> {
   if ("sScramble" in setup) return setup.sScramble;
   const mod = await loadOnce(() => pScramble, (p) => (pScramble = p), S_SCRAMBLE_URL);
-  if (setup.puzzle === "222") return mod.scrambleFor2x2x2State(setup.corners);
+  if (setup.puzzle === "222") return scramble2x2(setup.corners);
   if (setup.puzzle === "pyram") return mod.scrambleForPyraminxState(setup.state);
   if (setup.puzzle === "skewb") return mod.scrambleForSkewbAlg(setup.sAlg);
   return mod.scrambleFor3x3x3State(setup.state);

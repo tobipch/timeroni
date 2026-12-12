@@ -1,4 +1,5 @@
 "use client";
+import { ScrambleText } from "@/components/ScrambleText";
 import { useRef, useState } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Modal } from "@/components/Modal";
@@ -98,7 +99,9 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
           setSheet(true);
         }}
       >
-        <span className={sScramble ? undefined : "text-muted"}>{sText}</span>
+        <span className={sScramble ? undefined : "text-muted"}>
+          <ScrambleText sScramble={sText} />
+        </span>
       </button>
 
       <Modal sTitle="Scramble" bOpen={bSheet} onClose={() => setSheet(false)}>
@@ -112,7 +115,7 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
             </button>
           </div>
           <p className="text-center font-mono leading-relaxed break-words select-text" style={{ fontSize: `${nSize}px` }} data-testid="scramble-sheet-text">
-            {sText}
+            <ScrambleText sScramble={sText} />
           </p>
           <div className="mx-auto h-48 w-full max-w-sm">
             {sScramble && bSheet && (

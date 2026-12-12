@@ -5,6 +5,12 @@ and conventions apply here too.
 
 - **Events**: the 17 WCA events of `lib/scramble/events.ts`, FTO included (user request; cubing.js random
   state, csTimer id `ftoso`, comp sim Ao5).
+- **5x5x5 to 7x7x7 WCA scrambles** (`randomMoveScramble`, `lib/scramble/bigCubeMethods.ts`): own random-move
+  generator (60 / 80 / 100 turns, outer and wide up to 3Rw) instead of cubing.js's, which repeated a layer
+  block within a run of turns on one axis ("3Lw' R 3Rw'", "Dw Uw Dw": turns on one axis commute, so that is
+  a wasted turn; user report 2026-12-12). Each block (face + depth) turns at most once per run; on 6x6 3Uw
+  and 3Dw never share a run (together a rotation). 5BLD: the 5x5 scramble plus one of the 24 orientations
+  as 3Rw / 3Fw and 3Uw, as cubing.js ends it. The method types below merge every run the same way.
 - **Scramble types** (user picks from csTimer's list, own code, `docs` of the picks: artifact "Scramble
   Type Picker"): `Session.scrambleType` (none = WCA random state; comp sim always WCA, Timer Only none),
   every solve stores the type its scramble had (`Solve.scrambleType`, compact sync key `y`; plain
@@ -28,8 +34,12 @@ and conventions apply here too.
   States are uniform among all that fit: each piece type is counted exactly by cycle structure (home pieces,
   twisted ones, cycle type of the rest; brute-force tested, matches csTimer's example 2.044e10) and drawn by
   weight; the queue key carries the spec as JSON ("333bf:bldspec:<json>") so a change refills the queue; a
-  solved state becomes "U U'" as in csTimer. 2x2x2 types (`random2x2State`, solved by cubing.js `experimentalSolve2x2x2`,
-  which returned shortest solutions in every probe): Optimal, EG (all), CLL, EG1 (bottom adjacent swap),
+  solved state becomes "U U'" as in csTimer. 2x2x2 scrambles (WCA and every type) turn only R, U and F (user request
+  2026-12-12; cubing.js's 2x2 solver used all six faces): own optimal IDA* (`lib/scramble/solve2x2.ts`, move
+  tables from cubing.js's kpuzzle, distance tables of permutation and orientation, ~1 ms), DBL corner fixed;
+  a state with DBL elsewhere becomes the same case recoloured about U / D (y' S y, keeps CLL / EG / LS cases
+  as they are) or else the same cube held another way. WCA 2x2 and "Optimal": random state with DBL home,
+  at least 4 moves (as WCA scrambles). Types (`random2x2State`): Optimal, EG (all), CLL, EG1 (bottom adjacent swap),
   EG2 (diagonal swap), TCLL / TCLL+ (front right bottom corner orientation 1 = clockwise) / TCLL-, LS.
   Easy cross (2-4 random turns from solved place the cross, everything else random: cross solvable in at
   most that many moves) and easy xcross (3-5 turns, cross + front right pair), `easyCrossState`, own face-turn

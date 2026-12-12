@@ -30,7 +30,9 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   long press (500 ms, 10 px slop) or right click opens "Copy Scramble" / "Lock Scramble" ("Unlock
   Scramble"). A locked scramble is kept after solves; swipe right (or "+") asks "Unlock scramble?"
   (Unlock! / Cancel; Unlock! also gives a new scramble). Top right: lock icon (tap = same dialog) or a
-  spinner while no scramble is there. The lock ends when the session changes.
+  spinner while no scramble is there. The lock ends when the session changes. Scramble text everywhere
+  (`components/ScrambleText.tsx`) wraps only between moves: a Square-1 move "(1, 0) /" is one no-wrap
+  unit (user report: brackets split across lines); the text itself, and so copying, is unchanged.
 - **Zen mode / confetti** (CubeTime): "Show zen mode button" (default off) adds a moon button top right;
   zen hides everything but the time (also the tab bar via `html[data-zen]`), a close button ends it.
   "Show Confetti" (default on): after a solve is committed, `isBestSingle` (incl. penalty, ties count,

@@ -1,4 +1,5 @@
 "use client";
+import { ScrambleText } from "@/components/ScrambleText";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useToolTimer } from "@/components/tools/useToolTimer";
 import { N_MP_DNF } from "@/lib/prestige/rules";
@@ -119,7 +120,7 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
         <div ref={elSurface} className="absolute inset-0" aria-hidden="true" data-testid={`${sTestPrefix}-surface`} />
         <div className="mp-timer-body pointer-events-none relative flex min-h-[200px] flex-col items-center justify-center gap-2 px-4 py-4">
           <p className="hide-when-active text-center font-mono text-[15px] leading-snug font-semibold whitespace-pre-line" data-testid={`${sTestPrefix}-scramble`}>
-            {sScramble ?? t.scrambleLoading}
+            {sScramble ? <ScrambleText sScramble={sScramble} /> : t.scrambleLoading}
           </p>
           <div ref={elTime} className="time-display leading-none" data-testid={`${sTestPrefix}-time`}>
             {formatTime(0)}

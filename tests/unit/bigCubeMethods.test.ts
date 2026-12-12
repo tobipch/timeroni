@@ -1,7 +1,7 @@
 import { puzzles } from "cubing/puzzles";
 import { describe, expect, it } from "vitest";
 import { nxnAfter, type Sticker } from "@/lib/algs/nxn";
-import { A_BIG_METHOD_TYPES, bigMethodScramble, type BigMethodTypeId } from "@/lib/scramble/bigCubeMethods";
+import { A_BIG_METHOD_TYPES, bigMethodScramble, bld5Scramble, randomMoveScramble, type BigMethodTypeId } from "@/lib/scramble/bigCubeMethods";
 import { effectiveScrambleType, scrambleTypesFor } from "@/lib/scramble/scrambleTypes";
 import { seededRandom } from "./support/syncSamples";
 
@@ -40,6 +40,25 @@ function blockShare(st: readonly Sticker[], nSize: number, bTop: boolean): numbe
   return nAlike / nPairs;
 }
 
+const M_AXIS: Record<string, number> = { U: 1, D: 1, R: 0, L: 0, F: 2, B: 2 };
+/**
+ * Each run of turns on one axis turns every layer block (face + depth) at most once: no "Dw Uw Dw" (user
+ * report); and (bHalfCube) the two half-cube blocks of an even cube never share a run.
+ */
+function expectRunsWithoutRepeats(sScramble: string, nSize: number, bHalfCube = true): void {
+  const aBlocks = sScramble.split(" ").map((s) => {
+    const m = /^(\d?)([UDRLFB])(w?)/.exec(s) as RegExpExecArray;
+    return { sFace: m[2] as string, nDepth: m[1] ? Number(m[1]) : m[3] ? 2 : 1 };
+  });
+  let aRun: typeof aBlocks = [];
+  for (const b of aBlocks) {
+    if (aRun.length && M_AXIS[(aRun[0] as (typeof aBlocks)[number]).sFace] !== M_AXIS[b.sFace]) aRun = [];
+    expect(aRun.some((r) => r.sFace === b.sFace && r.nDepth === b.nDepth), sScramble).toBe(false);
+    if (bHalfCube && nSize % 2 === 0 && b.nDepth === nSize / 2) expect(aRun.some((r) => r.nDepth === nSize / 2), sScramble).toBe(false);
+    aRun.push(b);
+  }
+}
+
 /** Faces whose centers stay solved, and whether the U-layer edges (white cross) stay. */
 const M_KEPT: Record<BigMethodTypeId, { aCenters: readonly Face[]; bCross: boolean }> = {
   yaul8e: { aCenters: ["U", "D", "R", "L", "F", "B"], bCross: true },
@@ -70,9 +89,10 @@ describe("big-cube method scrambles", () => {
         for (let i = 0; i < 12; i++) {
           const sScramble = bigMethodScramble(sId, nSize, rand);
           expect(sScramble).toMatch(nSize === 5 ? /^([UDRLFB]w?[2']? ?)+$/ : /^(3?[UDRLFB]w?[2']? ?)+$/);
-          // Merged: never two turns of the same layers in a row.
+          // Merged: no layer block twice in a run of turns on one axis.
+          // (Method scrambles may turn 3Uw and 3Dw in one run on 6x6: with the centers solved that is no rotation.)
+          expectRunsWithoutRepeats(sScramble, nSize, false);
           const aTokens = sScramble.split(" ");
-          aTokens.forEach((s, j) => expect(s.replace(/[2']$/, "")).not.toBe((aTokens[j + 1] ?? "").replace(/[2']$/, "")));
           nLength += aTokens.length;
           const st = nxnAfter(nSize, sScramble);
           nBlocks += blockShare(st, nSize, !kept.bCross);
@@ -96,6 +116,22 @@ describe("big-cube method scrambles", () => {
         expect(nBlocks / 12, `${sId} ${nSize} blocks`).toBeLessThan(bGuided ? 0.08 : sId === "hoyacross" ? 0.3 : 0.16);
         expect(nLength / 12, `${sId} ${nSize}`).toBeLessThanOrEqual(bGuided ? 50 + 15 * (nSize - 5) : 90 + 25 * (nSize - 5));
       }
+  });
+
+  it("WCA scrambles: 60 / 80 / 100 turns up to 3Rw, no block twice per axis run; 5BLD ends with an orientation", () => {
+    const rand = seededRandom(3);
+    for (const nSize of A_SIZES)
+      for (let i = 0; i < 50; i++) {
+        const sScramble = randomMoveScramble(nSize, rand);
+        expect(sScramble).toMatch(nSize === 5 ? /^([UDRLFB]w?[2']? ?)+$/ : /^(3?[UDRLFB]w?[2']? ?)+$/);
+        expect(sScramble.split(" ")).toHaveLength(60 + 20 * (nSize - 5));
+        expectRunsWithoutRepeats(sScramble, nSize);
+      }
+    for (let i = 0; i < 20; i++) {
+      const aTokens = bld5Scramble(rand).split(" ");
+      expect(aTokens.length).toBeGreaterThanOrEqual(60);
+      expect(aTokens.slice(60).every((s) => /^3[RFU]w[2']?$/.test(s))).toBe(true);
+    }
   });
 
   it("keep the centers on cubing.js's big cubes too", async () => {

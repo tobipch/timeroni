@@ -352,6 +352,20 @@ test("square-1 PLL scramble type is solved in a worker and gives a square-1 scra
   await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^PLL/ }).click();
   await expect(page.getByTestId("scramble-type")).toHaveText("PLL");
   await expect(page.getByTestId("scramble")).toHaveText(/^(\(-?\d, -?\d\) \/ ?|\/ ?)+(\(-?\d, -?\d\))?$/, { timeout: 60_000 });
+  // A move "(a, b) /" never splits across two lines.
+  const aRects = await page.getByTestId("scramble").locator("span.whitespace-nowrap").evaluateAll((a) => a.map((el) => el.getClientRects().length));
+  expect(aRects.length).toBeGreaterThan(1);
+  expect(aRects.every((n) => n === 1)).toBe(true);
+});
+
+test("2x2 scrambles turn only R, U and F", async ({ page }) => {
+  await createSession(page, "Two", "Standard", "2x2");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await expect(page.getByTestId("scramble")).toHaveText(/^([RUF][2']? ?){4,11}$/, { timeout: 30_000 });
+  await page.getByTestId("scramble-type").click();
+  await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^EG2/ }).click();
+  await expect(page.getByTestId("scramble-type")).toHaveText("EG2");
+  await expect(page.getByTestId("scramble")).toHaveText(/^([RUF][2']? ?){1,11}$/, { timeout: 30_000 });
 });
 
 test("megaminx and 4x4 scramble types give their puzzle's scrambles", async ({ page }) => {

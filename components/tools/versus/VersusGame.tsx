@@ -1,4 +1,5 @@
 "use client";
+import { ScrambleText } from "@/components/ScrambleText";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CloseIcon } from "@/components/Icons";
 import { launchConfetti } from "@/lib/platform/confetti";
@@ -87,7 +88,7 @@ function VersusHalf({ session, nPlayer, sScramble, bCanStart, sWaiting, lastResu
           {sName}
         </span>
         <p className="hide-when-active max-h-[28%] w-full overflow-hidden text-center font-mono text-[13px] leading-snug font-semibold md:text-[15px]" data-testid={`versus-scramble-${nPlayer}`}>
-          {sScramble}
+          <ScrambleText sScramble={sScramble} />
         </p>
         <div ref={elTime} className="time-display leading-none" data-testid={`versus-time-${nPlayer}`}>
           {formatMs(0, nDp)}
