@@ -99,17 +99,17 @@ test("swiping the scramble shows the scrambles of the last solves; an attempt re
   const sCurrent = (await scramble.textContent()) ?? "";
   await expect(page.getByTestId("scramble-history")).toHaveCount(0);
 
-  await swipeScramble(page, 120);
+  await swipeScramble(page, -120);
   await expect(label).toHaveText("Last");
   await expect(scramble).toHaveText(sSecond);
   await expect(page.getByTestId("scramble-history-time")).toHaveText(/^\d+\.\d{3}$/);
   // A swipe never opens the sheet.
   await expect(page.getByRole("dialog", { name: "Scramble", exact: true })).toBeHidden();
-  await swipeScramble(page, 120);
+  await swipeScramble(page, -120);
   await expect(label).toHaveText("2 ago");
   await expect(scramble).toHaveText(sFirst);
   // No further back than the oldest solve.
-  await swipeScramble(page, 120);
+  await swipeScramble(page, -120);
   await expect(label).toHaveText("2 ago");
 
   // Tap opens the shown (older) scramble in the sheet.
@@ -119,18 +119,24 @@ test("swiping the scramble shows the scrambles of the last solves; an attempt re
   await sheet.getByRole("button", { name: "Done" }).click();
   await expect(sheet).toBeHidden();
 
-  await swipeScramble(page, -120);
+  await swipeScramble(page, 120);
   await expect(label).toHaveText("Last");
-  await swipeScramble(page, -120);
+  await swipeScramble(page, 120);
   await expect(page.getByTestId("scramble-history")).toHaveCount(0);
   await expect(scramble).toHaveText(sCurrent);
+  // At the current scramble a swipe right gives a new one (as on the timer field).
+  await swipeScramble(page, 120);
+  await expect(scramble).not.toHaveText(sCurrent);
+  await expect(page.getByTestId("scramble-history")).toHaveCount(0);
 
   // Starting an attempt goes back to the current scramble, which the solve then uses.
-  await swipeScramble(page, 120);
+  await expect(scramble).not.toHaveText(/Generating/);
+  const sNew = (await scramble.textContent()) ?? "";
+  await swipeScramble(page, -120);
   await expect(label).toHaveText("Last");
   await solve(page);
   await expect(page.getByTestId("scramble-history")).toHaveCount(0);
-  await expect(scramble).not.toHaveText(sCurrent);
-  await swipeScramble(page, 120);
-  await expect(scramble).toHaveText(sCurrent);
+  await expect(scramble).not.toHaveText(sNew);
+  await swipeScramble(page, -120);
+  await expect(scramble).toHaveText(sNew);
 });

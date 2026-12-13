@@ -37,8 +37,9 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   would not fit (user report: lines broke after any R++); the text itself, and so copying, is unchanged.
 - **Scramble history** (user request, gesture "1" and a mix of mock-ups A and B of four, 2026-12-13;
   `lib/scramble/history.ts`): a horizontal swipe on the scramble (the "Gesture Activation Distance", `touch-pan-y`)
-  pages through the scrambles of the session's newest 12 solves that have one: right = one further back, left =
-  towards the current one. An older scramble sits in a chip (`bg-surface`, rounded): top left an accent pill with
+  pages through the scrambles of the session's newest 12 solves that have one: left = one further back, right =
+  towards the current one; at the current one right = new scramble (with the unlock prompt when locked), as on
+  the timer field (user request, so "right = new" holds everywhere). An older scramble sits in a chip (`bg-surface`, rounded): top left an accent pill with
   a clock-back icon and "Last" / "n ago" (user choice of four labels instead of "S-1"), top right the solve's
   result, below position dots (oldest left, current right). Chip and dots exist only while an older scramble
   is shown. Tap opens it in the Scramble sheet, the long-press menu copies it (no Lock entry), the scramble

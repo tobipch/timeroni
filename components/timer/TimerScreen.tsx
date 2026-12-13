@@ -887,7 +887,11 @@ export function TimerScreen() {
         onLockChange={setLocked}
         onRetry={() => queue.retry()}
         history={scrambleHistoryView}
-        onHistoryStep={(nDelta) => setHistoryBack(Math.max(0, Math.min(aScrambleHistory.length, nHistoryBack + nDelta)))}
+        onHistoryStep={(nDelta) => {
+          // At the current scramble a swipe right gives a new one, as on the timer field (user request).
+          if (nDelta < 0 && nHistoryBack === 0) commandsRef.current.swipe("right");
+          else setHistoryBack(Math.max(0, Math.min(aScrambleHistory.length, nHistoryBack + nDelta)));
+        }}
         nGestureDistance={settings.nGestureDistance}
       />
       {settings.bShowBldMemoLetters && session?.event === "333bf" && sShownScramble !== null && <BldMemoLine sScramble={sShownScramble} />}

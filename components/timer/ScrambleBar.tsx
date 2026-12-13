@@ -29,7 +29,7 @@ interface Props {
   onLockChange: (bLocked: boolean) => void;
   onRetry: () => void;
   history: ScrambleHistoryView | null;
-  /** +1 = one scramble further back (swipe right), -1 = towards the current one (swipe left). */
+  /** +1 = one scramble further back (swipe left), -1 = towards the current one, then a new one (swipe right). */
   onHistoryStep: (nDelta: number) => void;
   nGestureDistance: number;
 }
@@ -145,7 +145,7 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
           const direction = classifySwipe(e.clientX - start.nX, e.clientY - start.nY, nGestureDistance);
           if (direction !== "left" && direction !== "right") return;
           bSwipedRef.current = true;
-          onHistoryStep(direction === "right" ? 1 : -1);
+          onHistoryStep(direction === "left" ? 1 : -1);
         }}
         onPointerCancel={() => {
           swipeRef.current = null;
