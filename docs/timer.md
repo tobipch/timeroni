@@ -35,6 +35,15 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   unit (user report: brackets split across lines); a scramble with line breaks (WCA Megaminx from cubing.js:
   7 lines "R++ D-- ... U'") shows each line whole and left-aligned in a centred block, smaller where a line
   would not fit (user report: lines broke after any R++); the text itself, and so copying, is unchanged.
+- **Scramble history** (user request, gesture "1" and a mix of mock-ups A and B of four, 2026-12-13;
+  `lib/scramble/history.ts`): a horizontal swipe on the scramble (the "Gesture Activation Distance", `touch-pan-y`)
+  pages through the scrambles of the session's newest 12 solves that have one: right = one further back, left =
+  towards the current one. An older scramble sits in a chip (`bg-surface`, rounded): top left an accent pill with
+  a clock-back icon and "Last" / "n ago" (user choice of four labels instead of "S-1"), top right the solve's
+  result, below position dots (oldest left, current right). Chip and dots exist only while an older scramble
+  is shown. Tap opens it in the Scramble sheet, the long-press menu copies it (no Lock entry), the scramble
+  image and BLD memo letters follow it. Every attempt (hold past arming, inspection) returns to the current
+  scramble, so a solve never uses an old one; a session change does too.
 - **Scramble image** (`ScramblePreview`): cubing.js 2D for every puzzle except Square-1, which is our own SVG
   as in CubeTime / TNoodle (user request with a CubeTime screenshot, 2026-12-12; `lib/scramble/square1Image.ts`,
   `Square1Image`): a net of the top layer seen from above, the front of the middle layer (cut tan 15 left

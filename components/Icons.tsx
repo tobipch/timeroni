@@ -400,3 +400,14 @@ export function ChevronRightIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+/** Clock with an arrow turning back (scramble history on the timer). */
+export function HistoryIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="14" height="14" strokeWidth="2.4" {...props}>
+      <path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" />
+      <path d="M3 3.5V8h4.5" />
+      <path d="M12 7.5V12l3 2" />
+    </Icon>
+  );
+}

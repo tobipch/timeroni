@@ -18,6 +18,7 @@ import { playInspectionAlert, unlockAudio } from "@/lib/platform/audio";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { checkGoals, type GoalNews } from "@/lib/goals/client";
 import { setShownScramble } from "@/lib/scramble/shownScramble";
+import { historyLabel, scrambleHistory } from "@/lib/scramble/history";
 import { GoalToast } from "./GoalToast";
 import { SyncNudge } from "./SyncNudge";
 import { getAccount } from "@/lib/sync/client";
@@ -200,6 +201,9 @@ export function TimerScreen() {
     hideActions: () => undefined,
   });
 
+  // Scramble history (user request): how many solves back the shown scramble is; 0 = the current one.
+  const [nHistoryBackState, setHistoryBack] = useState(0);
+
   // A new session starts with a clean display (state adjusted during render, not in an effect).
   const [sShownSessionId, setShownSessionId] = useState<string | null>(null);
   if (session && session.id !== sShownSessionId) {
@@ -209,6 +213,7 @@ export function TimerScreen() {
     setActionsVisible(false);
     // A locked scramble belongs to the session it was locked in (the ref follows in an effect).
     setLockedState(false);
+    setHistoryBack(0);
   }
 
   const savedSolve = sLastSolveId ? (data.solves.find((s) => s.id === sLastSolveId) ?? null) : null;
@@ -450,8 +455,11 @@ export function TimerScreen() {
       // A hold from rest is "arming" for its first N_ARMING_MS (user request: a swipe for the penalty bar
       // made the UI flash red / 0.000 / hidden): the screen only changes once the press is clearly a hold.
       const bArming = next.phase === "holding" && inspectionStartOf(next) === null && nArmingTimeout === null;
-      if (A_ACTIVE_PHASES.includes(next.phase) && !bArming) elHtml.dataset.solving = "";
-      else delete elHtml.dataset.solving;
+      if (A_ACTIVE_PHASES.includes(next.phase) && !bArming) {
+        elHtml.dataset.solving = "";
+        // An attempt always shows (and uses) the current scramble again.
+        setHistoryBack(0);
+      } else delete elHtml.dataset.solving;
 
       switch (next.phase) {
         case "holding":
@@ -462,6 +470,7 @@ export function TimerScreen() {
               delete elRootNode.dataset.arming;
               if (machineRef.current.phase !== "holding") return;
               elHtml.dataset.solving = "";
+              setHistoryBack(0);
               setTimeText(formatMs(0, settingsRef.current.nTimesDp));
             }, N_ARMING_MS);
           } else if (inspectionStartOf(next) === null) setTimeText(formatMs(0, settingsRef.current.nTimesDp));
@@ -802,6 +811,21 @@ export function TimerScreen() {
   const bBldEvent = /^\d{3}bf$/.test(session?.event ?? "");
   const aPhaseMs = lastSolve?.phasesMs && lastSolve.phasesMs.length > 1 ? phaseDurations(lastSolve.phasesMs) : null;
   const event = getEvent(session?.event ?? "333");
+  const aScrambleHistory = useMemo(() => scrambleHistory(data.solves), [data.solves]);
+  const nHistoryBack = Math.min(nHistoryBackState, aScrambleHistory.length);
+  const historySolve = nHistoryBack > 0 ? (aScrambleHistory[nHistoryBack - 1] ?? null) : null;
+  const scrambleHistoryView = historySolve
+    ? {
+        sScramble: historySolve.scramble,
+        sLabel: historyLabel(nHistoryBack),
+        sTime: solveText(historySolve, precisionFor(historySolve.event, settings.nTimesDp)),
+        nBack: nHistoryBack,
+        nCount: aScrambleHistory.length + 1,
+      }
+    : null;
+  // The scramble on screen (and in the image): the current one or the one swiped back to.
+  const sShownScramble = historySolve ? historySolve.scramble : scrambleSlot.status === "ready" ? scrambleSlot.scramble : null;
+  const sShownPuzzle = historySolve ? getEvent(historySolve.event).puzzle : event.puzzle;
 
   // Best single of the session (ties count, never a DNF, as the confetti): a crown above the time.
   const bBestSingle = lastSolve !== null && lastSolve.penalty !== "dnf" && isBestSingle(data.solves, lastSolve);
@@ -857,13 +881,16 @@ export function TimerScreen() {
     <div className="pointer-events-auto max-h-full">
       <ScrambleBar
         slot={scrambleSlot}
-        puzzle={event.puzzle}
+        puzzle={sShownPuzzle}
         nFontSize={settings.nScrambleFontSize}
         bLocked={bLocked}
         onLockChange={setLocked}
         onRetry={() => queue.retry()}
+        history={scrambleHistoryView}
+        onHistoryStep={(nDelta) => setHistoryBack(Math.max(0, Math.min(aScrambleHistory.length, nHistoryBack + nDelta)))}
+        nGestureDistance={settings.nGestureDistance}
       />
-      {settings.bShowBldMemoLetters && session?.event === "333bf" && scrambleSlot.status === "ready" && <BldMemoLine sScramble={scrambleSlot.scramble} />}
+      {settings.bShowBldMemoLetters && session?.event === "333bf" && sShownScramble !== null && <BldMemoLine sScramble={sShownScramble} />}
     </div>
   );
 
@@ -1031,9 +1058,9 @@ export function TimerScreen() {
             <div className="flex items-end justify-between gap-3">
             {bScrambleImage ? (
               <div className="flex h-[120px] w-[min(180px,calc((100vw-48px)/2))] items-center justify-center rounded-xl bg-surface p-2">
-                {scrambleSlot.status === "ready" && (
+                {sShownScramble !== null && (
                   <ErrorBoundary name="Scramble image" bCompact>
-                    <ScramblePreview puzzle={event.puzzle} scramble={scrambleSlot.scramble} />
+                    <ScramblePreview puzzle={sShownPuzzle} scramble={sShownScramble} />
                   </ErrorBoundary>
                 )}
               </div>

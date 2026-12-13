@@ -3,8 +3,23 @@ import { ScrambleText } from "@/components/ScrambleText";
 import { useRef, useState } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Modal } from "@/components/Modal";
+import { HistoryIcon } from "@/components/Icons";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
 import type { ScrambleSlot } from "@/lib/scramble/scrambleQueue";
+import { classifySwipe } from "@/lib/timer/gesture";
+
+/** An older scramble shown instead of the current one (swiped back on the scramble). */
+interface ScrambleHistoryView {
+  sScramble: string;
+  /** "Last", "2 ago", ... */
+  sLabel: string;
+  /** Result of the solve that used it. */
+  sTime: string;
+  /** 1 = the last solve's scramble. */
+  nBack: number;
+  /** Scrambles that can be shown, including the current one. */
+  nCount: number;
+}
 
 interface Props {
   slot: ScrambleSlot;
@@ -13,6 +28,10 @@ interface Props {
   bLocked: boolean;
   onLockChange: (bLocked: boolean) => void;
   onRetry: () => void;
+  history: ScrambleHistoryView | null;
+  /** +1 = one scramble further back (swipe right), -1 = towards the current one (swipe left). */
+  onHistoryStep: (nDelta: number) => void;
+  nGestureDistance: number;
 }
 
 const N_LONG_PRESS_MS = 500;
@@ -22,16 +41,20 @@ const S_SHEET_BUTTON = "flex h-9 w-9 items-center justify-center rounded-md bg-s
 /**
  * Scramble text as in CubeTime: tap opens the "Scramble" sheet (text size, drawing, Done); a long
  * press (or right click) offers "Copy Scramble" and "Lock Scramble" / "Unlock Scramble".
+ * A horizontal swipe pages through the scrambles of the last solves (user request); an older one is
+ * shown in a chip with its label, the solve's result and position dots.
  */
-export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, onRetry }: Props) {
+export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, onRetry, history, onHistoryStep, nGestureDistance }: Props) {
   const [bSheet, setSheet] = useState(false);
   const [bMenu, setMenu] = useState(false);
   const [sCopyError, setCopyError] = useState<string | null>(null);
   const [nSheetSize, setSheetSize] = useState<number | null>(null);
   const pressRef = useRef<{ nTimer: number; nX: number; nY: number } | null>(null);
   const bLongPressRef = useRef(false);
+  const swipeRef = useRef<{ nId: number; nX: number; nY: number } | null>(null);
+  const bSwipedRef = useRef(false);
 
-  if (slot.status === "error") {
+  if (slot.status === "error" && !history) {
     return (
       <div role="alert" className="flex items-center justify-center gap-3 px-4 text-center text-sm text-warn-12">
         <span>Could not generate a scramble ({slot.message}).</span>
@@ -42,7 +65,7 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
     );
   }
 
-  const sScramble = slot.status === "ready" ? slot.scramble : null;
+  const sScramble = history ? history.sScramble : slot.status === "ready" ? slot.scramble : null;
   const sText = sScramble ?? "Generating scramble...";
   const nSize = nSheetSize ?? Math.round(nFontSize * 1.3);
 
@@ -63,46 +86,93 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
     }
   };
 
+  const button = (
+    <button
+      type="button"
+      data-testid="scramble"
+      aria-haspopup="dialog"
+      className="mx-auto block max-h-[30vh] w-fit max-w-3xl overflow-hidden px-4 text-center font-mono leading-snug break-words [-webkit-touch-callout:none]"
+      style={{ fontSize: `${nFontSize}px` }}
+      onPointerDown={(e) => {
+        bLongPressRef.current = false;
+        if (!sScramble || (e.pointerType === "mouse" && e.button !== 0)) return;
+        const nTimer = window.setTimeout(() => {
+          pressRef.current = null;
+          bLongPressRef.current = true;
+          openMenu();
+        }, N_LONG_PRESS_MS);
+        pressRef.current = { nTimer, nX: e.clientX, nY: e.clientY };
+      }}
+      onPointerMove={(e) => {
+        const press = pressRef.current;
+        if (press && Math.hypot(e.clientX - press.nX, e.clientY - press.nY) > N_LONG_PRESS_SLOP_PX) cancelPress();
+      }}
+      onPointerUp={cancelPress}
+      onPointerCancel={cancelPress}
+      onPointerLeave={cancelPress}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        cancelPress();
+        if (sScramble && !bLongPressRef.current) openMenu();
+      }}
+      onClick={() => {
+        // The click that ends a long press or a swipe must not also open the sheet.
+        if (bLongPressRef.current || bSwipedRef.current) return;
+        setSheet(true);
+      }}
+    >
+      <span className={sScramble ? undefined : "text-muted"}>
+        <ScrambleText sScramble={sText} />
+      </span>
+    </button>
+  );
+
   return (
     <>
-      <button
-        type="button"
-        data-testid="scramble"
-        aria-haspopup="dialog"
-        className="mx-auto block max-h-[30vh] w-fit max-w-3xl overflow-hidden px-4 text-center font-mono leading-snug break-words [-webkit-touch-callout:none]"
-        style={{ fontSize: `${nFontSize}px` }}
+      <div
+        data-testid="scramble-swipe"
+        // Vertical pans stay with the browser; horizontal moves are the history swipe.
+        className="touch-pan-y"
         onPointerDown={(e) => {
-          bLongPressRef.current = false;
-          if (!sScramble || (e.pointerType === "mouse" && e.button !== 0)) return;
-          const nTimer = window.setTimeout(() => {
-            pressRef.current = null;
-            bLongPressRef.current = true;
-            openMenu();
-          }, N_LONG_PRESS_MS);
-          pressRef.current = { nTimer, nX: e.clientX, nY: e.clientY };
+          bSwipedRef.current = false;
+          if (e.pointerType === "mouse" && e.button !== 0) return;
+          swipeRef.current = { nId: e.pointerId, nX: e.clientX, nY: e.clientY };
         }}
-        onPointerMove={(e) => {
-          const press = pressRef.current;
-          if (press && Math.hypot(e.clientX - press.nX, e.clientY - press.nY) > N_LONG_PRESS_SLOP_PX) cancelPress();
+        onPointerUp={(e) => {
+          const start = swipeRef.current;
+          swipeRef.current = null;
+          if (!start || start.nId !== e.pointerId) return;
+          const direction = classifySwipe(e.clientX - start.nX, e.clientY - start.nY, nGestureDistance);
+          if (direction !== "left" && direction !== "right") return;
+          bSwipedRef.current = true;
+          onHistoryStep(direction === "right" ? 1 : -1);
         }}
-        onPointerUp={cancelPress}
-        onPointerCancel={cancelPress}
-        onPointerLeave={cancelPress}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          cancelPress();
-          if (sScramble && !bLongPressRef.current) openMenu();
-        }}
-        onClick={() => {
-          // The click that ends a long press must not also open the sheet.
-          if (bLongPressRef.current) return;
-          setSheet(true);
+        onPointerCancel={() => {
+          swipeRef.current = null;
         }}
       >
-        <span className={sScramble ? undefined : "text-muted"}>
-          <ScrambleText sScramble={sText} />
-        </span>
-      </button>
+        {history ? (
+          <div data-testid="scramble-history" className="mx-4 rounded-2xl bg-surface px-3 pt-2 pb-2.5">
+            <div className="mb-1 flex items-center justify-between gap-2 font-mono text-[11px] font-semibold">
+              <span data-testid="scramble-history-label" className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-white">
+                <HistoryIcon />
+                {history.sLabel}
+              </span>
+              <span data-testid="scramble-history-time" className="text-muted">
+                {history.sTime}
+              </span>
+            </div>
+            {button}
+            <div className="mt-2 flex justify-center gap-[5px]" aria-hidden="true">
+              {Array.from({ length: history.nCount }, (_, i) => (
+                <i key={i} className={`block h-1.5 rounded-full ${i === history.nCount - 1 - history.nBack ? "w-3.5 bg-fg" : "w-1.5 bg-muted opacity-40"}`} />
+              ))}
+            </div>
+          </div>
+        ) : (
+          button
+        )}
+      </div>
 
       <Modal sTitle="Scramble" bOpen={bSheet} onClose={() => setSheet(false)}>
         <div className="flex flex-col gap-4">
@@ -135,16 +205,18 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
           <button type="button" className="py-3 text-left" onClick={() => void copy()}>
             Copy Scramble
           </button>
-          <button
-            type="button"
-            className="py-3 text-left"
-            onClick={() => {
-              onLockChange(!bLocked);
-              setMenu(false);
-            }}
-          >
-            {bLocked ? "Unlock Scramble" : "Lock Scramble"}
-          </button>
+          {!history && (
+            <button
+              type="button"
+              className="py-3 text-left"
+              onClick={() => {
+                onLockChange(!bLocked);
+                setMenu(false);
+              }}
+            >
+              {bLocked ? "Unlock Scramble" : "Lock Scramble"}
+            </button>
+          )}
           {sCopyError && (
             <p role="alert" className="py-2 text-sm text-holding">
               {sCopyError}
