@@ -116,7 +116,8 @@ describe("big-cube method scrambles", () => {
         expect(nBlocks / 12, `${sId} ${nSize} blocks`).toBeLessThan(bGuided ? 0.08 : sId === "hoyacross" ? 0.3 : 0.16);
         expect(nLength / 12, `${sId} ${nSize}`).toBeLessThanOrEqual(bGuided ? 50 + 15 * (nSize - 5) : 90 + 25 * (nSize - 5));
       }
-  });
+    // Dozens of guided walks with centre and cross solves: well over 5 s under coverage in CI.
+  }, 60_000);
 
   it("WCA scrambles: 60 / 80 / 100 turns up to 3Rw, no block twice per axis run; 5BLD ends with an orientation", () => {
     const rand = seededRandom(3);
