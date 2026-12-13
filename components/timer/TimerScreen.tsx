@@ -37,6 +37,7 @@ import { getServerSettings, getSettings, subscribeSettings, type Settings } from
 import { DNF } from "@/lib/stats/average";
 import { buildRounds } from "@/lib/stats/compsim";
 import { isBestSingle, topSingleRank } from "@/lib/stats/summary";
+import { hasAverageBadge } from "@/lib/stats/averageRank";
 import { S_SCRAMBLE_MARK } from "@/lib/vitals/collect";
 import { formatStat, precisionFor, solveText } from "@/lib/stats/format";
 import { isBestMulti, multiPenalty } from "@/lib/stats/multi";
@@ -354,8 +355,8 @@ export function TimerScreen() {
         const point = stopPointRef.current ?? (rect ? { nX: rect.left + rect.width / 2, nY: rect.top + rect.height / 2 } : { nX: window.innerWidth / 2, nY: window.innerHeight / 2 });
         if (point) launchConfetti(point.nX, point.nY, aConfetti);
         triggerHaptic("success");
-      } else if (saved && !saved.solve.multi && getDataStore().getSnapshot().bSolvesComplete && (topSingleRank(aWithNew, saved.solve) ?? 0) > 1) {
-        // A top-10 single of a long session ("PB n!" badge above the time): a haptic, no confetti.
+      } else if (saved && !saved.solve.multi && getDataStore().getSnapshot().bSolvesComplete && ((topSingleRank(aWithNew, saved.solve) ?? 0) > 1 || (settingsRef.current.bShowStatsOnTimer && hasAverageBadge(sessionRef.current, getDataStore().getSnapshot().solves[0] === saved.solve ? getDataStore().getSnapshot().solves : aWithNew)))) {
+        // A top-10 single or average of a long session ("PB n!" badge): a haptic, no confetti.
         triggerHaptic("success");
       }
       stopPointRef.current = null;

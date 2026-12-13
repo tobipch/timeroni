@@ -12,6 +12,7 @@ import { bpaWpa, targetForNext } from "@/lib/stats/prediction";
 import { bestStat, currentStat, parseStat, sessionStats, statLabel, type StatSpec } from "@/lib/stats/customAverages";
 import { sessionData } from "@/lib/stats/sessionCache";
 import type { AverageKey } from "@/lib/stats/summary";
+import { statRanks } from "@/lib/stats/averageRank";
 import { bestProximity, type BestProximity } from "@/lib/stats/bestProximity";
 import { CrownIcon } from "@/components/Icons";
 import { RecordCrown } from "./RecordCrown";
@@ -31,7 +32,8 @@ interface Cell {
  * scaling text, a value that does not fit (1:04.65, over an hour) shrinks to the cell width.
  * With `bLine` (standard sessions, user request) a 2 px proximity line sits under the value: filled by how
  * close the current AoN / MoN / WoN is to the session's best, fully opaque within 10 %, fading beyond.
- * At the best, a crown sits above the label and label and value use the accent gradient.
+ * At the best, a crown sits above the label and label and value use the accent gradient; places 2-10 of a
+ * long session (AoN / MoN up to 12) get a small "PB n!" pill there instead.
  */
 function StatCell({
   cell,
@@ -41,6 +43,7 @@ function StatCell({
   bLine = false,
   proximity = null,
   recordTier: tier = null,
+  nRank = null,
 }: {
   cell: Cell;
   bWide?: boolean;
@@ -50,6 +53,8 @@ function StatCell({
   proximity?: BestProximity | null;
   /** The WCA average at or under a record: the record crown instead of the PB crown. */
   recordTier?: RecordTier | null;
+  /** "PB n!" place of the current average (2-10), or null. */
+  nRank?: number | null;
 }) {
   const bPlaceholder = cell.sValue === "-" || cell.sValue === "...";
   const Tag = onClick && !bPlaceholder ? "button" : "div";
@@ -68,6 +73,11 @@ function StatCell({
         {bBest && !tier && (
           // Keyed by the value: a new best pops the crown again.
           <CrownIcon key={cell.sValue} width="13" height="9" className="best-crown absolute bottom-full left-1/2 mb-px -translate-x-1/2" data-testid={`crown-${cell.sTestId}`} />
+        )}
+        {nRank !== null && !bBest && !tier && !bPlaceholder && (
+          <span key={cell.sValue} className="pb-rank pb-rank-small absolute bottom-full left-1/2 mb-px -translate-x-1/2" data-testid={`pb-rank-${cell.sTestId}`}>
+            PB {nRank}!
+          </span>
         )}
         {cell.sLabel}
       </span>
@@ -140,6 +150,8 @@ export function TimerStats({ session, solves, records = null, bWide = false, onC
       return shared ? (shared.best?.nValue ?? null) : (bestStat(spec, stats.values)?.nValue ?? null);
     });
   }, [stats, sStatIds, session?.type]);
+  // "PB n!" places of the averages up to 12 (merged over overlapping windows), once per change of the solves.
+  const aRanks = useMemo(() => (session?.type === "compsim" ? [] : statRanks(sStatIds.split(","), stats)), [stats, sStatIds, session?.type]);
   // Current values per stat and the WCA average of the event: once per change of the solves, not per render
   // (the timer renders several times after each solve; "mean" and the event filter go over every solve).
   const aCurrent = useMemo(() => sStatIds.split(",").map((sId) => {
@@ -205,7 +217,7 @@ export function TimerStats({ session, solves, records = null, bWide = false, onC
     const size = session ? averageSize(session.event) : null;
     const bWcaAverage = size !== null && "nSize" in spec && spec.nSize === size.nSize && spec.kind === (size.bMean ? "mo" : "ao");
     const tier = bWcaAverage && session ? recordTier(nWcaAverageMs, "average", records, session.event) : null;
-    return { cell: { sLabel: statLabel(sId), sValue, sTestId: `stat-${sId}` }, onClick, proximity, tier };
+    return { cell: { sLabel: statLabel(sId), sValue, sTestId: `stat-${sId}` }, onClick, proximity, tier, nRank: aRanks[nIndex] ?? null };
   });
   // 1-2 values: one row; 3-4: two rows of two; 5: three on top, two below (approved mock-up 2).
   const nCount = cells.length;
@@ -231,10 +243,10 @@ export function TimerStats({ session, solves, records = null, bWide = false, onC
         }}
       >
         <div className={bWide ? sGrid : sStandardGrid} data-testid="timer-stats">
-          {cells.map(({ cell, onClick, proximity, tier }, i) => (
+          {cells.map(({ cell, onClick, proximity, tier, nRank }, i) => (
             <Fragment key={cell.sTestId}>
               {!bWide && nCount > 2 && i === nTop && <div className={`${nCount === 5 ? "col-span-6" : "col-span-2"} mx-2 h-px bg-surface-2`} />}
-              <StatCell cell={cell} onClick={onClick} sClassName={span(i)} bLine proximity={proximity} recordTier={tier} />
+              <StatCell cell={cell} onClick={onClick} sClassName={span(i)} bLine proximity={proximity} recordTier={tier} nRank={nRank} />
             </Fragment>
           ))}
         </div>

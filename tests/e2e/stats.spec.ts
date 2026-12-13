@@ -53,6 +53,27 @@ test("PB n! badge: places 2-10 of a session with 300+ solves, place 1 keeps the 
   await expect(badge).toHaveCount(0);
 });
 
+test("PB n! badge on averages: overlapping averages count once, place 1 keeps the crown", async ({ page }) => {
+  // 297 solves at 20 s with two fast stretches of five: 10 s (solves 41-45) and 11 s (solves 101-105).
+  await seedSolves(page, Array.from({ length: 297 }, (_, i) => (i >= 40 && i < 45 ? 10_000 : i >= 100 && i < 105 ? 11_000 : 20_000)));
+  const badge = page.getByTestId("pb-rank-stat-ao5");
+  // Solve 300: Ao5 13.667, behind the 10 s and 11 s groups (each counted once): place 3.
+  await enterTimes(page, ["1050", "1050", "1050"]);
+  await expect(page.getByTestId("stat-ao5")).toHaveText("13.667");
+  await expect(badge).toHaveText("PB 3!");
+  // Better again: place 2.
+  await enterTimes(page, ["1050"]);
+  await expect(page.getByTestId("stat-ao5")).toHaveText("10.500");
+  await expect(badge).toHaveText("PB 2!");
+  // The same Ao5 again (it shares solves with the last one): no new badge.
+  await enterTimes(page, ["1050"]);
+  await expect(badge).toHaveCount(0);
+  // A new best Ao5: the crown, not "PB 1!".
+  await enterTimes(page, ["900", "900", "900"]);
+  await expect(page.getByTestId("crown-stat-ao5")).toBeVisible();
+  await expect(badge).toHaveCount(0);
+});
+
 test("timer stats card: crown and proximity line at a best average, crown at a best single", async ({ page }) => {
   await enterTimes(page, ["1000", "1000", "1000", "1000", "1000"]);
   // The first ao5 is the best so far, and 10.000 is the best single (ties count).

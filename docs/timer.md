@@ -76,6 +76,19 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   that event (`N_TOP_RANK_MIN_SOLVES`) get an accent pill "PB 7!" in the crown's spot above the time (`.pb-rank`:
   bounces in, a shine runs over it twice, the glow breathes once; no animation with reduced motion) and a success
   haptic after the save. Place 1 keeps the crown + confetti; a record crown wins over both.
+- **"PB n!" on averages** (user request, approved prototype "PB n! for averages"): every AoN / MoN up to 12 on
+  the stats card (custom stats included; larger windows such as Ao100 keep only the crown, user decision) gets
+  a smaller pill (`.pb-rank-small`, `pb-rank-stat-<id>`) in the crown's spot above its label for places 2-10,
+  plus the success haptic (only with the card shown). Rolling windows overlap, so averages that are really
+  the same are merged ("best overlapping average", `lib/stats/averageRank.ts`): an average only places when it
+  is strictly better than every earlier average it shares a solve with (so a PB 4 followed by an okay solve
+  never turns into a PB 7), and its place counts groups: earlier averages are taken best first, skipping any
+  that overlaps one already taken. Limits (from a simulation of 1000s of solves, user asked about Ao12): the
+  session needs 300 solves and 50 separate windows (`averageRankMinSolves`: Ao12 from 600 solves; with 300
+  solves only 25 separate Ao12 exist, so a top 10 badged about every 15th solve), and a place shows once per
+  overlap: an average overlapping an earlier one with the same or a better place gets none (an improving
+  streak shows PB 6, PB 4, PB 2, not PB 2 three times). Never DNF, not in comp sim or MultiBLD; the session's
+  solves count (all events of a playground session, as its averages).
 - **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than half the
   "Gesture Activation Distance" (default 50 px) turns a press into a swipe (aborts the hold / just-started
   inspection, never starts the timer); at release the dominant axis >= the distance decides. Without the

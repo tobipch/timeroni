@@ -551,6 +551,12 @@ html[data-tool] :is(.app-nav, .app-banners) {
   box-shadow: 0 0 14px color-mix(in srgb, var(--color-gradient-from) 55%, transparent);
   transform-origin: bottom;
 }
+/* On the stats card: above an average's label, where the crown sits. */
+.pb-rank-small {
+  padding: 0.05em 0.5em;
+  font-size: 0.5625rem;
+  line-height: 1.15;
+}
 .pb-rank::after {
   content: "";
   position: absolute;
