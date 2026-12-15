@@ -30,7 +30,11 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   @swc/core + esbuild-wasm, ~60 MB, to produce the same thing). `app/sw.js/route.ts` is a static route
   that runs at build time, lists `.next/static`, `public/vendor`, `public/icons`, the manifest and the
   app pages (`A_APP_PAGES`), and embeds them with a content hash as version. App-shell model: everything precached on
-  install (all or nothing), pages and assets served cache-first, other requests untouched. A new version
+  install (all or nothing), pages and assets served cache-first, other requests untouched. Tab switches
+  (Next.js RSC requests, header `RSC: 1`) go to the network with a 3 s limit; on a failure or timeout the
+  worker answers with a network error at once, so Next.js falls back to a full page load, which the cache
+  serves; after a timeout the network is skipped for 30 s (user report: tabs did not react without a proper
+  connection, because on a hanging connection, e.g. weak signal or captive wifi, the request waited a minute). A new version
   waits; the update banner (hidden during a solve) activates it and reloads only on click. Failed
   installs are written to the error log. No service worker in dev (old ones are unregistered). The banner
   needs a real update (the worker is `registration.waiting` next to an older active one): WebKit reports

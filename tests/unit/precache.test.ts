@@ -35,5 +35,9 @@ describe("precache manifest", () => {
     expect(sSource).toContain('const CACHE = "timeroni-abc";');
     expect(sSource).toContain('const PRECACHE = ["/","/x.js"];');
     expect(sSource).toContain("SKIP_WAITING");
+    // Tab switches (RSC requests) wait 3 s at most, then skip the network for 30 s.
+    expect(sSource).toContain("const RSC_TIMEOUT_MS = 3000;");
+    expect(sSource).toContain("const RSC_PAUSE_MS = 30000;");
+    expect(() => new Function(sSource)).not.toThrow();
   });
 });

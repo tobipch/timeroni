@@ -8,8 +8,16 @@ import { S_SHARE_ACTION, S_SHARE_CACHE, S_SHARE_ENTRY, S_SHARE_FIELD, S_SHARE_PA
  * - activate: drop caches of older versions, take control of open pages
  * - fetch: precached URLs and app pages come from the cache (offline start);
  *   everything else goes to the network untouched (e.g. future sync API calls)
+ * - tab switches (Next.js RSC requests): network with a time limit; on a failure or timeout the
+ *   request fails at once, so Next.js loads the page itself (from the cache) instead of waiting on a
+ *   connection that hangs (weak signal, captive wifi); after a timeout the network is skipped for a while
  * - share target: a POST to the share action keeps the file in its own cache for /import
  */
+/** A tab switch waits this long for the network before Next.js loads the cached page instead. */
+const N_RSC_TIMEOUT_MS = 3000;
+/** After a timeout, tab switches skip the network this long (each would wait again otherwise). */
+const N_RSC_PAUSE_MS = 30_000;
+
 export function serviceWorkerSource(sVersion: string, aUrls: readonly string[]): string {
   return `/* Timeroni service worker, generated at build time. */
 const CACHE = ${JSON.stringify(`timeroni-${sVersion}`)};
@@ -59,6 +67,29 @@ async function navigate(request, url) {
   }
 }
 
+const RSC_TIMEOUT_MS = ${N_RSC_TIMEOUT_MS};
+const RSC_PAUSE_MS = ${N_RSC_PAUSE_MS};
+let nRscSkipUntil = 0;
+
+async function rsc(request) {
+  if (Date.now() < nRscSkipUntil) return Response.error();
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  request.signal?.addEventListener("abort", abort);
+  const timer = setTimeout(abort, RSC_TIMEOUT_MS);
+  try {
+    return await fetch(request, { signal: controller.signal });
+  } catch (error) {
+    // The page cancelled it (a newer tap): nothing wrong with the network.
+    if (request.signal?.aborted) throw error;
+    nRscSkipUntil = Date.now() + RSC_PAUSE_MS;
+    return Response.error();
+  } finally {
+    clearTimeout(timer);
+    request.signal?.removeEventListener("abort", abort);
+  }
+}
+
 async function receiveShare(request) {
   try {
     const file = (await request.formData()).get(SHARE.sField);
@@ -84,6 +115,10 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   if (request.mode === "navigate") {
     event.respondWith(navigate(request, url));
+    return;
+  }
+  if (request.headers.get("RSC") === "1") {
+    event.respondWith(rsc(request));
     return;
   }
   if (!url.search && PRECACHED.has(url.pathname)) event.respondWith(fromCache(request));

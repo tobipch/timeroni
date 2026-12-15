@@ -60,6 +60,25 @@ test("starts and works completely offline", async ({ page, context }) => {
   await context.setOffline(false);
 });
 
+test("tab switches do not hang on a connection that hangs (weak signal, captive wifi)", async ({ page, context }) => {
+  await openTimer(page);
+  await waitForServiceWorker(page);
+  // Every Next.js page request (prefetch and tab switch) hangs, as on a half-dead connection.
+  await context.route((url) => url.searchParams.has("_rsc"), () => undefined);
+  await page.reload();
+  await expect(page.getByTestId("session-picker")).not.toHaveText("Loading...");
+  // The service worker gives up after 3 s, Next.js then loads the cached page; later switches skip the wait.
+  await page.getByRole("link", { name: "Times" }).click();
+  await expect(page).toHaveURL(/\/times$/, { timeout: 8000 });
+  for (const [sName, re] of [["Stats", /\/stats$/], ["Sessions", /\/sessions$/]] as const) {
+    const nStart = Date.now();
+    await page.getByRole("link", { name: sName }).click();
+    await expect(page).toHaveURL(re);
+    expect(Date.now() - nStart).toBeLessThan(2500);
+  }
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+});
+
 test("share target: a file shared to the app opens the import preview", async ({ page }) => {
   await openTimer(page);
   await waitForServiceWorker(page);
