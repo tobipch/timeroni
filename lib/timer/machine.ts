@@ -40,7 +40,8 @@ export type TimerState =
   | { phase: "inspecting"; pointers: Pointers; nInspectionStart: number }
   | { phase: "holding"; pointers: Pointers; nHoldStart: number; nInspectionStart: number | null }
   | { phase: "ready"; pointers: Pointers; nInspectionStart: number | null }
-  | { phase: "running"; pointers: Pointers; nStart: number; inspectionPenalty: Penalty; splits: readonly number[] }
+  /** bExternal: a Bluetooth timer started the attempt and only it stops it (screen presses still split phases). */
+  | { phase: "running"; pointers: Pointers; nStart: number; inspectionPenalty: Penalty; splits: readonly number[]; bExternal?: boolean }
   | { phase: "stopped"; pointers: Pointers; result: SolveResult }
   | { phase: "result"; pointers: Pointers; result: SolveResult; bArmed?: boolean };
 
@@ -54,7 +55,23 @@ export type TimerEvent =
   /** All pointers are gone (page hidden, window blurred). */
   | { type: "blur" }
   /** Abort an attempt that has not started yet (e.g. Escape, event change). */
-  | { type: "reset" };
+  | { type: "reset" }
+  /** Bluetooth timer (GAN): hands on its pads, hands lifted before it was ready, ready, started, stopped, gone. */
+  | { type: "ext-hands-on"; t: number }
+  | { type: "ext-hands-off" }
+  | { type: "ext-ready" }
+  | { type: "ext-start"; t: number }
+  | { type: "ext-stop"; t: number; nTimeMs: number }
+  | { type: "ext-detach" };
+
+type ExternalEvent = Extract<TimerEvent, { type: `ext-${string}` }>;
+
+function isExternalEvent(event: TimerEvent): event is ExternalEvent {
+  return event.type.startsWith("ext-");
+}
+
+/** The pointer id of a Bluetooth timer's hands. */
+export const S_EXTERNAL_ID = "x:timer";
 
 export const initialTimerState: TimerState = { phase: "idle", pointers: [] };
 
@@ -86,14 +103,77 @@ function beginHold(t: number, id: string, nInspectionStart: number | null, confi
   return { phase: "holding", pointers: [id], nHoldStart: t, nInspectionStart };
 }
 
-function startRunning(t: number, nInspectionStart: number | null): TimerState {
+function startRunning(t: number, nInspectionStart: number | null, bExternal = false): TimerState {
   if (isInspectionOver(nInspectionStart, t)) return inspectionDnf([]);
   const penalty = nInspectionStart === null ? "none" : inspectionPenalty(t - nInspectionStart);
-  return { phase: "running", pointers: [], nStart: t, inspectionPenalty: penalty, splits: [] };
+  const running: TimerState = { phase: "running", pointers: [], nStart: t, inspectionPenalty: penalty, splits: [] };
+  return bExternal ? { ...running, bExternal } : running;
+}
+
+/** Ends a running attempt with the Bluetooth timer's own time (the phone's clock is not used). */
+function stopExternal(state: Extract<TimerState, { phase: "running" }>, t: number, nTimeMs: number, config: TimerConfig): TimerState {
+  const nTime = truncateSingle(nTimeMs);
+  const aSplits = state.splits.map((s) => truncateSingle(s - state.nStart)).filter((n) => n < nTime);
+  const result: SolveResult = {
+    nTimeMs: nTime,
+    penalty: state.inspectionPenalty,
+    nStartTs: state.nStart,
+    nStopTs: t,
+    phasesMs: config.nPhases > 1 ? [...aSplits, nTime] : null,
+  };
+  return { phase: "result", pointers: state.pointers, result };
+}
+
+/**
+ * Bluetooth timer events. The timer is authoritative: a start or stop it reports is taken even if an
+ * earlier event was missed, but it never ends an attempt the screen started.
+ */
+function externalTransition(state: TimerState, event: ExternalEvent, config: TimerConfig): TimerState {
+  const bAttached = state.pointers.includes(S_EXTERNAL_ID);
+  switch (event.type) {
+    case "ext-hands-on":
+      if (state.pointers.length > 0) return state;
+      if (state.phase === "idle" || state.phase === "result") {
+        return { phase: "holding", pointers: [S_EXTERNAL_ID], nHoldStart: event.t, nInspectionStart: null };
+      }
+      if (state.phase === "inspecting") {
+        return { phase: "holding", pointers: [S_EXTERNAL_ID], nHoldStart: event.t, nInspectionStart: state.nInspectionStart };
+      }
+      return state;
+    case "ext-hands-off":
+      return detachHands(state, bAttached);
+    case "ext-ready":
+      return state.phase === "holding" && bAttached ? { phase: "ready", pointers: state.pointers, nInspectionStart: state.nInspectionStart } : state;
+    case "ext-start":
+      if (state.phase === "running" || state.phase === "stopped") return state;
+      return startRunning(event.t, inspectionStartOf(state), true);
+    case "ext-stop": {
+      if (state.phase === "running") return state.bExternal ? stopExternal(state, event.t, event.nTimeMs, config) : state;
+      if (state.phase === "stopped" || state.phase === "result") return state;
+      // The start was missed: the attempt began nTimeMs before the stop.
+      const running = startRunning(event.t - event.nTimeMs, inspectionStartOf(state), true);
+      return running.phase === "running" ? stopExternal(running, event.t, event.nTimeMs, config) : running;
+    }
+    case "ext-detach":
+      if (state.phase === "running" && state.bExternal) {
+        const next = { ...state };
+        delete next.bExternal;
+        return next;
+      }
+      return detachHands(state, bAttached);
+  }
+}
+
+/** The timer's hands are gone: an attempt it was holding is aborted (inspection keeps running). */
+function detachHands(state: TimerState, bAttached: boolean): TimerState {
+  if (!bAttached) return state;
+  const pointers = withoutPointer(state.pointers, S_EXTERNAL_ID);
+  if (state.phase === "holding" || state.phase === "ready") return restState(state.nInspectionStart, pointers);
+  return { ...state, pointers };
 }
 
 /** Idle and result behave the same: a press with no finger down starts a new attempt. */
-function fromRest(state: Extract<TimerState, { phase: "idle" | "result" }>, event: TimerEvent, config: TimerConfig): TimerState {
+function fromRest(state: Extract<TimerState, { phase: "idle" | "result" }>, event: Exclude<TimerEvent, ExternalEvent>, config: TimerConfig): TimerState {
   const rest = { ...state };
   delete rest.bArmed;
   switch (event.type) {
@@ -118,6 +198,7 @@ function fromRest(state: Extract<TimerState, { phase: "idle" | "result" }>, even
 }
 
 export function transition(state: TimerState, event: TimerEvent, config: TimerConfig): TimerState {
+  if (isExternalEvent(event)) return externalTransition(state, event, config);
   switch (state.phase) {
     case "idle":
     case "result":
@@ -144,7 +225,8 @@ export function transition(state: TimerState, event: TimerEvent, config: TimerCo
       switch (event.type) {
         case "tick":
           if (isInspectionOver(state.nInspectionStart, event.t)) return inspectionDnf(state.pointers);
-          if (event.t - state.nHoldStart >= config.nHoldMs) {
+          // A Bluetooth timer has its own hold time and reports when it is ready.
+          if (event.t - state.nHoldStart >= config.nHoldMs && !state.pointers.includes(S_EXTERNAL_ID)) {
             return { phase: "ready", pointers: state.pointers, nInspectionStart: state.nInspectionStart };
           }
           return state;
@@ -197,6 +279,7 @@ export function transition(state: TimerState, event: TimerEvent, config: TimerCo
           if (state.splits.length + 1 < config.nPhases) {
             return { ...state, pointers, splits: [...state.splits, event.t] };
           }
+          if (state.bExternal) return { ...state, pointers };
           // Stop on the press itself; the finger must lift before anything else happens.
           const nStart = state.nStart;
           const phasesMs = config.nPhases > 1 ? [...state.splits, event.t].map((t) => truncateSingle(t - nStart)) : null;

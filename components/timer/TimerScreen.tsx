@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { CloseIcon, LockIcon, MoonStarsIcon, SpinnerIcon, CrownIcon } from "@/components/Icons";
+import { BluetoothIcon, CloseIcon, LockIcon, MoonStarsIcon, SpinnerIcon, CrownIcon } from "@/components/Icons";
 import { SessionPill } from "@/components/session/SessionPill";
 import { ManualEntry } from "@/components/timer/ManualEntry";
 import { PenaltyBar } from "@/components/timer/PenaltyBar";
@@ -16,6 +16,7 @@ import { getDataStore, useData } from "@/lib/data/client";
 import type { Session, Solve } from "@/lib/db/schema";
 import { playInspectionAlert, unlockAudio } from "@/lib/platform/audio";
 import { launchConfetti } from "@/lib/platform/confetti";
+import { connectBtTimer, onBtTimerPacket, useBtTimer } from "@/lib/platform/btTimer";
 import { checkGoals, type GoalNews } from "@/lib/goals/client";
 import { setShownScramble } from "@/lib/scramble/shownScramble";
 import { historyLabel, scrambleHistory } from "@/lib/scramble/history";
@@ -159,6 +160,7 @@ export function TimerScreen() {
   const [bCustomStats, setCustomStats] = useState(false);
   // CubeTime's zen mode: only the time stays; a close button ends it.
   const [bZen, setZen] = useState(false);
+  const btTimer = useBtTimer();
   /** Where the stopping finger was (confetti origin); null for keyboard stops. */
   const stopPointRef = useRef<{ nX: number; nY: number } | null>(null);
   // CubeTime's scramble lock: solves keep the scramble; a swipe right asks to unlock first.
@@ -179,6 +181,10 @@ export function TimerScreen() {
   const elSuffix = useRef<HTMLSpanElement>(null);
   /** The engine's dispatch, for controls outside the touch surface (Cancel inspection). */
   const dispatchRef = useRef<(event: TimerEvent) => void>(() => undefined);
+  // A Bluetooth timer that drops out releases its hands, and a running attempt can then be stopped on the screen.
+  useEffect(() => {
+    if (btTimer.status !== "connected") dispatchRef.current({ type: "ext-detach" });
+  }, [btTimer.status]);
   const textNodeRef = useRef<Text | null>(null);
   const machineRef = useRef<TimerState>(initialTimerState);
   const settingsRef = useRef<Settings>(settings);
@@ -695,6 +701,32 @@ export function TimerScreen() {
       if (machineRef.current.phase === "running" || inspectionStartOf(machineRef.current) !== null) ensureFrameLoop();
     };
     const onWindowBlur = () => dispatch({ type: "blur" });
+    // Bluetooth timer (GAN): its hands and its own time drive the attempt; ignored while nothing may start.
+    const offBtTimer = onBtTimerPacket((packet, t) => {
+      const phase = machineRef.current.phase;
+      if ((phase === "idle" || phase === "result") && !canStart()) return;
+      switch (packet.state) {
+        case "hands-on":
+          unlockAudio();
+          dispatch({ type: "ext-hands-on", t });
+          break;
+        case "hands-off":
+          dispatch({ type: "ext-hands-off" });
+          break;
+        case "get-set":
+          dispatch({ type: "ext-ready" });
+          break;
+        case "running":
+          dispatch({ type: "ext-start", t });
+          break;
+        case "stopped":
+          if (packet.nTimeMs !== undefined) dispatch({ type: "ext-stop", t, nTimeMs: packet.nTimeMs });
+          break;
+        case "idle":
+        case "finished":
+          break;
+      }
+    });
     const onContextMenu = (e: Event) => e.preventDefault();
 
     elSurfaceNode.addEventListener("pointerdown", onPointerDown);
@@ -712,6 +744,7 @@ export function TimerScreen() {
     void requestWakeLock();
 
     return () => {
+      offBtTimer();
       clearHoldTimeout();
       clearArming();
       if (nRaf !== null) cancelAnimationFrame(nRaf);
@@ -982,6 +1015,21 @@ export function TimerScreen() {
                 <span aria-hidden="true" className="text-[13px] whitespace-nowrap text-muted tabular-nums" data-testid="header-solve-count">
                   {data.solves.length} {data.solves.length === 1 ? "solve" : "solves"}
                 </span>
+              )}
+              {btTimer.bSupported && (btTimer.status !== "disconnected" || btTimer.bRemembered) && !bManual && (
+                <button
+                  type="button"
+                  aria-label={btTimer.status === "connected" ? `${btTimer.sDeviceName ?? "Bluetooth timer"} connected` : "Connect Bluetooth timer"}
+                  aria-pressed={btTimer.status === "connected"}
+                  className={`flex h-[35px] w-[35px] items-center justify-center ${btTimer.status === "connected" ? "text-accent-text" : "text-muted"}`}
+                  data-testid="bt-timer-button"
+                  disabled={btTimer.status === "connecting"}
+                  onClick={() => {
+                    if (btTimer.status === "disconnected") void connectBtTimer();
+                  }}
+                >
+                  {btTimer.status === "connecting" ? <SpinnerIcon /> : <BluetoothIcon />}
+                </button>
               )}
               {settings.bShowZenMode && (
                 <button type="button" aria-label="Zen Mode" className="flex h-[35px] w-[35px] items-center justify-center text-accent-text" onClick={() => setZen(true)}>

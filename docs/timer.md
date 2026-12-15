@@ -132,3 +132,18 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   after a delete on the timer the solve before it, as it ended (time, +2 or DNF; user request).
   A shown DNF keeps its raw time in parentheses below it, above the phases, in the phase font (user
   request; not for inspection DNFs, which have no time).
+- **Bluetooth timer** (user request 2026-12-15; Timeroni addition): GAN Smart Timer and GAN Halo Smart Timer over
+  Web Bluetooth (`lib/platform/btTimer.ts`, packets in `lib/timer/ganProtocol.ts`: service fff0, notifications on
+  fff5, `0xFE` header, CRC-16/CCITT-FALSE; own code from the public packet layout). Shown only where it works
+  (user request: nothing visible elsewhere): `navigator.bluetooth` exists and `getAvailability()` is true, so
+  Chrome / Edge / Samsung Internet on Android and desktop (also as installed PWA) and the Bluefy browser on iOS;
+  never Safari, iOS home-screen PWAs (WebKit has no Web Bluetooth) or Firefox. Settings > General "Bluetooth
+  Timer" (timer mode only): Connect opens the browser's chooser (names starting with "GAN"), Disconnect also
+  forgets it. After the first connection the timer header shows a Bluetooth icon (accent = connected, grey = tap
+  to reconnect); Chrome reconnects a known timer silently via `getDevices()` where available. The timer drives the
+  machine with `ext-*` events and pointer `x:timer`: hands on = hold (its own grace time, the phone's Hold Down
+  Time is ignored), get set = ready, running = start, stopped = result with the timer's own time (truncated), so
+  Bluetooth latency never changes a time. An attempt the timer started is only stopped by the timer (screen presses
+  still split multiphase phases); a start or stop it reports is taken even if earlier events were lost; it never
+  stops an attempt started on the screen. Inspection: tap the screen as usual, then hands on the timer (penalty
+  from the start event); hands on without inspection skip it. If the timer drops out mid-solve, the screen can stop.

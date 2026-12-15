@@ -411,3 +411,12 @@ export function HistoryIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+/** Bluetooth rune (own drawing). */
+export function BluetoothIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="22" height="22" {...props}>
+      <path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9" />
+    </Icon>
+  );
+}

@@ -62,7 +62,7 @@ components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, u
                       fxArt.ts scenes, sound.ts, usePrestigeRoom actions)
 components/export/    ExportScreen (/export: pick sessions, pick formats, result), ImportScreen (/import: file,
                       preview, result), FlowResult (shared end screen)
-lib/timer/            machine.ts (pure state machine incl. multiphase), time.ts, inspection.ts, manualEntry.ts,
+lib/timer/            machine.ts (pure state machine incl. multiphase, Bluetooth timer events), ganProtocol.ts (GAN timer packets), time.ts, inspection.ts, manualEntry.ts,
                       gesture.ts (swipe recognition), eventClock.ts (FMC / MultiBLD clock)
 lib/stats/            average.ts (aoN, mean, trimming), rolling.ts (all windows, best), format.ts (formatStat),
                       charts.ts also has the detailed-trend helpers (trendScale, trendY, visible range, zoom),
@@ -99,7 +99,7 @@ lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, use
                       round close, sweep), roomRoute.ts (shared POST handler of the rooms APIs), env.ts, clientIp.ts (hashed IP for rate limits), roomLimits.ts,
                       db/schema.ts (Drizzle), db/client.ts (postgres.js); migrations in drizzle/
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator)
-lib/platform/         haptics.ts (triggerHaptic), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
+lib/platform/         haptics.ts (triggerHaptic), btTimer.ts (GAN timer over Web Bluetooth), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
                       saveFiles.ts (share sheet on touch devices, downloads elsewhere)
 lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow),
                       shareTarget.ts (Android "Share to Timeroni" inbox)

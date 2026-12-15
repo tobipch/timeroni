@@ -25,6 +25,7 @@ import {
   type Settings,
 } from "@/lib/settings/settings";
 import { PageMain } from "@/components/shell/PageMain";
+import { connectBtTimer, disconnectBtTimer, useBtTimer } from "@/lib/platform/btTimer";
 
 function Section({ sTitle, children }: { sTitle: string; children: ReactNode }) {
   return (
@@ -113,6 +114,36 @@ const A_LICENSES: readonly [string, string][] = [
 
 function formatDate(nMs: number): string {
   return new Date(nMs).toISOString().replace("T", " ").slice(0, 19);
+}
+
+/**
+ * Bluetooth timer (GAN Smart Timer / GAN Halo Smart Timer). Only where the browser can use Bluetooth:
+ * elsewhere the row does not exist (user request).
+ */
+function BluetoothTimerRow() {
+  const bt = useBtTimer();
+  if (!bt.bSupported) return null;
+  return (
+    <>
+      <Row sLabel="Bluetooth Timer">
+        {bt.status === "connected" ? (
+          <button type="button" aria-label="Disconnect Bluetooth Timer" className="text-accent-text" onClick={() => disconnectBtTimer(true)}>
+            Disconnect
+          </button>
+        ) : (
+          <button type="button" aria-label="Connect Bluetooth Timer" className="text-accent-text disabled:text-muted" disabled={bt.status === "connecting"} onClick={() => void connectBtTimer()}>
+            {bt.status === "connecting" ? "Connecting..." : "Connect"}
+          </button>
+        )}
+      </Row>
+      <p className="py-2 text-sm text-muted" data-testid="bt-timer-info">
+        {bt.status === "connected"
+          ? `${bt.sDeviceName ?? "Timer"} connected. Hands on the timer start an attempt; its time is saved.`
+          : "GAN Smart Timer or GAN Halo Smart Timer. Switch it on, then connect."}
+        {bt.sError && <span className="block text-warn-12">{bt.sError}</span>}
+      </p>
+    </>
+  );
 }
 
 export function SettingsScreen() {
@@ -237,6 +268,7 @@ export function SettingsScreen() {
                   </select>
                 </Row>
               )}
+              {settings.timerMode === "timer" && <BluetoothTimerRow />}
               <Row sLabel="Show draw scramble on timer">
                 <Toggle bChecked={settings.bShowScrambleImage} onChange={(b) => save({ bShowScrambleImage: b })} />
               </Row>
