@@ -3,6 +3,7 @@ import type { TwistyPlayer } from "cubing/twisty";
 import type { CaseSetup } from "@/lib/algs/sets";
 import { parseScrambleKey } from "./scrambleTypes";
 import { bigMethodScramble, bld5Scramble, randomMoveScramble } from "./bigCubeMethods";
+import { randomClockScramble } from "./clock";
 import { moveSubsetScramble } from "./moveScrambles";
 import { randomPyraminxState, type PyraminxState } from "./pyraminx";
 import { randomSkewbWalk } from "./skewb";
@@ -124,6 +125,7 @@ export async function generateScramble(sKey: string): Promise<string> {
   if (sEvent === "222") return random2x2Scramble("o222");
   if (sEvent === "555" || sEvent === "666" || sEvent === "777") return randomMoveScramble(Number(sEvent[0]));
   if (sEvent === "555bf") return bld5Scramble();
+  if (sEvent === "clock") return randomClockScramble();
   // MultiBLD attempts are made of 3BLD scrambles (one per cube).
   const alg = await mod.randomScrambleForEvent(sEvent === "333mbf" ? "333bf" : sEvent);
   return alg.toString();

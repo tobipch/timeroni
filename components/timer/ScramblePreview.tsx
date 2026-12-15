@@ -3,15 +3,18 @@ import { useEffect, useRef, useState } from "react";
 import type { TwistyPlayer } from "cubing/twisty";
 import { loadTwisty } from "@/lib/scramble/cubing";
 import { Square1Image } from "@/components/timer/Square1Image";
+import { ClockImage } from "@/components/timer/ClockImage";
 
 interface Props {
   puzzle: string;
   scramble: string;
 }
 
-/** Small 2D scramble image: Square-1 drawn by us (CubeTime style), the rest by cubing.js. */
+/** Small 2D scramble image: Square-1 and Clock drawn by us (CubeTime style), the rest by cubing.js. */
 export function ScramblePreview({ puzzle, scramble }: Props) {
-  return puzzle === "square1" ? <Square1Image scramble={scramble} /> : <CubingPreview puzzle={puzzle} scramble={scramble} />;
+  if (puzzle === "square1") return <Square1Image scramble={scramble} />;
+  if (puzzle === "clock") return <ClockImage scramble={scramble} />;
+  return <CubingPreview puzzle={puzzle} scramble={scramble} />;
 }
 
 /** cubing.js's 2D image, loaded lazily, outside the initial bundle. */

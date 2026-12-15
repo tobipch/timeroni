@@ -45,7 +45,12 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   is shown. Tap opens it in the Scramble sheet, the long-press menu copies it (no Lock entry), the scramble
   image and BLD memo letters follow it. Every attempt (hold past arming, inspection) returns to the current
   scramble, so a solve never uses an old one; a session change does too.
-- **Scramble image** (`ScramblePreview`): cubing.js 2D for every puzzle except Square-1, which is our own SVG
+- **Scramble image** (`ScramblePreview`): cubing.js 2D for every puzzle except Square-1 and Clock, our own SVGs.
+  Clock (user request with a CubeTime screenshot, 2026-12-15; `ClockImage`, state from `clockState` in
+  `lib/scramble/clock.ts`): two clocks side by side without labels (cubing.js wrote "Back side"); left the
+  side facing the solver after the scramble (after y2: light body, dark dials), right the other side seen
+  from its own face (dark body, light dials); yellow hands with a red outline, raised pins yellow, lowered
+  brown. Checked dial by dial against the screenshot. Square-1 is drawn
   as in CubeTime / TNoodle (user request with a CubeTime screenshot, 2026-12-12; `lib/scramble/square1Image.ts`,
   `Square1Image`): a net of the top layer seen from above, the front of the middle layer (cut tan 15 left
   of the centre; flipped: the right part in the back colour, shorter) and the bottom layer seen from below

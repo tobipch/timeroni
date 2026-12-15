@@ -11,6 +11,10 @@ and conventions apply here too.
   a wasted turn; user report 2026-12-12). Each block (face + depth) turns at most once per run; on 6x6 3Uw
   and 3Dw never share a run (together a rotation). 5BLD: the 5x5 scramble plus one of the 24 orientations
   as 3Rw / 3Fw and 3Uw, as cubing.js ends it. The method types below merge every run the same way.
+- **Clock WCA scrambles** (`randomClockScramble`, `lib/scramble/clock.ts`, user report 2026-12-15 with a
+  CubeTime screenshot): own generator in the WCA order `UR DR DL UL U R D L ALL y2 U R D L ALL` (cubing.js
+  listed the pairs first) with every amount uniform over the 12 hours (0+ to 6+, 1- to 5-; a random state, as
+  TNoodle does), then the pins left up (`UR DR DL UL`, each with probability 1/2), as CubeTime shows them.
 - **Scramble types** (user picks from csTimer's list, own code, `docs` of the picks: artifact "Scramble
   Type Picker"): `Session.scrambleType` (none = WCA random state; comp sim always WCA, Timer Only none),
   every solve stores the type its scramble had (`Solve.scrambleType`, compact sync key `y`; plain

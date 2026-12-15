@@ -362,6 +362,18 @@ test("square-1 PLL scramble type is solved in a worker and gives a square-1 scra
   if (process.env.SQ1_SHOT) await page.screenshot({ path: process.env.SQ1_SHOT });
 });
 
+test("clock scrambles in WCA order with the final pins, own image without labels", async ({ page }) => {
+  await createSession(page, "Clk", "Standard", "Clock");
+  await page.getByRole("link", { name: "Timer" }).click();
+  const sMove = "\\d[+-]";
+  const re = new RegExp(`^UR${sMove} DR${sMove} DL${sMove} UL${sMove} U${sMove} R${sMove} D${sMove} L${sMove} ALL${sMove} y2 U${sMove} R${sMove} D${sMove} L${sMove} ALL${sMove}( UR)?( DR)?( DL)?( UL)?$`);
+  await expect(page.getByTestId("scramble")).toHaveText(re, { timeout: 30_000 });
+  // Two sides of 9 dials with a hand each, 4 pins per side; no "Back side" label (cubing.js's image had one).
+  const image = page.locator("svg[data-testid=scramble-preview]").first();
+  await expect(image.locator("path")).toHaveCount(18);
+  await expect(image.locator("text")).toHaveCount(0);
+});
+
 test("2x2 scrambles turn only R, U and F", async ({ page }) => {
   await createSession(page, "Two", "Standard", "2x2");
   await page.getByRole("link", { name: "Timer" }).click();
