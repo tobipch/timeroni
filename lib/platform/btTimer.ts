@@ -31,9 +31,13 @@ interface Bluetooth {
 
 type BtStatus = "disconnected" | "connecting" | "connected";
 
+/** Why Bluetooth can or cannot be used: still checking, usable, no Web Bluetooth in this browser, no adapter. */
+export type BtSupport = "checking" | "ok" | "no-api" | "no-adapter";
+
 export interface BtTimerSnapshot {
   /** Web Bluetooth exists and the device has a Bluetooth adapter. */
   bSupported: boolean;
+  support: BtSupport;
   status: BtStatus;
   sDeviceName: string | null;
   /** A timer was connected on this device before (the timer screen then offers a quick reconnect). */
@@ -46,7 +50,7 @@ export type BtTimerListener = (packet: GanPacket, t: number) => void;
 
 const S_REMEMBER_KEY = "timeroni.btTimer";
 
-let snapshot: BtTimerSnapshot = { bSupported: false, status: "disconnected", sDeviceName: null, bRemembered: false, sError: null };
+let snapshot: BtTimerSnapshot = { bSupported: false, support: "checking", status: "disconnected", sDeviceName: null, bRemembered: false, sError: null };
 const listeners = new Set<() => void>();
 const packetListeners = new Set<BtTimerListener>();
 let device: BtDevice | null = null;
@@ -90,14 +94,21 @@ function probe() {
   if (bProbed) return;
   bProbed = true;
   const bt = bluetooth();
-  if (!bt) return;
+  if (!bt) {
+    // Deferred: probe() runs inside subscribe, where listeners must not be called synchronously.
+    queueMicrotask(() => set({ support: "no-api" }));
+    return;
+  }
   void bt
     .getAvailability()
     .then((bAvailable) => {
-      set({ bSupported: bAvailable, bRemembered: bAvailable && readRemembered() !== null });
+      set({ bSupported: bAvailable, support: bAvailable ? "ok" : "no-adapter", bRemembered: bAvailable && readRemembered() !== null });
       if (bAvailable) void reconnectSilently(bt);
     })
-    .catch((error: unknown) => console.warn("Bluetooth availability", error));
+    .catch((error: unknown) => {
+      set({ support: "no-adapter" });
+      console.warn("Bluetooth availability", error);
+    });
 }
 
 /** Reconnects a timer the user allowed before, without the chooser (Chrome with getDevices()). */
@@ -181,7 +192,7 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-const serverSnapshot: BtTimerSnapshot = { bSupported: false, status: "disconnected", sDeviceName: null, bRemembered: false, sError: null };
+const serverSnapshot: BtTimerSnapshot = { bSupported: false, support: "checking", status: "disconnected", sDeviceName: null, bRemembered: false, sError: null };
 
 export function useBtTimer(): BtTimerSnapshot {
   return useSyncExternalStore(subscribe, () => snapshot, () => serverSnapshot);

@@ -103,7 +103,7 @@ export async function openTimer(page: Page): Promise<void> {
 }
 
 /** Opens the Settings tab and one of its groups (the cards on the top level). */
-export async function openSettings(page: Page, sGroup: "WCA Sync" | "General" | "Appearance" | "About"): Promise<void> {
+export async function openSettings(page: Page, sGroup: "WCA Sync" | "General" | "Appearance" | "Bluetooth" | "About"): Promise<void> {
   await page.getByRole("link", { name: "Settings" }).click();
   const groups = page.getByTestId("settings-groups");
   // The account row is named after the WCA user once signed in.

@@ -5,7 +5,7 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
 
 - **Settings** (package 3, as in CubeTime): all timer settings are global (localStorage, Zod, clamped):
   General (Use Inspection + counts down / cancel / alert + type, Hold Down Time 0.5 s, Timer Mode Timer /
-  Typing, Timer Update None / 0-3 d.p., Bluetooth Timer (only where Web Bluetooth works, see `docs/timer.md`), draw scramble, stats, zen button, Show Solve Deletion Prompt,
+  Typing, Timer Update None / 0-3 d.p., draw scramble, stats, zen button, Show Solve Deletion Prompt,
   Haptic Feedback, Gesture Activation Distance 20-300 (default 50; swipe starts at half of it), Times
   Displayed To) and Appearance (Gradient Static / Dynamic, confetti, appearance override; "Font Settings":
   Scramble Size 15-36, Preview + fullscreen preview, Font Weight 300-800 via `--font-weight-recursive`,

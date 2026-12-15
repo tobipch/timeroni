@@ -9,10 +9,10 @@ test.afterEach(async ({ page }) => {
   expect(consoleProblems(page)).toEqual([]);
 });
 
-test("Settings: the list opens the groups WCA Sync, General, Appearance and About", async ({ page }) => {
+test("Settings: the list opens the groups WCA Sync, General, Appearance, Bluetooth and About", async ({ page }) => {
   await page.getByRole("link", { name: "Settings" }).click();
   const cards = page.getByTestId("settings-groups");
-  await expect(cards.getByRole("button")).toHaveText(["WCA SyncBack up your solves", "General", "Appearance", "About"]);
+  await expect(cards.getByRole("button")).toHaveText(["WCA SyncBack up your solves", "General", "Appearance", "Bluetooth", "About"]);
   await expect(page.getByTestId("account-card")).toHaveCount(0);
 
   await cards.getByRole("button", { name: "Appearance" }).click();

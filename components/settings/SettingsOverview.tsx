@@ -1,6 +1,6 @@
 "use client";
 import { useSyncExternalStore, type ReactNode } from "react";
-import { ChevronRightIcon, CloudUpIcon, ContrastIcon, InfoCircleIcon, SlidersIcon } from "@/components/Icons";
+import { BluetoothIcon, ChevronRightIcon, CloudUpIcon, ContrastIcon, InfoCircleIcon, SlidersIcon } from "@/components/Icons";
 import { getAccount, getServerAccount, getServerSyncStatus, getSyncStatus, subscribeAccount, subscribeSyncStatus } from "@/lib/sync/client";
 import type { SyncStatus } from "@/lib/sync/engine";
 import { openGroup, type Group } from "./settingsGroup";
@@ -63,7 +63,7 @@ function AccountRow() {
 const S_LIST = "overflow-hidden rounded-[14px] bg-surface";
 const S_ROW = "min-h-[54px] py-2.5 text-[17px]";
 
-/** Top level of Settings (CubeTime's groups as a list): account row, General / Appearance, About. */
+/** Top level of Settings (CubeTime's groups as a list): account row, General / Appearance / Bluetooth, About. */
 export function SettingsOverview() {
   return (
     <nav aria-label="Settings groups" className="flex flex-col gap-6" data-testid="settings-groups">
@@ -76,6 +76,9 @@ export function SettingsOverview() {
         </Row>
         <Row group="appearance" sClassName={S_ROW} icon={<Square sBg="bg-[#c86a0a]"><ContrastIcon /></Square>}>
           Appearance
+        </Row>
+        <Row group="bluetooth" sClassName={S_ROW} icon={<Square sBg="bg-[#1f5fbf]"><BluetoothIcon /></Square>}>
+          Bluetooth
         </Row>
       </div>
       <div className={S_LIST}>

@@ -49,11 +49,26 @@ test.afterEach(async ({ page }) => {
   expect(consoleProblems(page)).toEqual([]);
 });
 
-test("without Web Bluetooth nothing about a Bluetooth timer is shown", async ({ page }) => {
+test("without Web Bluetooth the Bluetooth page is greyed out and says what to do", async ({ page }) => {
   await openTimer(page);
   await expect(page.getByTestId("bt-timer-button")).toHaveCount(0);
-  await openSettings(page, "General");
-  await expect(page.getByText("Bluetooth Timer")).toHaveCount(0);
+  await openSettings(page, "Bluetooth");
+  await expect(page.getByRole("button", { name: "Connect" })).toBeDisabled();
+  await expect(page.getByTestId("bt-status")).toHaveText("Unavailable");
+  await expect(page.getByTestId("bt-help")).toBeVisible();
+  await expect(page.getByTestId("bt-help")).toContainText(/Bluefy|Chrome|Bluetooth is off/);
+});
+
+test("on iPhone the help points to Bluefy", async ({ browser }) => {
+  const context = await browser.newContext({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
+  await context.addInitScript(() => Object.defineProperty(navigator, "bluetooth", { value: undefined }));
+  const page = await context.newPage();
+  await page.goto("/settings#bluetooth");
+  const help = page.getByTestId("bt-help");
+  await expect(help).toContainText("Not available in Safari on iPhone and iPad");
+  await expect(help.getByRole("link", { name: "Bluefy - Web BLE Browser" })).toHaveAttribute("href", "https://apps.apple.com/app/id1492822055");
+  await expect(page.getByRole("button", { name: "Connect" })).toBeDisabled();
+  await context.close();
 });
 
 test("a GAN timer connects in Settings and its time is saved", async ({ page }) => {
@@ -61,9 +76,10 @@ test("a GAN timer connects in Settings and its time is saved", async ({ page }) 
   await openTimer(page);
   // Never connected on this device: no icon on the timer yet.
   await expect(page.getByTestId("bt-timer-button")).toHaveCount(0);
-  await openSettings(page, "General");
-  await page.getByRole("button", { name: "Connect Bluetooth Timer" }).click();
-  await expect(page.getByTestId("bt-timer-info")).toContainText("GAN-1a2b connected");
+  await openSettings(page, "Bluetooth");
+  await expect(page.getByTestId("bt-help")).toHaveCount(0);
+  await page.getByRole("button", { name: "Connect" }).click();
+  await expect(page.getByTestId("bt-status")).toHaveText("GAN-1a2b connected");
   await page.getByRole("link", { name: "Timer" }).click();
   await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
   await expect(page.getByRole("button", { name: "GAN-1a2b connected" })).toBeVisible();
@@ -97,8 +113,8 @@ test("a GAN timer connects in Settings and its time is saved", async ({ page }) 
   await expect(page.getByRole("button", { name: "GAN-1a2b connected" })).toBeVisible();
 
   // Disconnect in Settings forgets it.
-  await openSettings(page, "General");
-  await page.getByRole("button", { name: "Disconnect Bluetooth Timer" }).click();
+  await openSettings(page, "Bluetooth");
+  await page.getByRole("button", { name: "Disconnect" }).click();
   await page.getByRole("link", { name: "Timer" }).click();
   await expect(page.getByTestId("bt-timer-button")).toHaveCount(0);
 });

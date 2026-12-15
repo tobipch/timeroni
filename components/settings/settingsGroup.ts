@@ -1,10 +1,11 @@
 /** The groups of the top level (account row and list); the open one is the URL hash, so Back closes it. */
-export type Group = "sync" | "general" | "appearance" | "about";
+export type Group = "sync" | "general" | "appearance" | "bluetooth" | "about";
 
 export const A_GROUPS: readonly { id: Group; sTitle: string }[] = [
   { id: "sync", sTitle: "WCA Sync" },
   { id: "general", sTitle: "General" },
   { id: "appearance", sTitle: "Appearance" },
+  { id: "bluetooth", sTitle: "Bluetooth" },
   { id: "about", sTitle: "About" },
 ];
 
