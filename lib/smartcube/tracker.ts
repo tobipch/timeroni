@@ -49,6 +49,8 @@ export interface TrackState {
   acc: Partial<Record<Face, number>>;
   /** Wrong turns, oldest first, to be undone before the scramble goes on. */
   aWrong: FaceTurn[];
+  /** When the solve is done (Alg Trainer: the case's part solved); default: the whole cube solved. */
+  goal?: (state: CubeState) => boolean;
 }
 
 export type TrackEvent = { type: "scrambled" } | { type: "start" } | { type: "solved" } | null;
@@ -156,6 +158,7 @@ export function sameState(a: CubeState, b: CubeState): boolean {
 }
 
 const isSolved = (state: CubeState) => sameState(state, solvedState());
+const reached = (state: TrackState) => (state.goal ?? isSolved)(state.model);
 
 export function initialTrack(): TrackState {
   return { plan: null, model: solvedState(), bKnown: false, phase: "unsynced", nGroup: 0, acc: {}, aWrong: [] };
@@ -207,9 +210,9 @@ export function turn(state: TrackState, move: FaceTurn): { state: TrackState; ev
     }
     case "scrambled":
       // Any turn after the scramble starts the solve.
-      return { state: { ...next, phase: isSolved(model) ? "done" : "solving" }, event: { type: "start" } };
+      return { state: { ...next, phase: reached(next) ? "done" : "solving" }, event: { type: "start" } };
     case "solving":
-      return isSolved(model) ? { state: { ...next, phase: "done" }, event: { type: "solved" } } : { state: next, event: null };
+      return reached(next) ? { state: { ...next, phase: "done" }, event: { type: "solved" } } : { state: next, event: null };
     case "done":
       return { state: next, event: null };
     case "scrambling":
@@ -220,7 +223,10 @@ export function turn(state: TrackState, move: FaceTurn): { state: TrackState; ev
 function followScramble(state: TrackState, move: FaceTurn): { state: TrackState; event: TrackEvent } {
   const plan = state.plan;
   // Without a scramble (one the cube cannot follow) nothing starts the solve; it is only detected as solved.
-  if (!plan) return { state: { ...state, phase: isSolved(state.model) ? "scrambling" : "solving" }, event: null };
+  if (!plan) {
+    if (isSolved(state.model)) return { state: { ...state, phase: "scrambling" }, event: null };
+    return reached(state) ? { state: { ...state, phase: "done" }, event: { type: "solved" } } : { state: { ...state, phase: "solving" }, event: null };
+  }
   // The model decides first: commuting turns, slices and detours that land on a step of the scramble.
   const nAt = lastMatch(plan, state.model);
   if (nAt !== null) {

@@ -152,3 +152,19 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   only; game names stay proper nouns. Non-ASCII letters in the texts are written as \u escapes (ASCII rule).
   Tests: `prestige.test.ts`, `prestigeServer.test.ts` (PGlite), `tests/e2e/prestige.spec.ts` (two devices,
   needs E2E_DATABASE_URL; without it only the "not available" lobby).
+- **Alg Trainer with a smart cube** (user request 2026-12-15, basics of algfolded): 3x3 sets PLL, OLL, COLL,
+  ZBLL, CMLL, when a smart cube is connected (docs/timer.md "Smart cube"). The case scramble is followed on the
+  cube in the trainer's frame (yellow on top, green in front: the cube's U / D and R / L swap names; the store
+  replays the turns since the cube was last solved when the frame changes, so switching between timer and
+  trainer keeps the model), the first turn after it starts the timer, the case's goal stops it
+  (`lib/smartcube/goals.ts`, every goal up to a final U turn: PLL / ZBLL all solved, OLL F2L + top oriented,
+  COLL F2L + corners + EO, CMLL corners + both Roux blocks). The reveal also shows the turns made ("Your turns
+  (n)", quarter turns as reported). A tap still stops; the cube has to be solved before the next scramble.
+  Not built (algfolded): alg recognition, letter pair mode, pause, gestures.
+- **Linear FMC** (Tools, user request 2026-12-15; `components/tools/LinearFmcTool.tsx`, `lib/smartcube/linearFmc.ts`):
+  needs a smart cube (Connect right in the tool or in Settings > Bluetooth). An FMC scramble (333fm, white top,
+  green front) is followed on the cube; when it is scrambled the user may look as long as they like, the first turn
+  starts counting and a clock. Every turn the cube reports counts in HTM: two same-direction quarter turns of one
+  face in a row are one half turn, anything else counts on its own (a turn taken back counts twice). Solved =
+  result (moves, time, solution); "Give up" = DNF. Results on the device only (localStorage
+  `timeroni.linearFmc.v1`, Zod per entry, 100 kept): best, mean of the last 12 solved, last 12 listed.

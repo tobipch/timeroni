@@ -131,3 +131,61 @@ test("a GAN cube asks for its MAC address once", async ({ page }) => {
   await expect(page.getByTestId("smart-cube-status")).toHaveText("GAN-cube connected");
   await expect(field).toHaveCount(0);
 });
+
+/** The Alg Trainer scrambles with yellow on top: the cube (white on top) reports U as D, R as L. */
+const toCubeFrame = (sMoves: string) => sMoves.replace(/[UDRL]/g, (s) => ({ U: "D", D: "U", R: "L", L: "R" })[s] ?? s);
+
+async function openTool(page: Page, sTool: RegExp) {
+  await page.getByRole("link", { name: "Sessions" }).click();
+  await page.getByRole("link", { name: "Tools" }).click();
+  await page.getByRole("button", { name: sTool }).click();
+}
+
+test("Alg Trainer: the case scramble is followed with yellow on top, the first turn starts, the case solved stops", async ({ page }) => {
+  await fakeCube(page);
+  await openTimer(page);
+  await connect(page);
+  await openTool(page, /^Alg Trainer/);
+  const tool = page.getByTestId("alg-trainer");
+  await tool.getByRole("button", { name: /^Start/ }).click();
+  const scramble = tool.getByTestId("tracked-scramble");
+  await expect(scramble).toBeVisible({ timeout: 20_000 });
+  const sScramble = (await scramble.textContent()) ?? "";
+  await turn(page, toCubeFrame(sScramble));
+  await expect(tool.getByTestId("smart-cube-line")).toHaveText("Scrambled. Your first turn starts the timer.");
+  const [sFirst, ...aRest] = toCubeFrame(inverse(sScramble)).split(" ");
+  const timer = tool.getByTestId("alg-timer");
+  await turn(page, sFirst!);
+  await expect(timer).toHaveAttribute("data-phase", "running");
+  await turn(page, aRest.join(" "));
+  await expect(timer).toHaveAttribute("data-phase", "result");
+  // The turns are shown in the trainer's frame (yellow on top).
+  const aSolve = inverse(sScramble).split(" ");
+  const nQuarter = aSolve.reduce((n, s) => n + (s.endsWith("2") ? 2 : 1), 0);
+  await expect(tool.getByTestId("alg-reveal-moves")).toHaveText(new RegExp(`^Your turns \\(${nQuarter}\\): ${aSolve[0]![0]}`));
+});
+
+test("Linear FMC: every turn counts, a same-direction pair is one half turn", async ({ page }) => {
+  await fakeCube(page);
+  await openTimer(page);
+  await connect(page);
+  await openTool(page, /^Linear FMC/);
+  const tool = page.getByTestId("linear-fmc");
+  const scramble = tool.getByTestId("tracked-scramble");
+  await expect(scramble).toBeVisible({ timeout: 20_000 });
+  const sScramble = (await scramble.textContent()) ?? "";
+  await turn(page, sScramble);
+  await expect(tool.getByTestId("linear-ready")).toBeVisible();
+  const [sFirst, ...aRest] = inverse(sScramble).split(" ");
+  await turn(page, sFirst!);
+  await expect(tool.getByTestId("linear-count")).toHaveText("1");
+  // A turn taken back still counts twice (a face that does not join the turns around it).
+  const sExtra = [..."UFRDLB"].find((f) => f !== sFirst![0] && f !== aRest[0]?.[0])!;
+  await turn(page, `${sExtra} ${sExtra}'`);
+  await turn(page, aRest.join(" "));
+  const nExpected = sScramble.split(" ").length + 2;
+  await expect(tool.getByTestId("linear-result")).toContainText(`${nExpected} moves`);
+  await expect(tool.getByTestId("linear-stats")).toContainText(String(nExpected));
+  await tool.getByRole("button", { name: "Next scramble" }).click();
+  await expect(tool.getByTestId("tracked-scramble")).toBeVisible({ timeout: 20_000 });
+});

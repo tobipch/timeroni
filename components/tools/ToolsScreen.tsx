@@ -16,12 +16,13 @@ const ScrambleGeneratorTool = dynamic(() => import("@/components/tools/ScrambleG
 const CalculatorTool = dynamic(() => import("@/components/tools/CalculatorTool").then((m) => m.CalculatorTool));
 const GoalsTool = dynamic(() => import("@/components/tools/goals/GoalsTool").then((m) => m.GoalsTool));
 const SolverTool = dynamic(() => import("@/components/tools/solver/SolverTool").then((m) => m.SolverTool));
+const LinearFmcTool = dynamic(() => import("@/components/tools/LinearFmcTool").then((m) => m.LinearFmcTool));
 const AlgTrainerTool = dynamic(() => import("@/components/tools/algs/AlgTrainerTool").then((m) => m.AlgTrainerTool));
 const VersusTool = dynamic(() => import("@/components/tools/versus/VersusTool").then((m) => m.VersusTool));
 const BattleTool = dynamic(() => import("@/components/tools/battle/BattleTool").then((m) => m.BattleTool));
 const PrestigeTool = dynamic(() => import("@/components/tools/prestige/PrestigeTool").then((m) => m.PrestigeTool));
 
-type ToolId = "timer" | "scramble" | "generator" | "calculator" | "goals" | "solver" | "algs" | "versus" | "battle" | "prestige";
+type ToolId = "timer" | "scramble" | "generator" | "calculator" | "goals" | "solver" | "algs" | "linearfmc" | "versus" | "battle" | "prestige";
 
 const A_TOOLS: { id: ToolId; sName: string; icon: ReactNode; description: ReactNode }[] = [
   {
@@ -39,7 +40,13 @@ const A_TOOLS: { id: ToolId; sName: string; icon: ReactNode; description: ReactN
   { id: "calculator", sName: "Calculator", icon: <FunctionIcon width="22" height="22" />, description: "Simple average and mean calculator." },
   { id: "goals", sName: "Goals", icon: <TargetIcon width="22" height="22" />, description: "Daily goals like 30 FTO solves or a sub-12 OH average, counted from the sessions you link. A popup tells you when one is reached." },
   { id: "solver", sName: "Solver", icon: <WrenchIcon width="22" height="22" />, description: "The shortest cross, XCross, first block and more for every colour (3x3), or the first face and layer (2x2)." },
-  { id: "algs", sName: "Alg Trainer", icon: <GridIcon width="22" height="22" />, description: "Drill the PLL cases you pick: each scramble sets one up, the case and its algorithm are shown after the stop." },
+  { id: "algs", sName: "Alg Trainer", icon: <GridIcon width="22" height="22" />, description: "Drill the cases you pick: each scramble sets one up, the case and its algorithm are shown after the stop. 3x3 sets also work with a smart cube." },
+  {
+    id: "linearfmc",
+    sName: "Linear FMC",
+    icon: <CubeIcon width="22" height="22" />,
+    description: "With a smart cube: scramble it, then solve it straight away in as few moves as you can. Every turn counts.",
+  },
   { id: "versus", sName: "Versus", icon: <VersusIcon width="22" height="22" />, description: "Two players, one device: the same scramble, a timer each, the score in the middle." },
   {
     id: "battle",
@@ -94,6 +101,7 @@ export function ToolsScreen() {
   if (tool === "goals") return <GoalsTool onClose={close} />;
   if (tool === "solver") return <SolverTool onClose={close} />;
   if (tool === "algs") return <AlgTrainerTool onClose={close} />;
+  if (tool === "linearfmc") return <LinearFmcTool onClose={close} />;
   if (tool === "versus") return <VersusTool onClose={close} />;
   if (tool === "battle") return <BattleTool sInvite={sInvite} onClose={close} />;
   if (tool === "prestige") return <PrestigeTool onClose={close} />;

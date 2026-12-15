@@ -13,6 +13,9 @@ import { scrambleForCase } from "@/lib/scramble/cubing";
 import { CaseDiagram } from "./CaseDiagram";
 import { getSettings, subscribeSettings, updateSettings, usePrecision } from "@/lib/settings/settings";
 import { formatAverageMs, formatMs } from "@/lib/timer/time";
+import { onSmartCubeEvent, setSmartCubeScramble, useSmartCube } from "@/lib/platform/smartCube";
+import { algGoal } from "@/lib/smartcube/goals";
+import { SmartCubeLine, TrackedScramble } from "@/components/timer/SmartCubeLine";
 
 interface Attempt {
   sCase: string;
@@ -461,8 +464,15 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
   const stateRef = useRef(state);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const attemptRef = useRef<Attempt | null>(null);
-  const [last, setLast] = useState<{ sCase: string; nMs: number } | null>(null);
+  const [last, setLast] = useState<{ sCase: string; nMs: number; sMoves: string | null } | null>(null);
   const nRequest = useRef(0);
+  // Smart cube (3x3 sets): follows the case's scramble, the first turn starts, the case solved stops.
+  const cube = useSmartCube();
+  const goal = set.puzzle === "333" ? algGoal(set.sId) : null;
+  const bCube = cube.status === "connected" && goal !== null;
+  const bCubeRef = useRef(bCube);
+  /** The turns of the solve the cube just stopped (shown with the case). */
+  const cubeMovesRef = useRef<readonly string[] | null>(null);
   useEffect(() => {
     stateRef.current = state;
     attemptRef.current = attempt;
@@ -489,7 +499,13 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
     nextRef.current(stateRef.current, null);
   }, []);
 
-  useToolTimer(elRoot, elSurface, elTime, {
+  const sCubeScramble = bCube ? (attempt?.sScramble ?? null) : null;
+  useEffect(() => {
+    bCubeRef.current = bCube;
+    if (bCube && goal !== null) setSmartCubeScramble(sCubeScramble, { bYellowTop: true, goal });
+  }, [bCube, goal, sCubeScramble]);
+
+  const { dispatch } = useToolTimer(elRoot, elSurface, elTime, {
     bKeyboard: true,
     canStart: () => attemptRef.current?.sScramble != null,
     bNoInspection: true,
@@ -501,11 +517,26 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
       const nMs = result.nTimeMs + (result.penalty === "plus2" ? 2000 : 0);
       const updated = addTime(stateRef.current, timesKey(set.sId, current.sCase), nMs);
       onState(updated);
-      setLast({ sCase: current.sCase, nMs });
+      setLast({ sCase: current.sCase, nMs, sMoves: cubeMovesRef.current ? cubeMovesRef.current.join(" ") : null });
+      cubeMovesRef.current = null;
       nextRef.current(updated, current.sCase);
     },
     sRestText: last ? formatMs(last.nMs, nDp) : formatMs(0, nDp),
   });
+
+  useEffect(
+    () =>
+      onSmartCubeEvent((event) => {
+        if (!bCubeRef.current) return;
+        if (event.type === "start" && attemptRef.current?.sScramble != null) dispatch({ type: "cube-start", t: event.t });
+        else if (event.type === "solved") {
+          cubeMovesRef.current = event.aMoves;
+          dispatch({ type: "cube-stop", t: event.t });
+          cubeMovesRef.current = null;
+        }
+      }),
+    [dispatch],
+  );
 
   const lastCase = last ? caseOf(last.sCase) : undefined;
   const aLastTimes = last ? state.mTimes[timesKey(set.sId, last.sCase)] : undefined;
@@ -521,9 +552,14 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
         <div ref={elSurface} className="absolute inset-0" aria-hidden="true" data-testid="alg-surface" />
         <div className="mp-timer-body pointer-events-none relative flex min-h-[240px] flex-col items-center justify-center gap-3 px-4 py-5">
           <p className="hide-when-active text-center font-mono text-[17px] leading-snug font-semibold" data-testid="alg-scramble">
-            {attempt?.sScramble ?? "Generating scramble..."}
+            {bCube && attempt?.sScramble && cube.view.aTokens.length > 0 ? <TrackedScramble view={cube.view} /> : (attempt?.sScramble ?? "Generating scramble...")}
           </p>
           <p className="hide-when-active text-center text-xs text-muted">{set.sHint}</p>
+          {bCube && attempt?.sScramble && (
+            <div className="hide-when-active pointer-events-auto">
+              <SmartCubeLine view={cube.view} mode="timed" />
+            </div>
+          )}
           <div ref={elTime} className="time-display leading-none">
             {formatMs(0, nDp)}
           </div>
@@ -547,6 +583,11 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
             <p className="font-mono text-[15px] break-words [word-spacing:2px]" data-testid="alg-reveal-alg">
               {algOf(edits, set, lastCase)}
             </p>
+            {last.sMoves !== null && (
+              <p className="font-mono text-xs break-words text-muted" data-testid="alg-reveal-moves">
+                Your turns ({last.sMoves.split(" ").length}): {last.sMoves}
+              </p>
+            )}
             <p className="text-xs text-muted">
               Mean {nLastMean !== null ? formatAverageMs(nLastMean, nDp) : "-"} of the last {Math.min(12, aLastTimes?.length ?? 0)}
             </p>

@@ -7,7 +7,8 @@
  */
 import { useSyncExternalStore } from "react";
 import type { CubeBrand, CubeLink, CubeLinkEvent, SmartCubeModule } from "@/lib/smartcube/link";
-import { initialTrack, parseCubeMove, setScramble, syncSolved, syncUnsolved, trackView, turn, type TrackState, type TrackView } from "@/lib/smartcube/tracker";
+import { formatTurn, initialTrack, parseCubeMove, sameState, setScramble, syncSolved, syncUnsolved, trackView, turn, type FaceTurn, type TrackState, type TrackView } from "@/lib/smartcube/tracker";
+import { applyFaceTurn, solvedState, type CubeState } from "@/lib/scramble/subsets";
 
 interface BtDevice extends EventTarget {
   id: string;
@@ -39,10 +40,21 @@ export interface SmartCubeSnapshot {
   view: TrackView;
 }
 
-/** What the timer reacts to; t is on the performance.now() clock. */
+/**
+ * What the timers react to; t is on the performance.now() clock. "turn": every turn of a running solve.
+ * aMoves: the solve's turns so far (in the frame of the scramble, e.g. yellow on top in the Alg Trainer).
+ */
 export interface SmartCubeTimerEvent {
-  type: "scrambled" | "start" | "solved";
+  type: "scrambled" | "start" | "turn" | "solved";
   t: number;
+  aMoves: readonly string[];
+}
+
+export interface TrackOptions {
+  /** The scramble is done with yellow on top, green in front (Alg Trainer); default white on top. */
+  bYellowTop?: boolean;
+  /** When the solve is done (default: the cube solved). */
+  goal?: (state: CubeState) => boolean;
 }
 
 const S_REMEMBER_KEY = "timeroni.smartCube";
@@ -64,6 +76,13 @@ const A_NAME_PREFIXES = ["GAN", "MG", "AiCube", "WCU_MY3"];
 const A_GAN_COMPANY_IDS = Array.from({ length: 256 }, (_, i) => (i << 8) | 0x01);
 
 let track: TrackState = initialTrack();
+let bYellowTop = false;
+/** The cube's turns (its own frame) since it was last solved: the model is rebuilt from them when the frame changes. */
+let aSinceSolved: FaceTurn[] = [];
+/** More turns than this without the cube being solved: the history is dropped and the state counts as unknown. */
+const N_MAX_HISTORY = 5000;
+let aSolveMoves: string[] = [];
+let sViewKey = "";
 let snapshot: SmartCubeSnapshot = {
   status: "disconnected",
   sDeviceName: null,
@@ -94,9 +113,19 @@ function set(patch: Partial<SmartCubeSnapshot>) {
   for (const listener of listeners) listener();
 }
 
+/** Yellow on top, green in front = the cube turned z2: U and D, R and L swap names. */
+const M_YELLOW_TOP: Record<FaceTurn["face"], FaceTurn["face"]> = { U: "D", D: "U", R: "L", L: "R", F: "F", B: "B" };
+const toFrame = (move: FaceTurn): FaceTurn => (bYellowTop ? { face: M_YELLOW_TOP[move.face], n: move.n } : move);
+
 function setTrack(next: TrackState) {
   track = next;
-  set({ view: trackView(track) });
+  if (next.bKnown && sameState(next.model, solvedState())) aSinceSolved = [];
+  const view = trackView(track);
+  // Only a changed view re-renders (no React work during a solve: the view stays the same then).
+  const sKey = JSON.stringify(view);
+  if (sKey === sViewKey) return;
+  sViewKey = sKey;
+  set({ view });
 }
 
 function readJson(sKey: string): unknown {
@@ -240,12 +269,22 @@ function pollState() {
 function onLinkEvent(event: CubeLinkEvent) {
   switch (event.type) {
     case "move": {
-      const move = parseCubeMove(event.sMove);
-      if (!move) return;
+      const cubeMove = parseCubeMove(event.sMove);
+      if (!cubeMove) return;
       nLastMoveT = event.t;
+      aSinceSolved.push(cubeMove);
+      const move = toFrame(cubeMove);
+      const bWasSolving = track.phase === "solving";
       const result = turn(track, move);
+      if (result.event?.type === "start") aSolveMoves = [];
+      if (result.event?.type === "start" || bWasSolving) aSolveMoves.push(formatTurn(move));
       setTrack(result.state);
-      if (result.event) emit({ type: result.event.type, t: event.t });
+      if (aSinceSolved.length > N_MAX_HISTORY) {
+        aSinceSolved = [];
+        setTrack({ ...track, bKnown: false, phase: "unsynced" });
+      }
+      if (result.event) emit({ type: result.event.type, t: event.t, aMoves: aSolveMoves });
+      else if (bWasSolving) emit({ type: "turn", t: event.t, aMoves: aSolveMoves });
       if (!track.bKnown) pollState();
       return;
     }
@@ -257,7 +296,7 @@ function onLinkEvent(event: CubeLinkEvent) {
       if (track.phase === "solving") {
         // The last turn was missed and the cube's own state shows it solved: the solve ended at the last turn seen.
         setTrack({ ...syncSolved(track), phase: "done" });
-        emit({ type: "solved", t: nLastMoveT });
+        emit({ type: "solved", t: nLastMoveT, aMoves: aSolveMoves });
         return;
       }
       setTrack(syncSolved(track));
@@ -370,8 +409,20 @@ export function resetSmartCube() {
 }
 
 /** The scramble to follow (null: only solved detection); the timer screen sets it for 3x3, OH and 3BLD. */
-export function setSmartCubeScramble(sScramble: string | null) {
-  setTrack(setScramble(track, sScramble));
+export function setSmartCubeScramble(sScramble: string | null, options: TrackOptions = {}) {
+  let next: TrackState = { ...track, goal: options.goal };
+  const bYellow = options.bYellowTop ?? false;
+  if (bYellow !== bYellowTop) {
+    bYellowTop = bYellow;
+    // The same cube seen in the other frame: replay its turns since it was solved.
+    let model = solvedState();
+    for (const move of aSinceSolved) {
+      const m = toFrame(move);
+      model = applyFaceTurn(model, m.face, m.n);
+    }
+    next = { ...next, model };
+  }
+  setTrack(setScramble(next, sScramble));
 }
 
 export function onSmartCubeEvent(listener: (event: SmartCubeTimerEvent) => void): () => void {
