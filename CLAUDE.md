@@ -56,7 +56,7 @@ components/stats/     StatsScreen (CubeTime blocks), CompsimBlocks, StatsBlock, 
 components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, useToolTimer (timer machine of every tool),
                       TimerOnlyTool, ScrambleOnlyTool, ScrambleGeneratorTool, CalculatorTool, RoomTimer (timer of the rooms
                       tools), useRoom (rooms polling, pause, actions); goals/ (GoalsTool),
-                      solver/ (SolverTool), algs/ (AlgTrainerTool, CaseDiagram); versus/ (Versus),
+                      solver/ (SolverTool), algs/ (AlgTrainerTool, CaseDiagram), LinearFmcTool (smart cube); versus/ (Versus),
                       battle/ (Cube Battle: BattleTool lobby, BattleRoom, InviteSheet, useBattleRoom actions), prestige/ (Manchester Prestige: PrestigeTool
                       lobby, PrestigeRoom, StoryCard, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts /
                       fxArt.ts scenes, sound.ts, usePrestigeRoom actions)
@@ -92,7 +92,8 @@ lib/prestige/         Manchester Prestige: rules.ts (rounding, Wiise / Marokanne
                       protocol.ts (Zod wire format; also the shared room schemas), client.ts (identity, API call)
 lib/battle/           Cube Battle: rules.ts (winners, ranking, standings), protocol.ts (Zod wire format), client.ts (identity, API call)
 lib/rooms/            client.ts (rooms tools in the browser: device identity, postRoomApi, state merge)
-lib/smartcube/        tracker.ts (scramble -> cube-frame face turns, scramble progress, solved detection; pure), link.ts (bundle interface)
+lib/smartcube/        tracker.ts (scramble -> cube-frame face turns, scramble progress, solved detection; pure), link.ts (bundle interface),
+                      goals.ts (Alg Trainer goals), linearFmc.ts (Linear FMC counting, results)
 lib/admin/            stats.ts (Zod model of the admin numbers, formatBytes)
 lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (Prestige rooms),
                       admin.ts (admin WCA IDs, touchLastSync, adminStats),
