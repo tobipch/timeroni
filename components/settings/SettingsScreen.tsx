@@ -107,6 +107,8 @@ const A_LICENSES: readonly [string, string][] = [
   ["FTO solver (Chen Shuang, cs0x7f)", "MIT"],
   ["Puzzle icons (cubing/icons)", "MIT"],
   ["Next.js, React, Zod, uqr", "MIT"],
+  ["gan-web-bluetooth, btcube-web, aes-js, crypto-js, bitstream (smart cubes)", "MIT"],
+  ["RxJS (smart cubes)", "Apache-2.0"],
   ["Dexie, Drizzle ORM", "Apache-2.0"],
   ["Auth.js", "ISC"],
   ["postgres.js, random-uint-below", "Unlicense"],

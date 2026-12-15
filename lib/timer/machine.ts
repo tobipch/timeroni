@@ -62,7 +62,10 @@ export type TimerEvent =
   | { type: "ext-ready" }
   | { type: "ext-start"; t: number }
   | { type: "ext-stop"; t: number; nTimeMs: number }
-  | { type: "ext-detach" };
+  | { type: "ext-detach" }
+  /** Smart cube: the first turn after the scramble starts the attempt, the solved cube stops it (at the turn's time). */
+  | { type: "cube-start"; t: number }
+  | { type: "cube-stop"; t: number };
 
 type ExternalEvent = Extract<TimerEvent, { type: `ext-${string}` }>;
 
@@ -173,7 +176,7 @@ function detachHands(state: TimerState, bAttached: boolean): TimerState {
 }
 
 /** Idle and result behave the same: a press with no finger down starts a new attempt. */
-function fromRest(state: Extract<TimerState, { phase: "idle" | "result" }>, event: Exclude<TimerEvent, ExternalEvent>, config: TimerConfig): TimerState {
+function fromRest(state: Extract<TimerState, { phase: "idle" | "result" }>, event: Exclude<TimerEvent, ExternalEvent | CubeEvent>, config: TimerConfig): TimerState {
   const rest = { ...state };
   delete rest.bArmed;
   switch (event.type) {
@@ -197,7 +200,33 @@ function fromRest(state: Extract<TimerState, { phase: "idle" | "result" }>, even
   }
 }
 
+/**
+ * Smart cube events. The cube starts an attempt only from rest or inspection with no finger down (a hold on
+ * the screen wins), and stops only an attempt that is running; the screen can still stop it too.
+ */
+function cubeTransition(state: TimerState, event: CubeEvent, config: TimerConfig): TimerState {
+  if (event.type === "cube-start") {
+    if (state.pointers.length > 0) return state;
+    if (state.phase === "idle" || state.phase === "result") return startRunning(event.t, null);
+    if (state.phase === "inspecting") return startRunning(event.t, state.nInspectionStart);
+    return state;
+  }
+  if (state.phase !== "running" || state.bExternal || event.t < state.nStart) return state;
+  const nStart = state.nStart;
+  const result: SolveResult = {
+    nTimeMs: truncateSingle(event.t - nStart),
+    penalty: state.inspectionPenalty,
+    nStartTs: nStart,
+    nStopTs: event.t,
+    phasesMs: config.nPhases > 1 ? [...state.splits, event.t].map((t) => truncateSingle(t - nStart)) : null,
+  };
+  return state.pointers.length > 0 ? { phase: "stopped", pointers: state.pointers, result } : { phase: "result", pointers: [], result };
+}
+
+type CubeEvent = Extract<TimerEvent, { type: "cube-start" | "cube-stop" }>;
+
 export function transition(state: TimerState, event: TimerEvent, config: TimerConfig): TimerState {
+  if (event.type === "cube-start" || event.type === "cube-stop") return cubeTransition(state, event, config);
   if (isExternalEvent(event)) return externalTransition(state, event, config);
   switch (state.phase) {
     case "idle":

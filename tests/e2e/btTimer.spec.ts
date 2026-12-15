@@ -53,7 +53,7 @@ test("without Web Bluetooth the Bluetooth page is greyed out and says what to do
   await openTimer(page);
   await expect(page.getByTestId("bt-timer-button")).toHaveCount(0);
   await openSettings(page, "Bluetooth");
-  await expect(page.getByRole("button", { name: "Connect" })).toBeDisabled();
+  await expect(page.getByTestId("bt-section").getByRole("button", { name: "Connect" })).toBeDisabled();
   await expect(page.getByTestId("bt-status")).toHaveText("Unavailable");
   await expect(page.getByTestId("bt-help")).toBeVisible();
   await expect(page.getByTestId("bt-help")).toContainText(/Bluefy|Chrome|Bluetooth is off/);
@@ -67,7 +67,7 @@ test("on iPhone the help points to Bluefy", async ({ browser }) => {
   const help = page.getByTestId("bt-help");
   await expect(help).toContainText("Not available in Safari on iPhone and iPad");
   await expect(help.getByRole("link", { name: "Bluefy - Web BLE Browser" })).toHaveAttribute("href", "https://apps.apple.com/app/id1492822055");
-  await expect(page.getByRole("button", { name: "Connect" })).toBeDisabled();
+  await expect(page.getByTestId("bt-section").getByRole("button", { name: "Connect" })).toBeDisabled();
   await context.close();
 });
 
@@ -78,7 +78,7 @@ test("a GAN timer connects in Settings and its time is saved", async ({ page }) 
   await expect(page.getByTestId("bt-timer-button")).toHaveCount(0);
   await openSettings(page, "Bluetooth");
   await expect(page.getByTestId("bt-help")).toHaveCount(0);
-  await page.getByRole("button", { name: "Connect" }).click();
+  await page.getByTestId("bt-section").getByRole("button", { name: "Connect" }).click();
   await expect(page.getByTestId("bt-status")).toHaveText("GAN-1a2b connected");
   await page.getByRole("link", { name: "Timer" }).click();
   await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
@@ -114,7 +114,7 @@ test("a GAN timer connects in Settings and its time is saved", async ({ page }) 
 
   // Disconnect in Settings forgets it.
   await openSettings(page, "Bluetooth");
-  await page.getByRole("button", { name: "Disconnect" }).click();
+  await page.getByTestId("bt-section").getByRole("button", { name: "Disconnect" }).click();
   await page.getByRole("link", { name: "Timer" }).click();
   await expect(page.getByTestId("bt-timer-button")).toHaveCount(0);
 });

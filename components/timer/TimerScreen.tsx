@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { BluetoothIcon, CloseIcon, LockIcon, MoonStarsIcon, SpinnerIcon, CrownIcon } from "@/components/Icons";
+import { BluetoothIcon, CloseIcon, CubeIcon, LockIcon, MoonStarsIcon, SpinnerIcon, CrownIcon } from "@/components/Icons";
 import { SessionPill } from "@/components/session/SessionPill";
 import { ManualEntry } from "@/components/timer/ManualEntry";
 import { PenaltyBar } from "@/components/timer/PenaltyBar";
@@ -17,6 +17,8 @@ import type { Session, Solve } from "@/lib/db/schema";
 import { playInspectionAlert, unlockAudio } from "@/lib/platform/audio";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { connectBtTimer, onBtTimerPacket, useBtTimer } from "@/lib/platform/btTimer";
+import { onSmartCubeEvent, reconnectSmartCube, setSmartCubeScramble, smartCubeMode, useSmartCube } from "@/lib/platform/smartCube";
+import { SmartCubeLine } from "./SmartCubeLine";
 import { checkGoals, type GoalNews } from "@/lib/goals/client";
 import { setShownScramble } from "@/lib/scramble/shownScramble";
 import { historyLabel, scrambleHistory } from "@/lib/scramble/history";
@@ -161,6 +163,7 @@ export function TimerScreen() {
   // CubeTime's zen mode: only the time stays; a close button ends it.
   const [bZen, setZen] = useState(false);
   const btTimer = useBtTimer();
+  const smartCube = useSmartCube();
   /** Where the stopping finger was (confetti origin); null for keyboard stops. */
   const stopPointRef = useRef<{ nX: number; nY: number } | null>(null);
   // CubeTime's scramble lock: solves keep the scramble; a swipe right asks to unlock first.
@@ -237,6 +240,14 @@ export function TimerScreen() {
   /** CubeTime's "+" in the penalty bar: typing a time in timer mode (not in multiphase sessions). */
   const bCanAddTime = session !== null && !bManual && session.type !== "multiphase";
   const sEvent = session?.event ?? null;
+  // Smart cube: the scramble it follows (3x3, OH, 3BLD; user request). Set again after every solve, so a
+  // locked scramble is followed again too.
+  const cubeMode = smartCubeMode(session);
+  const bCubeTracking = smartCube.status === "connected" && cubeMode !== null && !bManual;
+  const sCubeScramble = bCubeTracking && scrambleSlot.status === "ready" ? scrambleSlot.scramble : null;
+  useEffect(() => {
+    if (smartCube.status === "connected") setSmartCubeScramble(sCubeScramble);
+  }, [smartCube.status, sCubeScramble, sLastSolveId]);
 
   useEffect(() => {
     settingsRef.current = settings;
@@ -727,6 +738,18 @@ export function TimerScreen() {
           break;
       }
     });
+    // Smart cube (3x3, OH: the first turn after the scramble starts, solved stops; 3BLD: solved stops).
+    const offSmartCube = onSmartCubeEvent((event) => {
+      const mode = smartCubeMode(sessionRef.current);
+      if (!mode) return;
+      if (event.type === "start") {
+        if (mode !== "timed" || !canStart()) return;
+        unlockAudio();
+        dispatch({ type: "cube-start", t: event.t });
+      } else if (event.type === "solved") {
+        dispatch({ type: "cube-stop", t: event.t });
+      }
+    });
     const onContextMenu = (e: Event) => e.preventDefault();
 
     elSurfaceNode.addEventListener("pointerdown", onPointerDown);
@@ -745,6 +768,7 @@ export function TimerScreen() {
 
     return () => {
       offBtTimer();
+      offSmartCube();
       clearHoldTimeout();
       clearArming();
       if (nRaf !== null) cancelAnimationFrame(nRaf);
@@ -927,7 +951,9 @@ export function TimerScreen() {
           else setHistoryBack(Math.max(0, Math.min(aScrambleHistory.length, nHistoryBack + nDelta)));
         }}
         nGestureDistance={settings.nGestureDistance}
+        track={bCubeTracking && !scrambleHistoryView ? smartCube.view : null}
       />
+      {bCubeTracking && cubeMode && !scrambleHistoryView && <SmartCubeLine view={smartCube.view} mode={cubeMode} />}
       {settings.bShowBldMemoLetters && session?.event === "333bf" && sShownScramble !== null && <BldMemoLine sScramble={sShownScramble} />}
     </div>
   );
@@ -1029,6 +1055,21 @@ export function TimerScreen() {
                   }}
                 >
                   {btTimer.status === "connecting" ? <SpinnerIcon /> : <BluetoothIcon />}
+                </button>
+              )}
+              {btTimer.bSupported && (smartCube.status !== "disconnected" || smartCube.bRemembered) && !bManual && (
+                <button
+                  type="button"
+                  aria-label={smartCube.status === "connected" ? `${smartCube.sDeviceName ?? "Smart cube"} connected` : "Connect smart cube"}
+                  aria-pressed={smartCube.status === "connected"}
+                  className={`flex h-[35px] w-[35px] items-center justify-center ${smartCube.status === "connected" ? "text-accent-text" : "text-muted"}`}
+                  data-testid="smart-cube-button"
+                  disabled={smartCube.status === "connecting"}
+                  onClick={() => {
+                    if (smartCube.status === "disconnected") void reconnectSmartCube();
+                  }}
+                >
+                  {smartCube.status === "connecting" ? <SpinnerIcon /> : <CubeIcon />}
                 </button>
               )}
               {settings.bShowZenMode && (

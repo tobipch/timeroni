@@ -92,6 +92,7 @@ lib/prestige/         Manchester Prestige: rules.ts (rounding, Wiise / Marokanne
                       protocol.ts (Zod wire format; also the shared room schemas), client.ts (identity, API call)
 lib/battle/           Cube Battle: rules.ts (winners, ranking, standings), protocol.ts (Zod wire format), client.ts (identity, API call)
 lib/rooms/            client.ts (rooms tools in the browser: device identity, postRoomApi, state merge)
+lib/smartcube/        tracker.ts (scramble -> cube-frame face turns, scramble progress, solved detection; pure), link.ts (bundle interface)
 lib/admin/            stats.ts (Zod model of the admin numbers, formatBytes)
 lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (Prestige rooms),
                       admin.ts (admin WCA IDs, touchLastSync, adminStats),
@@ -99,14 +100,14 @@ lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, use
                       round close, sweep), roomRoute.ts (shared POST handler of the rooms APIs), env.ts, clientIp.ts (hashed IP for rate limits), roomLimits.ts,
                       db/schema.ts (Drizzle), db/client.ts (postgres.js); migrations in drizzle/
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator)
-lib/platform/         haptics.ts (triggerHaptic), btTimer.ts (GAN timer over Web Bluetooth), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
+lib/platform/         haptics.ts (triggerHaptic), btTimer.ts (GAN timer over Web Bluetooth), smartCube.ts (GAN / MoYu smart cube connection + tracking store), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
                       saveFiles.ts (share sheet on touch devices, downloads elsewhere)
 lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow),
                       shareTarget.ts (Android "Share to Timeroni" inbox)
 lib/settings/         schema.ts (Zod model, no React; server-safe), settings.ts (localStorage store, reset
                       groups, migrations), storageKey.ts, themeScript.ts (pre-paint appearance override),
                       gradient.ts (static / dynamic gradient)
-scripts/              build-cubing.mjs + cubing entry files, migrate.mjs (database migrations), gen-algs/ (Alg
+scripts/              build-cubing.mjs + cubing entry files (smartcube-entry.ts: GAN / MoYu libraries), migrate.mjs (database migrations), gen-algs/ (Alg
                       Trainer generator: search3.ts IDA*, gen.ts, write.ts, oll.ts)
 tests/unit/           Vitest (fake-indexeddb for the data layer, PGlite = in-process Postgres for the server)
 tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents; load.spec = 20k solves)

@@ -7,6 +7,8 @@ import { HistoryIcon } from "@/components/Icons";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
 import type { ScrambleSlot } from "@/lib/scramble/scrambleQueue";
 import { classifySwipe } from "@/lib/timer/gesture";
+import type { TrackView } from "@/lib/smartcube/tracker";
+import { TrackedScramble } from "./SmartCubeLine";
 
 /** An older scramble shown instead of the current one (swiped back on the scramble). */
 interface ScrambleHistoryView {
@@ -32,6 +34,8 @@ interface Props {
   /** +1 = one scramble further back (swipe left), -1 = towards the current one, then a new one (swipe right). */
   onHistoryStep: (nDelta: number) => void;
   nGestureDistance: number;
+  /** A smart cube follows this scramble: progress is shown in the text. */
+  track?: TrackView | null;
 }
 
 const N_LONG_PRESS_MS = 500;
@@ -44,7 +48,7 @@ const S_SHEET_BUTTON = "flex h-9 w-9 items-center justify-center rounded-md bg-s
  * A horizontal swipe pages through the scrambles of the last solves (user request); an older one is
  * shown in a chip with its label, the solve's result and position dots.
  */
-export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, onRetry, history, onHistoryStep, nGestureDistance }: Props) {
+export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, onRetry, history, onHistoryStep, nGestureDistance, track = null }: Props) {
   const [bSheet, setSheet] = useState(false);
   const [bMenu, setMenu] = useState(false);
   const [sCopyError, setCopyError] = useState<string | null>(null);
@@ -122,7 +126,7 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
       }}
     >
       <span className={sScramble ? undefined : "text-muted"}>
-        <ScrambleText sScramble={sText} />
+        {track && sScramble && track.aTokens.length > 0 ? <TrackedScramble view={track} /> : <ScrambleText sScramble={sText} />}
       </span>
     </button>
   );

@@ -152,3 +152,24 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   still split multiphase phases); a start or stop it reports is taken even if earlier events were lost; it never
   stops an attempt started on the screen. Inspection: tap the screen as usual, then hands on the timer (penalty
   from the start event); hands on without inspection skip it. If the timer drops out mid-solve, the screen can stop.
+- **Smart cube** (user request 2026-12-15; Timeroni addition, modelled on Tobi's algfolded): GAN (Gen 2-4, names
+  GAN / MG / AiCube = MoYu AI 2023) and MoYu (WCU_MY32) cubes, "Smart Cube" section in Settings > Bluetooth (same
+  greying rules as the timer). Libraries: gan-web-bluetooth (GAN) and btcube-web 1.1.5 (MoYu), both MIT, the versions
+  algfolded uses; bundled by esbuild into `public/vendor/cubing/smartcube.js` (~120 KB gzip, entry
+  `scripts/smartcube-entry.ts`) and imported only on connect. `lib/platform/smartCube.ts` opens the chooser itself in
+  the tap (Chromium: name filters + GAN manufacturer data for the MAC; elsewhere, e.g. Bluefy: all devices) and hands
+  that device to the library by answering its own `requestDevice` call. GAN needs the cube's MAC for its encryption:
+  the library reads it from the advertisement where it can, else Settings shows a field (remembered per cube name in
+  `timeroni.smartCubeMacs`). After the first connection a cube icon in the timer header reconnects (accent =
+  connected). Only in 3x3, OH and 3BLD sessions (`smartCubeMode`; also follow-up user request for normal 3x3):
+  `lib/smartcube/tracker.ts` turns the scramble into face turns of the cube's frame (wide moves, slices and
+  rotations relabel faces: Rw = L x, M = R L' x'), groups same-axis turns (any order counts), keeps a model of the
+  cube and shows progress in the scramble text (done faded, next in accent; a started half turn shows what is left),
+  wrong turns as "Undo: ..." (more than 6: "Solve the cube, then scramble"), and "Scrambled" when done. 3x3 / OH: the
+  first turn after the scramble starts the attempt (`cube-start`, from rest or inspection, never over a finger on the
+  screen; inspection penalty from that turn), the solved cube stops it (`cube-stop`, the turn's arrival time; the
+  screen can stop too). 3BLD: start on the screen as usual (memo), the solved cube stops it. The cube's state is only
+  used as "solved / not": at connect and while unknown (asked again 400 ms after turns) a solved report syncs the
+  model; "It is solved" / Reset tells cube and model it is solved. A new scramble after an unsolved end (BLD DNF)
+  waits for the cube to be solved. Times use the phone's arrival timestamps of the turns (BLE jitter, typically a few
+  tens of ms), not the cube's clock.
