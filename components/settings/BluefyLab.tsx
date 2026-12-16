@@ -202,6 +202,33 @@ function sendIntent(nIntent: number, bWithData: boolean): string {
   }
 }
 
+/**
+ * Code the browser injects into the page: own window properties whose functions are not native, and plain objects
+ * that look like TypeScript enums (number <-> name both ways), e.g. a list of Bluefy's command names.
+ */
+function injectedCode(): string {
+  const aOut: string[] = [];
+  for (const sName of Object.getOwnPropertyNames(window)) {
+    if (/^(\d+$|__next|_N_E|webpack|__webpack|TURBOPACK|__zod|__timeroni|__REACT)/i.test(sName)) continue;
+    let value: unknown;
+    try {
+      value = (window as unknown as Record<string, unknown>)[sName];
+    } catch (error: unknown) {
+      aOut.push(`${sName}: not readable (${error instanceof Error ? error.message : String(error)})`);
+      continue;
+    }
+    if (typeof value === "function") {
+      const sSource = Function.prototype.toString.call(value);
+      if (!sSource.includes("[native code]")) aOut.push(`function ${sName}:\n${sSource.slice(0, 2000)}`);
+    } else if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+      const aKeys = Object.keys(value);
+      const bEnum = aKeys.length > 0 && aKeys.some((k) => /^\d+$/.test(k));
+      if (bEnum || /intent|bluefy|native|ble|uuid|message|request|status/i.test(sName)) aOut.push(`object ${sName}: ${stringify(value).slice(0, 3000)}`);
+    }
+  }
+  return aOut.join("\n") || "Nothing injected found on window.";
+}
+
 export function BluefyLab() {
   const [sResult, setResult] = useState("");
   const [sCopied, setCopied] = useState("");
@@ -253,6 +280,9 @@ export function BluefyLab() {
           }}
         >
           Send intent {nIntent}
+        </button>
+        <button type="button" className="rounded-lg bg-accent px-3 py-2 text-white" onClick={() => setResult(injectedCode())}>
+          Injected code
         </button>
         <button type="button" className="rounded-lg bg-surface-2 px-3 py-2" onClick={() => setIntent(0)}>
           Reset to 0

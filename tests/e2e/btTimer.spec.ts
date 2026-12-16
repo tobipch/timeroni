@@ -105,6 +105,7 @@ test("the Bluefy test captures Bluefy's command messages and sends other intent 
     const aSeen: unknown[] = [];
     const ble = { postMessage: (m: unknown) => aSeen.push(m) };
     Object.assign(window, { webkit: { messageHandlers: { ble } }, __seen: aSeen });
+    Object.assign(window, { RequestIntentType: { 0: "RequestDevice", RequestDevice: 0, 1: "GoFullScreen", GoFullScreen: 1 }, bluefyNative: () => "bridge" });
     let n = 0;
     const request = (nIntent: number, data?: unknown) => {
       ble.postMessage({ requestId: `r${++n}`, intent: nIntent, data });
@@ -128,6 +129,9 @@ test("the Bluefy test captures Bluefy's command messages and sends other intent 
   await lab.getByLabel("with data { enable: true }").check();
   await lab.getByRole("button", { name: "Send intent 1" }).click();
   await expect(result).toContainText(/Sent intent 1: \{"requestId":"lab-1-\d+","intent":1,"data":\{"enable":true\}\}/);
+  await lab.getByRole("button", { name: "Injected code" }).click();
+  await expect(result).toContainText('object RequestIntentType: {"0":"RequestDevice","1":"GoFullScreen","RequestDevice":0,"GoFullScreen":1}');
+  await expect(result).toContainText("function bluefyNative:");
   const aSeen = await page.evaluate(() => (window as unknown as { __seen: { intent: number }[] }).__seen.map((m) => m.intent));
   expect(aSeen.slice(-4)).toEqual([2, 20, 0, 1]);
   await context.close();
