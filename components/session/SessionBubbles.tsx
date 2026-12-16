@@ -2,7 +2,7 @@ import { PuzzleIcon, SessionIcon } from "@/components/PuzzleIcon";
 import type { Session, SessionType } from "@/lib/db/schema";
 import { getEvent } from "@/lib/scramble/events";
 
-export const S_BUBBLE = "inline-flex h-6 items-center gap-1 rounded-md bg-surface-2 px-2 text-xs font-medium";
+const S_BUBBLE = "inline-flex h-6 items-center gap-1 rounded-md bg-surface-2 px-2 text-xs font-medium";
 
 const M_BUBBLE: Record<SessionType, string> = {
   standard: "Standard",
@@ -13,7 +13,7 @@ const M_BUBBLE: Record<SessionType, string> = {
 };
 
 /** The text of the first bubble: the puzzle for standard sessions, else the type. */
-export function firstBubble(session: Session): string {
+function firstBubble(session: Session): string {
   return session.type === "standard" ? getEvent(session.event).name : M_BUBBLE[session.type];
 }
 

@@ -77,6 +77,8 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
   Delete Session (confirmation). "+ New Session" -> "Add New Session": Standard, Multiphase, Playground,
   Compsim, Timer Only; form with description, "Session Name", phases 2-8, target, puzzle grid, "Pin
   Session?", "Create". Header: Export, Tools (Timer Only, Scramble Only, Scramble Generator, Calculator).
+  Accepted exception (Tobi 2026-12-17): Timeroni shows a compact list grouped by event instead of the
+  cards (docs/ui.md "Sessions tab").
 
 ## Settings
 - Cards "General", "Appearance", "Help & About Us".

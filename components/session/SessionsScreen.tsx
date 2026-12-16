@@ -1,15 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ShareIcon, WrenchIcon } from "@/components/Icons";
+import { PinIcon, ShareIcon, WrenchIcon } from "@/components/Icons";
 import { PuzzleIcon, SessionTypeIcon } from "@/components/PuzzleIcon";
-import { firstBubble, S_BUBBLE, SessionBubbles } from "@/components/session/SessionBubbles";
 import { Modal } from "@/components/Modal";
 import { UndoToast } from "@/components/timer/UndoToast";
 import { useLongPress } from "@/components/useLongPress";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { Session, SessionType } from "@/lib/db/schema";
-import { eventsForSessionType, getEvent, type EventId } from "@/lib/scramble/events";
+import { eventsForSessionType, type EventId } from "@/lib/scramble/events";
+import { groupKey, groupSessions, sessionTypeText, shortCount } from "@/components/session/sessionList";
 import { parseManualTime } from "@/lib/timer/manualEntry";
 import { formatMs } from "@/lib/timer/time";
 import { snoozeBackup } from "@/lib/export/backupReminder";
@@ -120,35 +120,57 @@ function BackupReminder({ sLastBackup, sessions, onDone }: { sLastBackup: string
   );
 }
 
-function SessionCard({ session, bActive, nSolves, onTap, onMenu }: { session: Session; bActive: boolean; nSolves: number | undefined; onTap: () => void; onMenu: () => void }) {
+function GroupIcon({ session }: { session: Session }) {
+  return session.type === "playground" || session.type === "timeronly" ? <SessionTypeIcon type={session.type} nSize={20} /> : <PuzzleIcon event={session.event} nSize={20} />;
+}
+
+function SessionRow({
+  session,
+  bActive,
+  bIcon,
+  sLine,
+  nSolves,
+  onTap,
+  onMenu,
+}: {
+  session: Session;
+  bActive: boolean;
+  bIcon: boolean;
+  sLine: "none" | "inset" | "group";
+  nSolves: number | undefined;
+  onTap: () => void;
+  onMenu: () => void;
+}) {
   const handlers = useLongPress(onMenu, onTap);
-  const bPinned = session.bPinned === true;
-  const event = getEvent(session.event);
+  const { sScramble, sType } = sessionTypeText(session);
+  const bCustom = sScramble !== null && sScramble !== "WCA";
   return (
-    <li>
+    <li className="relative">
+      {/* Lines: inset inside an event group, full width (a bit stronger) where a new group starts. */}
+      {sLine !== "none" && <span aria-hidden="true" className={`absolute top-0 right-0 border-t ${sLine === "group" ? "left-0 border-muted/35" : "left-11 border-muted/20"}`} />}
       <button
         type="button"
         aria-current={bActive ? "true" : undefined}
         // The accessible name lists the visible text in order (WCAG 2.5.3: label in name).
-        aria-label={[session.name, firstBubble(session), ...(session.type === "multiphase" || session.type === "compsim" ? [event.name] : []), ...(bPinned && nSolves !== undefined ? [`${nSolves} Solves`] : [])].join(", ")}
-        className="relative w-full overflow-hidden rounded-xl bg-indent-1 text-left select-none"
-        style={{ height: bPinned ? 110 : 65 }}
+        aria-label={[session.name, ...(sScramble ? [sScramble] : []), ...(sType ? [sType] : []), ...(nSolves !== undefined ? [`${nSolves} ${nSolves === 1 ? "solve" : "solves"}`] : [])].join(", ")}
+        className={`relative flex min-h-11 w-full items-center gap-2.5 px-3 py-2 text-left select-none ${bActive ? "bg-accent/10" : ""}`}
         {...handlers}
       >
-        {/* Active: a strip on the leading edge; others: the whole card in the card colour. */}
-        <span aria-hidden="true" className={`absolute inset-y-0 left-0 bg-surface ${bActive ? "w-4" : "right-0"}`} />
-        <span
-          className={`relative flex h-full flex-col gap-1.5 ${bPinned ? "justify-between py-2.5" : "justify-center"} ${session.type === "timeronly" ? "pr-3" : "pr-16"} ${bActive ? "pl-6" : "pl-2.5"}`}
-        >
-          <span className="flex min-w-0 flex-col gap-1.5">
-            <span className="truncate text-[22px] leading-tight font-semibold">{session.name}</span>{" "}
-            <SessionBubbles session={session} />
-          </span>{" "}
-          {/* Pinned cards: the solve count at the bottom, in the accent colour (as in CubeTime). */}
-          {bPinned && nSolves !== undefined && <span className={`${S_BUBBLE} self-start bg-accent/15 text-accent-text`}>{nSolves} Solves</span>}
+        {bActive && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-accent" />}
+        <span aria-hidden="true" className="flex w-[22px] shrink-0 justify-center">
+          {bIcon && <GroupIcon session={session} />}
         </span>
-        {/* CubeTime: the puzzle in the top right corner (not for Timer Only sessions). */}
-        {session.type !== "timeronly" && <PuzzleIcon event={session.event} nSize={45} sClassName="absolute top-2.5 right-2.5" />}
+        <span className="min-w-0 flex-1 text-[15px] leading-snug">
+          <span className={bActive ? "font-bold" : "font-medium"}>{session.name}</span>{" "}
+          <span className="text-xs font-medium whitespace-nowrap">
+            {sScramble && <span className={bCustom ? "text-accent-text" : "text-muted"}>{sScramble}</span>}
+            {sScramble && sType && <span className="text-muted">{" \u00b7 "}</span>}
+            {sType && <span className="text-muted">{sType}</span>}
+          </span>
+        </span>
+        {/* Whitespace between flex items does not render, but keeps the words apart in the accessible name check. */}
+        {nSolves !== undefined && " "}
+        {nSolves !== undefined && <span className="shrink-0 rounded-[5px] bg-surface-2 px-1.5 py-px text-[10.5px] text-muted tabular-nums">{shortCount(nSolves)}</span>}
       </button>
     </li>
   );
@@ -168,7 +190,8 @@ export function SessionsScreen() {
   const [sLastBackup, setLastBackup] = useState<string | null>(null);
   const dismissToast = useCallback(() => setDeletedId(null), []);
   const aSorted = useMemo(() => sortSessions(data.sessions), [data.sessions]);
-  const bMixed = aSorted.some((s) => s.bPinned === true) && aSorted.some((s) => s.bPinned !== true);
+  const aPinned = useMemo(() => aSorted.filter((s) => s.bPinned === true), [aSorted]);
+  const aGroups = useMemo(() => groupSessions(aSorted.filter((s) => s.bPinned !== true)), [aSorted]);
 
   // "New" in the quick switch (long press on the Sessions tab).
   useEffect(() => onNewSessionRequest(() => setTypePicker(true)), []);
@@ -207,21 +230,37 @@ export function SessionsScreen() {
         </div>
         <h1 className="pb-1 text-[34px] font-bold">Sessions</h1>
         {sLastBackup !== null && <BackupReminder sLastBackup={sLastBackup} sessions={aSorted} onDone={() => setLastBackup(null)} />}
-        <ul className="flex flex-col gap-2.5" aria-label="Sessions">
-          {aSorted.map((session, i) => (
-            <SessionHeaderAndCard
-              key={session.id}
-              sHeader={bMixed && i === 0 ? "PINNED SESSIONS" : bMixed && session.bPinned !== true && aSorted[i - 1]?.bPinned === true ? "SESSIONS" : null}
-            >
-              <SessionCard
-                session={session}
-                bActive={session.id === active?.id}
-                nSolves={mCounts[session.id]}
-                onTap={() => void getDataStore().setActiveSession(session.id)}
-                onMenu={() => setMenuSession(session)}
-              />
-            </SessionHeaderAndCard>
-          ))}
+        <ul className="flex flex-col" aria-label="Sessions">
+          {aPinned.length > 0 && (
+            <li aria-hidden="true" className="flex items-center gap-1.5 pb-1.5 pl-1 text-[13px] font-medium text-muted">
+              <PinIcon width={12} height={12} />
+              Pinned
+            </li>
+          )}
+          {[aPinned, aGroups.flat()].map(
+            (aBlock, nBlock) =>
+              aBlock.length > 0 && (
+                <li key={nBlock} className={`overflow-hidden rounded-xl bg-surface ${nBlock === 1 && aPinned.length > 0 ? "mt-4" : ""}`}>
+                  <ul>
+                    {aBlock.map((session, i) => {
+                      const bGroupStart = nBlock === 0 || i === 0 || groupKey(session) !== groupKey(aBlock[i - 1] ?? session);
+                      return (
+                        <SessionRow
+                          key={session.id}
+                          session={session}
+                          bActive={session.id === active?.id}
+                          bIcon={bGroupStart}
+                          sLine={i === 0 ? "none" : bGroupStart && nBlock === 1 ? "group" : "inset"}
+                          nSolves={mCounts[session.id]}
+                          onTap={() => void getDataStore().setActiveSession(session.id)}
+                          onMenu={() => setMenuSession(session)}
+                        />
+                      );
+                    })}
+                  </ul>
+                </li>
+              ),
+          )}
         </ul>
       </div>
 
@@ -349,19 +388,6 @@ export function SessionsScreen() {
         />
       )}
     </PageMain>
-  );
-}
-
-function SessionHeaderAndCard({ sHeader, children }: { sHeader: string | null; children: React.ReactNode }) {
-  return (
-    <>
-      {sHeader && (
-        <li aria-hidden="true" className="pt-2 text-[13px] font-medium text-muted">
-          {sHeader}
-        </li>
-      )}
-      {children}
-    </>
   );
 }
 

@@ -210,18 +210,21 @@ test("sessions tab: pin with sections and solve count, customise, delete with co
   await createSession(page, "Alpha", "Standard", "2x2");
   await page.getByRole("link", { name: "Sessions" }).click();
   const list = page.getByRole("list", { name: "Sessions" });
-  // Not pinned: sorted by name, no section headers.
-  await expect(list.getByRole("button")).toHaveText([/^Alpha/, /^Session 1/]);
-  // Puzzle icons (bubble and corner) from the cubing/icons font, which is really loaded.
-  await expect(list.getByRole("button", { name: /^Alpha,/ }).locator(".cubing-icon.event-222")).toHaveCount(2);
-  expect(await page.evaluate(async () => (await document.fonts.ready, document.fonts.check("45px cubing-icons")))).toBe(true);
-  await expect(list).not.toContainText("PINNED SESSIONS");
+  // Not pinned: grouped by event (3x3 before 2x2 as in the event list), no "Pinned" block.
+  await expect(list.getByRole("button")).toHaveText([/^Session 1/, /^Alpha/]);
+  // Scramble type after the name, solve count in its small box (also in the accessible name).
+  await expect(list.getByRole("button", { name: /^Alpha,/ })).toHaveAttribute("aria-label", "Alpha, WCA, 0 solves");
+  await expect(list.getByRole("button", { name: /^Session 1,/ })).toHaveAttribute("aria-label", "Session 1, WCA, 1 solve");
+  // Puzzle icon of the group from the cubing/icons font, which is really loaded.
+  await expect(list.getByRole("button", { name: /^Alpha,/ }).locator(".cubing-icon.event-222")).toHaveCount(1);
+  expect(await page.evaluate(async () => (await document.fonts.ready, document.fonts.check("20px cubing-icons")))).toBe(true);
+  await expect(list).not.toContainText("Pinned");
 
   await list.getByRole("button", { name: /^Session 1,/ }).click({ button: "right" });
   await page.getByTestId("session-menu").getByRole("button", { name: "Pin" }).click();
   await expect(list.getByRole("button")).toHaveText([/^Session 1/, /^Alpha/]);
-  await expect(list).toContainText("PINNED SESSIONS");
-  await expect(list.getByRole("button", { name: /^Session 1,/ })).toContainText("1 Solves");
+  await expect(list).toContainText("Pinned");
+  await expect(list.getByRole("button", { name: /^Session 1,/ })).toContainText("1");
 
   await list.getByRole("button", { name: /^Alpha,/ }).click({ button: "right" });
   await page.getByTestId("session-menu").getByRole("button", { name: "Customise" }).click();
