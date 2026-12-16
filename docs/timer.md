@@ -132,13 +132,11 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   after a delete on the timer the solve before it, as it ended (time, +2 or DNF; user request).
   A shown DNF keeps its raw time in parentheses below it, above the phases, in the phase font (user
   request; not for inspection DNFs, which have no time).
-- **Bluefy full screen test** (user request 2026-12-16, temporary): on iPhone / iPad, Settings > Bluetooth shows
-  "Bluefy Full Screen Test" (`components/settings/BluefyLab.tsx`): 13 numbered links (12 Bluefy variants, 13 = WebBLE `webble://host/path`) that open `/settings?bf=<n>#bluetooth`
-  in Bluefy (`bluefy://open?url=` is the only documented form; the others guess full screen parameters), plus
-  Check / Try full screen / Leave full screen with a copyable diagnostics text (test link number, user agent, Web
-  Bluetooth, display-mode, fullscreenEnabled, window sizes, globals the browser adds, Bluefy message handlers found
-  among guessed names, source of the `navigator.bluetooth` functions). Result 2026-12-16: no link opens Bluefy in full
-  screen, the page has no Fullscreen API there, and Bluefy does not keep its own full screen mode after a restart. Remove it once the answer is known.
+- **Bluefy full screen** (investigated 2026-12-16, test area removed 2026-12-17 on user request): pages cannot put
+  Bluefy into full screen. Its injected bridge (handler `ble`, messages `{requestId, intent, data}`) only knows the
+  Web Bluetooth operations plus EnableScreenDim / DisableScreenDim (`navigator.bluetooth.setScreenDimEnabled`), no
+  Fullscreen API, no full screen URL parameter (only `bluefy://open?url=` exists), and Bluefy's own full screen toggle
+  is lost when the app is closed. A feature request was sent to the Bluefy developer.
 - **Bluetooth timer** (user request 2026-12-15; Timeroni addition): GAN Smart Timer and GAN Halo Smart Timer over
   Web Bluetooth (`lib/platform/btTimer.ts`, packets in `lib/timer/ganProtocol.ts`: service fff0, notifications on
   fff5, `0xFE` header, CRC-16/CCITT-FALSE; own code from the public packet layout). Works where

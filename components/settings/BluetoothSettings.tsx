@@ -2,7 +2,6 @@
 import { useState, useSyncExternalStore } from "react";
 import { connectBtTimer, disconnectBtTimer, useBtTimer, type BtSupport } from "@/lib/platform/btTimer";
 import { answerMacRequest, connectSmartCube, disconnectSmartCube, normalizeMac, resetSmartCube, useSmartCube } from "@/lib/platform/smartCube";
-import { BluefyLab } from "./BluefyLab";
 
 const S_BLUEFY_URL = "https://apps.apple.com/app/id1492822055";
 const S_APP_URL = "timeroni.vercel.app";
@@ -105,7 +104,6 @@ export function BluetoothSettings({ bTypingMode }: { bTypingMode: boolean }) {
         </p>
       </section>
       <SmartCubeSection bBlocked={bBlocked} bTypingMode={bTypingMode} />
-      {platform === "ios" && <BluefyLab />}
     </>
   );
 }
