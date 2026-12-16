@@ -133,14 +133,16 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   A shown DNF keeps its raw time in parentheses below it, above the phases, in the phase font (user
   request; not for inspection DNFs, which have no time).
 - **Bluefy full screen test** (user request 2026-12-16, temporary): on iPhone / iPad, Settings > Bluetooth shows
-  "Bluefy Full Screen Test" (`components/settings/BluefyLab.tsx`): 12 numbered links that open `/settings?bf=<n>#bluetooth`
+  "Bluefy Full Screen Test" (`components/settings/BluefyLab.tsx`): 13 numbered links (12 Bluefy variants, 13 = WebBLE `webble://host/path`) that open `/settings?bf=<n>#bluetooth`
   in Bluefy (`bluefy://open?url=` is the only documented form; the others guess full screen parameters), plus
   Check / Try full screen / Leave full screen with a copyable diagnostics text (test link number, user agent, Web
-  Bluetooth, display-mode, fullscreenEnabled, window sizes, globals the browser adds). Remove it once the answer is known.
+  Bluetooth, display-mode, fullscreenEnabled, window sizes, globals the browser adds, Bluefy message handlers found
+  among guessed names, source of the `navigator.bluetooth` functions). Result 2026-12-16: no link opens Bluefy in full
+  screen, the page has no Fullscreen API there, and Bluefy does not keep its own full screen mode after a restart. Remove it once the answer is known.
 - **Bluetooth timer** (user request 2026-12-15; Timeroni addition): GAN Smart Timer and GAN Halo Smart Timer over
   Web Bluetooth (`lib/platform/btTimer.ts`, packets in `lib/timer/ganProtocol.ts`: service fff0, notifications on
   fff5, `0xFE` header, CRC-16/CCITT-FALSE; own code from the public packet layout). Works where
-  `navigator.bluetooth` exists and `getAvailability()` is true: Chrome / Edge / Samsung Internet on Android and
+  `navigator.bluetooth` exists and `getAvailability()` is true (missing `getAvailability`, as in some iOS Bluetooth browsers, counts as available): Chrome / Edge / Samsung Internet on Android and
   desktop (also as installed PWA) and the Bluefy browser on iOS; never Safari, iOS home-screen PWAs (WebKit has no
   Web Bluetooth) or Firefox. Own settings group "Bluetooth" below General / Appearance (user request 2026-12-15,
   `components/settings/BluetoothSettings.tsx`), always listed: where it cannot work the "Bluetooth Timer" section
