@@ -391,6 +391,22 @@ export class DataStore {
     return mCounts;
   }
 
+  /** createdAt of each session's newest solve (not in the trash); sessions without solves are left out. */
+  async getLastSolveTimes(): Promise<Record<string, number>> {
+    const mLast: Record<string, number> = {};
+    for (const session of this.mSessions.values()) {
+      if (session.deleted) continue;
+      const row: { createdAt?: unknown } | undefined = await this.deps.db.solves
+        .where("[sessionId+createdAt]")
+        .between([session.id, Dexie.minKey], [session.id, Dexie.maxKey])
+        .reverse()
+        .filter((r: { deleted?: unknown }) => r.deleted !== true)
+        .first();
+      if (typeof row?.createdAt === "number") mLast[session.id] = row.createdAt;
+    }
+    return mLast;
+  }
+
   /**
    * All valid solves of a session, oldest first, including those in the trash (exports filter them
    * per format). Invalid rows are skipped (they are listed in the quarantine when the session is open).

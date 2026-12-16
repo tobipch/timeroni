@@ -288,12 +288,14 @@ describe("sessions", () => {
     const { store } = await ready();
     const other = await store.createSession({ name: "Other", event: "333", type: "standard" });
     const first = (await store.addSolve(input))?.solve as Solve;
-    await store.addSolve(input);
+    const second = (await store.addSolve(input))?.solve as Solve;
     const sActive = store.getSnapshot().activeSession?.id ?? "";
     await store.moveSolves([first.id], other?.id ?? "");
     const deleted = (await store.addSolve(input))?.solve as Solve;
     await store.deleteSolves([deleted.id]);
     expect(await store.getSolveCounts()).toEqual({ [sActive]: 1, [other?.id ?? ""]: 1 });
+    // Quick switch: the newest solve per session, not counting the trash.
+    expect(await store.getLastSolveTimes()).toEqual({ [sActive]: second.createdAt, [other?.id ?? ""]: first.createdAt });
     // Export: all valid solves oldest first, also those in the trash; invalid rows are skipped.
     const aActive = await store.getSessionSolves(sActive);
     expect(aActive.map((x) => x.deleted)).toEqual([false, true]);

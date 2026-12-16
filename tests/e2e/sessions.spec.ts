@@ -239,6 +239,34 @@ test("sessions tab: pin with sections and solve count, customise, delete with co
   await expect(list.getByRole("button", { name: /^Beta,/ })).toBeVisible();
 });
 
+test("long press on the Sessions tab: quick switch of pinned and recent sessions, stays on the timer", async ({ page }) => {
+  await createSession(page, "Pinned One", "Standard", "2x2");
+  await page.getByRole("link", { name: "Sessions" }).click();
+  await page.getByRole("button", { name: /^Pinned One,/ }).click({ button: "right" });
+  await page.getByTestId("session-menu").getByRole("button", { name: "Pin" }).click();
+  await createSession(page, "Recent Two", "Standard", "3x3");
+
+  // A real long press (mouse held 700 ms): the menu opens and the tab does not navigate.
+  const tab = page.getByRole("link", { name: "Sessions" });
+  const box = await tab.boundingBox();
+  await page.mouse.move((box?.x ?? 0) + 10, (box?.y ?? 0) + 10);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  const sheet = page.getByTestId("session-quick-switch");
+  await expect(sheet.getByRole("list", { name: "Pinned Sessions" }).getByRole("button")).toHaveText([/^Pinned One/]);
+  await expect(sheet.getByRole("list", { name: "Recent Sessions" }).getByRole("button")).toHaveText([/^Recent Two/, /^Session 1/]);
+  await expect(sheet.getByRole("button", { name: /^Recent Two/ })).toHaveAttribute("aria-current", "true");
+  await sheet.getByRole("button", { name: /^Pinned One/ }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByTestId("session-picker")).toContainText("Pinned One");
+
+  // A normal tap still opens the Sessions tab.
+  await tab.click();
+  await expect(page.getByRole("heading", { name: "Sessions", exact: true })).toBeVisible();
+});
+
 test("playground changes the puzzle on the timer; timer only times without scrambles", async ({ page }) => {
   await createSession(page, "Play", "Playground");
   const scramble = page.getByTestId("scramble");

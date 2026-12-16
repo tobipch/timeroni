@@ -6,7 +6,8 @@ const N_SLOP_PX = 10;
 
 /**
  * Long press (500 ms without moving more than 10 px) or right click calls `onLongPress`; the click
- * that ends a long press is swallowed so it does not also trigger the normal tap action.
+ * that ends a long press is swallowed (also its default action, e.g. following a link) so it does not
+ * also trigger the normal tap action.
  */
 export function useLongPress(onLongPress: () => void, onTap: () => void) {
   const pressRef = useRef<{ nTimer: number; nX: number; nY: number } | null>(null);
@@ -41,9 +42,10 @@ export function useLongPress(onLongPress: () => void, onTap: () => void) {
         onLongPress();
       }
     },
-    onClick: () => {
+    onClick: (e: React.MouseEvent) => {
       if (bFiredRef.current) {
         bFiredRef.current = false;
+        e.preventDefault();
         return;
       }
       onTap();

@@ -27,6 +27,8 @@ const clamp = (nMin: number, nMax: number) => (n: number) => Math.min(nMax, Math
 
 export const settingsSchema = z.object({
   activeSessionId: z.catch(z.nullable(z.string().check(z.maxLength(64))), null),
+  /** Sessions activated on this device, most recent first (quick switch on the Sessions tab; not synced). */
+  aRecentSessionIds: z.catch(z.array(z.string().check(z.maxLength(64))).check(z.maxLength(20)), []),
   bInstallHintDismissed: z.catch(z.boolean(), false),
   /** True once the per-session timer values were copied into these global settings. */
   bSessionValuesMigrated: z.catch(z.boolean(), false),

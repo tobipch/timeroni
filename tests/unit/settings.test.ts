@@ -17,6 +17,7 @@ describe("settings parsing", () => {
   it("defaults (CubeTime's, except the deletion prompt)", () => {
     expect(defaultSettings).toEqual({
       activeSessionId: null,
+      aRecentSessionIds: [],
       bInstallHintDismissed: false,
       bSessionValuesMigrated: false,
       bInspection: false,

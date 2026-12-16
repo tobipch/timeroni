@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ShareIcon, WrenchIcon } from "@/components/Icons";
-import { PuzzleIcon, SessionIcon, SessionTypeIcon } from "@/components/PuzzleIcon";
+import { PuzzleIcon, SessionTypeIcon } from "@/components/PuzzleIcon";
+import { firstBubble, S_BUBBLE, SessionBubbles } from "@/components/session/SessionBubbles";
 import { Modal } from "@/components/Modal";
 import { UndoToast } from "@/components/timer/UndoToast";
 import { useLongPress } from "@/components/useLongPress";
@@ -17,24 +18,21 @@ import { updateSettings } from "@/lib/settings/settings";
 import { PageMain } from "@/components/shell/PageMain";
 
 /** CubeTime's session types: name in the list and bubbles, and what they are for (own wording). */
-const M_TYPES: Record<SessionType, { sName: string; sBubble: string; sDescription: string }> = {
-  standard: { sName: "Standard Session", sBubble: "Standard", sDescription: "One puzzle for every solve: scrambles, statistics and averages for that event." },
+const M_TYPES: Record<SessionType, { sName: string; sDescription: string }> = {
+  standard: { sName: "Standard Session", sDescription: "One puzzle for every solve: scrambles, statistics and averages for that event." },
   multiphase: {
     sName: "Multiphase",
-    sBubble: "Multiphase",
     sDescription: "Split solves into phases, e.g. memo and execution: tap the timer during a solve to record the end of a phase.",
   },
   playground: {
     sName: "Playground",
-    sBubble: "Playground",
     sDescription: "Switch the puzzle whenever you like, right from the timer. Each solve keeps the puzzle it was done on.",
   },
   compsim: {
     sName: "Compsim",
-    sBubble: "Compsim",
     sDescription: "Simulate a competition: solves are grouped into averages of 5 (mean of 3 for big cubes and BLD) and compared with a target.",
   },
-  timeronly: { sName: "Timer Only", sBubble: "Timer Only", sDescription: "Just a timer: no scrambles are generated or saved." },
+  timeronly: { sName: "Timer Only", sDescription: "Just a timer: no scrambles are generated or saved." },
 };
 const A_NORMAL: readonly SessionType[] = ["standard", "multiphase", "playground"];
 const A_OTHER: readonly SessionType[] = ["compsim", "timeronly"];
@@ -43,7 +41,6 @@ const N_PHASES_MAX = 8;
 
 const S_INPUT = "w-full rounded-lg bg-surface-2 px-3 py-2";
 const S_MENU_ITEM = "w-full py-2.5 text-left disabled:opacity-40";
-const S_BUBBLE = "inline-flex h-6 items-center gap-1 rounded-md bg-surface-2 px-2 text-xs font-medium";
 
 interface FormState {
   sId: string | null;
@@ -122,27 +119,6 @@ function BackupReminder({ sLastBackup, sessions, onDone }: { sLastBackup: string
   );
 }
 
-/** CubeTime's session bubbles: type (or puzzle for standard sessions), plus the puzzle for multiphase / comp sim. */
-export function SessionBubbles({ session }: { session: Session }) {
-  const event = getEvent(session.event);
-  return (
-    <span className="flex flex-wrap gap-1.5">
-      <span className={S_BUBBLE}>
-        <SessionIcon session={session} nSize={14} />
-        {session.type === "standard" ? event.name : M_TYPES[session.type].sBubble}
-      </span>
-      {/* Whitespace between flex items does not render, but keeps the words apart in the accessible name. */}
-      {(session.type === "multiphase" || session.type === "compsim") && " "}
-      {(session.type === "multiphase" || session.type === "compsim") && (
-        <span className={S_BUBBLE}>
-          <PuzzleIcon event={session.event} nSize={14} />
-          {event.name}
-        </span>
-      )}
-    </span>
-  );
-}
-
 function SessionCard({ session, bActive, nSolves, onTap, onMenu }: { session: Session; bActive: boolean; nSolves: number | undefined; onTap: () => void; onMenu: () => void }) {
   const handlers = useLongPress(onMenu, onTap);
   const bPinned = session.bPinned === true;
@@ -153,7 +129,7 @@ function SessionCard({ session, bActive, nSolves, onTap, onMenu }: { session: Se
         type="button"
         aria-current={bActive ? "true" : undefined}
         // The accessible name lists the visible text in order (WCAG 2.5.3: label in name).
-        aria-label={[session.name, session.type === "standard" ? event.name : M_TYPES[session.type].sBubble, ...(session.type === "multiphase" || session.type === "compsim" ? [event.name] : []), ...(bPinned && nSolves !== undefined ? [`${nSolves} Solves`] : [])].join(", ")}
+        aria-label={[session.name, firstBubble(session), ...(session.type === "multiphase" || session.type === "compsim" ? [event.name] : []), ...(bPinned && nSolves !== undefined ? [`${nSolves} Solves`] : [])].join(", ")}
         className="relative w-full overflow-hidden rounded-xl bg-indent-1 text-left select-none"
         style={{ height: bPinned ? 110 : 65 }}
         {...handlers}

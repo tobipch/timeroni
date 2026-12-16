@@ -108,6 +108,12 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   Create). Types: `playground` changes its event from the timer pill (each solve keeps its event);
   `timeronly` generates no scrambles (no scramble text or image; the timer starts without waiting).
   Deviation: the event of standard sessions stays editable (earlier user decision).
+- **Quick switch** (user request 2026-12-16, not in CubeTime): a long press (or right click) on the Sessions tab
+  opens "Switch Session" (`SessionQuickSwitch`): up to 3 pinned and up to 3 other sessions, most recently
+  used first, active one marked with the gradient strip, plus "All Sessions". A tap activates the session and
+  stays on the current screen; a normal tap on the tab still opens the Sessions tab. "Used" = activated on
+  this device (`aRecentSessionIds` in the settings, local, not synced); sessions never activated here follow
+  by their newest solve (`getLastSolveTimes()`), then by name (`lib/data/recentSessions.ts`).
   Puzzle icons: `components/PuzzleIcon.tsx` (`PuzzleIcon` = cubing/icons font, MIT, imported in
   globals.css; `SessionTypeIcon` own SVGs; `SessionIcon` = puzzle for standard, else type icon).
 - iOS status bar style is "black", not "black-translucent": with translucent, installed iOS apps

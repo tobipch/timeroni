@@ -4,6 +4,7 @@ import { TimeroniDb } from "@/lib/db/database";
 import { SolveWal } from "@/lib/db/wal";
 import { getSettings, readLegacySessionValues, updateSettings } from "@/lib/settings/settings";
 import { DataStore, type DataSnapshot } from "./dataStore";
+import { pushRecentSession } from "./recentSessions";
 
 let store: DataStore | null = null;
 
@@ -45,7 +46,7 @@ export function getDataStore(): DataStore {
     readLegacySettings: readLegacySessionValues,
     readActiveSessionId: () => getSettings().activeSessionId,
     writeActiveSessionId: (sId) => {
-      updateSettings({ activeSessionId: sId });
+      updateSettings({ activeSessionId: sId, aRecentSessionIds: pushRecentSession(getSettings().aRecentSessionIds, sId) });
     },
     requestPersist,
     channel,
