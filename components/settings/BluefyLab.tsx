@@ -20,6 +20,8 @@ const A_LINKS: readonly { sLabel: string; make: (sUrl: string) => string }[] = [
   { sLabel: "fullscreen?url=", make: (s) => `bluefy://fullscreen?url=${encodeURIComponent(s)}` },
   { sLabel: "bluefy://host/path", make: (s) => s.replace(/^https?:/, "bluefy:") },
   { sLabel: "bluefys://host/path", make: (s) => s.replace(/^https?:/, "bluefys:") },
+  // Not Bluefy: the WebBLE browser (paid) documents webble://host/path and can hide its toolbars.
+  { sLabel: "WebBLE: webble://host/path", make: (s) => s.replace(/^https?:\/\//, "webble://") },
 ];
 
 interface FullscreenDoc {

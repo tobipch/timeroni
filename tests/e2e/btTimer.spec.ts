@@ -99,6 +99,14 @@ test("the Bluefy test says which link opened the page and reports a failed full 
   await context.close();
 });
 
+test("a browser without getAvailability() can still connect", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "bluetooth", { value: { requestDevice: async () => Promise.reject(new Error("none")) } }));
+  await openTimer(page);
+  await openSettings(page, "Bluetooth");
+  await expect(page.getByTestId("bt-status")).toHaveText("Not connected");
+  await expect(page.getByTestId("bt-section").getByRole("button", { name: "Connect" })).toBeEnabled();
+});
+
 test("a GAN timer connects in Settings and its time is saved", async ({ page }) => {
   await fakeBluetooth(page);
   await openTimer(page);
