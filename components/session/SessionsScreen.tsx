@@ -16,6 +16,7 @@ import { snoozeBackup } from "@/lib/export/backupReminder";
 import { checkBackupReminder, exportSessions } from "@/lib/export/run";
 import { updateSettings } from "@/lib/settings/settings";
 import { PageMain } from "@/components/shell/PageMain";
+import { onNewSessionRequest } from "@/components/session/newSessionRequest";
 
 /** CubeTime's session types: name in the list and bubbles, and what they are for (own wording). */
 const M_TYPES: Record<SessionType, { sName: string; sDescription: string }> = {
@@ -168,6 +169,9 @@ export function SessionsScreen() {
   const dismissToast = useCallback(() => setDeletedId(null), []);
   const aSorted = useMemo(() => sortSessions(data.sessions), [data.sessions]);
   const bMixed = aSorted.some((s) => s.bPinned === true) && aSorted.some((s) => s.bPinned !== true);
+
+  // "New" in the quick switch (long press on the Sessions tab).
+  useEffect(() => onNewSessionRequest(() => setTypePicker(true)), []);
 
   useEffect(() => {
     let bCancelled = false;

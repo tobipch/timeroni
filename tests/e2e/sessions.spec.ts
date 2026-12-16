@@ -240,6 +240,15 @@ test("sessions tab: pin with sections and solve count, customise, delete with co
 });
 
 test("long press on the Sessions tab: quick switch of pinned and recent sessions, stays on the timer", async ({ page }) => {
+  // A single session: the menu offers "New", which opens Add New Session on the Sessions tab.
+  await page.getByRole("link", { name: "Sessions" }).click({ button: "right" });
+  const menu = page.getByTestId("session-quick-switch");
+  await expect(menu.getByRole("button")).toHaveText(["Session 1", "+New"]);
+  await menu.getByRole("button", { name: "New" }).click();
+  await expect(page.getByRole("dialog", { name: "Add New Session" })).toBeVisible();
+  await page.getByRole("dialog", { name: "Add New Session" }).getByRole("button", { name: "Close" }).click();
+  await page.getByRole("link", { name: "Timer" }).click();
+
   await createSession(page, "Pinned One", "Standard", "2x2");
   await page.getByRole("link", { name: "Sessions" }).click();
   await page.getByRole("button", { name: /^Pinned One,/ }).click({ button: "right" });
@@ -253,16 +262,25 @@ test("long press on the Sessions tab: quick switch of pinned and recent sessions
   await page.mouse.down();
   await page.waitForTimeout(700);
   await page.mouse.up();
-  const sheet = page.getByTestId("session-quick-switch");
-  await expect(sheet.getByRole("list", { name: "Pinned Sessions" }).getByRole("button")).toHaveText([/^Pinned One/]);
-  await expect(sheet.getByRole("list", { name: "Recent Sessions" }).getByRole("button")).toHaveText([/^Recent Two/, /^Session 1/]);
-  await expect(sheet.getByRole("button", { name: /^Recent Two/ })).toHaveAttribute("aria-current", "true");
-  await sheet.getByRole("button", { name: /^Pinned One/ }).click();
-  await expect(sheet).toHaveCount(0);
+  await expect(menu.getByRole("group", { name: "Pinned Sessions" }).getByRole("button")).toHaveText(["Pinned One"]);
+  await expect(menu.getByRole("group", { name: "Recent Sessions" }).getByRole("button")).toHaveText(["Recent Two", "Session 1"]);
+  await expect(menu.getByRole("button", { name: "Recent Two, 3x3" })).toHaveAttribute("aria-current", "true");
+  // Right above the tab bar.
+  const menuBox = await menu.boundingBox();
+  const navBox = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+  if (navBox && navBox.width > navBox.height) expect(Math.round((menuBox?.y ?? 0) + (menuBox?.height ?? 0))).toBeGreaterThanOrEqual(Math.round(navBox.y - 16));
+  await menu.getByRole("button", { name: "Pinned One, 2x2, pinned" }).click();
+  await expect(menu).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId("session-picker")).toContainText("Pinned One");
 
-  // A normal tap still opens the Sessions tab.
+  // Escape and a tap outside close it; a normal tap still opens the Sessions tab.
+  await tab.click({ button: "right" });
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await tab.click({ button: "right" });
+  await page.getByTestId("quick-switch-backdrop").click({ position: { x: 10, y: 10 } });
+  await expect(menu).toHaveCount(0);
   await tab.click();
   await expect(page.getByRole("heading", { name: "Sessions", exact: true })).toBeVisible();
 });

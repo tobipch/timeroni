@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ComponentType } from "react";
+import { useCallback, useState, type ComponentType } from "react";
 import { closeGroup } from "@/components/settings/settingsGroup";
 import { SessionQuickSwitch } from "@/components/session/SessionQuickSwitch";
 import { useLongPress } from "@/components/useLongPress";
@@ -26,6 +26,7 @@ export function AppNav() {
   const bTimer = sPath === "/";
   const [bQuickSwitch, setQuickSwitch] = useState(false);
   const sessionsPress = useLongPress(() => setQuickSwitch(true), () => undefined);
+  const closeQuickSwitch = useCallback(() => setQuickSwitch(false), []);
   return (
     <>
       <nav
@@ -66,7 +67,7 @@ export function AppNav() {
           );
         })}
       </nav>
-      <SessionQuickSwitch bOpen={bQuickSwitch} onClose={() => setQuickSwitch(false)} />
+      <SessionQuickSwitch bOpen={bQuickSwitch} onClose={closeQuickSwitch} />
     </>
   );
 }

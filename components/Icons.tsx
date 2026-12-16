@@ -420,3 +420,12 @@ export function BluetoothIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+/** Pushpin (pinned sessions in the quick switch). */
+export function PinIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 16 16" width="9" height="9" fill="currentColor" aria-hidden="true" {...props}>
+      <path d="M10 1l5 5-2 1-3 3 .5 4-1.5 1.5-3-3L2 16l-1-1 3.5-4-3-3L3 6.5l4 .5 3-3z" />
+    </svg>
+  );
+}

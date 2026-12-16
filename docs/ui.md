@@ -108,12 +108,16 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   Create). Types: `playground` changes its event from the timer pill (each solve keeps its event);
   `timeronly` generates no scrambles (no scramble text or image; the timer starts without waiting).
   Deviation: the event of standard sessions stays editable (earlier user decision).
-- **Quick switch** (user request 2026-12-16, not in CubeTime): a long press (or right click) on the Sessions tab
-  opens "Switch Session" (`SessionQuickSwitch`): up to 3 pinned and up to 3 other sessions, most recently
-  used first, active one marked with the gradient strip, plus "All Sessions". A tap activates the session and
-  stays on the current screen; a normal tap on the tab still opens the Sessions tab. "Used" = activated on
-  this device (`aRecentSessionIds` in the settings, local, not synced); sessions never activated here follow
-  by their newest solve (`getLastSolveTimes()`), then by name (`lib/data/recentSessions.ts`).
+- **Quick switch** (user request 2026-12-16, not in CubeTime; Tobi picked the compact tile variant "C"): a
+  long press (or right click) on the Sessions tab opens a small menu right above the tab bar, centred on the
+  tab with an arrow (next to the side bar on wide screens), screen dimmed and blurred, tab bar sharp
+  (`SessionQuickSwitch`). Tiles = puzzle icon over the session name, pin icon on pinned ones, active one
+  highlighted. Top row up to 3 pinned, bottom row up to 3 others; a row without sessions is left out and the
+  menu is only as wide as its tiles. With a single session there is a "New" tile (opens "Add New Session" on
+  the Sessions tab). A tap activates the session and stays on the current screen; Escape / a tap outside
+  closes; a normal tap on the tab still opens the Sessions tab. Order: activated on this device
+  (`aRecentSessionIds` in the settings, local, not synced), then newest solve (`getLastSolveTimes()`), then
+  name (`lib/data/recentSessions.ts`).
   Puzzle icons: `components/PuzzleIcon.tsx` (`PuzzleIcon` = cubing/icons font, MIT, imported in
   globals.css; `SessionTypeIcon` own SVGs; `SessionIcon` = puzzle for standard, else type icon).
 - iOS status bar style is "black", not "black-translucent": with translucent, installed iOS apps
