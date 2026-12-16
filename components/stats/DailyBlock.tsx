@@ -4,6 +4,9 @@ import { getDataStore } from "@/lib/data/client";
 import type { Solve } from "@/lib/db/schema";
 import { dayKey, heatLevel, heatmapKeys, practiceStreak, shiftKey, summarizeDays, type DailySolve, type DaySummary } from "@/lib/stats/daily";
 import { formatStat } from "@/lib/stats/format";
+import { dayCsvFile } from "@/lib/export/formats";
+import { saveFiles } from "@/lib/platform/saveFiles";
+import { ShareIcon } from "@/components/Icons";
 import type { Precision } from "@/lib/timer/time";
 import { StatsBlock, S_GRADIENT_TEXT } from "./StatsBlock";
 
@@ -85,6 +88,19 @@ export function DailyBlock({
     return sKey ? keyDate(sKey).toLocaleDateString("en-GB", { month: "short" }) : "";
   });
   const fmt = (n: number | null) => formatStat(n, nDp);
+  const [sExportError, setExportError] = useState<string | null>(null);
+
+  // The chosen day's solves as CSV (user request): this session's, or every session's with "All sessions".
+  function exportDay() {
+    setExportError(null);
+    const aDay = aSolves.filter((s) => dayKey(s.createdAt, nDayStartHour) === sDay);
+    const aSessions = getDataStore().getSnapshot().sessions;
+    const sSession = bAll ? undefined : (aSessions.find((s) => s.id === aDay[0]?.sessionId)?.name ?? "Session");
+    saveFiles([dayCsvFile(aDay, aSessions, sDay, sSession)]).catch((error: unknown) => {
+      getDataStore().logError("Daily export", String(error));
+      setExportError("Export failed. Try again.");
+    });
+  }
 
   return (
     <div className="col-span-2 flex flex-col gap-2.5">
@@ -157,6 +173,24 @@ export function DailyBlock({
           </div>
         )}
         {!day && <p className="py-2 text-sm text-muted">Nothing solved on this day.</p>}
+        {day && (
+          <div className="mt-2 flex items-center justify-end gap-2">
+            {sExportError && (
+              <span className="text-[13px] text-warn-12" role="alert">
+                {sExportError}
+              </span>
+            )}
+            <button
+              type="button"
+              className="flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-[13px] font-medium text-accent-text"
+              onClick={exportDay}
+              data-testid="daily-export"
+            >
+              <ShareIcon width="14" height="14" aria-hidden="true" />
+              Export day (CSV)
+            </button>
+          </div>
+        )}
       </StatsBlock>
 
       <StatsBlock sTitle="LAST 7 DAYS" nHeight={140} sTestId="daily-week">

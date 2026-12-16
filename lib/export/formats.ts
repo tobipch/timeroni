@@ -42,8 +42,8 @@ export function safeFileName(sName: string): string {
 // ---------- Phases ----------
 
 /** Number of phase columns of a session: the most phases any of its solves has (0 = none). */
-function phaseCount(exported: ExportSession): number {
-  return exported.solves.reduce((n, s) => (s.phasesMs && s.phasesMs.length > 1 ? Math.max(n, s.phasesMs.length) : n), 0);
+function phaseCount({ solves }: { solves: readonly Solve[] }): number {
+  return solves.reduce((n, s) => (s.phasesMs && s.phasesMs.length > 1 ? Math.max(n, s.phasesMs.length) : n), 0);
 }
 
 /** Phase durations (ms) of a solve, padded to nCount with null; cumulative split points in, durations out. */
@@ -56,8 +56,8 @@ function phaseDurationsOf(solve: Solve, nCount: number): (number | null)[] {
 }
 
 /** MultiBLD sessions get "Solved" and "Attempted" columns (the time is the attempt's time). */
-function hasMulti(exported: ExportSession): boolean {
-  return exported.solves.some((s) => s.multi !== undefined);
+function hasMulti({ solves }: { solves: readonly Solve[] }): boolean {
+  return solves.some((s) => s.multi !== undefined);
 }
 const A_MULTI_HEADERS = ["Solved", "Attempted"];
 const multiValues = (solve: Solve): [string, string] => (solve.multi ? [String(solve.multi.solved), String(solve.multi.attempted)] : ["", ""]);
@@ -97,6 +97,35 @@ export function sessionCsv(exported: ExportSession): string {
     );
   }
   return `${aLines.join("\r\n")}\r\n`;
+}
+
+/**
+ * One day's solves (Stats > DAILY, user request): the generic CSV with the session and its event in front,
+ * so a day of "All sessions" stays readable. Solves in the trash are left out; oldest first.
+ */
+export function dayCsvFile(aSolves: readonly Solve[], aSessions: readonly Session[], sDay: string, sSessionName?: string): ExportFile {
+  const solves = aSolves.filter((s) => !s.deleted).sort((a, b) => a.createdAt - b.createdAt);
+  const mNames = new Map(aSessions.map((s) => [s.id, s.name]));
+  const nPhases = phaseCount({ solves });
+  const bMulti = hasMulti({ solves });
+  const aLines = [["Session", "Event", "Time", "Penalty", "Comment", "Scramble", "Date", ...phaseHeaders(nPhases), ...(bMulti ? A_MULTI_HEADERS : [])].join(",")];
+  for (const solve of solves) {
+    aLines.push(
+      [
+        csvField(mNames.get(solve.sessionId) ?? ""),
+        csvField(solve.event),
+        secondsText(solve.timeMs),
+        M_PENALTY_NAME[solve.penalty],
+        csvField(solve.comment ?? ""),
+        csvField(solve.scramble, false),
+        new Date(solve.createdAt).toISOString(),
+        ...phaseDurationsOf(solve, nPhases).map((nMs) => (nMs === null ? "" : secondsText(nMs))),
+        ...(bMulti ? multiValues(solve) : []),
+      ].join(","),
+    );
+  }
+  const sWhat = sSessionName === undefined ? "All sessions" : safeFileName(sSessionName);
+  return { sName: `Timeroni - ${sWhat} - ${sDay}.csv`, sMime: "text/csv", data: encoder.encode(`${aLines.join("\r\n")}\r\n`) };
 }
 
 // ---------- ODS ----------

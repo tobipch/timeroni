@@ -2,6 +2,8 @@
 
 Export formats, import, backup reminder. Moved from CLAUDE.md; its rules and conventions apply here too.
 
+- **Day export** (Stats > DAILY, "Export day (CSV)"): one day's solves as CSV with Session and Event columns;
+  rules in `docs/stats.md` (Daily stats).
 - **Export** (package 6e, CubeTime's export flow; export half of Phase 5): "Import & Export" bubble top
   left in Sessions -> Export Sessions -> /export: "Select Sessions for Export" (Continue) -> "Select Export Types" (Confirm Export) ->
   "Successfully exported!" / "Oops! Export failed..." (Take me home). Formats: "CSV (generic)" (CubeTime's

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Session, Solve } from "@/lib/db/schema";
-import { backupJson, buildExport, csTimerJson, odsContentXml, safeFileName, secondsText, sessionCsv, type ExportSession } from "@/lib/export/formats";
+import { backupJson, buildExport, csTimerJson, dayCsvFile, odsContentXml, safeFileName, secondsText, sessionCsv, type ExportSession } from "@/lib/export/formats";
 import { crc32, createZip } from "@/lib/export/zip";
 import { parseImport } from "@/lib/import/parse";
 import { afterBackup, isBackupDue, lastBackupText, N_BACKUP_INTERVAL_MS, N_DAY_MS, snoozeBackup, startBackupClock } from "@/lib/export/backupReminder";
@@ -117,6 +117,28 @@ describe("CSV", () => {
     const many = buildExport("csv", [exported("A", [{ timeMs: 1000 }]), exported("a", [{ timeMs: 2000 }]), exported("B", [])], N_T0);
     expect(many.sName).toBe("Timeroni Export (CSV).zip");
     expect(readZip(many.data).map((e) => e.sName)).toEqual(["A.csv", "a (2).csv", "B.csv"]);
+  });
+});
+
+describe("day CSV (Stats > DAILY)", () => {
+  it("lists the day's solves oldest first with session and event, without trashed ones", () => {
+    const a = session("Main");
+    const b = session("OH, slow", { event: "333oh" });
+    const aSolves = [
+      solve(b.id, 20000, { event: "333oh", createdAt: N_T0 + 2000 }),
+      solve(a.id, 12345, { createdAt: N_T0 }),
+      solve(a.id, 9999, { createdAt: N_T0 + 1000, deleted: true }),
+    ];
+    const all = dayCsvFile(aSolves, [a, b], "2024-05-01");
+    expect(all.sName).toBe("Timeroni - All sessions - 2024-05-01.csv");
+    expect(all.sMime).toBe("text/csv");
+    expect(text(all.data).split("\r\n")).toEqual([
+      "Session,Event,Time,Penalty,Comment,Scramble,Date",
+      "Main,333,12.345,OK,,R U R' U',2024-05-01T12:00:00.000Z",
+      "\"OH, slow\",333oh,20.000,OK,,R U R' U',2024-05-01T12:00:02.000Z",
+      "",
+    ]);
+    expect(dayCsvFile([aSolves[1] as Solve], [a, b], "2024-05-01", "My/Main").sName).toBe("Timeroni - My_Main - 2024-05-01.csv");
   });
 });
 

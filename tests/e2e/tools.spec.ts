@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { consoleProblems, expectPhase, format, openTimer, pointer, startSolve } from "./helpers";
 
@@ -156,6 +157,14 @@ test("goals: a daily goal counts the linked session and pops up on the timer; da
   await expect(page.getByTestId("daily-day-count")).toContainText("3 solves");
   await page.getByTestId("daily").getByRole("button", { name: "All sessions" }).click();
   await expect(page.getByTestId("daily-day-count")).toContainText("3 solves");
+  // The chosen day's solves as CSV (desktop: a download; touch devices open the share sheet instead).
+  if (!(await page.evaluate(() => matchMedia("(pointer: coarse)").matches))) {
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("daily-export").click()]);
+    expect(download.suggestedFilename().replace(/_/g, " ")).toMatch(/^Timeroni - All sessions - \d{4}-\d{2}-\d{2}\.csv$/);
+    const sCsv = await readFile(await download.path(), "utf8");
+    expect(sCsv.trim().split("\r\n")).toHaveLength(4);
+    expect(sCsv).toMatch(/^Session,Event,Time,Penalty/);
+  }
 });
 
 test("solver: shortest crosses for every colour of a typed scramble", async ({ page }) => {

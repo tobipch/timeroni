@@ -49,6 +49,10 @@ and conventions apply here too.
 - **Daily stats** (Stats tab, after TIME DISTRIBUTION, `DailyBlock`): practice streak (ends today or yesterday),
   16-week heatmap (Monday rows, tap selects a day), the day's count / minutes / MEAN / BEST SINGLE / BEST AO5 /
   AO12, LAST 7 DAYS bars; "All sessions" (`getAllSolves`) shows counts and minutes only (events mix).
+  "Export day (CSV)" under the chosen day (user request 2026-12-16; `dayCsvFile` in `lib/export/formats.ts`,
+  `saveFiles`: share sheet on touch devices, download elsewhere): that day's solves of the session, or of every
+  session with "All sessions", oldest first, trashed ones left out; the generic CSV columns with Session and
+  Event in front; file "Timeroni - <session or All sessions> - <YYYY-MM-DD>.csv".
 - **Custom stats** (user request, approved mock-ups): `Session.stats` (up to 5 ids, `lib/stats/customAverages.ts`:
   aoN 3-1000 trimmed as CubeTime, moN, woN, mean, best, success; none = default AO5 AO12 AO100 MEAN, BLD AO5
   SUCCESS WO50 MEAN). Long press / right click on the timer stats card, or the "Averages" bubble right of the
