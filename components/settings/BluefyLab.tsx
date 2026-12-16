@@ -49,6 +49,29 @@ function extraGlobals(): string {
   }
 }
 
+const A_HANDLER_GUESSES = ["bluefy", "Bluefy", "fullscreen", "fullScreen", "setFullscreen", "toolbar", "app", "native", "bridge", "ble", "bluetooth", "webBluetooth", "requestDevice", "gatt", "device", "console", "log", "pwa", "navigation", "settings", "ui", "browser"];
+
+/** What Bluefy injects: the message handlers it answers to (guessed names) and the source of its Web Bluetooth functions. */
+function bluefyInternals(): string {
+  const handlers = (window as unknown as { webkit?: { messageHandlers?: Record<string, unknown> } }).webkit?.messageHandlers;
+  const aFound = handlers ? A_HANDLER_GUESSES.filter((s) => handlers[s] !== undefined) : [];
+  const bt = (navigator as Navigator & { bluetooth?: object }).bluetooth;
+  const aLines = [`Message handlers found: ${aFound.join(", ") || "none of the guessed names"}`];
+  if (bt) {
+    const aNames = new Set<string>([...Object.getOwnPropertyNames(bt), ...Object.getOwnPropertyNames(Object.getPrototypeOf(bt) ?? {})]);
+    aLines.push(`navigator.bluetooth keys: ${[...aNames].join(", ")}`);
+    for (const sName of aNames) {
+      try {
+        const value: unknown = (bt as Record<string, unknown>)[sName];
+        if (typeof value === "function" && sName !== "constructor") aLines.push(`--- ${sName}:\n${Function.prototype.toString.call(value).slice(0, 1500)}`);
+      } catch (error: unknown) {
+        aLines.push(`--- ${sName}: not readable (${error instanceof Error ? error.message : String(error)})`);
+      }
+    }
+  }
+  return aLines.join("\n");
+}
+
 function diagnostics(): string {
   const doc = document as unknown as FullscreenDoc;
   const nav = navigator as Navigator & { standalone?: boolean };
@@ -67,6 +90,7 @@ function diagnostics(): string {
     `Window: ${window.innerWidth} x ${window.innerHeight}, screen: ${screen.width} x ${screen.height}, visual viewport: ${Math.round(window.visualViewport?.height ?? 0)}`,
     `webkit.messageHandlers: ${webkit?.messageHandlers ? "yes" : "no"}`,
     `Extra globals: ${extraGlobals()}`,
+    bluefyInternals(),
   ].join("\n");
 }
 

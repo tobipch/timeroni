@@ -94,6 +94,8 @@ test("the Bluefy test says which link opened the page and reports a failed full 
   await expect(result).toContainText("requestFullscreen() failed: TypeError: Not supported");
   await expect(result).toContainText("Test link: 3");
   await expect(result).toContainText("Web Bluetooth: yes");
+  await expect(result).toContainText("navigator.bluetooth keys: getAvailability, requestDevice");
+  await expect(result).toContainText("--- requestDevice:");
   await context.close();
 });
 
