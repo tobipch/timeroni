@@ -1,0 +1,155 @@
+"use client";
+import { useState } from "react";
+
+/**
+ * Temporary test area (user request 2026-12-16): finds out whether Bluefy can show Timeroni in full screen.
+ * Bluefy documents only `bluefy://open?url=`; the other links guess parameters. Each link opens this page
+ * again with `?bf=<n>`, so the diagnostics say which link was used. Remove once the answer is known.
+ */
+
+const A_LINKS: readonly { sLabel: string; make: (sUrl: string) => string }[] = [
+  { sLabel: "open?url= (encoded)", make: (s) => `bluefy://open?url=${encodeURIComponent(s)}` },
+  { sLabel: "open?url= (plain)", make: (s) => `bluefy://open?url=${s}` },
+  { sLabel: "&fullscreen=1", make: (s) => `bluefy://open?url=${encodeURIComponent(s)}&fullscreen=1` },
+  { sLabel: "&fullscreen=true", make: (s) => `bluefy://open?url=${encodeURIComponent(s)}&fullscreen=true` },
+  { sLabel: "&fullScreen=1", make: (s) => `bluefy://open?url=${encodeURIComponent(s)}&fullScreen=1` },
+  { sLabel: "&mode=fullscreen", make: (s) => `bluefy://open?url=${encodeURIComponent(s)}&mode=fullscreen` },
+  { sLabel: "&toolbar=0", make: (s) => `bluefy://open?url=${encodeURIComponent(s)}&toolbar=0` },
+  { sLabel: "&hideToolbar=1", make: (s) => `bluefy://open?url=${encodeURIComponent(s)}&hideToolbar=1` },
+  { sLabel: "&kiosk=1", make: (s) => `bluefy://open?url=${encodeURIComponent(s)}&kiosk=1` },
+  { sLabel: "fullscreen?url=", make: (s) => `bluefy://fullscreen?url=${encodeURIComponent(s)}` },
+  { sLabel: "bluefy://host/path", make: (s) => s.replace(/^https?:/, "bluefy:") },
+  { sLabel: "bluefys://host/path", make: (s) => s.replace(/^https?:/, "bluefys:") },
+];
+
+interface FullscreenDoc {
+  fullscreenEnabled?: boolean;
+  webkitFullscreenEnabled?: boolean;
+  fullscreenElement?: Element | null;
+  webkitFullscreenElement?: Element | null;
+  exitFullscreen?: () => Promise<void>;
+  webkitExitFullscreen?: () => void;
+}
+interface FullscreenEl {
+  requestFullscreen?: () => Promise<void>;
+  webkitRequestFullscreen?: () => void;
+}
+
+/** Globals this browser adds to the page: names on window that a fresh blank frame does not have. */
+function extraGlobals(): string {
+  const elFrame = document.createElement("iframe");
+  elFrame.style.display = "none";
+  document.body.appendChild(elFrame);
+  try {
+    const base = elFrame.contentWindow ? new Set(Object.getOwnPropertyNames(elFrame.contentWindow)) : new Set<string>();
+    const aOwn = Object.getOwnPropertyNames(window).filter((s) => !base.has(s) && !/^(\d+$|__next|_N_E|next|webpack|__webpack|TURBOPACK|__zod|__timeroni|__REACT)/i.test(s));
+    return base.size === 0 ? "(no frame)" : aOwn.slice(0, 40).join(", ") || "none";
+  } finally {
+    elFrame.remove();
+  }
+}
+
+function diagnostics(): string {
+  const doc = document as unknown as FullscreenDoc;
+  const nav = navigator as Navigator & { standalone?: boolean };
+  const aModes = ["fullscreen", "standalone", "minimal-ui", "browser"].filter((s) => window.matchMedia(`(display-mode: ${s})`).matches);
+  const webkit = (window as unknown as { webkit?: { messageHandlers?: unknown } }).webkit;
+  const nTest = new URLSearchParams(window.location.search).get("bf");
+  return [
+    `Test link: ${nTest ?? "none (opened directly)"}`,
+    `URL: ${window.location.href}`,
+    `User agent: ${navigator.userAgent}`,
+    `Web Bluetooth: ${(navigator as Navigator & { bluetooth?: unknown }).bluetooth ? "yes" : "no"}`,
+    `display-mode: ${aModes.join(", ") || "none"}`,
+    `navigator.standalone: ${String(nav.standalone)}`,
+    `fullscreenEnabled: ${String(doc.fullscreenEnabled)} / webkit: ${String(doc.webkitFullscreenEnabled)}`,
+    `In full screen now: ${doc.fullscreenElement || doc.webkitFullscreenElement ? "yes" : "no"}`,
+    `Window: ${window.innerWidth} x ${window.innerHeight}, screen: ${screen.width} x ${screen.height}, visual viewport: ${Math.round(window.visualViewport?.height ?? 0)}`,
+    `webkit.messageHandlers: ${webkit?.messageHandlers ? "yes" : "no"}`,
+    `Extra globals: ${extraGlobals()}`,
+  ].join("\n");
+}
+
+async function enterFullscreen(): Promise<string> {
+  const el = document.documentElement as unknown as FullscreenEl;
+  try {
+    if (el.requestFullscreen) {
+      await el.requestFullscreen();
+      return "requestFullscreen(): ok";
+    }
+    if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
+      return "webkitRequestFullscreen(): called (no error)";
+    }
+    return "No fullscreen function in this browser.";
+  } catch (error: unknown) {
+    return `requestFullscreen() failed: ${error instanceof Error ? `${error.name}: ${error.message}` : String(error)}`;
+  }
+}
+
+async function leaveFullscreen(): Promise<string> {
+  const doc = document as unknown as FullscreenDoc;
+  try {
+    if (doc.exitFullscreen && doc.fullscreenElement) await doc.exitFullscreen();
+    else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+    return "Left full screen.";
+  } catch (error: unknown) {
+    return `exitFullscreen() failed: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
+export function BluefyLab() {
+  const [sResult, setResult] = useState("");
+  const [sCopied, setCopied] = useState("");
+  const sPage = `${window.location.origin}/settings`;
+  const run = (sAction: string) => setResult(`${sAction}\n\n${diagnostics()}`);
+  return (
+    <section className="rounded-2xl bg-surface p-4 text-[15px]" data-testid="bluefy-lab">
+      <h2 className="mb-2 text-sm font-semibold tracking-wide text-muted uppercase">Bluefy Full Screen Test</h2>
+      <p className="text-sm text-muted">
+        Temporary. Each link opens Timeroni in Bluefy in another way. Note which one shows no address bar, then tap Check in Bluefy and copy the
+        result.
+      </p>
+      <ol className="mt-3 space-y-1">
+        {A_LINKS.map((link, i) => (
+          <li key={link.sLabel}>
+            <a className="text-accent-text underline" href={link.make(`${sPage}?bf=${i + 1}#bluetooth`)}>
+              {i + 1}. {link.sLabel}
+            </a>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" className="rounded-lg bg-accent px-3 py-2 text-white" onClick={() => run("Check")}>
+          Check
+        </button>
+        <button type="button" className="rounded-lg bg-accent px-3 py-2 text-white" onClick={() => void enterFullscreen().then(run)}>
+          Try full screen
+        </button>
+        <button type="button" className="rounded-lg bg-surface-2 px-3 py-2" onClick={() => void leaveFullscreen().then(run)}>
+          Leave full screen
+        </button>
+      </div>
+      {sResult && (
+        <>
+          <pre className="mt-3 overflow-x-auto rounded-lg bg-surface-2 p-3 text-xs whitespace-pre-wrap" data-testid="bluefy-lab-result">
+            {sResult}
+          </pre>
+          <button
+            type="button"
+            className="mt-2 text-accent-text"
+            onClick={() =>
+              void navigator.clipboard.writeText(sResult).then(
+                () => setCopied("Copied."),
+                (error: unknown) => setCopied(`Copy failed: ${error instanceof Error ? error.message : String(error)}`),
+              )
+            }
+          >
+            Copy result
+          </button>
+          {sCopied && <span className="ml-3 text-sm text-muted">{sCopied}</span>}
+        </>
+      )}
+    </section>
+  );
+}
