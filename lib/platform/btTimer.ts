@@ -24,7 +24,8 @@ interface BtDevice extends EventTarget {
   gatt?: BtServer;
 }
 interface Bluetooth {
-  getAvailability(): Promise<boolean>;
+  /** Missing in some iOS Bluetooth browsers (e.g. older WebBLE versions): then the API is taken as available. */
+  getAvailability?: () => Promise<boolean>;
   requestDevice(options: { filters: { namePrefix: string }[]; optionalServices: string[] }): Promise<BtDevice>;
   getDevices?: () => Promise<BtDevice[]>;
 }
@@ -99,8 +100,7 @@ function probe() {
     queueMicrotask(() => set({ support: "no-api" }));
     return;
   }
-  void bt
-    .getAvailability()
+  void (bt.getAvailability ? bt.getAvailability() : Promise.resolve(true))
     .then((bAvailable) => {
       set({ bSupported: bAvailable, support: bAvailable ? "ok" : "no-adapter", bRemembered: bAvailable && readRemembered() !== null });
       if (bAvailable) void reconnectSilently(bt);

@@ -57,6 +57,7 @@ test("without Web Bluetooth the Bluetooth page is greyed out and says what to do
   await expect(page.getByTestId("bt-status")).toHaveText("Unavailable");
   await expect(page.getByTestId("bt-help")).toBeVisible();
   await expect(page.getByTestId("bt-help")).toContainText(/Bluefy|Chrome|Bluetooth is off/);
+  await expect(page.getByTestId("bluefy-lab")).toHaveCount(0);
 });
 
 test("on iPhone the help points to Bluefy", async ({ browser }) => {
@@ -68,7 +69,42 @@ test("on iPhone the help points to Bluefy", async ({ browser }) => {
   await expect(help).toContainText("Not available in Safari on iPhone and iPad");
   await expect(help.getByRole("link", { name: "Bluefy - Web BLE Browser" })).toHaveAttribute("href", "https://apps.apple.com/app/id1492822055");
   await expect(page.getByTestId("bt-section").getByRole("button", { name: "Connect" })).toBeDisabled();
+  // The temporary Bluefy full screen test: links that open this page in Bluefy, numbered.
+  const lab = page.getByTestId("bluefy-lab");
+  const sOrigin = new URL(page.url()).origin;
+  await expect(lab.getByRole("link", { name: "1. open?url= (encoded)" })).toHaveAttribute("href", `bluefy://open?url=${encodeURIComponent(`${sOrigin}/settings?bf=1#bluetooth`)}`);
+  await expect(lab.getByRole("link", { name: "11. bluefy://host/path" })).toHaveAttribute("href", `${sOrigin.replace(/^https?:/, "bluefy:")}/settings?bf=11#bluetooth`);
+  await lab.getByRole("button", { name: "Check" }).click();
+  await expect(lab.getByTestId("bluefy-lab-result")).toContainText("Test link: none (opened directly)");
+  await expect(lab.getByTestId("bluefy-lab-result")).toContainText("Web Bluetooth: no");
   await context.close();
+});
+
+test("the Bluefy test says which link opened the page and reports a failed full screen", async ({ browser }) => {
+  const context = await browser.newContext({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148" });
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "bluetooth", { value: { getAvailability: async () => true, requestDevice: async () => Promise.reject(new Error("none")) } });
+    Object.defineProperty(Element.prototype, "requestFullscreen", { value: () => Promise.reject(new TypeError("Not supported")) });
+  });
+  const page = await context.newPage();
+  await page.goto("/settings?bf=3#bluetooth");
+  const lab = page.getByTestId("bluefy-lab");
+  await lab.getByRole("button", { name: "Try full screen" }).click();
+  const result = lab.getByTestId("bluefy-lab-result");
+  await expect(result).toContainText("requestFullscreen() failed: TypeError: Not supported");
+  await expect(result).toContainText("Test link: 3");
+  await expect(result).toContainText("Web Bluetooth: yes");
+  await expect(result).toContainText("navigator.bluetooth keys: getAvailability, requestDevice");
+  await expect(result).toContainText("--- requestDevice:");
+  await context.close();
+});
+
+test("a browser without getAvailability() can still connect", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "bluetooth", { value: { requestDevice: async () => Promise.reject(new Error("none")) } }));
+  await openTimer(page);
+  await openSettings(page, "Bluetooth");
+  await expect(page.getByTestId("bt-status")).toHaveText("Not connected");
+  await expect(page.getByTestId("bt-section").getByRole("button", { name: "Connect" })).toBeEnabled();
 });
 
 test("a GAN timer connects in Settings and its time is saved", async ({ page }) => {
