@@ -184,7 +184,7 @@ async function captureBle(): Promise<string> {
 }
 
 /** Sends the first captured message again with another intent value (to find commands Bluefy has beyond Bluetooth). */
-function sendIntent(nIntent: number): string {
+function sendIntent(nIntent: number, bWithData: boolean): string {
   const handler = bleHandler();
   const template = aPosted[0];
   if (!handler || typeof template !== "object" || template === null) return "Capture first.";
@@ -192,7 +192,8 @@ function sendIntent(nIntent: number): string {
   if (!("intent" in message)) return `No "intent" field in ${stringify(template)}`;
   message.intent = typeof message.intent === "number" ? nIntent : String(nIntent);
   if ("requestId" in message) message.requestId = `lab-${nIntent}-${Date.now()}`;
-  delete message.data;
+  if (bWithData) message.data = { enable: true };
+  else delete message.data;
   try {
     handler.postMessage(message);
     return `Sent intent ${nIntent}: ${stringify(message)}`;
@@ -205,6 +206,7 @@ export function BluefyLab() {
   const [sResult, setResult] = useState("");
   const [sCopied, setCopied] = useState("");
   const [nIntent, setIntent] = useState(0);
+  const [bWithData, setWithData] = useState(false);
   const sPage = `${window.location.origin}/settings`;
   const run = (sAction: string) => setResult(`${sAction}\n\n${diagnostics()}`);
   return (
@@ -246,7 +248,7 @@ export function BluefyLab() {
           type="button"
           className="rounded-lg bg-accent px-3 py-2 text-white"
           onClick={() => {
-            setResult((sPrev) => `${sendIntent(nIntent)}\n${sPrev}`);
+            setResult((sPrev) => `${sendIntent(nIntent, bWithData)}\n${sPrev}`);
             setIntent(nIntent + 1);
           }}
         >
@@ -255,6 +257,10 @@ export function BluefyLab() {
         <button type="button" className="rounded-lg bg-surface-2 px-3 py-2" onClick={() => setIntent(0)}>
           Reset to 0
         </button>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={bWithData} onChange={(e) => setWithData(e.target.checked)} />
+          with data {"{ enable: true }"}
+        </label>
       </div>
       {sResult && (
         <>

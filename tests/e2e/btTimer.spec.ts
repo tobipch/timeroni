@@ -125,8 +125,11 @@ test("the Bluefy test captures Bluefy's command messages and sends other intent 
   await lab.getByRole("button", { name: "Send intent 0" }).click();
   await expect(result).toContainText('Sent intent 0: {"requestId":"lab-0-');
   await expect(lab.getByRole("button", { name: "Send intent 1" })).toBeVisible();
+  await lab.getByLabel("with data { enable: true }").check();
+  await lab.getByRole("button", { name: "Send intent 1" }).click();
+  await expect(result).toContainText(/Sent intent 1: \{"requestId":"lab-1-\d+","intent":1,"data":\{"enable":true\}\}/);
   const aSeen = await page.evaluate(() => (window as unknown as { __seen: { intent: number }[] }).__seen.map((m) => m.intent));
-  expect(aSeen.slice(-3)).toEqual([2, 20, 0]);
+  expect(aSeen.slice(-4)).toEqual([2, 20, 0, 1]);
   await context.close();
 });
 
