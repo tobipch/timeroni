@@ -99,6 +99,37 @@ test("the Bluefy test says which link opened the page and reports a failed full 
   await context.close();
 });
 
+test("the Bluefy test captures Bluefy's command messages and sends other intent numbers", async ({ browser }) => {
+  const context = await browser.newContext({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Version/3.9.3 Bluefy/3.9.3" });
+  await context.addInitScript(() => {
+    const aSeen: unknown[] = [];
+    const ble = { postMessage: (m: unknown) => aSeen.push(m) };
+    Object.assign(window, { webkit: { messageHandlers: { ble } }, __seen: aSeen });
+    let n = 0;
+    const request = (nIntent: number, data?: unknown) => {
+      ble.postMessage({ requestId: `r${++n}`, intent: nIntent, data });
+      return Promise.resolve(true);
+    };
+    Object.defineProperty(navigator, "bluetooth", {
+      value: { getAvailability: () => request(2), setScreenDimEnabled: (b: boolean) => request(b ? 20 : 21, { enable: b }), requestDevice: () => Promise.reject(new Error("none")) },
+    });
+  });
+  const page = await context.newPage();
+  await page.goto("/settings#bluetooth");
+  const lab = page.getByTestId("bluefy-lab");
+  await lab.getByRole("button", { name: "Capture" }).click();
+  const result = lab.getByTestId("bluefy-lab-result");
+  // (the app itself asked for availability first, so the ids are not r1 / r2)
+  await expect(result).toContainText(/Message 1: \{"requestId":"r\d+","intent":2\}/);
+  await expect(result).toContainText(/Message 2: \{"requestId":"r\d+","intent":20,"data":\{"enable":true\}\}/);
+  await lab.getByRole("button", { name: "Send intent 0" }).click();
+  await expect(result).toContainText('Sent intent 0: {"requestId":"lab-0-');
+  await expect(lab.getByRole("button", { name: "Send intent 1" })).toBeVisible();
+  const aSeen = await page.evaluate(() => (window as unknown as { __seen: { intent: number }[] }).__seen.map((m) => m.intent));
+  expect(aSeen.slice(-3)).toEqual([2, 20, 0]);
+  await context.close();
+});
+
 test("a browser without getAvailability() can still connect", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, "bluetooth", { value: { requestDevice: async () => Promise.reject(new Error("none")) } }));
   await openTimer(page);

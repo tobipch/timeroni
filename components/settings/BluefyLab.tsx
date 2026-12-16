@@ -124,9 +124,87 @@ async function leaveFullscreen(): Promise<string> {
   }
 }
 
+interface BleHandler {
+  postMessage: (message: unknown) => void;
+}
+interface BluefyBluetooth {
+  getAvailability?: () => Promise<boolean>;
+  setScreenDimEnabled?: (bEnabled: boolean) => Promise<unknown>;
+}
+
+let aPosted: unknown[] = [];
+let bHooked = false;
+
+function bleHandler(): BleHandler | null {
+  const handlers = (window as unknown as { webkit?: { messageHandlers?: Record<string, BleHandler | undefined> } }).webkit?.messageHandlers;
+  return handlers?.ble ?? null;
+}
+
+/** Records every message Bluefy's page script sends to its "ble" handler (to learn the format of its commands). */
+function hookBle(): string {
+  const handler = bleHandler();
+  if (!handler) return "No ble handler.";
+  if (bHooked) return "Already hooked.";
+  const post = handler.postMessage.bind(handler);
+  try {
+    Object.defineProperty(handler, "postMessage", {
+      configurable: true,
+      value: (message: unknown) => {
+        aPosted.push(message);
+        post(message);
+      },
+    });
+    bHooked = true;
+    return "Hooked.";
+  } catch (error: unknown) {
+    return `Hook failed: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
+const stringify = (value: unknown) => {
+  try {
+    return JSON.stringify(value);
+  } catch (error: unknown) {
+    return `(not JSON: ${error instanceof Error ? error.message : String(error)})`;
+  }
+};
+
+/** Calls two harmless Bluefy functions and shows the messages they send. */
+async function captureBle(): Promise<string> {
+  const sHook = hookBle();
+  aPosted = [];
+  const bt = (navigator as Navigator & { bluetooth?: BluefyBluetooth }).bluetooth;
+  const aOut = [sHook];
+  const settle = (p: Promise<unknown> | undefined, sName: string) =>
+    p ? Promise.race([p.then((v) => `${sName} -> ${stringify(v)}`, (e: unknown) => `${sName} failed: ${stringify(e)}`), new Promise<string>((r) => setTimeout(() => r(`${sName}: no answer in 2 s`), 2000))]) : Promise.resolve(`${sName}: missing`);
+  aOut.push(await settle(bt?.getAvailability?.(), "getAvailability"));
+  aOut.push(await settle(bt?.setScreenDimEnabled?.(true), "setScreenDimEnabled(true)"));
+  aOut.push(...aPosted.map((m, i) => `Message ${i + 1}: ${stringify(m)}`));
+  return aOut.join("\n");
+}
+
+/** Sends the first captured message again with another intent value (to find commands Bluefy has beyond Bluetooth). */
+function sendIntent(nIntent: number): string {
+  const handler = bleHandler();
+  const template = aPosted[0];
+  if (!handler || typeof template !== "object" || template === null) return "Capture first.";
+  const message: Record<string, unknown> = { ...(template as Record<string, unknown>) };
+  if (!("intent" in message)) return `No "intent" field in ${stringify(template)}`;
+  message.intent = typeof message.intent === "number" ? nIntent : String(nIntent);
+  if ("requestId" in message) message.requestId = `lab-${nIntent}-${Date.now()}`;
+  delete message.data;
+  try {
+    handler.postMessage(message);
+    return `Sent intent ${nIntent}: ${stringify(message)}`;
+  } catch (error: unknown) {
+    return `Intent ${nIntent} failed: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
 export function BluefyLab() {
   const [sResult, setResult] = useState("");
   const [sCopied, setCopied] = useState("");
+  const [nIntent, setIntent] = useState(0);
   const sPage = `${window.location.origin}/settings`;
   const run = (sAction: string) => setResult(`${sAction}\n\n${diagnostics()}`);
   return (
@@ -154,6 +232,28 @@ export function BluefyLab() {
         </button>
         <button type="button" className="rounded-lg bg-surface-2 px-3 py-2" onClick={() => void leaveFullscreen().then(run)}>
           Leave full screen
+        </button>
+      </div>
+      <p className="mt-4 text-sm text-muted">
+        Bluefy commands: Capture shows how Bluefy&apos;s page talks to the app. Then Send intent tries one command number after the
+        other; watch whether the address bar disappears. Some numbers may open the Bluetooth chooser; cancel it.
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button type="button" className="rounded-lg bg-accent px-3 py-2 text-white" onClick={() => void captureBle().then(setResult)}>
+          Capture
+        </button>
+        <button
+          type="button"
+          className="rounded-lg bg-accent px-3 py-2 text-white"
+          onClick={() => {
+            setResult((sPrev) => `${sendIntent(nIntent)}\n${sPrev}`);
+            setIntent(nIntent + 1);
+          }}
+        >
+          Send intent {nIntent}
+        </button>
+        <button type="button" className="rounded-lg bg-surface-2 px-3 py-2" onClick={() => setIntent(0)}>
+          Reset to 0
         </button>
       </div>
       {sResult && (
