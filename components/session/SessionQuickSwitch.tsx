@@ -116,7 +116,7 @@ export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose
   ].filter((row) => row.aSessions.length > 0 || row.bNew);
   return createPortal(
     <>
-      {/* Dims and blurs the screen behind the menu; the tab bar (z-30) stays sharp above it. */}
+      {/* Dims and blurs the screen behind the menu; the tab bar (z-30) stays sharp above it. The menu (z-45) also sits above the banners (install hint z-40), which would otherwise cover it on an iPhone. */}
       <div className="fixed inset-0 z-[29] bg-black/35 backdrop-blur-[6px]" data-testid="quick-switch-backdrop" onClick={onClose} />
       <div
         ref={elMenu}
@@ -124,7 +124,7 @@ export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose
         aria-modal="true"
         aria-label="Switch Session"
         data-testid="session-quick-switch"
-        className="fixed z-[31] rounded-[14px] bg-surface/85 p-1 text-fg shadow-[0_8px_30px_rgba(0,0,0,.45)] backdrop-blur-2xl backdrop-saturate-150"
+        className="fixed z-[45] rounded-[14px] bg-surface/85 p-1 text-fg shadow-[0_8px_30px_rgba(0,0,0,.45)] backdrop-blur-2xl backdrop-saturate-150"
         style={place?.menu ?? { left: 0, bottom: 0, visibility: "hidden" }}
       >
         {aRows.map((row, i) => (

@@ -130,6 +130,8 @@ test("goals: a daily goal counts the linked session and pops up on the timer; da
   await expect(tool.getByTestId("goal-value")).toHaveText("0 / 2");
   await expect(tool.getByTestId("goals-today")).toHaveText("TODAY · 0 OF 1 DONE");
   await tool.getByRole("button", { name: "Close" }).click();
+  // The tile shows today's state instead of its description.
+  await expect(page.getByRole("button", { name: /^Goals/ })).toContainText("0 of 1 done today");
 
   await page.getByRole("link", { name: "Timer" }).click();
   await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
@@ -147,6 +149,7 @@ test("goals: a daily goal counts the linked session and pops up on the timer; da
 
   await page.getByRole("link", { name: "Sessions" }).click();
   await page.getByRole("link", { name: "Tools" }).click();
+  await expect(page.getByRole("button", { name: /^Goals/ })).toContainText("1 of 1 done today");
   await page.getByRole("button", { name: /^Goals/ }).click();
   await expect(page.getByTestId("goal-value")).toHaveText("Done");
   await expect(page.getByTestId("goals-today")).toHaveText("TODAY · 1 OF 1 DONE");

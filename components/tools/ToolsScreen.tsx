@@ -1,7 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { BattleIcon, CamelIcon, ChevronLeftIcon, CubeIcon, FunctionIcon, GridIcon, StackIcon, TargetIcon, TimerIcon, VersusIcon, WrenchIcon } from "@/components/Icons";
+import { BattleIcon, CamelIcon, ChevronLeftIcon, CubeIcon, FunctionIcon, GridIcon, SmartCubeIcon, SolverIcon, StackIcon, TargetIcon, TimerIcon, VersusIcon } from "@/components/Icons";
+import { loadTrainer } from "@/lib/algs/trainer";
+import { S_BATTLE_KEY } from "@/lib/battle/client";
+import { loadProgress } from "@/lib/goals/client";
+import { S_PRESTIGE_KEY } from "@/lib/prestige/client";
+import { getSettings, usePrecision } from "@/lib/settings/settings";
+import { formatAverageMs, type TimePrecision } from "@/lib/timer/time";
+import { algTrainerStatus, goalsStatus, storedRoom, versusStatus } from "@/lib/tools/status";
+import { openVersusSession, useVersus } from "@/lib/versus/store";
 import dynamic from "next/dynamic";
 import { PageMain } from "@/components/shell/PageMain";
 
@@ -24,49 +32,104 @@ const PrestigeTool = dynamic(() => import("@/components/tools/prestige/PrestigeT
 
 type ToolId = "timer" | "scramble" | "generator" | "calculator" | "goals" | "solver" | "algs" | "linearfmc" | "versus" | "battle" | "prestige";
 
-const A_TOOLS: { id: ToolId; sName: string; icon: ReactNode; description: ReactNode }[] = [
+interface Tool {
+  id: ToolId;
+  sName: string;
+  icon: ReactNode;
+  /** A few words; the tile shows the live state instead when there is one. */
+  sDesc: string;
+}
+
+const N_ICON = 22;
+
+/** Grouped by purpose (user decision 2026-12-17: tiles in two columns, live state in the second line). */
+const A_GROUPS: { sTitle: string; aTools: Tool[] }[] = [
   {
-    id: "timer",
-    sName: "Timer Only",
-    icon: <TimerIcon width="22" height="22" />,
-    description: (
-      <>
-        Just a timer. No scrambles are shown. Your solves are <strong>not</strong> recorded and are not saved to a session.
-      </>
-    ),
-  },
-  { id: "scramble", sName: "Scramble Only", icon: <CubeIcon width="22" height="22" />, description: "Displays one scramble at a time. A timer is not shown. Tap to generate the next scramble." },
-  { id: "generator", sName: "Scramble Generator", icon: <StackIcon width="22" height="22" />, description: "Generate multiple scrambles at once, to share, save or use." },
-  { id: "calculator", sName: "Calculator", icon: <FunctionIcon width="22" height="22" />, description: "Simple average and mean calculator." },
-  { id: "goals", sName: "Goals", icon: <TargetIcon width="22" height="22" />, description: "Daily goals like 30 FTO solves or a sub-12 OH average, counted from the sessions you link. A popup tells you when one is reached." },
-  { id: "solver", sName: "Solver", icon: <WrenchIcon width="22" height="22" />, description: "The shortest cross, XCross, first block and more for every colour (3x3), or the first face and layer (2x2)." },
-  { id: "algs", sName: "Alg Trainer", icon: <GridIcon width="22" height="22" />, description: "Drill the cases you pick: each scramble sets one up, the case and its algorithm are shown after the stop. 3x3 sets also work with a smart cube." },
-  {
-    id: "linearfmc",
-    sName: "Linear FMC",
-    icon: <CubeIcon width="22" height="22" />,
-    description: "With a smart cube: scramble it, then solve it straight away in as few moves as you can. Every turn counts.",
-  },
-  { id: "versus", sName: "Versus", icon: <VersusIcon width="22" height="22" />, description: "Two players, one device: the same scramble, a timer each, the score in the middle." },
-  {
-    id: "battle",
-    sName: "Cube Battle",
-    icon: <BattleIcon width="22" height="22" />,
-    description: "Battle friends on their own devices in a room: the same scramble for everyone, the fastest time wins, switch events any time.",
+    sTitle: "Practice",
+    aTools: [
+      { id: "algs", sName: "Alg Trainer", icon: <GridIcon width={N_ICON} height={N_ICON} />, sDesc: "PLL, OLL, ZBLL and more" },
+      { id: "solver", sName: "Solver", icon: <SolverIcon width={N_ICON} height={N_ICON} />, sDesc: "Cross, XCross, first block" },
+      { id: "goals", sName: "Goals", icon: <TargetIcon width={N_ICON} height={N_ICON} />, sDesc: "Daily goals" },
+      { id: "linearfmc", sName: "Linear FMC", icon: <SmartCubeIcon width={N_ICON} height={N_ICON} />, sDesc: "Fewest moves, smart cube" },
+    ],
   },
   {
-    id: "prestige",
-    sName: "Manchester Prestige",
-    icon: <CamelIcon width="22" height="22" />,
-    description: "Everyone solves at the same time on their own device. Times rounded to whole seconds, one sum for the group, a story through the desert.",
+    sTitle: "With friends",
+    aTools: [
+      { id: "battle", sName: "Cube Battle", icon: <BattleIcon width={N_ICON} height={N_ICON} />, sDesc: "Each on their own phone" },
+      { id: "versus", sName: "Versus", icon: <VersusIcon width={N_ICON} height={N_ICON} />, sDesc: "Two on one device" },
+      { id: "prestige", sName: "Manchester Prestige", icon: <CamelIcon width={N_ICON} height={N_ICON} />, sDesc: "One sum for the group" },
+    ],
+  },
+  {
+    sTitle: "Timer and scrambles",
+    aTools: [
+      { id: "timer", sName: "Timer Only", icon: <TimerIcon width={N_ICON} height={N_ICON} />, sDesc: "No scramble, not saved" },
+      { id: "scramble", sName: "Scramble Only", icon: <CubeIcon width={N_ICON} height={N_ICON} />, sDesc: "One at a time, no timer" },
+      { id: "generator", sName: "Scramble Generator", icon: <StackIcon width={N_ICON} height={N_ICON} />, sDesc: "Many scrambles at once" },
+      { id: "calculator", sName: "Calculator", icon: <FunctionIcon width={N_ICON} height={N_ICON} />, sDesc: "Average and mean" },
+    ],
   },
 ];
+const A_TOOLS = A_GROUPS.flatMap((g) => g.aTools);
+
+function readStorage(sKey: string): string | null {
+  try {
+    return localStorage.getItem(sKey);
+  } catch (error) {
+    // Storage blocked (private mode): the tile shows its description.
+    console.warn("Tools: storage not readable", error);
+    return null;
+  }
+}
+
+/** The live lines of the tiles (device state; Goals from today's solves), read again whenever the list shows. */
+function useLiveStatus(nDp: TimePrecision, bListShown: boolean): { mText: Partial<Record<ToolId, string>>; sVersusId: string | null } {
+  const [mText, setText] = useState<Partial<Record<ToolId, string>>>({});
+  const versus = useVersus();
+  const versusNow = versusStatus(versus.aSessions);
+
+  useEffect(() => {
+    if (!bListShown) return;
+    const mNext: Partial<Record<ToolId, string>> = {};
+    const algs = algTrainerStatus(loadTrainer());
+    if (algs) mNext.algs = `${algs.sSet} \u00b7 mean ${formatAverageMs(algs.nMeanMs, nDp)}`;
+    const sBattle = storedRoom(readStorage(S_BATTLE_KEY));
+    if (sBattle) mNext.battle = `In room ${sBattle}`;
+    const sPrestige = storedRoom(readStorage(S_PRESTIGE_KEY));
+    if (sPrestige) mNext.prestige = `In room ${sPrestige}`;
+    // Device state is only known on the client (the page is prerendered).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setText(mNext);
+    const aGoals = getSettings().goals;
+    if (aGoals.length === 0) return;
+    let bCurrent = true;
+    loadProgress(aGoals)
+      .then((mProgress) => {
+        const sGoals = goalsStatus(aGoals.length, mProgress);
+        if (bCurrent && sGoals) setText((m) => ({ ...m, goals: sGoals }));
+      })
+      .catch((error: unknown) => console.error("Tools: goal progress not loaded", error));
+    return () => {
+      bCurrent = false;
+    };
+  }, [nDp, bListShown]);
+
+  return { mText: versusNow ? { ...mText, versus: versusNow.sText } : mText, sVersusId: versusNow?.sId ?? null };
+}
 
 /** CubeTime's Tools list (opened from the Sessions tab); each tool opens full screen. */
 export function ToolsScreen() {
   const [tool, setTool] = useState<ToolId | null>(null);
   const [sInvite, setInvite] = useState<string | null>(null);
   const close = () => setTool(null);
+  const nDp = usePrecision();
+  const { mText, sVersusId } = useLiveStatus(nDp, tool === null);
+  const open = (id: ToolId) => {
+    // An unfinished Versus game opens straight away (its score is on the tile).
+    if (id === "versus" && sVersusId) openVersusSession(sVersusId);
+    setTool(id);
+  };
 
   // Deep links (home screen shortcuts, Battle invites): /tools?tool=battle&room=ABCD opens the tool once.
   useEffect(() => {
@@ -116,19 +179,27 @@ export function ToolsScreen() {
           </Link>
           <h1 className="text-[17px] font-semibold">Tools</h1>
         </div>
-        <ul className="mt-3 flex flex-col gap-3">
-          {A_TOOLS.map(({ id, sName, icon, description }) => (
-            <li key={id}>
-              <button type="button" className="flex min-h-[65px] w-full flex-col gap-1 rounded-xl bg-surface p-3 text-left shadow-sm" onClick={() => setTool(id)}>
-                <span className="flex items-center gap-2 text-xl font-semibold">
-                  <span className="text-accent-text">{icon}</span>
-                  {sName}
-                </span>
-                <span className="pt-0.5 text-base text-muted">{description}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        {A_GROUPS.map(({ sTitle, aTools }) => (
+          <section key={sTitle} aria-label={sTitle}>
+            <h2 className="mx-1 mt-3 mb-1.5 text-[13px] font-medium text-muted">{sTitle}</h2>
+            <ul className="grid grid-cols-2 gap-2">
+              {aTools.map(({ id, sName, icon, sDesc }) => {
+                const sLive = mText[id];
+                return (
+                  <li key={id}>
+                    <button type="button" className="press-give flex h-full min-h-[76px] w-full flex-col justify-between gap-1.5 rounded-xl bg-surface px-[11px] py-2.5 text-left shadow-sm" onClick={() => open(id)}>
+                      <span className="text-accent-text">{icon}</span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="text-[15px] leading-tight font-semibold">{sName}</span>
+                        <span className={`truncate text-xs leading-tight ${sLive ? "" : "text-muted"}`}>{sLive ?? sDesc}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
       </div>
     </PageMain>
   );

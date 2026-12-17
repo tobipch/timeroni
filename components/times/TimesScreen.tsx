@@ -266,7 +266,7 @@ function countText(n: number): string {
 }
 
 /** The shown list as group headers and rows of 4 cells, plus the scrubber marks. */
-function buildLayout(aSolves: readonly Solve[], options: TimeListOptions, bNoTimeGroups: boolean, nDayStartHour: number, nDp: Precision): Layout {
+function buildLayout(aSolves: readonly Solve[], options: TimeListOptions, bNoTimeGroups: boolean, bNoMean: boolean, nDayStartHour: number, nDp: Precision): Layout {
   const nNow = Date.now();
   const value = (s: Solve) => phaseValue(s, options.nPhase);
   const bByDate = options.sortBy === "date";
@@ -286,7 +286,7 @@ function buildLayout(aSolves: readonly Solve[], options: TimeListOptions, bNoTim
     aGroupTops.push(aRowTops[aRowTops.length - 1] ?? 0);
     if (group.sLabel !== null) {
       const aFinite = group.items.map(value).filter((n) => n !== DNF);
-      const sMean = bByDate && aFinite.length > 0 ? ` \u00b7 \u00d8 ${formatStat(aFinite.reduce((a, b) => a + b, 0) / aFinite.length, nDp)}` : "";
+      const sMean = bByDate && !bNoMean && aFinite.length > 0 ? ` \u00b7 \u00d8 ${formatStat(aFinite.reduce((a, b) => a + b, 0) / aFinite.length, nDp)}` : "";
       push({ kind: "head", group, sMeta: countText(group.items.length) + sMean }, N_HEAD);
     }
     for (let i = 0; i < group.items.length; i += N_COLUMNS) push({ kind: "cells", aSolves: group.items.slice(i, i + N_COLUMNS) }, N_CELL + N_GAP);
@@ -306,8 +306,9 @@ function currentMark(aMarkTops: readonly number[], nScrollTop: number): number {
 
 /** Short name of a sorting other than the default (newest first), shown as a pill. */
 function sortName(options: TimeListOptions): string | null {
-  if (options.sortBy === "time") return options.bAscending ? "Fastest first" : "Slowest first";
-  return options.bAscending ? "Oldest first" : null;
+  // Short, so the session pill next to it keeps its room.
+  if (options.sortBy === "time") return options.bAscending ? "Fastest" : "Slowest";
+  return options.bAscending ? "Oldest" : null;
 }
 
 export function TimesScreen() {
@@ -371,7 +372,7 @@ export function TimesScreen() {
     [bCompsim, bMulti, aOldestFirst, options.nPhase],
   );
   const layout = useMemo(
-    () => buildLayout(aSolves, options, session?.event === "333fm" || bMulti, settings.nDayStartHour, nDp),
+    () => buildLayout(aSolves, options, session?.event === "333fm" || bMulti, bMulti, settings.nDayStartHour, nDp),
     [aSolves, options, session?.event, bMulti, settings.nDayStartHour, nDp],
   );
   const listRef = useRef<HTMLDivElement>(null);
@@ -398,8 +399,11 @@ export function TimesScreen() {
     : null;
   const nTotal = data.solves.length;
 
-  const patch = (change: Partial<TimeListOptions>) =>
+  const patch = (change: Partial<TimeListOptions>) => {
     setOptions((prev) => ({ ...prev, ...change }));
+    // A new order or filter starts at the top (else the list stays somewhere in the middle).
+    listRef.current?.scrollTo({ top: 0 });
+  };
   const endSelection = () => {
     setSelecting(false);
     setSelected(new Set());

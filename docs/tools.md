@@ -4,7 +4,16 @@ The Tools list: Timer Only, Scramble Only / Generator, Calculator, Versus, Goals
 Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions apply here too.
 
 - **Tools** (package 6c, CubeTime's ToolsList): "Tools" bubble top right in Sessions -> /tools (Sessions tab
-  stays selected). Every tool is its own chunk (`next/dynamic` in `ToolsScreen`), loaded when opened, so
+  stays selected). List (user decision 2026-12-17, mock-up `tools-menu/runde-1`, variant C with
+  the live state of B): tiles in two columns, grouped Practice (Alg Trainer, Solver, Goals, Linear FMC), With
+  friends (Cube Battle, Versus, Manchester Prestige), Timer and scrambles (Timer Only, Scramble Only, Scramble
+  Generator, Calculator). Each tile: icon, name, one line; the line shows the live state in the normal text
+  colour when there is one, else a short description in grey (`lib/tools/status.ts`, read again whenever the list
+  shows): Alg Trainer "PLL - mean 1.92" (mean of the recent means of the set in use, once it has times), Goals
+  "2 of 3 done today", Versus the newest unfinished game "Ann 0 : 1 Bob" (tapping the tile opens that game), Cube
+  Battle / Prestige "In room ABCD" (the tool goes back into the stored room). Own icons for Solver (face with a
+  cross) and Linear FMC (cube with a Bluetooth mark). Set names in `lib/algs/setNames.ts` so the list does not
+  load the case data. Every tool is its own chunk (`next/dynamic` in `ToolsScreen`), loaded when opened, so
   /tools ships only the list (speed proposal V2, 2026-12-07: -56 KB brotli); the service worker precaches the
   chunks, so tools still open offline. Each tool covers the screen (`html[data-tool]` hides the tab bar): Timer Only (same
   machine, global hold / inspection, nothing saved). Every tool timer (Timer Only, Versus halves, Alg Trainer,

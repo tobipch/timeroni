@@ -62,7 +62,8 @@ function wrap(ctx: CanvasRenderingContext2D, sText: string, nMaxWidth: number): 
   const aLines: string[] = [];
   for (const sPart of sText.split("\n")) {
     let sLine = "";
-    for (const sWord of sPart.split(/\s+/).filter(Boolean)) {
+    // Square-1 moves "(1, 0) /" stay whole.
+    for (const sWord of sPart.match(/\([^)]*\)\s*\/?|\S+/g) ?? []) {
       const sNext = sLine ? `${sLine} ${sWord}` : sWord;
       if (sLine && ctx.measureText(sNext).width > nMaxWidth) {
         aLines.push(sLine);
@@ -84,9 +85,9 @@ export async function renderSolveCard(card: SolveCard, sAccent: string): Promise
   const nDrawW = drawing ? Math.min(120, 84 * drawing.nAspect) : 0;
   const nDrawH = drawing ? nDrawW / drawing.nAspect : 0;
   ctx.font = `12.5px ${S_MONO}`;
-  const aScramble = wrap(ctx, card.sScramble || "No scramble", nInner - (drawing ? nDrawW + 14 : 0));
+  const aScramble = card.sScramble ? wrap(ctx, card.sScramble, nInner - (drawing ? nDrawW + 14 : 0)) : [];
   const nScrambleH = Math.max(aScramble.length * 18, nDrawH);
-  const nHeight = N_PAD + 18 + 62 + (card.aAverages.length > 0 ? 24 : 0) + 14 + nScrambleH + 18 + 16 + N_PAD;
+  const nHeight = N_PAD + 18 + 62 + (card.aAverages.length > 0 ? 24 : 0) + (nScrambleH > 0 ? 14 + nScrambleH : 0) + 18 + 16 + N_PAD;
 
   canvas.width = N_WIDTH * N_SCALE;
   canvas.height = Math.ceil(nHeight * N_SCALE);
@@ -106,7 +107,11 @@ export async function renderSolveCard(card: SolveCard, sAccent: string): Promise
   ctx.textAlign = "left";
 
   nY += 62;
+  // Long results ("10/12 59:59", hours) shrink to the card's width, leaving room for the PR label.
   ctx.font = `700 54px ${S_MONO}`;
+  const nRoom = nInner - (card.sPr ? 50 : 0);
+  const nTimePx = Math.min(54, Math.floor((54 * nRoom) / Math.max(1, ctx.measureText(card.sTime).width)));
+  ctx.font = `700 ${nTimePx}px ${S_MONO}`;
   ctx.fillStyle = S_TEXT;
   ctx.fillText(card.sTime, N_PAD, nY);
   if (card.sPr) {
@@ -130,7 +135,7 @@ export async function renderSolveCard(card: SolveCard, sAccent: string): Promise
     }
   }
 
-  nY += 14;
+  if (nScrambleH > 0) nY += 14;
   const nBlockTop = nY;
   ctx.font = `12.5px ${S_MONO}`;
   ctx.fillStyle = S_SOFT;

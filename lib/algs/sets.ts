@@ -4,6 +4,7 @@ import { A_PLL_CASES, pllCaseState } from "./pll";
 import { permutationParity, solvedState, type CubeState, type OrbitState } from "@/lib/scramble/subsets";
 import { solvedPyraminx, turnVertex, type PyraminxState } from "@/lib/scramble/pyraminx";
 import { skewbSetup } from "./skewb";
+import { M_ALG_SET_NAMES } from "./setNames";
 
 /*
  * Alg Trainer sets (user request): PLL, OLL, COLL, ZBLL, CMLL (3x3x3), CLL, EG-1, EG-2 (2x2x2), L4E
@@ -37,7 +38,7 @@ export interface AlgCase {
   sNote?: string;
 }
 
-type AlgSetId = "pll" | "oll" | "coll" | "zbll" | "cmll" | "cll" | "eg1" | "eg2" | "l4e" | "skns" | "skeg2" | "l2e" | "tcp";
+type AlgSetId = keyof typeof M_ALG_SET_NAMES;
 export type Puzzle = "333" | "222" | "pyram" | "skewb" | "555" | "fto";
 
 export interface AlgSet {
@@ -120,7 +121,7 @@ const S_VOTED = "Most used";
 export const A_ALG_SETS: readonly AlgSet[] = [
   {
     sId: "pll",
-    sName: "PLL",
+    sName: M_ALG_SET_NAMES.pll,
     puzzle: "333",
     nCases: 21,
     sDesc: "Permute the last layer",
@@ -130,7 +131,7 @@ export const A_ALG_SETS: readonly AlgSet[] = [
   },
   {
     sId: "oll",
-    sName: "OLL",
+    sName: M_ALG_SET_NAMES.oll,
     puzzle: "333",
     nCases: 57,
     sDesc: "Orient the last layer",
@@ -140,7 +141,7 @@ export const A_ALG_SETS: readonly AlgSet[] = [
   },
   {
     sId: "coll",
-    sName: "COLL",
+    sName: M_ALG_SET_NAMES.coll,
     puzzle: "333",
     nCases: 40,
     sDesc: "Corners, edges already oriented",
@@ -150,7 +151,7 @@ export const A_ALG_SETS: readonly AlgSet[] = [
   },
   {
     sId: "zbll",
-    sName: "ZBLL",
+    sName: M_ALG_SET_NAMES.zbll,
     puzzle: "333",
     nCases: 472,
     sDesc: "Whole last layer, edges oriented",
@@ -160,7 +161,7 @@ export const A_ALG_SETS: readonly AlgSet[] = [
   },
   {
     sId: "cmll",
-    sName: "CMLL",
+    sName: M_ALG_SET_NAMES.cmll,
     puzzle: "333",
     nCases: 42,
     sDesc: "Roux: last layer corners",
@@ -170,7 +171,7 @@ export const A_ALG_SETS: readonly AlgSet[] = [
   },
   {
     sId: "cll",
-    sName: "CLL",
+    sName: M_ALG_SET_NAMES.cll,
     puzzle: "222",
     nCases: 42,
     sDesc: "All corners in one look",
@@ -180,7 +181,7 @@ export const A_ALG_SETS: readonly AlgSet[] = [
   },
   {
     sId: "eg1",
-    sName: "EG-1",
+    sName: M_ALG_SET_NAMES.eg1,
     puzzle: "222",
     nCases: 40,
     sDesc: "Corners plus a bottom swap at the front",
@@ -190,7 +191,7 @@ export const A_ALG_SETS: readonly AlgSet[] = [
   },
   {
     sId: "eg2",
-    sName: "EG-2",
+    sName: M_ALG_SET_NAMES.eg2,
     puzzle: "222",
     nCases: 40,
     sDesc: "Corners plus a diagonal bottom swap",
@@ -200,7 +201,7 @@ export const A_ALG_SETS: readonly AlgSet[] = [
   },
   {
     sId: "l4e",
-    sName: "L4E",
+    sName: M_ALG_SET_NAMES.l4e,
     puzzle: "pyram",
     nCases: 35,
     sDesc: "Last four edges",
@@ -210,7 +211,7 @@ export const A_ALG_SETS: readonly AlgSet[] = [
   },
   {
     sId: "skns",
-    sName: "NS",
+    sName: M_ALG_SET_NAMES.skns,
     puzzle: "skewb",
     nCases: 131,
     sDesc: "Sarah's Advanced: last two layers",
@@ -220,7 +221,7 @@ export const A_ALG_SETS: readonly AlgSet[] = [
   },
   {
     sId: "skeg2",
-    sName: "EG2",
+    sName: M_ALG_SET_NAMES.skeg2,
     puzzle: "skewb",
     nCases: 136,
     sDesc: "Both layers from a solved face",
@@ -230,7 +231,7 @@ export const A_ALG_SETS: readonly AlgSet[] = [
   },
   {
     sId: "l2e",
-    sName: "L2E",
+    sName: M_ALG_SET_NAMES.l2e,
     puzzle: "555",
     nCases: 13,
     sDesc: "Last two edges, nothing else scrambled",
@@ -240,7 +241,7 @@ export const A_ALG_SETS: readonly AlgSet[] = [
   },
   {
     sId: "tcp",
-    sName: "TCP",
+    sName: M_ALG_SET_NAMES.tcp,
     puzzle: "fto",
     nCases: 18,
     sDesc: "Triangles and corner permutation",

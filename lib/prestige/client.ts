@@ -3,7 +3,7 @@ import { codeSchema, mpResponseSchema, type MpRequest, type MpResponse } from "@
 import { loadRoomIdentity, postRoomApi, roomIdentityShape, saveRoomIdentity, type RoomCallResult } from "@/lib/rooms/client";
 
 /** Manchester Prestige in the browser: the device identity with language and room switches, and the API call. */
-const S_KEY = "timeroni.prestige.v1";
+export const S_PRESTIGE_KEY = "timeroni.prestige.v1";
 
 const identitySchema = z.object({
   ...roomIdentityShape,
@@ -17,8 +17,8 @@ const identitySchema = z.object({
 export type MpIdentity = z.infer<typeof identitySchema>;
 
 export const loadIdentity = (): MpIdentity =>
-  loadRoomIdentity(S_KEY, identitySchema, (pid, token) => ({ pid, token, name: "", lang: "de", room: null, bSound: true, bSecret: false }));
-export const saveIdentity = (identity: MpIdentity): void => saveRoomIdentity(S_KEY, identity);
+  loadRoomIdentity(S_PRESTIGE_KEY, identitySchema, (pid, token) => ({ pid, token, name: "", lang: "de", room: null, bSound: true, bSecret: false }));
+export const saveIdentity = (identity: MpIdentity): void => saveRoomIdentity(S_PRESTIGE_KEY, identity);
 
 export type MpCallResult = RoomCallResult<MpResponse>;
 export const callPrestige = (request: MpRequest): Promise<MpCallResult> => postRoomApi("/api/prestige", request, mpResponseSchema);
