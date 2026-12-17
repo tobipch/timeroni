@@ -76,6 +76,14 @@ test("versus: two players, same scramble, score, celebration, session to 2 point
   // Stats per player: one result each, so no AO5 yet but a mean.
   await expect(page.getByTestId("versus-stats-1")).toContainText(/MEAN \d/);
 
+  // Leaving the game: the Tools tile shows its score and opens the game again with one tap.
+  await page.getByRole("button", { name: "Close versus" }).click();
+  await page.getByTestId("versus-tool").getByRole("button", { name: "Close" }).click();
+  const tile = page.getByRole("button", { name: /^Versus/ });
+  await expect(tile).toContainText("Ann 0 : 1 Bob");
+  await tile.click();
+  await expect(page.getByTestId("versus-score")).toHaveText(/^0:1/);
+
   // Ann corrects her round 1 result to DNF: still Bob's point; then round 2, Bob wins again: session over.
   await page.getByRole("group", { name: "Ann: penalty" }).getByRole("button", { name: "DNF" }).click();
   await expect(page.getByTestId("versus-time-0")).toHaveText("DNF");
@@ -94,6 +102,8 @@ test("versus: two players, same scramble, score, celebration, session to 2 point
 
   // The list keeps the session and its score across a reload.
   await page.reload();
+  // A finished game is not offered on the tile.
+  await expect(page.getByRole("button", { name: /^Versus/ })).toContainText("Two on one device");
   await page.getByRole("button", { name: /^Versus/ }).click();
   await expect(page.getByRole("list", { name: "Versus sessions" })).toContainText("Ann vs Bob");
   await expect(page.getByRole("list", { name: "Versus sessions" })).toContainText("0 : 2");

@@ -244,6 +244,27 @@ export function WrenchIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Tools: Solver (a face with a cross). */
+export function SolverIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" {...props}>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="2.5" />
+      <path d="M12 3.5v17M3.5 12h17" strokeWidth="3.2" strokeLinecap="butt" />
+    </Icon>
+  );
+}
+
+/** Tools: Linear FMC (a cube with a Bluetooth mark: it needs a smart cube). */
+export function SmartCubeIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" {...props}>
+      <path d="M10 3.5l6.5 3.7v7.4L10 18.3l-6.5-3.7V7.2z" />
+      <path d="M3.5 7.2L10 11l6.5-3.8M10 11v7.3" />
+      <path d="M17.5 14.5l3 2.6-1.5 1.4v-5.4l1.5 1.4-3 2.6" strokeWidth="1.5" />
+    </Icon>
+  );
+}
+
 export function ChevronLeftIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon width="20" height="20" strokeWidth="2.4" {...props}>
