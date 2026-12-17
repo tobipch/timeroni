@@ -183,7 +183,8 @@ export function dateMarks<T>(aGroups: readonly TimeGroup<T>[], createdAt: (item:
 
 /** One mark per group (time order). */
 export function groupMarks<T>(aGroups: readonly TimeGroup<T>[]): JumpMark[] {
-  return aGroups.map((group, nGroup) => ({ sShort: group.sLabel ?? "", sLong: group.sLabel ?? "", nCount: group.items.length, nGroup }));
+  // The edge shows where a range starts ("35 s", "1:30"), the bubble the whole range.
+  return aGroups.map((group, nGroup) => ({ sShort: (group.sLabel ?? "").replace(/-[^ ]+/, ""), sLong: group.sLabel ?? "", nCount: group.items.length, nGroup }));
 }
 
 /** Share of the other values that are slower than `nValue` (0-100, rounded down); null without others or for a DNF. */

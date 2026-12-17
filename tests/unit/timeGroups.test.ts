@@ -93,6 +93,12 @@ describe("groupByTime", () => {
       { sShort: "9 s", sLong: "9 s", nCount: 1, nGroup: 0 },
       { sShort: "10 s", sLong: "10 s", nCount: 1, nGroup: 1 },
     ]);
+    const aWide = groupByTime([95_000, 101_000, 152_000], (n) => n);
+    expect(groupMarks(aWide).map((m) => [m.sShort, m.sLong])).toEqual([
+      ["1:30", "1:30-1:40"],
+      ["1:40", "1:40-1:50"],
+      ["2:30", "2:30-2:40"],
+    ]);
   });
 });
 
