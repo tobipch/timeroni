@@ -14,20 +14,14 @@
  *   pieces (fewest neighbouring wings still alike per turn), so about 40-65 turns mix the edges as much as a
  *   random state. L8E keeps the white cross edges whole: they never sit in a vertical (E-layer) slot while a
  *   wide turn runs, so after the centers they are solved like a 3x3 cross (table of all cross states).
- *   Then a center-keeping flip gives each wing orbit a random parity (the last-two-edges parity of a random
- *   state, which the shortest center solution alone almost never left), and lib/scramble/cubing.ts appends a
- *   random-state 3x3x3 part in outer turns (M_BIG_METHOD_3X3): corners and middle edges as random as in a
- *   random state, and the wing pairs at random places.
+ *   The center search also gives each wing orbit a random parity (the last-two-edges parity of a random
+ *   state; a center-keeping flip after it when that search runs long), and 8 random outer turns at the end
+ *   bring the places of single pieces to a random state's statistics.
  * - Hoya cross edges: Rw F Rw' (and its mirrors) swaps strips between the F and D centers only, so the white
  *   (U), orange (L), red (R) and blue (B) centers stay.
  * tests/unit/bigCubeMethods.test.ts checks the kept pieces on an NxN sticker model and on cubing.js, and how
  * well the rest mixes (single stickers, neighbouring wings that still look paired).
  */
-import type { SubsetSpec } from "./subsets";
-
-const A_ALL_EDGES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-const A_ALL_CORNERS = [0, 1, 2, 3, 4, 5, 6, 7];
-
 export const A_BIG_METHOD_TYPES = ["yaul8e", "yaucross", "redges", "hoyacross"] as const;
 export type BigMethodTypeId = (typeof A_BIG_METHOD_TYPES)[number];
 
@@ -141,24 +135,28 @@ function pairKey(rows: Rows, nSize: number, pair: readonly [number, number]): nu
 }
 
 const M_PRUNE = new Map<number, Uint8Array[]>();
-/** Distance tables per row pair (the other rows ignored), by breadth-first search from solved. */
+/**
+ * Distance tables per row pair and the parity of its wing orbit (index pair key * 2 + parity; the other rows
+ * ignored), by breadth-first search from solved. Every turn that flips orbit i moves a row of pair i.
+ */
 function pruneTables(nSize: number): Uint8Array[] {
   const cached = M_PRUNE.get(nSize);
   if (cached) return cached;
   const aMoves = centerMoves(nSize);
-  const aTables = rowPairs(nSize).map((pair) => {
-    const table = new Uint8Array(4 ** 8).fill(255);
-    let aFront: Rows[] = [solvedRows(nSize)];
-    table[pairKey(solvedRows(nSize), nSize, pair)] = 0;
+  const aTables = rowPairs(nSize).map((pair, i) => {
+    const table = new Uint8Array(2 * 4 ** 8).fill(255);
+    let aFront = [{ rows: solvedRows(nSize), nBit: 0 }];
+    table[pairKey(solvedRows(nSize), nSize, pair) * 2] = 0;
     for (let nDist = 1; aFront.length; nDist++) {
-      const aNext: Rows[] = [];
-      for (const rows of aFront)
+      const aNext: typeof aFront = [];
+      for (const { rows, nBit } of aFront)
         for (const m of aMoves) {
           const next = turnRows(rows, nSize, m);
-          const nKey = pairKey(next, nSize, pair);
+          const nNextBit = nBit ^ ((wingParityFlips(m) >> i) & 1);
+          const nKey = pairKey(next, nSize, pair) * 2 + nNextBit;
           if (table[nKey] !== 255) continue;
           table[nKey] = nDist;
-          aNext.push(next);
+          aNext.push({ rows: next, nBit: nNextBit });
         }
       aFront = aNext;
     }
@@ -168,26 +166,46 @@ function pruneTables(nSize: number): Uint8Array[] {
   return aTables;
 }
 
-/** Shortest move sequence that solves the side centers (IDA* over the rows). */
-function solveCenters(start: Rows, nSize: number): Move[] {
+/** Search nodes the center solution may spend on a parity target before it falls back to the flip. */
+const N_PARITY_BUDGET = 20_000;
+
+/**
+ * Shortest move sequence (IDA* over the rows) that solves the side centers and, unless nFlips is null, flips
+ * the wing orbits in nFlips; null when that takes more than nBudget nodes (rare, on 6x6 / 7x7).
+ */
+function solveCenters(start: Rows, nSize: number, nFlips: number | null, nBudget = Infinity): Move[] | null {
   const aTables = pruneTables(nSize);
   const aPairs = rowPairs(nSize);
   const aMoves = centerMoves(nSize);
-  const h = (rows: Rows) => Math.max(0, ...aPairs.map((pair, i) => (aTables[i] as Uint8Array)[pairKey(rows, nSize, pair)] as number));
+  const h = (rows: Rows, nNeed: number | null) =>
+    Math.max(
+      0,
+      ...aPairs.map((pair, i) => {
+        const table = aTables[i] as Uint8Array;
+        const nKey = pairKey(rows, nSize, pair) * 2;
+        return nNeed === null ? Math.min(table[nKey] as number, table[nKey + 1] as number) : (table[nKey + ((nNeed >> i) & 1)] as number);
+      }),
+    );
   const aPath: Move[] = [];
-  const search = (rows: Rows, nLeft: number, prev: Move | undefined): boolean => {
-    const nH = h(rows);
+  let nNodes = 0;
+  // Turns that commute (all U / D turns; F2 and B2; R2 and L2) are tried in one order only.
+  const search = (rows: Rows, nNeed: number | null, nLeft: number, nPrev: number): boolean => {
+    nNodes++;
+    const nH = h(rows, nNeed);
     if (nH === 0) return true;
-    if (nH > nLeft) return false;
-    for (const m of aMoves) {
-      if (prev && prev.sFace === m.sFace && prev.nDepth === m.nDepth) continue;
+    if (nH > nLeft || nNodes > nBudget) return false;
+    const prev = aMoves[nPrev];
+    for (let i = 0; i < aMoves.length; i++) {
+      const m = aMoves[i] as Move;
+      if (prev && (bSameBlock(prev, m) || (M_AXIS[prev.sFace] === M_AXIS[m.sFace] && i < nPrev))) continue;
       aPath.push(m);
-      if (search(turnRows(rows, nSize, m), nLeft - 1, m)) return true;
+      if (search(turnRows(rows, nSize, m), nNeed === null ? null : nNeed ^ wingParityFlips(m), nLeft - 1, i)) return true;
       aPath.pop();
     }
     return false;
   };
-  for (let nDepth = 0; ; nDepth++) if (search(start, nDepth, undefined)) return aPath;
+  for (let nDepth = 0; nNodes <= nBudget; nDepth++) if (search(start, nFlips, nDepth, -1)) return aPath;
+  return null;
 }
 
 /* ---------- White cross edges (L8E) as whole 3x3 edges ---------- */
@@ -283,10 +301,13 @@ function solveCross(aCross: readonly Edge[]): Move[] {
 
 /* ---------- Edge pieces (wings, midges) to measure mixing ---------- */
 
-/** Steps of the walk: 25 on 5x5, 7 more per size; each the best of 10 random candidates. */
-const N_STEPS = 25;
-const N_STEPS_PER_SIZE = 7;
-const N_CANDIDATES = 10;
+/**
+ * Steps of the walk, each the best of 30 random candidates (enough to split the pairs as well as a WCA
+ * scramble does on 5x5 to 7x7), and random outer turns at the end.
+ */
+const N_STEPS = 22;
+const N_CANDIDATES = 30;
+const N_OUTER_TURNS = 8;
 /** Score per turn a candidate costs, and the weight of pairs in vertical slots (the centers' solution moves them). */
 const N_TURN_COST = 0.3;
 const N_RING_WEIGHT = 0.5;
@@ -409,8 +430,7 @@ function walkAndSolve(nSize: number, bL8e: boolean, rand: () => number): Move[] 
     const p: Move = { sFace: pick(A_SIDES, rand), nDepth: 1, k: pick([1, 3], rand) };
     return [p, { sFace: pick(["U", "D"] as const, rand), nDepth: 1, k: power(rand) }, inverse(p)];
   };
-  const nSteps = N_STEPS + N_STEPS_PER_SIZE * (nSize - 5);
-  for (let nDone = 0; nDone < nSteps; ) {
+  for (let nDone = 0; nDone < N_STEPS; ) {
     const prev = aOut[aOut.length - 1];
     let best: { aStep: Move[]; next: NonNullable<ReturnType<typeof tryStep>> } | null = null;
     let nBest = Infinity;
@@ -430,16 +450,21 @@ function walkAndSolve(nSize: number, bL8e: boolean, rand: () => number): Move[] 
     aOut.push(...best.aStep);
     nDone++;
   }
-  const aCenters = solveCenters(rows, nSize);
-  aOut.push(...aCenters);
-  // A random parity per wing orbit (the shortest centre solution alone left them even 88-99 % of the time).
-  const nFlips = aOut.reduce((n, m) => n ^ wingParityFlips(m), 0) ^ randInt(2 ** wideDepths(nSize).length, rand);
-  const aFlip = parityFlip(nFlips, rand);
-  aOut.push(...aFlip);
+  // A random parity per wing orbit (the shortest center solution alone left them even 88-99 % of the time):
+  // solved together with the centers, or, when that search runs long, by a flip after them.
+  const parityOf = (aMoves: readonly Move[]) => aMoves.reduce((n, m) => n ^ wingParityFlips(m), 0);
+  const nFlips = parityOf(aOut) ^ randInt(2 ** wideDepths(nSize).length, rand);
+  const aCenters = solveCenters(rows, nSize, nFlips, N_PARITY_BUDGET) ?? (solveCenters(rows, nSize, null) as Move[]);
+  const aFlip = parityFlip(nFlips ^ parityOf(aCenters), rand);
+  // Random outer turns (they never move a center piece off its face): the walk leaves single edge pieces
+  // biased in place, 8 turns bring their places, corners and pairs of pieces to a random state's statistics.
+  const aOuter: Move[] = [];
+  while (aOuter.length < N_OUTER_TURNS) aOuter.push(freeTurn(A_FACES, [1], aOuter[aOuter.length - 1], rand));
+  aOut.push(...aCenters, ...aFlip, ...aOuter);
   if (bL8e) {
-    // The centers' solution and the parity flip only turn U / D layers and half turn sides: the cross edges
-    // stay whole.
-    for (const m of [...aCenters, ...aFlip]) aCross = aCross.map((e) => turnEdge(e, m.sFace, m.k));
+    // The centers' solution and the parity flip only turn U / D layers and half turn sides, the rest are outer
+    // turns: the cross edges stay whole.
+    for (const m of [...aCenters, ...aFlip, ...aOuter]) aCross = aCross.map((e) => turnEdge(e, m.sFace, m.k));
     aOut.push(...solveCross(aCross));
   }
   return aOut;
@@ -488,16 +513,6 @@ function parityFlip(nMask: number, rand: () => number): Move[] {
   });
 }
 
-/**
- * The 3x3x3 part after the walk (lib/scramble/cubing.ts solves it with cubing.js and appends it in outer
- * turns, which never move a center piece off its face): a random state of the corners and middle edges, and
- * the wing pairs carried to random places. Redux: everything; L8E: the U cross edges stay (cubing.js edge
- * slots 0-3 are UF, UR, UB, UL).
- */
-export const M_BIG_METHOD_3X3: Partial<Record<BigMethodTypeId, SubsetSpec>> = {
-  redges: { aEdges: A_ALL_EDGES, aEdgeTwists: A_ALL_EDGES, aCorners: A_ALL_CORNERS, aCornerTwists: A_ALL_CORNERS },
-  yaul8e: { aEdges: A_ALL_EDGES.slice(4), aEdgeTwists: A_ALL_EDGES.slice(4), aCorners: A_ALL_CORNERS, aCornerTwists: A_ALL_CORNERS },
-};
 
 /** Yau cross edges: white (U) and yellow (D) centers solved: outer turns plus wide U and D turns. */
 function yauCross(nSize: number, rand: () => number): Move[] {
@@ -563,27 +578,13 @@ export function bld5Scramble(rand: () => number = Math.random): string {
   return [randomMoveScramble(5, rand), sTop, sFront].filter(Boolean).join(" ");
 }
 
-/** Outer turns of a 3x3x3 scramble ("R U2 F'") as moves. */
-const outerMoves = (s3x3: string): Move[] =>
-  s3x3
-    .split(" ")
-    .filter(Boolean)
-    .map((s) => {
-      if (!/^[UDRLFB][2']?$/.test(s)) throw new Error(`Not an outer turn: ${s}`);
-      return s;
-    })
-    .map((s) => ({ sFace: s[0] as Face, nDepth: 1, k: s[1] === "2" ? 2 : s[1] === "'" ? 3 : 1 }));
-
-/**
- * A scramble of a big-cube method type for an N x N x N cube (5, 6 or 7); s3x3: the 3x3x3 part
- * (M_BIG_METHOD_3X3) in outer turns, appended and merged.
- */
-export function bigMethodScramble(sId: BigMethodTypeId, nSize: number, rand: () => number = Math.random, s3x3 = ""): string {
+/** A scramble of a big-cube method type for an N x N x N cube (5, 6 or 7). */
+export function bigMethodScramble(sId: BigMethodTypeId, nSize: number, rand: () => number = Math.random): string {
   const M_MAKE: Record<BigMethodTypeId, () => Move[]> = {
     yaul8e: () => walkAndSolve(nSize, true, rand),
     yaucross: () => yauCross(nSize, rand),
     redges: () => walkAndSolve(nSize, false, rand),
     hoyacross: () => hoyaCross(nSize, rand),
   };
-  return merged([...M_MAKE[sId](), ...outerMoves(s3x3)]).map(notation).join(" ");
+  return merged(M_MAKE[sId]()).map(notation).join(" ");
 }

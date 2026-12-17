@@ -539,8 +539,8 @@ test("5x5 to 7x7 have method scramble types: Yau, Redux and Hoya tabs", async ({
   await expect(sheet.getByRole("button", { name: /^Redux edges/ })).toHaveCount(0);
   await sheet.getByRole("button", { name: /^Yau L8E/ }).click();
   await expect(page.getByTestId("scramble-type")).toHaveText("Yau L8E");
-  // L8E: walk, centers, parity flip, cross and the random-state 3x3x3 part (about 57 turns on 5x5).
-  await expect(page.getByTestId("scramble")).toHaveText(/^([UDRLFB]w?[2']? ?){25,80}$/, { timeout: 30_000 });
+  // L8E: walk, centers with parity, outer turns and the cross (about 43 turns on 5x5).
+  await expect(page.getByTestId("scramble")).toHaveText(/^([UDRLFB]w?[2']? ?){25,60}$/, { timeout: 30_000 });
 
   await createSession(page, "Seven", "Standard", "7x7");
   await page.getByRole("link", { name: "Timer" }).click();

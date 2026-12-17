@@ -1,22 +1,9 @@
-import { KPattern } from "cubing/kpuzzle";
-import { cube3x3x3, puzzles } from "cubing/puzzles";
-import { experimentalSolve3x3x3IgnoringCenters } from "cubing/search";
+import { puzzles } from "cubing/puzzles";
 import { describe, expect, it } from "vitest";
 import { nxnAfter, type Sticker } from "@/lib/algs/nxn";
-import { A_BIG_METHOD_TYPES, bigMethodScramble, bld5Scramble, M_BIG_METHOD_3X3, randomMoveScramble, type BigMethodTypeId } from "@/lib/scramble/bigCubeMethods";
+import { A_BIG_METHOD_TYPES, bigMethodScramble, bld5Scramble, randomMoveScramble, type BigMethodTypeId } from "@/lib/scramble/bigCubeMethods";
 import { effectiveScrambleType, scrambleTypesFor } from "@/lib/scramble/scrambleTypes";
-import { randomSubsetState } from "@/lib/scramble/subsets";
 import { seededRandom } from "./support/syncSamples";
-
-/** The 3x3x3 part of a type, as lib/scramble/cubing.ts makes it (cubing.js solves the random state). */
-async function part3x3(sId: BigMethodTypeId, rand: () => number): Promise<string> {
-  const spec = M_BIG_METHOD_3X3[sId];
-  if (!spec) return "";
-  const kpuzzle = await cube3x3x3.kpuzzle();
-  const state = randomSubsetState(spec, rand);
-  const pattern = new KPattern(kpuzzle, { ...kpuzzle.defaultPattern().patternData, EDGES: state.EDGES, CORNERS: state.CORNERS });
-  return (await experimentalSolve3x3x3IgnoringCenters(pattern)).invert().toString().replace(/2'/g, "2");
-}
 
 const A_SIZES = [5, 6, 7] as const;
 type Face = "U" | "D" | "R" | "L" | "F" | "B";
@@ -90,7 +77,7 @@ describe("big-cube method scrambles", () => {
     expect(effectiveScrambleType("444", "redges")).toBeNull();
   });
 
-  it("keep the step's pieces solved and mix the rest about as a random state would", async () => {
+  it("keep the step's pieces solved and mix the rest about as a random state would", () => {
     const rand = seededRandom(7);
     for (const nSize of A_SIZES)
       for (const sId of A_BIG_METHOD_TYPES) {
@@ -100,7 +87,7 @@ describe("big-cube method scrambles", () => {
         let nLength = 0;
         let nBlocks = 0;
         for (let i = 0; i < 12; i++) {
-          const sScramble = bigMethodScramble(sId, nSize, rand, await part3x3(sId, rand));
+          const sScramble = bigMethodScramble(sId, nSize, rand);
           expect(sScramble).toMatch(nSize === 5 ? /^([UDRLFB]w?[2']? ?)+$/ : /^(3?[UDRLFB]w?[2']? ?)+$/);
           // Merged: no layer block twice in a run of turns on one axis.
           // (Method scrambles may turn 3Uw and 3Dw in one run on 6x6: with the centers solved that is no rotation.)
@@ -123,12 +110,12 @@ describe("big-cube method scrambles", () => {
         // A random state has about 1/6 (L8E: about 1/5) of the free edge and corner stickers on their own face.
         expect(nHome / nFree, `${sId} ${nSize}`).toBeLessThan(0.27);
         // A random state: about 0.04-0.07; one wide turn out and back around each trigger left 0.2-0.47, a blind
-        // walk 0.25-0.32. The guided walk (L8E, Redux) measures 0.02-0.05 in 40-65 turns, plus the parity flip
-        // and the 3x3x3 part: about 57-64 / 71-78 / 78-86. Yau cross and Hoya (random turns, approved as they
-        // are) leave more.
+        // walk 0.25-0.32. The guided walk (L8E, Redux) with 22 steps, the parity and 8 outer turns measures
+        // 0.04-0.06 in about 49 / 54 / 54 turns, shorter than WCA scrambles. Yau cross and Hoya (random turns,
+        // approved as they are) leave more.
         const bGuided = sId === "yaul8e" || sId === "redges";
         expect(nBlocks / 12, `${sId} ${nSize} blocks`).toBeLessThan(bGuided ? 0.08 : sId === "hoyacross" ? 0.3 : 0.16);
-        expect(nLength / 12, `${sId} ${nSize}`).toBeLessThanOrEqual(bGuided ? 72 + 12 * (nSize - 5) : 90 + 25 * (nSize - 5));
+        expect(nLength / 12, `${sId} ${nSize}`).toBeLessThanOrEqual(bGuided ? 58 + 4 * (nSize - 5) : 90 + 25 * (nSize - 5));
       }
     // Dozens of guided walks with centre and cross solves: well over 5 s under coverage in CI.
   }, 60_000);
@@ -190,7 +177,7 @@ describe("big-cube method scrambles", () => {
       const kpuzzle = await loader.kpuzzle();
       for (const sId of A_BIG_METHOD_TYPES)
         for (let i = 0; i < 4; i++) {
-          const data = kpuzzle.defaultPattern().applyAlg(bigMethodScramble(sId, nSize, rand, await part3x3(sId, rand))).patternData;
+          const data = kpuzzle.defaultPattern().applyAlg(bigMethodScramble(sId, nSize, rand)).patternData;
           for (const [sOrbit, orbit] of Object.entries(data)) {
             // The fixed centers (an orbit of 6) are ordered differently in cubing.js; the sticker model checks them.
             if (!sOrbit.startsWith("CENTERS") || orbit.pieces.length === 6) continue;
