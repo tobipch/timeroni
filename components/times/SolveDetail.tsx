@@ -113,6 +113,13 @@ function solveContext(sSolveId: string, aOldestFirst: readonly Solve[], aStatIds
   };
 }
 
+/** "Faster than 76 % of your solves"; the ends in words ("Faster than 0 %" reads like an error). */
+function fasterText(nPercent: number): string {
+  if (nPercent === 100) return "Your fastest solve";
+  if (nPercent === 0) return "Your slowest solve";
+  return `Faster than ${nPercent} % of your solves`;
+}
+
 /** The drawing for the share image: the puzzle's own SVG (cubing.js keeps its drawing in a closed shadow root). */
 async function drawingSvg(sPuzzle: string, sScramble: string, elPreview: HTMLElement | null): Promise<string | null> {
   const elOwn = elPreview?.querySelector("svg");
@@ -207,8 +214,13 @@ function DetailBody({ solve, commitRef, onClose, onDeleted, onOpenAverage }: Bod
           sDate: new Date(solve.createdAt).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }),
           sTime,
           sPr: context.nPrRank === null ? null : `PR ${context.nPrRank}`,
-          aAverages: context.aAverages.map((a) => ({ sLabel: a.sId, sValue: formatStat(a.nValueMs, nDp) })),
-          sScramble: solve.scramble,
+          // MultiBLD: the points instead of averages, and no scrambles (one per cube would fill the card).
+          aAverages: solve.multi
+            ? isMultiDnf(solve.multi)
+              ? []
+              : [{ sLabel: "points", sValue: String(multiPoints(solve.multi)) }]
+            : context.aAverages.map((a) => ({ sLabel: a.sId, sValue: formatStat(a.nValueMs, nDp) })),
+          sScramble: solve.multi ? "" : solve.scramble,
           sDrawingSvg: solve.scramble && !solve.multi ? await drawingSvg(event.puzzle, solve.scramble, elPreviewRef.current) : null,
           sFooter: location.host,
         },
@@ -257,7 +269,7 @@ function DetailBody({ solve, commitRef, onClose, onDeleted, onOpenAverage }: Bod
         </p>
         {context.nFasterThan !== null && (
           <p className="mt-1 text-sm text-muted" data-testid="detail-faster">
-            Faster than {context.nFasterThan} % of your solves
+            {fasterText(context.nFasterThan)}
           </p>
         )}
       </div>
@@ -287,13 +299,23 @@ function DetailBody({ solve, commitRef, onClose, onDeleted, onOpenAverage }: Bod
           onClick={() => void copyScramble()}
           data-testid="detail-scramble"
         >
-          <span className="block font-mono text-[17px] font-semibold break-words whitespace-pre-line">
-            <ScrambleText sScramble={solve.scramble} />
-          </span>
+          {solve.multi ? (
+            // MultiBLD: one scramble per cube, numbered and wrapped (fitting each on one line made them tiny).
+            <ol className="flex list-inside list-decimal flex-col gap-1.5 font-mono text-[13px] font-semibold break-words marker:text-muted">
+              {solve.scramble.split("\n").map((s, i) => (
+                <li key={i}>{s}</li>
+              ))}
+            </ol>
+          ) : (
+            <span className="@container block font-mono text-[17px] font-semibold break-words whitespace-pre-line">
+              <ScrambleText sScramble={solve.scramble} sWidth="100cqi" />
+            </span>
+          )}
           <span className={`absolute top-3 right-3 ${bCopied ? "text-ready" : "text-muted"}`}>{bCopied ? <CheckIcon /> : <CopyIcon />}</span>
         </button>
       ) : (
-        <p className={`${S_CARD} text-sm text-muted`}>Retrieving scramble failed.</p>
+        // Timer Only sessions have no scrambles: nothing to say.
+        session?.type !== "timeronly" && <p className={`${S_CARD} text-sm text-muted`}>Retrieving scramble failed.</p>
       )}
 
       {((solve.scramble && !solve.multi) || context.aAverages.length > 0) && (

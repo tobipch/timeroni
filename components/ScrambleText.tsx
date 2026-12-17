@@ -5,10 +5,10 @@
  * about 0.6 em each in the mono font). The text itself stays as it is, so selecting and copying it is
  * unchanged.
  */
-export function ScrambleText({ sScramble }: { sScramble: string }) {
+export function ScrambleText({ sScramble, sWidth = "(min(100vw, 48rem) - 3rem)" }: { sScramble: string; /** CSS width the lines must fit (default: the page). */ sWidth?: string }) {
   if (sScramble.includes("\n")) {
     const nWidest = Math.max(...sScramble.split("\n").map((s) => s.length));
-    const sFit = `min(1em, calc((min(100vw, 48rem) - 3rem) / ${(nWidest * 0.62).toFixed(1)}))`;
+    const sFit = `min(1em, calc(${sWidth} / ${(nWidest * 0.62).toFixed(1)}))`;
     return (
       <span className="inline-block text-left" style={{ fontSize: sFit }} data-testid="scramble-lines">
         {sScramble.split("\n").map((s, i) => (

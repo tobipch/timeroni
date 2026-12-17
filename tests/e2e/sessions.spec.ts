@@ -78,7 +78,7 @@ test("Time Detail: faster than, averages then, redo scramble", async ({ page }) 
 
   await list.getByRole("listitem").first().getByRole("button").click();
   const detail = page.getByRole("dialog", { name: "Time Detail" });
-  await expect(detail.getByTestId("detail-faster")).toHaveText(/^Faster than \d+ % of your solves$/);
+  await expect(detail.getByTestId("detail-faster")).toHaveText(/^(Faster than \d+ % of your solves|Your fastest solve|Your slowest solve)$/);
   // The ao5 box opens the Stats Detail of the window ending at this solve; a time there opens its Time Detail.
   await detail.getByTestId("detail-averages").getByRole("button", { name: /^ao5/ }).click();
   const statsDetail = page.getByRole("dialog", { name: "Stats Detail" });
