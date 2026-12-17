@@ -103,7 +103,18 @@ and conventions apply here too.
   2026-12-11). Share of neighbouring wings that still look paired (random state 0.04-0.07): v1 0.20-0.27 (L8E)
   / 0.37-0.47 (Redux), v2 0.08-0.13 in 70-130 moves, a blind walk of the same moves 0.25-0.32, v3 (guided)
   0.02-0.05 in about 40 / 55 / 62 moves (L8E) and 43 / 55 / 64 (Redux), shorter than WCA scrambles. Hoya
-  kept as it was (approved). `bigCubeMethods.test.ts`: kept pieces on the NxN sticker model and on cubing.js's
+  kept as it was (approved). Randomness review (user question 2026-12-17, "how random is Redux really"),
+  measured with cubing.js piece orbits against a 600-1000-turn random reference: the walk left each wing orbit
+  even 88-99 % of the time (a random state: 50 %, i.e. 5x5-7x7 last-two-edges parity almost never came up),
+  and single wing / middle edge positions were biased (total variation about 0.12-0.17 against a noise floor
+  of 0.03-0.07); corners were fine. Since then (Redux and L8E): after the centers, a center-keeping flip
+  (Uw F2 x4 Uw, 3Uw F2 x4 3Uw, or a 12-turn one for the inner wings alone; seen from a random one of 8 sides)
+  gives each wing orbit a random parity, and `lib/scramble/cubing.ts` appends a random-state 3x3x3 part in
+  outer turns (cubing.js; Redux: all pieces, L8E: the U cross edges stay), which never moves a center piece
+  off its face. Measured after: parity 50 / 50 per orbit, positions at the noise floor, pairs unchanged
+  (outer turns move whole dedges). Cost: about 64 / 78 / 86 turns (WCA: 60 / 80 / 100), generation time as
+  before plus one 3x3x3 solve in the worker. A parity target inside the center IDA* was tried first: about
+  3 turns shorter but up to 5 s on 6x6 / 7x7, dropped. `bigCubeMethods.test.ts`: kept pieces on the NxN sticker model and on cubing.js's
   big cubes (24-piece center orbits; its fixed centers are ordered differently), free stickers on their own
   face about as often as in a random state (~1/6), block share (L8E / Redux below 0.08, Yau cross 0.16, Hoya
-  0.3) and length (L8E / Redux at most 50 / 65 / 80).
+  0.3), length (L8E / Redux at most 72 / 84 / 96 with the 3x3x3 part) and wing parity (each orbit odd 35-65 %).

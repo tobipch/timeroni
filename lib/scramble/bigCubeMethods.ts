@@ -14,11 +14,20 @@
  *   pieces (fewest neighbouring wings still alike per turn), so about 40-65 turns mix the edges as much as a
  *   random state. L8E keeps the white cross edges whole: they never sit in a vertical (E-layer) slot while a
  *   wide turn runs, so after the centers they are solved like a 3x3 cross (table of all cross states).
+ *   Then a center-keeping flip gives each wing orbit a random parity (the last-two-edges parity of a random
+ *   state, which the shortest center solution alone almost never left), and lib/scramble/cubing.ts appends a
+ *   random-state 3x3x3 part in outer turns (M_BIG_METHOD_3X3): corners and middle edges as random as in a
+ *   random state, and the wing pairs at random places.
  * - Hoya cross edges: Rw F Rw' (and its mirrors) swaps strips between the F and D centers only, so the white
  *   (U), orange (L), red (R) and blue (B) centers stay.
  * tests/unit/bigCubeMethods.test.ts checks the kept pieces on an NxN sticker model and on cubing.js, and how
  * well the rest mixes (single stickers, neighbouring wings that still look paired).
  */
+import type { SubsetSpec } from "./subsets";
+
+const A_ALL_EDGES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const A_ALL_CORNERS = [0, 1, 2, 3, 4, 5, 6, 7];
+
 export const A_BIG_METHOD_TYPES = ["yaul8e", "yaucross", "redges", "hoyacross"] as const;
 export type BigMethodTypeId = (typeof A_BIG_METHOD_TYPES)[number];
 
@@ -423,13 +432,72 @@ function walkAndSolve(nSize: number, bL8e: boolean, rand: () => number): Move[] 
   }
   const aCenters = solveCenters(rows, nSize);
   aOut.push(...aCenters);
+  // A random parity per wing orbit (the shortest centre solution alone left them even 88-99 % of the time).
+  const nFlips = aOut.reduce((n, m) => n ^ wingParityFlips(m), 0) ^ randInt(2 ** wideDepths(nSize).length, rand);
+  const aFlip = parityFlip(nFlips, rand);
+  aOut.push(...aFlip);
   if (bL8e) {
-    // The centers' solution only turns U / D layers and half turns sides; the cross edges stay whole.
-    for (const m of aCenters) aCross = aCross.map((e) => turnEdge(e, m.sFace, m.k));
+    // The centers' solution and the parity flip only turn U / D layers and half turn sides: the cross edges
+    // stay whole.
+    for (const m of [...aCenters, ...aFlip]) aCross = aCross.map((e) => turnEdge(e, m.sFace, m.k));
     aOut.push(...solveCross(aCross));
   }
   return aOut;
 }
+
+/* ---------- Wing parity ---------- */
+
+/**
+ * Wing orbits whose permutation parity a turn flips (bit i: the orbit of inner layer i + 2). A quarter turn
+ * of a block N layers deep turns inner layers 2..N once each, a 4-cycle of each one's wings; outer turns and
+ * half turns leave every wing parity as it is.
+ */
+const wingParityFlips = (m: Move) => (m.k % 2 === 1 && m.nDepth > 1 ? (1 << (m.nDepth - 1)) - 1 : 0);
+
+const uwF2 = (nDepth: number): Move[] => [
+  ...Array.from({ length: 4 }, (): Move[] => [{ sFace: "U", nDepth, k: 1 }, { sFace: "F", nDepth: 1, k: 2 }]).flat(),
+  { sFace: "U", nDepth, k: 1 },
+];
+/**
+ * Shortest center-keeping sequences that flip the wing orbits in the mask (IDA* on the rows model): Uw F2 x4
+ * Uw for the outer wings, the same with 3Uw for both orbits, and a 12-turn one for the inner wings alone.
+ */
+const M_PARITY_FLIPS: Record<number, () => Move[]> = {
+  1: () => uwF2(2),
+  2: () =>
+    [[2, "U", 1], [3, "U", 1], [1, "F", 2], [2, "U", 3], [3, "U", 1], [1, "F", 2], [3, "U", 1], [1, "F", 2], [2, "U", 3], [3, "U", 1], [1, "F", 2], [3, "U", 1]].map(
+      ([nDepth, sFace, k]) => ({ sFace: sFace as Face, nDepth: nDepth as number, k: k as number }),
+    ),
+  3: () => uwF2(3),
+};
+
+/**
+ * The flip for a mask, seen from a random one of 8 sides (a turn of the whole cube about U, then maybe z2),
+ * so it does not always read the same. A whole-cube rotation keeps a sequence center-keeping.
+ */
+function parityFlip(nMask: number, rand: () => number): Move[] {
+  const make = M_PARITY_FLIPS[nMask];
+  if (!make) return [];
+  const nShift = randInt(4, rand);
+  const bZ2 = rand() < 0.5;
+  const M_Z2: Partial<Record<Face, Face>> = { U: "D", D: "U", R: "L", L: "R" };
+  return make().map((m) => {
+    const nSide = A_SIDES.indexOf(m.sFace);
+    const sFace = nSide < 0 ? m.sFace : (A_SIDES[(nSide + nShift) % 4] as Face);
+    return { ...m, sFace: bZ2 ? (M_Z2[sFace] ?? sFace) : sFace };
+  });
+}
+
+/**
+ * The 3x3x3 part after the walk (lib/scramble/cubing.ts solves it with cubing.js and appends it in outer
+ * turns, which never move a center piece off its face): a random state of the corners and middle edges, and
+ * the wing pairs carried to random places. Redux: everything; L8E: the U cross edges stay (cubing.js edge
+ * slots 0-3 are UF, UR, UB, UL).
+ */
+export const M_BIG_METHOD_3X3: Partial<Record<BigMethodTypeId, SubsetSpec>> = {
+  redges: { aEdges: A_ALL_EDGES, aEdgeTwists: A_ALL_EDGES, aCorners: A_ALL_CORNERS, aCornerTwists: A_ALL_CORNERS },
+  yaul8e: { aEdges: A_ALL_EDGES.slice(4), aEdgeTwists: A_ALL_EDGES.slice(4), aCorners: A_ALL_CORNERS, aCornerTwists: A_ALL_CORNERS },
+};
 
 /** Yau cross edges: white (U) and yellow (D) centers solved: outer turns plus wide U and D turns. */
 function yauCross(nSize: number, rand: () => number): Move[] {
@@ -495,13 +563,27 @@ export function bld5Scramble(rand: () => number = Math.random): string {
   return [randomMoveScramble(5, rand), sTop, sFront].filter(Boolean).join(" ");
 }
 
-/** A scramble of a big-cube method type for an N x N x N cube (5, 6 or 7). */
-export function bigMethodScramble(sId: BigMethodTypeId, nSize: number, rand: () => number = Math.random): string {
+/** Outer turns of a 3x3x3 scramble ("R U2 F'") as moves. */
+const outerMoves = (s3x3: string): Move[] =>
+  s3x3
+    .split(" ")
+    .filter(Boolean)
+    .map((s) => {
+      if (!/^[UDRLFB][2']?$/.test(s)) throw new Error(`Not an outer turn: ${s}`);
+      return s;
+    })
+    .map((s) => ({ sFace: s[0] as Face, nDepth: 1, k: s[1] === "2" ? 2 : s[1] === "'" ? 3 : 1 }));
+
+/**
+ * A scramble of a big-cube method type for an N x N x N cube (5, 6 or 7); s3x3: the 3x3x3 part
+ * (M_BIG_METHOD_3X3) in outer turns, appended and merged.
+ */
+export function bigMethodScramble(sId: BigMethodTypeId, nSize: number, rand: () => number = Math.random, s3x3 = ""): string {
   const M_MAKE: Record<BigMethodTypeId, () => Move[]> = {
     yaul8e: () => walkAndSolve(nSize, true, rand),
     yaucross: () => yauCross(nSize, rand),
     redges: () => walkAndSolve(nSize, false, rand),
     hoyacross: () => hoyaCross(nSize, rand),
   };
-  return merged(M_MAKE[sId]()).map(notation).join(" ");
+  return merged([...M_MAKE[sId](), ...outerMoves(s3x3)]).map(notation).join(" ");
 }
