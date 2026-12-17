@@ -37,13 +37,15 @@ import {
   type Penalty,
   type Precision,
 } from "@/lib/timer/time";
+import { fitFontSize } from "@/components/fitText";
 import { SolveDetail } from "./SolveDetail";
 import { Scrubber } from "./Scrubber";
 import {
   groupByDay,
   groupByTime,
   groupMarks,
-  monthMarks,
+  dateMarks,
+  N_MIN_MARKS,
   prRanks,
   type JumpMark,
   type TimeGroup,
@@ -147,7 +149,7 @@ function TimeCell({
         type="button"
         aria-pressed={bSelecting ? bSelected : undefined}
         aria-label={nPrRank ? `${sText}, PR ${nPrRank}` : undefined}
-        className={`relative flex w-full items-center justify-center rounded-lg font-mono text-[17px] font-[650] tabular-nums select-none ${
+        className={`@container relative flex w-full items-center justify-center rounded-lg font-mono text-[17px] font-[650] tabular-nums select-none ${
           bSelected ? "bg-indent-0" : bFirst ? "bg-accent text-white" : "bg-surface"
         }`}
         style={{ height: N_CELL }}
@@ -164,7 +166,10 @@ function TimeCell({
               PR {nPrRank}
             </span>
           )}
-          <span className="block truncate leading-none">{sText}</span>
+          {/* Long times (+2, minutes) shrink to fit the cell instead of being cut off; one spare character covers the padding. */}
+          <span className="block truncate leading-none" style={{ fontSize: fitFontSize(`${sText} `, 17) }}>
+            {sText}
+          </span>
         </span>
         {bSelected && (
           <CircleCheckIcon
@@ -286,7 +291,7 @@ function buildLayout(aSolves: readonly Solve[], options: TimeListOptions, bNoTim
     }
     for (let i = 0; i < group.items.length; i += N_COLUMNS) push({ kind: "cells", aSolves: group.items.slice(i, i + N_COLUMNS) }, N_CELL + N_GAP);
   }
-  const aMarks = bByDate ? monthMarks(aGroups, (s) => s.createdAt, nNow) : groupMarks(aGroups.filter((g) => g.sLabel !== null));
+  const aMarks = bByDate ? dateMarks(aGroups, (s) => s.createdAt, nNow) : groupMarks(aGroups.filter((g) => g.sLabel !== null));
   return { aRows, aRowTops, aMarks, aMarkTops: aMarks.map((m) => aGroupTops[m.nGroup] ?? 0) };
 }
 
@@ -354,7 +359,7 @@ export function TimesScreen() {
   );
   const listRef = useRef<HTMLDivElement>(null);
   const [nListTop, setListTop] = useState(0);
-  const bScrubber = layout.aMarks.length >= 2 && layout.aRows.length > N_SCRUBBER_MIN_ROWS;
+  const bScrubber = layout.aMarks.length >= N_MIN_MARKS && layout.aRows.length > N_SCRUBBER_MIN_ROWS;
   const nCurrentMark = currentMark(layout.aMarkTops, nListTop);
   const aRounds = useMemo(
     () => (bCompsim ? buildRounds(data.solves) : []),

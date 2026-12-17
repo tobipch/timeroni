@@ -7,7 +7,9 @@ import {
   groupByDay,
   groupByTime,
   groupMarks,
+  dateMarks,
   monthMarks,
+  weekMarks,
   prRankCount,
   prRanks,
 } from "@/lib/stats/timeGroups";
@@ -105,6 +107,35 @@ describe("monthMarks", () => {
       { sShort: "2025", sLong: "December 2025", nCount: 1, nGroup: 3 },
       { sShort: "Nov", sLong: "November 2025", nCount: 1, nGroup: 4 },
     ]);
+  });
+});
+
+describe("weekMarks", () => {
+  it("marks ISO calendar weeks with their date range", () => {
+    const nNow = new Date(2026, 11, 17).getTime();
+    // 17 Dec 2026 is in week 51; 31 Dec 2026 - 3 Jan 2027 is week 53 of 2026; 4 Jan 2027 starts week 1.
+    const aItems = [new Date(2027, 0, 4), new Date(2027, 0, 2), new Date(2026, 11, 31), new Date(2026, 11, 17), new Date(2026, 11, 14)].map((d) => d.getTime());
+    const aGroups = groupByDay(aItems, (n) => n, 0, nNow);
+    expect(weekMarks(aGroups, (n) => n)).toEqual([
+      { sShort: "W1", sLong: "Week 1, 4-10 Jan", nCount: 1, nGroup: 0 },
+      { sShort: "W53", sLong: "Week 53, 28 Dec-3 Jan", nCount: 2, nGroup: 1 },
+      { sShort: "W51", sLong: "Week 51, 14-20 Dec", nCount: 2, nGroup: 3 },
+    ]);
+  });
+});
+
+describe("dateMarks", () => {
+  const nNow = new Date(2026, 11, 17).getTime();
+  const marks = (aDates: Date[]) => {
+    const aItems = aDates.map((d) => d.getTime());
+    return dateMarks(groupByDay(aItems, (n) => n, 0, nNow), (n) => n, nNow).map((m) => m.sShort);
+  };
+  it("uses months from 3 months on", () => {
+    expect(marks([new Date(2026, 11, 1), new Date(2026, 10, 1), new Date(2026, 9, 1)])).toEqual(["Dec", "Nov", "Oct"]);
+  });
+  it("falls back to weeks, and to nothing below 3 weeks", () => {
+    expect(marks([new Date(2026, 11, 17), new Date(2026, 11, 10), new Date(2026, 10, 30)])).toEqual(["W51", "W50", "W49"]);
+    expect(marks([new Date(2026, 11, 17), new Date(2026, 11, 10)])).toEqual([]);
   });
 });
 

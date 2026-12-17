@@ -140,6 +140,47 @@ export function monthMarks<T>(aGroups: readonly TimeGroup<T>[], createdAt: (item
   return aMarks.map(({ sShort, sLong, nCount, nGroup }) => ({ sShort, sLong, nCount, nGroup }));
 }
 
+/** ISO week of a local date: its year (of the week's Thursday) and number 1-53, and the Monday it starts on. */
+function isoWeek(date: Date): { nYear: number; nWeek: number; monday: Date } {
+  const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7));
+  const thursday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 3);
+  const firstThursday = new Date(thursday.getFullYear(), 0, 4);
+  firstThursday.setDate(firstThursday.getDate() - ((firstThursday.getDay() + 6) % 7) + 3);
+  const nWeek = 1 + Math.round((thursday.getTime() - firstThursday.getTime()) / (7 * N_DAY_MS));
+  return { nYear: thursday.getFullYear(), nWeek, monday };
+}
+
+/** One mark per calendar week (date order): "W51", bubble "Week 51, 14-20 Dec". */
+export function weekMarks<T>(aGroups: readonly TimeGroup<T>[], createdAt: (item: T) => number): JumpMark[] {
+  const aMarks: (JumpMark & { sKey: string })[] = [];
+  aGroups.forEach((group, nGroup) => {
+    for (const item of group.items) {
+      const week = isoWeek(new Date(createdAt(item)));
+      const sKey = `${week.nYear}-${week.nWeek}`;
+      const last = aMarks[aMarks.length - 1];
+      if (last && last.sKey === sKey) {
+        last.nCount++;
+        continue;
+      }
+      const sunday = new Date(week.monday.getFullYear(), week.monday.getMonth(), week.monday.getDate() + 6);
+      const sStart = week.monday.getMonth() === sunday.getMonth() ? String(week.monday.getDate()) : `${week.monday.getDate()} ${A_MONTHS[week.monday.getMonth()] ?? ""}`;
+      aMarks.push({ sKey, sShort: `W${week.nWeek}`, sLong: `Week ${week.nWeek}, ${sStart}-${sunday.getDate()} ${A_MONTHS[sunday.getMonth()] ?? ""}`, nCount: 1, nGroup });
+    }
+  });
+  return aMarks.map(({ sShort, sLong, nCount, nGroup }) => ({ sShort, sLong, nCount, nGroup }));
+}
+
+/** Fewest marks for the scrubber to be worth its space (Tobi 2026-12-17: only when it makes sense). */
+export const N_MIN_MARKS = 3;
+
+/** Date order: months from 3 months on, else calendar weeks from 3 weeks on, else none (no scrubber). */
+export function dateMarks<T>(aGroups: readonly TimeGroup<T>[], createdAt: (item: T) => number, nNowMs: number): JumpMark[] {
+  const aMonths = monthMarks(aGroups, createdAt, nNowMs);
+  if (aMonths.length >= N_MIN_MARKS) return aMonths;
+  const aWeeks = weekMarks(aGroups, createdAt);
+  return aWeeks.length >= N_MIN_MARKS ? aWeeks : [];
+}
+
 /** One mark per group (time order). */
 export function groupMarks<T>(aGroups: readonly TimeGroup<T>[]): JumpMark[] {
   return aGroups.map((group, nGroup) => ({ sShort: group.sLabel ?? "", sLong: group.sLabel ?? "", nCount: group.items.length, nGroup }));

@@ -97,8 +97,11 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   median is slower: 5 s / 10 s / 1 min), DNFs last; FMC / MultiBLD sorted by time is one group. PR ranks:
   the fastest singles of the session get "PR 1" .. "PR n" (n = none below 5 solves, then floor(solves / 50),
   min 1, max 10) above the time, left-aligned with the time and vertically centred between cell top and
-  digits; PR 1 is filled with the accent. Not in comp sim / MultiBLD. Scrubber at the right edge (from 24
-  rows and 2 marks): months (year where it changes) or the time groups; drag or arrow keys jump, the bubble
+  digits; PR 1 is filled with the accent. Not in comp sim / MultiBLD. Scrubber at the right edge, only when it is worth its
+  space (Tobi 2026-12-17: more than 24 rows and at least 3 marks, else no bar and no padding): sorted by date
+  months (year where it changes) from 3 months on, else ISO calendar weeks ("W51", bubble "Week 51, 14-20
+  Dec") from 3 weeks on; sorted by time the time groups. Long times (+2, minutes) shrink to fit the cell
+  (`fitFontSize`) instead of being cut off; drag or arrow keys jump, the bubble
   shows "June 2026" / range and the solve count; works with search, filters and sort. Tap = "Time Detail";
   long press / right click = Copy, Penalty, Move To (same event only, "Only compatible sessions are shown"),
   Delete. Select mode: Select All / Cancel, ellipsis menu (Copy, Penalty, Move To, Delete; nothing selected:
