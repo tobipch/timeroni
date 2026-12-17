@@ -4,7 +4,7 @@
  * the scrubber at the right edge.
  */
 import { DNF } from "./average";
-import { dayKey } from "./daily";
+import { dayKey, shiftKey } from "./daily";
 
 /** Number of PR ranks shown: none below 5 solves, then one per 50 solves, at least 1, at most 10. */
 export function prRankCount(nSolves: number): number {
@@ -62,7 +62,8 @@ function runs<T>(aItems: readonly T[], keyOf: (item: T) => string, labelOf: (sKe
 /** Groups by the day of `createdAt` (the "day starts at" setting applies). */
 export function groupByDay<T>(aItems: readonly T[], createdAt: (item: T) => number, nDayStartHour: number, nNowMs: number): TimeGroup<T>[] {
   const sToday = dayKey(nNowMs, nDayStartHour);
-  const sYesterday = dayKey(nNowMs - N_DAY_MS, nDayStartHour);
+  // Calendar arithmetic: "now - 24 h" is the wrong day in the first hour after a DST change.
+  const sYesterday = shiftKey(sToday, -1);
   const nYear = new Date(nNowMs).getFullYear();
   return runs(aItems, (item) => dayKey(createdAt(item), nDayStartHour), (sKey) => dayLabel(sKey, sToday, sYesterday, nYear));
 }

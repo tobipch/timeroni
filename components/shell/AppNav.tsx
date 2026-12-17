@@ -25,6 +25,12 @@ export function AppNav() {
   const sPath = usePathname();
   const bTimer = sPath === "/";
   const [bQuickSwitch, setQuickSwitch] = useState(false);
+  // A route change (Android back gesture, a link) closes the quick switch; it would stay open over the new page.
+  const [sQuickSwitchPath, setQuickSwitchPath] = useState(sPath);
+  if (sQuickSwitchPath !== sPath) {
+    setQuickSwitchPath(sPath);
+    setQuickSwitch(false);
+  }
   const sessionsPress = useLongPress(() => setQuickSwitch(true), () => undefined);
   const closeQuickSwitch = useCallback(() => setQuickSwitch(false), []);
   return (

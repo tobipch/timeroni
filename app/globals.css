@@ -203,6 +203,40 @@ html[data-font-full] {
     font-size: 88px;
   }
 }
+/*
+ * Long times (10+ minutes, "+") would run off narrow phones (a digit is 0.6 em wide): the timer sets
+ * --time-chars to the length of the shown text and the size shrinks so it fits the width with 16 px each side.
+ */
+.timer-root [data-testid="time"].time-display {
+  font-size: min(56px, calc((100vw - 32px) / (0.6 * var(--time-chars, 1))));
+}
+.timer-root[data-phase="running"] [data-testid="time"].time-display {
+  font-size: min(70px, calc((100vw - 32px) / (0.6 * var(--time-chars, 1))));
+}
+@media (min-width: 48rem) {
+  .timer-root [data-testid="time"].time-display {
+    font-size: min(66px, calc((100vw - 32px) / (0.6 * var(--time-chars, 1))));
+  }
+  .timer-root[data-phase="running"] [data-testid="time"].time-display {
+    font-size: min(88px, calc((100vw - 32px) / (0.6 * var(--time-chars, 1))));
+  }
+}
+/*
+ * Phones in landscape (user report class: scramble gone after turning the phone): the timer area is only
+ * ~250 px high, so the bottom cards would leave no room for the scramble. They are left out there (the
+ * Stats tab has them) and the scramble ends right above the time.
+ */
+@media (orientation: landscape) and (max-height: 500px) {
+  .timer-root .timer-footer {
+    display: none;
+  }
+  .timer-root .timer-scramble-area {
+    bottom: calc(50% + 2.5rem);
+  }
+  .timer-root .timer-below {
+    top: calc(50% + 2.5rem + 0.5rem);
+  }
+}
 /* No scramble yet: grey, and the timer does not start (as CubeTime). */
 .timer-root[data-loading]:is([data-phase="idle"], [data-phase="result"]) .time-display {
   color: var(--color-muted);

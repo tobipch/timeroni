@@ -268,7 +268,10 @@ export function TimerScreen() {
 
   const setTimeText = useCallback((sText: string) => {
     const node = textNodeRef.current;
-    if (node && node.data !== sText) node.data = sText;
+    if (!node || node.data === sText) return;
+    // Long times (10+ minutes, "+") shrink to the screen width (CSS --time-chars); written only when the length changes.
+    if (node.data.length !== sText.length) node.parentElement?.style.setProperty("--time-chars", String(sText.length));
+    node.data = sText;
   }, []);
 
   // The time is a Text node written directly (no React render per frame). The node is the one
@@ -284,6 +287,7 @@ export function TimerScreen() {
     }
     const textNode = node as Text;
     textNode.data = idleText();
+    textNode.parentElement?.style.setProperty("--time-chars", String(textNode.data.length));
     textNodeRef.current = textNode;
     return () => {
       textNodeRef.current = null;
@@ -1144,11 +1148,11 @@ export function TimerScreen() {
           ) : (
             <div className="relative z-10 min-h-0 flex-1">
               {/* The scramble area takes its own touches: only the timer field starts an attempt (tester request). */}
-              <div className="hide-when-active pointer-events-auto absolute inset-x-0 top-0 bottom-[calc(50%+clamp(2rem,8vw,4.5rem))] flex items-center justify-center overflow-hidden" data-testid="scramble-area">
+              <div className="timer-scramble-area hide-when-active pointer-events-auto absolute inset-x-0 top-0 bottom-[calc(50%+clamp(2rem,8vw,4.5rem))] flex items-center justify-center overflow-hidden" data-testid="scramble-area">
                 {!bTimerOnly && scrambleElement}
               </div>
               <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">{timeElement}</div>
-              <div className="absolute inset-x-0 top-[calc(50%+clamp(2rem,8vw,4.5rem)+0.75rem)] flex flex-col items-center gap-3 px-4">
+              <div className="timer-below absolute inset-x-0 top-[calc(50%+clamp(2rem,8vw,4.5rem)+0.75rem)] flex flex-col items-center gap-3 px-4">
                 {belowTime}
               </div>
             </div>
@@ -1156,7 +1160,7 @@ export function TimerScreen() {
 
           {/* BLD: 6 px accuracy strip; other events: 28 px bars around the mean (22 px more). */}
           <footer
-            className={`hide-when-active pointer-events-auto relative z-10 flex flex-col justify-end gap-3 px-4 pb-4 ${
+            className={`timer-footer hide-when-active pointer-events-auto relative z-10 flex flex-col justify-end gap-3 px-4 pb-4 ${
               bWideStats ? (bBldEvent ? "h-[98px]" : "h-[120px]") : bBldEvent ? "h-[154px]" : "h-[176px]"
             }`}
           >

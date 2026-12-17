@@ -28,7 +28,7 @@ Export formats, import, backup reminder. Moved from CLAUDE.md; its rules and con
   updatedAt), csTimer solves by second + time + scramble against everything stored and earlier in the
   file. csTimer sessions merge into a session with the same name and event (re-import adds nothing);
   new sessions are created only when solves go into them. Imported sessions keep their ids (backup).
-- **Backup reminder** (spec): settings `nLastBackupAt` / `nBackupReminderAt`. The 30 days start on the
+- **Backup reminder** (spec; not shown while signed in to WCA sync, bug hunt 2026-12-17): settings `nLastBackupAt` / `nBackupReminderAt`. The 30 days start on the
   first visit of the Sessions tab; a Timeroni backup of all sessions restarts them; "Not Now" waits 7
   days. Due + solves -> card at the top of the Sessions tab ("Last backup: never / n days ago", "Back Up
   Now" = one-tap backup of everything, "Not Now").

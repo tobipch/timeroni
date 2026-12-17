@@ -59,6 +59,20 @@ describe("groupByDay", () => {
     ]);
   });
 
+  it("names yesterday right in the first hour after a DST change", () => {
+    const sTz = process.env.TZ;
+    process.env.TZ = "Europe/Zurich";
+    try {
+      // Monday 30 March 2026, 00:30: the Sunday before had only 23 hours (clocks went forward).
+      const nMonday = new Date(2026, 2, 30, 0, 30).getTime();
+      const aGroups = groupByDay([new Date(2026, 2, 29, 12).getTime()], (n) => n, 0, nMonday);
+      expect(aGroups.map((g) => g.sLabel)).toEqual(["Yesterday"]);
+    } finally {
+      if (sTz === undefined) delete process.env.TZ;
+      else process.env.TZ = sTz;
+    }
+  });
+
   it("respects the day start hour and adds the year for other years", () => {
     const aGroups = groupByDay([at(17, 2), new Date(2025, 0, 5, 12).getTime()], (n) => n, 4, nNow);
     expect(aGroups[0]?.sLabel).toBe("Yesterday");

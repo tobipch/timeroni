@@ -10,7 +10,10 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   ends immediately as DNF (raw time 0). Alerts at 8/12 s: voice or beep optional. As in CubeTime: colour
   yellow from 8 s, orange from 12 s, red from 15 s; "[+2]" next to the time after 15 s; counting down shows
   15 ... 0 and then "-"; "Cancel" under the time (setting "Show Cancel Inspection", default on).
-- **Timer display** (CubeTime): 56 px idle / 70 px running (66 / 88 from 48rem). Grey while no scramble is
+- **Timer display** (CubeTime): 56 px idle / 70 px running (66 / 88 from 48rem). Long times (10+ minutes,
+  "+") shrink so they fit the screen width (CSS `--time-chars`, set only when the text length changes; bug hunt
+  2026-12-17: "12:34.567" ran off 360 px phones while running). Phones in landscape (height <= 500 px): the
+  bottom cards are left out and the scramble ends right above the time (before, it had no room at all). Grey while no scramble is
   there; then the timer does not start (presses become swipe-only, gestures keep working). New sessions
   have a 0.5 s hold time.
 - **Multiphase**: `phasesMs` are cumulative split points (truncated), the last equals `timeMs`.

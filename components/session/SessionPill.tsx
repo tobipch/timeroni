@@ -92,7 +92,7 @@ export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
           {/* Playground: the puzzle is changed right here (CubeTime's scramble type picker). */}
           <select
             aria-label="Puzzle"
-            className="shrink-0 bg-transparent pr-1 text-[15px]"
+            className="shrink-0 bg-transparent pr-1 text-base"
             value={session.event}
             onChange={(e) => void getDataStore().updateSession(session.id, { event: e.target.value as EventId })}
           >
@@ -123,7 +123,7 @@ export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
             nTargetMs={session.settings.nTargetAo5Ms}
             onSave={(nMs) => void getDataStore().updateSession(session.id, { settings: { nTargetAo5Ms: nMs } })}
             sPlaceholder="0.00"
-            sClassName="w-[4.5rem] shrink-0 bg-transparent px-1.5 font-mono text-[15px]"
+            sClassName="w-[4.5rem] shrink-0 bg-transparent px-1.5 font-mono text-base"
           />
         </>
       )}

@@ -342,6 +342,21 @@ export function TimesScreen() {
   const [sStatus, setStatus] = useState<string | null>(null);
   const dismissUndo = useCallback(() => setUndoIds(null), []);
 
+  // Another session (quick switch, pill): a phase filter of a multiphase session would show every time of a
+  // normal session as DNF, and a selection or menu would act on solves that are no longer listed.
+  const [sShownSessionId, setShownSessionId] = useState(session?.id ?? null);
+  if ((session?.id ?? null) !== sShownSessionId) {
+    setShownSessionId(session?.id ?? null);
+    setOptions((prev) => (prev.nPhase === 0 ? prev : { ...prev, nPhase: 0 }));
+    setSelecting(false);
+    setSelected(new Set());
+    setSelectMenu(false);
+    setMenuSolveId(null);
+    setMenuRound(null);
+    setConfirm(null);
+    setUndoIds(null);
+  }
+
   const aSolves = useMemo(
     () =>
       timeList(data.solves, options, (solve) =>
@@ -349,9 +364,11 @@ export function TimesScreen() {
       ),
     [data.solves, options, nDp],
   );
+  const { aOldestFirst } = useMemo(() => sessionData(data.solves), [data.solves]);
+  // Oldest first, as in the Time Detail: on equal times the earlier solve holds the better rank in both places.
   const mPrRanks = useMemo(
-    () => (bCompsim || bMulti ? new Map<Solve, number>() : prRanks(data.solves, (s) => phaseValue(s, options.nPhase))),
-    [bCompsim, bMulti, data.solves, options.nPhase],
+    () => (bCompsim || bMulti ? new Map<Solve, number>() : prRanks(aOldestFirst, (s) => phaseValue(s, options.nPhase))),
+    [bCompsim, bMulti, aOldestFirst, options.nPhase],
   );
   const layout = useMemo(
     () => buildLayout(aSolves, options, session?.event === "333fm" || bMulti, settings.nDayStartHour, nDp),
@@ -370,7 +387,6 @@ export function TimesScreen() {
       ? aRounds[0]
       : null;
   const aOlderRounds = currentRound ? aRounds.slice(1) : aRounds;
-  const { aOldestFirst } = useMemo(() => sessionData(data.solves), [data.solves]);
   const aTargets = data.sessions.filter(
     (s) => s.id !== session?.id && s.event === session?.event,
   );
@@ -1066,8 +1082,8 @@ export function TimesScreen() {
         onClose={() => setConfirmEmpty(false)}
       >
         <p className="mb-4 text-sm text-muted">
-          Deleted solves and sessions are removed permanently from this device.
-          This cannot be undone.
+          The deleted solves of this session and the deleted sessions are
+          removed permanently from this device. This cannot be undone.
         </p>
         <div className="flex justify-end gap-2">
           <button

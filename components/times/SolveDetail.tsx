@@ -381,7 +381,7 @@ function DetailBody({ solve, commitRef, onClose, onDeleted, onOpenAverage }: Bod
           {aTargets.length > 0 && (
             <select
               aria-label="Move to"
-              className="rounded-md bg-surface px-2 py-1 text-sm"
+              className="rounded-md bg-surface px-2 py-1 text-base"
               value=""
               onChange={(e) => {
                 if (e.target.value) void getDataStore().moveSolves([solve.id], e.target.value).then((bOk) => bOk && onClose());

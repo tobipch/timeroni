@@ -299,13 +299,24 @@ export class DataStore {
     return this.patchSolves(aIds, () => ({ sessionId: sTargetSessionId, roundId: undefined }));
   }
 
-  /** Permanently removes soft-deleted solves and sessions (and the solves of deleted sessions). */
+  /**
+   * Permanently removes what the trash shows: the active session's soft-deleted solves and the deleted
+   * sessions (with their solves). Trashed solves of other sessions stay; they are only listed (and can only
+   * be restored) when their own session is open.
+   */
   async emptyTrash(): Promise<boolean> {
     const { db } = this.deps;
+    const sActiveId = this.sActiveId;
     return this.write("Emptying the trash", async () => {
       const aDeletedSessionIds = [...this.mSessions.values()].filter((s) => s.deleted).map((s) => s.id);
       await db.transaction("rw", db.solves, db.sessions, async () => {
-        await db.solves.filter((row: unknown) => isRecordDeleted(row)).delete();
+        if (sActiveId !== null) {
+          await db.solves
+            .where("[sessionId+createdAt]")
+            .between([sActiveId, Dexie.minKey], [sActiveId, Dexie.maxKey])
+            .filter((row: unknown) => isRecordDeleted(row))
+            .delete();
+        }
         for (const sSessionId of aDeletedSessionIds) {
           await db.solves.where("[sessionId+createdAt]").between([sSessionId, Dexie.minKey], [sSessionId, Dexie.maxKey]).delete();
         }

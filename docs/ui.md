@@ -108,7 +108,13 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   Clear Session). Deletes ask per "Show Solve Deletion Prompt" and go to the trash (undo toast; the confirm
   text says so instead of "cannot be undone"). Comp sim: current round as a grid, older rounds as bars
   (average, times, trimmed in parentheses; tap = Stats Detail; long press = "Delete Solve Group"); no search,
-  sort or select.
+  sort or select. Another session (quick switch, pill) resets the phase filter, the selection and open menus
+  (bug hunt 2026-12-17: a "Phase 2" filter showed every time of a normal session as DNF). PR ranks are
+  counted oldest first (on equal times the earlier solve ranks higher, as in the Time Detail). "Empty trash"
+  removes what the trash lists: the open session's deleted solves and the deleted sessions (trashed solves of
+  other sessions stay until their own session is open). The iOS install hint sits below the quick switch
+  (z 28); the quick switch closes on every route change (Android back gesture). Fields are never below 16 px
+  (iOS zooms the page otherwise; `tests/unit/iosFieldZoom.test.ts`).
 - **Time Detail** (redesign 2026-12-17): time (+2 / DNF with the raw time grey), event, middle dot, time or date,
   "Faster than x % of your solves" (share of the session's other solves that are slower; no exact rank, no
   gap to the PR, no comparison: Tobi's choice), OK / +2 / DNF segments, the scramble in a box (tap copies it:

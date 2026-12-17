@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { PinIcon, ShareIcon, WrenchIcon } from "@/components/Icons";
 import { PuzzleIcon, SessionTypeIcon } from "@/components/PuzzleIcon";
 import { Modal } from "@/components/Modal";
@@ -15,6 +15,7 @@ import { formatMs } from "@/lib/timer/time";
 import { snoozeBackup } from "@/lib/export/backupReminder";
 import { checkBackupReminder, exportSessions } from "@/lib/export/run";
 import { updateSettings } from "@/lib/settings/settings";
+import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
 import { PageMain } from "@/components/shell/PageMain";
 import { onNewSessionRequest } from "@/components/session/newSessionRequest";
 
@@ -189,6 +190,10 @@ export function SessionsScreen() {
   const [mCounts, setCounts] = useState<Record<string, number>>({});
   const [sLastBackup, setLastBackup] = useState<string | null>(null);
   const dismissToast = useCallback(() => setDeletedId(null), []);
+  // The backup reminder is for times kept only on this device (spec: "without an account"); a signed-in
+  // account syncs them, so the card ("only stored on this device") would be wrong there.
+  const account = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
+  const bSignedIn = account.status === "ready" && account.user !== null;
   const aSorted = useMemo(() => sortSessions(data.sessions), [data.sessions]);
   const aPinned = useMemo(() => aSorted.filter((s) => s.bPinned === true), [aSorted]);
   const aGroups = useMemo(() => groupSessions(aSorted.filter((s) => s.bPinned !== true)), [aSorted]);
@@ -229,7 +234,7 @@ export function SessionsScreen() {
           </Link>
         </div>
         <h1 className="pb-1 text-[34px] font-bold">Sessions</h1>
-        {sLastBackup !== null && <BackupReminder sLastBackup={sLastBackup} sessions={aSorted} onDone={() => setLastBackup(null)} />}
+        {sLastBackup !== null && !bSignedIn && <BackupReminder sLastBackup={sLastBackup} sessions={aSorted} onDone={() => setLastBackup(null)} />}
         <ul className="flex flex-col" aria-label="Sessions">
           {aPinned.length > 0 && (
             <li aria-hidden="true" className="flex items-center gap-1.5 pb-1.5 pl-1 text-[13px] font-medium text-muted">

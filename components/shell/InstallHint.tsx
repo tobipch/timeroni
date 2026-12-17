@@ -17,7 +17,8 @@ const noop = () => () => undefined;
 
 /**
  * iOS may evict website data of non-installed web apps; installing keeps solves safe.
- * Shown only on the timer screen, where it covers no controls (lists have action bars at the bottom).
+ * Shown only on the timer screen. It sits below the session quick switch (z-29 / z-31) and the tab bar,
+ * so a long press on the Sessions tab is never covered by it (iPhone report: "New" could not be tapped).
  */
 export function InstallHint() {
   const sPath = usePathname();
@@ -28,7 +29,7 @@ export function InstallHint() {
     <div
       role="status"
       data-testid="install-hint"
-      className="app-banners fixed inset-x-3 bottom-[calc(58px+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-xl bg-surface-2 px-4 py-3 text-sm shadow-lg"
+      className="app-banners fixed inset-x-3 bottom-[calc(58px+env(safe-area-inset-bottom))] z-[28] mx-auto flex max-w-xl items-center gap-3 rounded-xl bg-surface-2 px-4 py-3 text-sm shadow-lg"
     >
       <span className="flex-1">Add Timeroni to your Home Screen (Share, Add to Home Screen) so your data stays safe.</span>
       <button type="button" className="rounded-md px-2 py-1 text-muted" onClick={() => updateSettings({ bInstallHintDismissed: true })}>

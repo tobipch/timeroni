@@ -284,6 +284,22 @@ describe("sessions", () => {
     expect(await db.solves.get(solve.id)).toBeUndefined();
   });
 
+  it("emptying the trash keeps the trashed solves of other sessions (the trash only lists the open one)", async () => {
+    const { store, db } = await ready();
+    const sFirst = store.getSnapshot().activeSession?.id ?? "";
+    const hidden = (await store.addSolve(input))?.solve as Solve;
+    await store.deleteSolves([hidden.id]);
+    const other = await store.createSession({ name: "Other", event: "333", type: "standard" });
+    await store.setActiveSession(other?.id ?? "");
+    const shown = (await store.addSolve(input))?.solve as Solve;
+    await store.deleteSolves([shown.id]);
+    await store.emptyTrash();
+    expect(await db.solves.get(shown.id)).toBeUndefined();
+    expect((await db.solves.get(hidden.id))?.deleted).toBe(true);
+    await store.setActiveSession(sFirst);
+    expect(store.getSnapshot().deletedSolves.map((s) => s.id)).toEqual([hidden.id]);
+  });
+
   it("counts solves per session and pins sessions", async () => {
     const { store } = await ready();
     const other = await store.createSession({ name: "Other", event: "333", type: "standard" });
