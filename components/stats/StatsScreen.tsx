@@ -348,7 +348,15 @@ export function StatsScreen() {
         </div>
       </Modal>
 
-      <SolveDetail solve={detail} onClose={() => setDetailId(null)} onDeleted={(sId) => setUndoId(sId)} />
+      <SolveDetail
+        solve={detail}
+        onClose={() => setDetailId(null)}
+        onDeleted={(sId) => setUndoId(sId)}
+        onOpenAverage={(ref) => {
+          setDetailId(null);
+          setAverage(ref);
+        }}
+      />
       {sUndoId && (
         <UndoToast
           key={sUndoId}

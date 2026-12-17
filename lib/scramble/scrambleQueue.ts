@@ -64,6 +64,14 @@ export class ScrambleQueue {
     this.load(prefetch);
   }
 
+  /** Shows this scramble now (Time Detail's "Redo scramble"); the prefetched next one stays. */
+  show(sScramble: string): void {
+    this.nToken++;
+    this.nRetry = 0;
+    this.setCurrent({ status: "ready", eventId: this.eventId, scramble: sScramble });
+    this.maybePrefetch();
+  }
+
   /** Manual retry after an error. */
   retry(): void {
     if (this.current.status !== "error") return;

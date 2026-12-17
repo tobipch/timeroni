@@ -68,6 +68,31 @@ test("times grid: Time Detail, search, filters, sort, long-press menu, delete wi
   await expect(page.getByTestId("times-count")).toHaveText("1 solve");
 });
 
+test("Time Detail: faster than, averages then, redo scramble", async ({ page }) => {
+  for (let i = 0; i < 5; i++) await solveOnce(page);
+  await page.getByRole("link", { name: "Times" }).click();
+  const list = page.getByRole("list", { name: "Solves" });
+  await expect(list.getByRole("listitem")).toHaveCount(5);
+  // Five solves: one PR rank.
+  await expect(list.locator("[data-pr]")).toHaveCount(1);
+
+  await list.getByRole("listitem").first().getByRole("button").click();
+  const detail = page.getByRole("dialog", { name: "Time Detail" });
+  await expect(detail.getByTestId("detail-faster")).toHaveText(/^Faster than \d+ % of your solves$/);
+  // The ao5 box opens the Stats Detail of the window ending at this solve; a time there opens its Time Detail.
+  await detail.getByTestId("detail-averages").getByRole("button", { name: /^ao5/ }).click();
+  const statsDetail = page.getByRole("dialog", { name: "Stats Detail" });
+  await expect(statsDetail.getByTestId("stats-detail-times").getByRole("listitem")).toHaveCount(5);
+  await statsDetail.getByTestId("stats-detail-times").getByRole("button").first().click();
+
+  // Redo scramble: the timer shows that scramble again.
+  const normalize = (s: string) => s.replace(/\s+/g, " ").trim();
+  const sScramble = normalize(await detail.getByTestId("detail-scramble").innerText());
+  await detail.getByRole("button", { name: "Redo scramble" }).click();
+  await expect(page.getByTestId("timer-surface")).toBeVisible();
+  await expect.poll(async () => normalize(await page.getByTestId("scramble").innerText())).toBe(sScramble);
+});
+
 test("select mode: delete selected, trash restore and empty, clear session", async ({ page }) => {
   await solveOnce(page);
   await solveOnce(page);

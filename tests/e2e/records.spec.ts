@@ -59,7 +59,7 @@ test("record crowns: NR / CR / WR crown and pop-up on the timer, nothing in Time
 
   // Not in the times list or the Stats tab (user request).
   await page.getByRole("link", { name: "Times" }).click();
-  await expect(page.getByRole("button", { name: "3.000", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^3\.000(, PR \d+)?$/ })).toBeVisible();
   await expect(page.locator(".record-crown")).toHaveCount(0);
   await page.getByRole("link", { name: "Stats" }).click();
   await expect(page.getByTestId("best-single")).toHaveText("3.000");

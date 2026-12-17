@@ -34,6 +34,7 @@ import { triggerHaptic } from "@/lib/platform/haptics";
 import { releaseWakeLock, requestWakeLock } from "@/lib/platform/wakeLock";
 import { generateScramble } from "@/lib/scramble/cubing";
 import { countKindOf, getEvent } from "@/lib/scramble/events";
+import { subscribeRedo, takeRedo } from "@/lib/scramble/redo";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
 import { parseScrambleKey, scrambleKey } from "@/lib/scramble/scrambleTypes";
 import { getServerSettings, getSettings, subscribeSettings, type Settings } from "@/lib/settings/settings";
@@ -316,6 +317,17 @@ export function TimerScreen() {
     // Timer Only sessions have no scrambles: nothing is generated (MultiBLD makes its own).
     if (sEvent && !bNoQueue) queue.setEvent(scrambleKey(sEvent, sScrambleType, settings.bldScrambleSpec));
   }, [queue, sEvent, bNoQueue, sScrambleType, settings.bldScrambleSpec]);
+  // "Redo scramble" from the Time Detail: show that scramble once the session's queue is set up.
+  const sSessionId = session?.id;
+  useEffect(() => {
+    if (!sSessionId || !sEvent || bNoQueue) return;
+    const apply = () => {
+      const sScramble = takeRedo(sSessionId);
+      if (sScramble) queue.show(sScramble);
+    };
+    apply();
+    return subscribeRedo(apply);
+  }, [queue, sSessionId, sEvent, bNoQueue]);
 
   const saveSolve = useCallback(
     async (result: { nTimeMs: number; penalty: Penalty; phasesMs: number[] | null; multi?: { solved: number; attempted: number }; sScramble?: string; sComment?: string }) => {

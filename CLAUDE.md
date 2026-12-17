@@ -47,7 +47,7 @@ components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, Scra
 components/session/   SessionsScreen (CubeTime list, cards, long-press menu, New Session / Customise),
                       SessionPill (header, playground puzzle picker), TargetInput
 components/times/     TimesScreen (CubeTime grid, search, sort/filter menu, select mode, long-press menu,
-                      comp sim rounds, trash), SolveDetail ("Time Detail" sheet)
+                      comp sim rounds, trash, day / time groups, PR ranks), Scrubber (jump bar), SolveDetail ("Time Detail" sheet)
 components/settings/  SettingsScreen (Account card, CubeTime cards General / Appearance / Help & About Us, then
                       storage status and error log), AccountCard (WCA sign-in, sync status)
 components/stats/     StatsScreen (CubeTime blocks), CompsimBlocks, StatsBlock, TrendChart + DistributionChart (SVG/CSS),
@@ -69,7 +69,7 @@ lib/stats/            average.ts (aoN, mean, trimming), rolling.ts (all windows,
                       summary.ts (session stats, quick stats, BLD, phases, isBestSingle), prediction.ts
                       (BPA/WPA, target), charts.ts (window trimming, distribution, trend, smooth path),
                       shareText.ts (Copy Average text), compsim.ts (rounds, compsimStats), calculator.ts (Tools),
-                      daily.ts (day keys with day start, day summaries, streak, heatmap), multi.ts (MultiBLD
+                      timeGroups.ts (Times tab groups, PR ranks, scrubber marks), daily.ts (day keys with day start, day summaries, streak, heatmap), multi.ts (MultiBLD
                       points, ranking, limit, summary)
 lib/records/          Record crowns: countries.ts (WCA countries / continents), records.ts (WCA units, tiers, hits),
                       client.ts (device cache, useRecords); app/api/records (WCA API proxy)
@@ -100,7 +100,9 @@ lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, use
                       battle.ts (Cube Battle rooms), rooms.ts (shared room model: join, poll, leave, results,
                       round close, sweep), roomRoute.ts (shared POST handler of the rooms APIs), env.ts, clientIp.ts (hashed IP for rate limits), roomLimits.ts,
                       db/schema.ts (Drizzle), db/client.ts (postgres.js); migrations in drizzle/
-lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator)
+lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator),
+                      redo.ts ("Redo scramble" handoff to the timer)
+lib/share/            solveImage.ts ("Share Solve" PNG card)
 lib/platform/         haptics.ts (triggerHaptic), btTimer.ts (GAN timer over Web Bluetooth), smartCube.ts (GAN / MoYu smart cube connection + tracking store), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
                       saveFiles.ts (share sheet on touch devices, downloads elsewhere)
 lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow),

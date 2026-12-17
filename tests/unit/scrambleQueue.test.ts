@@ -159,4 +159,18 @@ describe("ScrambleQueue", () => {
     queue.start();
     expect(listener).not.toHaveBeenCalled();
   });
+
+  it("show replaces the current scramble and ignores the load in flight", async () => {
+    const { queue, aPending } = setup();
+    queue.start();
+    queue.show("F2 B2");
+    expect(queue.getSnapshot()).toEqual({ status: "ready", eventId: "333", scramble: "F2 B2" });
+    aPending[0]?.resolve("R U");
+    await flush();
+    expect(queue.getSnapshot()).toEqual({ status: "ready", eventId: "333", scramble: "F2 B2" });
+    aPending[1]?.resolve("L D");
+    await flush();
+    queue.advance();
+    expect(queue.getSnapshot()).toEqual({ status: "ready", eventId: "333", scramble: "L D" });
+  });
 });

@@ -261,7 +261,15 @@ export function TimerStats({ session, solves, records = null, bWide = false, onC
           setDetailId(sId);
         }}
       />
-      <SolveDetail solve={solves.find((s) => s.id === sDetailId) ?? null} onClose={() => setDetailId(null)} onDeleted={() => setDetailId(null)} />
+      <SolveDetail
+        solve={solves.find((s) => s.id === sDetailId) ?? null}
+        onClose={() => setDetailId(null)}
+        onDeleted={() => setDetailId(null)}
+        onOpenAverage={(ref) => {
+          setDetailId(null);
+          setAverage(ref);
+        }}
+      />
     </>
   );
 }

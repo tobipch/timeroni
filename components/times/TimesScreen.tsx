@@ -2,6 +2,7 @@
 import {
   useCallback,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -37,12 +38,26 @@ import {
   type Precision,
 } from "@/lib/timer/time";
 import { SolveDetail } from "./SolveDetail";
+import { Scrubber } from "./Scrubber";
+import {
+  groupByDay,
+  groupByTime,
+  groupMarks,
+  monthMarks,
+  prRanks,
+  type JumpMark,
+  type TimeGroup,
+} from "@/lib/stats/timeGroups";
 import { sessionData } from "@/lib/stats/sessionCache";
 import { PageMain } from "@/components/shell/PageMain";
 
-const N_COLUMNS = 3;
-const N_CELL = 55;
-const N_GAP = 10;
+const N_COLUMNS = 4;
+const N_CELL = 48;
+const N_GAP = 7;
+/** Group header row (day or time range) above its cells. */
+const N_HEAD = 30;
+/** Above this many rows the jump bar appears at the right edge. */
+const N_SCRUBBER_MIN_ROWS = 24;
 const S_BUBBLE =
   "flex h-[35px] min-w-[35px] shrink-0 items-center justify-center rounded-md bg-surface";
 const S_MENU_ITEM = "w-full py-2.5 text-left aria-pressed:font-semibold";
@@ -110,30 +125,47 @@ function EllipsisIcon() {
 /** One grid cell (CubeTime's TimeCard): tap opens the detail (or selects), long press the menu. */
 function TimeCell({
   sText,
+  nPrRank,
   bSelecting,
   bSelected,
   onTap,
   onLongPress,
 }: {
   sText: string;
+  /** PR rank of a fastest single (1 = fastest), shown above the time. */
+  nPrRank?: number;
   bSelecting: boolean;
   bSelected: boolean;
   onTap: () => void;
   onLongPress: () => void;
 }) {
   const handlers = useLongPress(bSelecting ? onTap : onLongPress, onTap);
+  const bFirst = nPrRank === 1 && !bSelected;
   return (
     <div role="listitem" className="min-w-0 flex-1">
       <button
         type="button"
         aria-pressed={bSelecting ? bSelected : undefined}
+        aria-label={nPrRank ? `${sText}, PR ${nPrRank}` : undefined}
         className={`relative flex w-full items-center justify-center rounded-lg font-mono text-[17px] font-[650] tabular-nums select-none ${
-          bSelected ? "bg-indent-0" : "bg-surface"
+          bSelected ? "bg-indent-0" : bFirst ? "bg-accent text-white" : "bg-surface"
         }`}
         style={{ height: N_CELL }}
+        data-pr={nPrRank}
         {...handlers}
       >
-        <span className="truncate px-1">{sText}</span>
+        {/* The label starts where the time starts and sits halfway between the cell's top and the digits. */}
+        <span className="relative min-w-0 px-1">
+          {nPrRank !== undefined && (
+            <span
+              aria-hidden="true"
+              className={`absolute left-1 top-[-11px] font-sans text-[10px] leading-[10px] font-bold whitespace-nowrap ${bFirst ? "text-white" : "text-accent-text"}`}
+            >
+              PR {nPrRank}
+            </span>
+          )}
+          <span className="block truncate leading-none">{sText}</span>
+        </span>
         {bSelected && (
           <CircleCheckIcon
             className="absolute top-1 right-1 text-accent-text"
@@ -213,6 +245,66 @@ function MenuSection({
   );
 }
 
+type Row = { kind: "head"; group: TimeGroup<Solve>; sMeta: string } | { kind: "cells"; aSolves: Solve[] };
+
+interface Layout {
+  aRows: Row[];
+  /** Top of every row plus the total height (VirtualList). */
+  aRowTops: number[];
+  aMarks: JumpMark[];
+  /** Scroll position of each mark (its first group's header). */
+  aMarkTops: number[];
+}
+
+function countText(n: number): string {
+  return `${n} ${n === 1 ? "solve" : "solves"}`;
+}
+
+/** The shown list as group headers and rows of 4 cells, plus the scrubber marks. */
+function buildLayout(aSolves: readonly Solve[], options: TimeListOptions, bNoTimeGroups: boolean, nDayStartHour: number, nDp: Precision): Layout {
+  const nNow = Date.now();
+  const value = (s: Solve) => phaseValue(s, options.nPhase);
+  const bByDate = options.sortBy === "date";
+  const aGroups: TimeGroup<Solve>[] = bByDate
+    ? groupByDay(aSolves, (s) => s.createdAt, nDayStartHour, nNow)
+    : bNoTimeGroups
+      ? [{ sKey: "all", sLabel: null, items: [...aSolves] }]
+      : groupByTime(aSolves, value);
+  const aRows: Row[] = [];
+  const aRowTops = [0];
+  const aGroupTops: number[] = [];
+  const push = (row: Row, nHeight: number) => {
+    aRows.push(row);
+    aRowTops.push((aRowTops[aRowTops.length - 1] ?? 0) + nHeight);
+  };
+  for (const group of aGroups) {
+    aGroupTops.push(aRowTops[aRowTops.length - 1] ?? 0);
+    if (group.sLabel !== null) {
+      const aFinite = group.items.map(value).filter((n) => n !== DNF);
+      const sMean = bByDate && aFinite.length > 0 ? ` \u00b7 \u00d8 ${formatStat(aFinite.reduce((a, b) => a + b, 0) / aFinite.length, nDp)}` : "";
+      push({ kind: "head", group, sMeta: countText(group.items.length) + sMean }, N_HEAD);
+    }
+    for (let i = 0; i < group.items.length; i += N_COLUMNS) push({ kind: "cells", aSolves: group.items.slice(i, i + N_COLUMNS) }, N_CELL + N_GAP);
+  }
+  const aMarks = bByDate ? monthMarks(aGroups, (s) => s.createdAt, nNow) : groupMarks(aGroups.filter((g) => g.sLabel !== null));
+  return { aRows, aRowTops, aMarks, aMarkTops: aMarks.map((m) => aGroupTops[m.nGroup] ?? 0) };
+}
+
+/** The mark whose section is at the top of the list. */
+function currentMark(aMarkTops: readonly number[], nScrollTop: number): number {
+  let nMark = 0;
+  aMarkTops.forEach((nTop, i) => {
+    if (nTop <= nScrollTop + 1) nMark = i;
+  });
+  return nMark;
+}
+
+/** Short name of a sorting other than the default (newest first), shown as a pill. */
+function sortName(options: TimeListOptions): string | null {
+  if (options.sortBy === "time") return options.bAscending ? "Fastest first" : "Slowest first";
+  return options.bAscending ? "Oldest first" : null;
+}
+
 export function TimesScreen() {
   const data = useCompleteData();
   const settings = useSyncExternalStore(
@@ -252,6 +344,18 @@ export function TimesScreen() {
       ),
     [data.solves, options, nDp],
   );
+  const mPrRanks = useMemo(
+    () => (bCompsim || bMulti ? new Map<Solve, number>() : prRanks(data.solves, (s) => phaseValue(s, options.nPhase))),
+    [bCompsim, bMulti, data.solves, options.nPhase],
+  );
+  const layout = useMemo(
+    () => buildLayout(aSolves, options, session?.event === "333fm" || bMulti, settings.nDayStartHour, nDp),
+    [aSolves, options, session?.event, bMulti, settings.nDayStartHour, nDp],
+  );
+  const listRef = useRef<HTMLDivElement>(null);
+  const [nListTop, setListTop] = useState(0);
+  const bScrubber = layout.aMarks.length >= 2 && layout.aRows.length > N_SCRUBBER_MIN_ROWS;
+  const nCurrentMark = currentMark(layout.aMarkTops, nListTop);
   const aRounds = useMemo(
     () => (bCompsim ? buildRounds(data.solves) : []),
     [bCompsim, data.solves],
@@ -327,16 +431,27 @@ export function TimesScreen() {
     });
   };
 
-  const nRows = Math.ceil(aSolves.length / N_COLUMNS);
-  const renderRow = (nRow: number) => (
-    <div className="flex gap-2.5 px-4">
+  const sRowPad = bScrubber ? "pr-10 pl-4" : "px-4";
+  const renderRow = (nRow: number) => {
+    const row = layout.aRows[nRow];
+    if (!row) return null;
+    if (row.kind === "head")
+      return (
+        <div className={`flex h-full items-end justify-between gap-2 pb-[7px] text-[13px] ${sRowPad}`} data-testid="times-group">
+          <span className="font-semibold">{row.group.sLabel}</span>
+          <span className="text-muted">{row.sMeta}</span>
+        </div>
+      );
+    return (
+    <div className={`flex gap-[7px] ${sRowPad}`}>
       {Array.from({ length: N_COLUMNS }, (_, i) => {
-        const solve = aSolves[nRow * N_COLUMNS + i];
+        const solve = row.aSolves[i];
         if (!solve) return <span key={i} className="flex-1" />;
         return (
           <TimeCell
             key={solve.id}
             sText={cellText(solve, options.nPhase, nDp)}
+            nPrRank={mPrRanks.get(solve)}
             bSelecting={bSelecting}
             bSelected={mSelected.has(solve.id)}
             onTap={() =>
@@ -347,7 +462,8 @@ export function TimesScreen() {
         );
       })}
     </div>
-  );
+    );
+  };
 
   const penaltyButtons = (
     current: Penalty | null,
@@ -448,6 +564,18 @@ export function TimesScreen() {
         {!bTrash && (
           <div className="flex items-center gap-2">
             {!bSearchOpen && <SessionPill />}
+            {!bSearchOpen && !bCompsim && sortName(options) && (
+              <button
+                type="button"
+                aria-label={`${sortName(options)}, reset sorting`}
+                className="flex h-[35px] shrink-0 items-center gap-1.5 rounded-md bg-surface px-2.5 text-sm font-semibold text-accent-text"
+                onClick={() => patch({ sortBy: "date", bAscending: false })}
+                data-testid="sort-pill"
+              >
+                {sortName(options)}
+                <CloseIcon width="12" height="12" />
+              </button>
+            )}
             <span className="flex-1" />
             {!bCompsim &&
               (bSearchOpen ? (
@@ -489,7 +617,7 @@ export function TimesScreen() {
               <button
                 type="button"
                 aria-label="Sort and filter"
-                className={S_BUBBLE}
+                className={`${S_BUBBLE} ${options.bHasPenalty || options.bHasComment || options.nPhase > 0 ? "text-accent-text" : ""}`}
                 onClick={() => setSortMenu(true)}
               >
                 <FilterIcon />
@@ -578,7 +706,7 @@ export function TimesScreen() {
             <div
               role="list"
               aria-label="Current round"
-              className="mb-3 grid grid-cols-3 gap-2.5"
+              className="mb-3 grid grid-cols-4 gap-[7px]"
             >
               {currentRound.solves.map((solve) => (
                 <TimeCell
@@ -616,14 +744,30 @@ export function TimesScreen() {
           {nTotal === 0 ? "No solves yet." : "No matching solves."}
         </p>
       ) : (
-        <VirtualList
-          sLabel="Solves"
-          sRowRole="none"
-          nCount={nRows}
-          nRowHeight={N_CELL + N_GAP}
-          getKey={(i) => aSolves[i * N_COLUMNS]?.id ?? String(i)}
-          renderRow={renderRow}
-        />
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <VirtualList
+            sLabel="Solves"
+            sRowRole="none"
+            nCount={layout.aRows.length}
+            nRowHeight={layout.aRowTops}
+            getKey={(i) => {
+              const row = layout.aRows[i];
+              if (!row) return String(i);
+              return row.kind === "head" ? `h:${row.group.sKey}:${i}` : (row.aSolves[0]?.id ?? String(i));
+            }}
+            renderRow={renderRow}
+            scrollerRef={listRef}
+            onScrollTop={setListTop}
+          />
+          {bScrubber && (
+            <Scrubber
+              aMarks={layout.aMarks}
+              aMarkTops={layout.aMarkTops}
+              nCurrent={nCurrentMark}
+              onJump={(nTop) => listRef.current?.scrollTo({ top: nTop })}
+            />
+          )}
+        </div>
       )}
 
       {/* Sort and filter (CubeTime's menu) plus the trash (Timeroni's soft delete). */}
@@ -895,6 +1039,10 @@ export function TimesScreen() {
         solve={detail}
         onClose={() => setDetailId(null)}
         onDeleted={(sId) => setUndoIds([sId])}
+        onOpenAverage={(ref) => {
+          setDetailId(null);
+          setAverage(ref);
+        }}
       />
       <StatsDetail
         average={average}

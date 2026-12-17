@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { averageOfValues, DNF } from "@/lib/stats/average";
-import { bestStat, currentStat, parseStat, sessionStats, statNote, type StatSpec } from "@/lib/stats/customAverages";
+import { bestStat, currentStat, parseStat, sessionStats, statNote, windowStatAt, type StatSpec } from "@/lib/stats/customAverages";
 import type { Penalty } from "@/lib/timer/time";
 
 const solve = (timeMs: number, penalty: Penalty = "none") => ({ timeMs, penalty });
@@ -47,5 +47,20 @@ describe("custom stats", () => {
     expect(statNote(parseStat("ao67") as StatSpec)).toBe("trims 3");
     expect(statNote(parseStat("ao12") as StatSpec)).toBe("trims 1");
     expect(statNote(parseStat("wo50") as StatSpec)).toBe("fastest 25");
+  });
+});
+
+describe("windowStatAt", () => {
+  const aSolves = [10, 12, 11, 13, 9, 14].map((n) => solve(n * 1000));
+  it("computes the window ending at a solve", () => {
+    expect(windowStatAt({ kind: "ao", nSize: 5 }, aSolves, 4)).toBe(averageOfValues([10, 12, 11, 13, 9].map((n) => n * 1000)));
+    expect(windowStatAt({ kind: "mo", nSize: 3 }, aSolves, 2)).toBe(11000);
+    expect(windowStatAt({ kind: "wo", nSize: 2 }, aSolves, 5)).not.toBeNull();
+  });
+  it("returns null for too few solves, bad indices and other kinds", () => {
+    expect(windowStatAt({ kind: "ao", nSize: 5 }, aSolves, 3)).toBeNull();
+    expect(windowStatAt({ kind: "ao", nSize: 5 }, aSolves, 6)).toBeNull();
+    expect(windowStatAt({ kind: "ao", nSize: 5 }, aSolves, -1)).toBeNull();
+    expect(windowStatAt({ kind: "mean" }, aSolves, 5)).toBeNull();
   });
 });

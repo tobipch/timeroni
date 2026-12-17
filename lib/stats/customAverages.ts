@@ -88,6 +88,18 @@ export function currentStat(spec: StatSpec, aNewestFirst: readonly TimedResult[]
   }
 }
 
+/**
+ * Value of a window stat (ao / mo / wo) for the window ending at `nEnd` (index in the oldest-first
+ * solves), as it was right after that solve; null for other kinds or when fewer solves came before.
+ */
+export function windowStatAt(spec: StatSpec, aOldestFirst: readonly TimedResult[], nEnd: number): number | null {
+  if (spec.kind !== "ao" && spec.kind !== "mo" && spec.kind !== "wo") return null;
+  if (nEnd < 0 || nEnd >= aOldestFirst.length || nEnd + 1 < spec.nSize) return null;
+  const aValues = aOldestFirst.slice(nEnd + 1 - spec.nSize, nEnd + 1).map(effectiveMs);
+  if (spec.kind === "ao") return averageOfValues(aValues);
+  return spec.kind === "mo" ? meanOfValues(aValues) : weightedOfValues(aValues);
+}
+
 /** Best window over the session (values oldest first); null for entries without a "best" (mean, rate). */
 export function bestStat(spec: StatSpec, aValuesOldestFirst: readonly number[]): BestValue | null {
   switch (spec.kind) {

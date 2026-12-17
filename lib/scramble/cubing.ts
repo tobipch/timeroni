@@ -31,6 +31,8 @@ interface ScrambleModule {
 }
 interface TwistyModule {
   TwistyPlayer: typeof TwistyPlayer;
+  /** scripts/cubing-twisty-entry.ts: the 2D drawing as SVG markup, null for puzzles without one. */
+  scrambleSvg: (sPuzzle: string, sScramble: string) => Promise<string | null>;
 }
 
 const S_SCRAMBLE_URL = "/vendor/cubing/scramble.js";
