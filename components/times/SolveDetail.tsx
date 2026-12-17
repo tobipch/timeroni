@@ -10,7 +10,7 @@ import type { AverageRef } from "@/components/stats/StatsDetail";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
 import { getDataStore, useData } from "@/lib/data/client";
 import { N_COMMENT_MAX, type Solve } from "@/lib/db/schema";
-import { saveFiles } from "@/lib/platform/saveFiles";
+import { saveFiles, ShareNeedsTapError, type SaveResult } from "@/lib/platform/saveFiles";
 import { loadTwisty } from "@/lib/scramble/cubing";
 import { getEvent } from "@/lib/scramble/events";
 import { requestRedo } from "@/lib/scramble/redo";
@@ -205,8 +205,16 @@ function DetailBody({ solve, commitRef, onClose, onDeleted, onOpenAverage }: Bod
       setStatus(`Copy failed: ${errorText(error)}`);
     }
   };
+  // The image is ready but the share sheet needed a fresh tap (iOS): the next tap shares it at once.
+  const readyShareRef = useRef<(() => Promise<SaveResult>) | null>(null);
   const shareSolve = async () => {
+    const ready = readyShareRef.current;
+    readyShareRef.current = null;
     try {
+      if (ready) {
+        await ready();
+        return;
+      }
       const sAccent = getComputedStyle(document.documentElement).getPropertyValue("--color-accent-text").trim() || "#5f82ec";
       const png = await renderSolveCard(
         {
@@ -228,6 +236,11 @@ function DetailBody({ solve, commitRef, onClose, onDeleted, onOpenAverage }: Bod
       );
       await saveFiles([{ sName: `timeroni-${sTime.replace(/[^\w.+-]/g, "_")}.png`, sMime: "image/png", data: png }]);
     } catch (error: unknown) {
+      if (error instanceof ShareNeedsTapError) {
+        readyShareRef.current = error.share;
+        setStatus("Image ready: tap Share Solve again.");
+        return;
+      }
       setStatus(`Share failed: ${errorText(error)}`);
     }
   };

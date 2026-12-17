@@ -1,6 +1,7 @@
 "use client";
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -13,6 +14,7 @@ import { SessionPill } from "@/components/session/SessionPill";
 import { StatsDetail, type AverageRef } from "@/components/stats/StatsDetail";
 import { UndoToast } from "@/components/timer/UndoToast";
 import { useLongPress } from "@/components/useLongPress";
+import { useHashView } from "@/components/useHashView";
 import { VirtualList } from "@/components/VirtualList";
 import { getDataStore, useCompleteData } from "@/lib/data/client";
 import type { Solve } from "@/lib/db/schema";
@@ -52,6 +54,9 @@ import {
 } from "@/lib/stats/timeGroups";
 import { sessionData } from "@/lib/stats/sessionCache";
 import { PageMain } from "@/components/shell/PageMain";
+
+const A_VIEWS = ["trash", "select"] as const;
+const getSelectView = () => window.location.hash === "#select";
 
 const N_COLUMNS = 4;
 const N_CELL = 48;
@@ -166,8 +171,9 @@ function TimeCell({
               PR {nPrRank}
             </span>
           )}
-          {/* Long times (+2, minutes) shrink to fit the cell instead of being cut off; one spare character covers the padding. */}
-          <span className="block truncate leading-none" style={{ fontSize: fitFontSize(`${sText} `, 17) }}>
+          {/* Long times (+2, minutes) shrink to fit the cell instead of being cut off; one spare character covers the padding.
+              Sized as at least "12.345": on narrow phones every usual time gets the same size (9.722 was larger than 12.519). */}
+          <span className="block truncate leading-none" style={{ fontSize: fitFontSize(`${sText.padStart(6)} `, 17) }}>
             {sText}
           </span>
         </span>
@@ -327,8 +333,10 @@ export function TimesScreen() {
   );
   const [bSearchOpen, setSearchOpen] = useState(false);
   const [bSortMenu, setSortMenu] = useState(false);
-  const [bTrash, setTrash] = useState(false);
-  const [bSelecting, setSelecting] = useState(false);
+  // Trash and selection are URL hash views: the system Back (Android) leaves them, not the Times tab.
+  const { view, open: openView, close: closeView } = useHashView(A_VIEWS);
+  const bTrash = view === "trash";
+  const bSelecting = view === "select";
   const [mSelected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [bSelectMenu, setSelectMenu] = useState(false);
   const [sMenuSolveId, setMenuSolveId] = useState<string | null>(null);
@@ -349,7 +357,6 @@ export function TimesScreen() {
   if ((session?.id ?? null) !== sShownSessionId) {
     setShownSessionId(session?.id ?? null);
     setOptions((prev) => (prev.nPhase === 0 ? prev : { ...prev, nPhase: 0 }));
-    setSelecting(false);
     setSelected(new Set());
     setSelectMenu(false);
     setMenuSolveId(null);
@@ -405,10 +412,14 @@ export function TimesScreen() {
     listRef.current?.scrollTo({ top: 0 });
   };
   const endSelection = () => {
-    setSelecting(false);
+    if (bSelecting) closeView();
     setSelected(new Set());
     setSelectMenu(false);
   };
+  // Another session: the selection mode ends (its solves are no longer listed).
+  useEffect(() => {
+    if (getSelectView()) closeView();
+  }, [session?.id, closeView]);
   const toggleSelected = (sId: string) =>
     setSelected((prev) => {
       const next = new Set(prev);
@@ -532,7 +543,8 @@ export function TimesScreen() {
   return (
     <PageMain sClassName="flex flex-col">
       <div className="flex flex-col gap-3 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-3">
-        <div className="flex items-center justify-between gap-2 pt-6">
+        {/* Narrow phones: "Select All" / "Cancel" wrap above the title (as an iOS large title) instead of off the screen. */}
+        <div className="flex flex-wrap-reverse items-center justify-between gap-x-2 gap-y-1 pt-6">
           <div className="flex items-center gap-2">
             {bSelecting && (
               <button
@@ -544,7 +556,7 @@ export function TimesScreen() {
                 <EllipsisIcon />
               </button>
             )}
-            <h1 className="text-[34px] font-bold">
+            <h1 className={`font-bold whitespace-nowrap ${bSelecting ? "text-[clamp(24px,8.5vw,34px)]" : "text-[34px]"}`}>
               {bTrash ? "Trash" : bSelecting ? "Select Solves" : "Times"}
             </h1>
           </div>
@@ -552,14 +564,14 @@ export function TimesScreen() {
             <button
               type="button"
               className="font-semibold text-accent-text"
-              onClick={() => setTrash(false)}
+              onClick={closeView}
             >
               Done
             </button>
           ) : (
             !bCompsim &&
             (bSelecting ? (
-              <div className="flex gap-3">
+              <div className="ml-auto flex shrink-0 gap-3 whitespace-nowrap">
                 <button
                   type="button"
                   className="font-semibold text-accent-text"
@@ -579,7 +591,10 @@ export function TimesScreen() {
               <button
                 type="button"
                 className="font-semibold text-accent-text"
-                onClick={() => setSelecting(true)}
+                onClick={() => {
+                  setSelected(new Set());
+                  openView("select");
+                }}
               >
                 Select
               </button>
@@ -601,7 +616,8 @@ export function TimesScreen() {
                 <CloseIcon width="12" height="12" />
               </button>
             )}
-            <span className="flex-1" />
+            {/* The open search field takes the whole row (with the spacer it only got half of it). */}
+            {!bSearchOpen && <span className="flex-1" />}
             {!bCompsim &&
               (bSearchOpen ? (
                 <div className="flex h-[35px] min-w-0 flex-1 items-center gap-2 rounded-md bg-surface px-2">
@@ -612,7 +628,8 @@ export function TimesScreen() {
                     placeholder="Search..."
                     // Opened by an explicit tap on the search button.
                     autoFocus
-                    className="min-w-0 flex-1 bg-transparent"
+                    // No second clear button from the browser next to "Close search".
+                    className="min-w-0 flex-1 bg-transparent [&::-webkit-search-cancel-button]:appearance-none"
                     value={options.sQuery}
                     onChange={(e) => patch({ sQuery: e.target.value })}
                   />
@@ -869,8 +886,10 @@ export function TimesScreen() {
               className={S_MENU_ITEM}
               onClick={() => {
                 setSortMenu(false);
-                endSelection();
-                setTrash(true);
+                setSelected(new Set());
+                setSelectMenu(false);
+                // Replaces the selection view, if open: one Back returns to the list.
+                openView("trash");
               }}
             >
               Trash ({data.deletedSolves.length})

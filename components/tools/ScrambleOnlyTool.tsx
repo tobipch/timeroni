@@ -51,7 +51,7 @@ export function ScrambleOnlyTool({ onClose }: { onClose: () => void }) {
           }}
         />
       </ToolHeader>
-      <button type="button" aria-label="Next scramble" className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)]" onClick={next}>
+      <button type="button" aria-label="Next scramble" className="flex min-h-0 flex-1 items-center-safe justify-center overflow-y-auto px-4 pb-[env(safe-area-inset-bottom)]" onClick={next}>
         {slot.status === "ready" && (
           <p className="text-center font-mono text-[24px] font-medium break-words" data-testid="scramble-only-text">
             <ScrambleText sScramble={slot.sScramble} />

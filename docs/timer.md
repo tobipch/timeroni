@@ -181,3 +181,7 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   model; "It is solved" / Reset tells cube and model it is solved. A new scramble after an unsolved end (BLD DNF)
   waits for the cube to be solved. Times use the phone's arrival timestamps of the turns (BLE jitter, typically a few
   tens of ms), not the cube's clock.
+- **Long scrambles** (bug hunt 2026-12-17): on the timer the scramble shrinks (1 px steps, 12 px at least) until
+  it fits between header and time (6x6, 7x7 and Megaminx were cut off at the top and bottom on small phones);
+  `ScrambleBar` measures `scramble-area`. Typing mode, FMC / MultiBLD entry and the Scramble Only tool scroll
+  with "safe" centring, so an overflowing scramble starts at the top instead of being cut off for good.

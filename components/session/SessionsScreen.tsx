@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { PinIcon, ShareIcon, WrenchIcon } from "@/components/Icons";
 import { PuzzleIcon, SessionTypeIcon } from "@/components/PuzzleIcon";
 import { Modal } from "@/components/Modal";
@@ -405,11 +405,22 @@ function SessionForm({ state, onChange, onDone }: { state: FormState; onChange: 
   const parsedTarget = bTarget && state.sTarget.trim() !== "" ? parseManualTime(state.sTarget) : null;
   const bValid = state.sName.trim() !== "" && (!bTarget || (parsedTarget !== null && parsedTarget.penalty === "none"));
 
+  // A quick double tap on Create must not make two sessions (the first save is still running).
+  const bBusyRef = useRef(false);
   const submit = async () => {
+    if (bBusyRef.current) return;
     if (!bValid) {
       setError(bTarget ? "Enter a name and a valid target (e.g. 12.50)." : "Enter a name.");
       return;
     }
+    bBusyRef.current = true;
+    try {
+      await save();
+    } finally {
+      bBusyRef.current = false;
+    }
+  };
+  const save = async () => {
     const sName = state.sName.trim();
     const store = getDataStore();
     const target = parsedTarget ? { settings: { nTargetAo5Ms: parsedTarget.nTimeMs } } : {};

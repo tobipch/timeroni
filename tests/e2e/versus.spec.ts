@@ -100,8 +100,8 @@ test("versus: two players, same scramble, score, celebration, session to 2 point
   await expect(win).toContainText("BOB WINS THE SESSION", { timeout: 10_000 });
   await win.getByRole("button", { name: "Back to the list" }).click();
 
-  // The list keeps the session and its score across a reload.
-  await page.reload();
+  // The list keeps the session and its score across a reload (of the Tools list; /tools#versus reopens the tool).
+  await page.goto("/tools");
   // A finished game is not offered on the tile.
   await expect(page.getByRole("button", { name: /^Versus/ })).toContainText("Two on one device");
   await page.getByRole("button", { name: /^Versus/ }).click();

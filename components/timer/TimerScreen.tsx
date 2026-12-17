@@ -1109,7 +1109,7 @@ export function TimerScreen() {
 
           {countKind && session ? (
             // FMC / MultiBLD: entry fields instead of the timer, in plain flow (scrolls on small screens).
-            <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto px-4 py-2" data-testid="count-area">
+            <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-3 overflow-y-auto px-4 py-2" data-testid="count-area">
               {countKind === "fmc" && <div className="hide-when-active">{scrambleElement}</div>}
               {countKind === "fmc" ? (
                 <FmcEntry
@@ -1140,7 +1140,8 @@ export function TimerScreen() {
             </div>
           ) : bManual ? (
             // Manual entry: nothing is timed here, so plain flow; scrolls instead of overlapping on small screens.
-            <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-4 py-2">
+            // "Safe" centring: when it overflows, it starts at the top (centred, the scramble's start was cut off for good).
+            <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-4 overflow-y-auto px-4 py-2">
               {!bTimerOnly && <div className="hide-when-active">{scrambleElement}</div>}
               {timeElement}
               {belowTime}
@@ -1148,7 +1149,7 @@ export function TimerScreen() {
           ) : (
             <div className="relative z-10 min-h-0 flex-1">
               {/* The scramble area takes its own touches: only the timer field starts an attempt (tester request). */}
-              <div className="timer-scramble-area hide-when-active pointer-events-auto absolute inset-x-0 top-0 bottom-[calc(50%+clamp(2rem,8vw,4.5rem))] flex items-center justify-center overflow-hidden" data-testid="scramble-area">
+              <div className="timer-scramble-area hide-when-active pointer-events-auto absolute inset-x-0 top-0 bottom-[calc(50%+clamp(2rem,8vw,4.5rem))] flex items-center-safe justify-center overflow-hidden" data-testid="scramble-area">
                 {!bTimerOnly && scrambleElement}
               </div>
               <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">{timeElement}</div>

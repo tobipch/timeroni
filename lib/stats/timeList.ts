@@ -40,11 +40,13 @@ export function phaseValue(solve: Solve, nPhase: number): number {
  */
 export function timeList(aNewestFirst: readonly Solve[], options: TimeListOptions, formatTime: (solve: Solve) => string): Solve[] {
   const sNeedle = options.sQuery.trim().toLowerCase();
+  // Times are shown as "DNF" and with a decimal point: "dnf" and "12,3" (decimal comma keyboards) match too.
+  const sTimeNeedle = sNeedle.replace(/,/g, ".");
   const aFiltered = aNewestFirst.filter(
     (solve) =>
       (!options.bHasPenalty || solve.penalty !== "none") &&
       (!options.bHasComment || (solve.comment ?? "").trim() !== "") &&
-      (sNeedle === "" || (solve.comment ?? "").toLowerCase().includes(sNeedle) || formatTime(solve).includes(sNeedle)),
+      (sNeedle === "" || (solve.comment ?? "").toLowerCase().includes(sNeedle) || formatTime(solve).toLowerCase().includes(sTimeNeedle)),
   );
   if (options.sortBy === "date") return options.bAscending ? aFiltered.reverse() : aFiltered;
   // By time: fastest first when ascending; DNFs always at the slow end; ties keep the date order.

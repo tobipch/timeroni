@@ -8,9 +8,16 @@ import { sortSessions } from "@/components/session/SessionsScreen";
 import { getDataStore, useData } from "@/lib/data/client";
 import { A_EXPORT_FORMATS, type ExportFormatId } from "@/lib/export/formats";
 import { exportSessions } from "@/lib/export/run";
+import { ShareNeedsTapError, type SaveResult } from "@/lib/platform/saveFiles";
 import { PageMain } from "@/components/shell/PageMain";
 
-type Step = { sName: "sessions" } | { sName: "formats" } | { sName: "exporting" } | { sName: "finished"; sError: string | null };
+type Step =
+  | { sName: "sessions" }
+  | { sName: "formats" }
+  | { sName: "exporting" }
+  // The files are built but the share sheet needs a fresh tap (iOS): "Save Export" opens it.
+  | { sName: "ready"; share: () => Promise<SaveResult> }
+  | { sName: "finished"; sError: string | null };
 
 const S_SELECTED = "bg-indent-1";
 const S_UNSELECTED = "bg-surface shadow-sm";
@@ -43,20 +50,28 @@ export function ExportScreen() {
 
   const toggle = <T,>(aList: readonly T[], item: T): T[] => (aList.includes(item) ? aList.filter((x) => x !== item) : [...aList, item]);
 
-  const confirm = async () => {
+  const finish = async (save: () => Promise<SaveResult>) => {
     setStep({ sName: "exporting" });
     try {
-      const aChosen = aSessions.filter((s) => aSessionIds.includes(s.id));
-      if ((await exportSessions(aChosen, aFormats)) === "cancelled") {
+      if ((await save()) === "cancelled") {
         setStep({ sName: "formats" });
         return;
       }
       setStep({ sName: "finished", sError: null });
     } catch (error: unknown) {
+      if (error instanceof ShareNeedsTapError) {
+        setStep({ sName: "ready", share: error.share });
+        return;
+      }
       const sMessage = error instanceof Error ? error.message : String(error);
       getDataStore().logError("export", sMessage);
       setStep({ sName: "finished", sError: sMessage });
     }
+  };
+
+  const confirm = () => {
+    const aChosen = aSessions.filter((s) => aSessionIds.includes(s.id));
+    return finish(() => exportSessions(aChosen, aFormats));
   };
 
   if (step.sName === "finished") {
@@ -128,7 +143,12 @@ export function ExportScreen() {
         )}
       </div>
       {bFormats ? (
-        <NextButton sLabel={step.sName === "exporting" ? "Exporting..." : "Confirm Export"} bDisabled={aFormats.length === 0 || step.sName === "exporting"} onClick={() => void confirm()} />
+        step.sName === "ready" ? (
+          // share() runs inside this tap, where the share sheet may open.
+          <NextButton sLabel="Save Export" bDisabled={false} onClick={() => void finish(step.share)} />
+        ) : (
+          <NextButton sLabel={step.sName === "exporting" ? "Exporting..." : "Confirm Export"} bDisabled={aFormats.length === 0 || step.sName === "exporting"} onClick={() => void confirm()} />
+        )
       ) : (
         <NextButton sLabel="Continue" bDisabled={aSessionIds.length === 0} onClick={() => setStep({ sName: "formats" })} />
       )}

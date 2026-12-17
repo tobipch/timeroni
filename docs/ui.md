@@ -175,3 +175,8 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   through up to the camera (user report 2026-12-07).
 - Lighthouse PWA category no longer exists (removed in Lighthouse 12); installability is checked with
   Chrome's `Page.getInstallabilityErrors` in `tests/e2e/pwa.spec.ts`, offline start is tested there too.
+- **Bug hunt round 2 (2026-12-17)**: Times trash and selection mode are URL hash views (`/times#trash`,
+  `#select`): Back leaves them, not the tab. In selection mode "Select All" / "Cancel" wrap above the title on
+  narrow phones. The open search field takes the whole row and has one clear button (the browser's own is
+  hidden); the search matches "dnf" and a decimal comma ("12,3"). Grid cells size every time as at least
+  "12.345", so 9.722 and 12.519 get the same font on small phones. A double tap on Create makes one session.

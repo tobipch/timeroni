@@ -1,6 +1,6 @@
 "use client";
 import { ScrambleText } from "@/components/ScrambleText";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Modal } from "@/components/Modal";
 import { HistoryIcon } from "@/components/Icons";
@@ -39,6 +39,7 @@ interface Props {
 }
 
 const N_LONG_PRESS_MS = 500;
+const N_MIN_FIT_PX = 12;
 const N_LONG_PRESS_SLOP_PX = 10;
 const S_SHEET_BUTTON = "flex h-9 w-9 items-center justify-center rounded-md bg-surface-2 text-xl font-semibold";
 
@@ -57,6 +58,32 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
   const bLongPressRef = useRef(false);
   const swipeRef = useRef<{ nId: number; nX: number; nY: number } | null>(null);
   const bSwipedRef = useRef(false);
+  const elButtonRef = useRef<HTMLButtonElement>(null);
+  const bHistory = history !== null;
+  const sFitText = history ? history.sScramble : slot.status === "ready" ? slot.scramble : "";
+
+  // On the timer the scramble has the room between header and time only: a long one (6x6, 7x7, Megaminx on a
+  // small phone) was cut off at the top and bottom. It now gets a smaller font until it fits (12 px at least;
+  // the rest is in the sheet a tap opens).
+  useLayoutEffect(() => {
+    const elButton = elButtonRef.current;
+    const elArea = elButton?.closest<HTMLElement>("[data-testid=scramble-area]");
+    if (!elButton || !elArea) return;
+    const fit = () => {
+      let nSize = nFontSize;
+      elButton.style.fontSize = `${nSize}px`;
+      const bOver = () => elButton.scrollHeight > elButton.clientHeight + 1 || elArea.scrollHeight > elArea.clientHeight + 1;
+      while (nSize > N_MIN_FIT_PX && bOver()) {
+        nSize--;
+        elButton.style.fontSize = `${nSize}px`;
+      }
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(elArea);
+    return () => observer.disconnect();
+  }, [nFontSize, sFitText, bHistory]);
 
   if (slot.status === "error" && !history) {
     return (
@@ -93,6 +120,7 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
   const button = (
     <button
       type="button"
+      ref={elButtonRef}
       data-testid="scramble"
       aria-haspopup="dialog"
       className="mx-auto block max-h-[30vh] w-fit max-w-3xl overflow-hidden px-4 text-center font-mono leading-snug break-words [-webkit-touch-callout:none]"

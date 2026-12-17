@@ -16,9 +16,10 @@ export function ToolHeader({ sName, icon, onClose, children, sClassName = "" }: 
   return (
     <header className={`relative z-10 flex items-center justify-between gap-2 px-4 pt-[calc(env(safe-area-inset-top)+12px)] ${sClassName}`}>
       <div className="flex h-[35px] min-w-0 items-center rounded-md bg-surface-2">
-        <h2 className="flex shrink-0 items-center gap-1.5 pr-4 pl-2 font-medium">
-          {icon}
-          {sName}
+        {/* On narrow phones the name gives way (truncates), not the controls ("Scramble Generator 3:"). */}
+        <h2 className="flex min-w-0 items-center gap-1.5 pr-4 pl-2 font-medium">
+          <span className="shrink-0">{icon}</span>
+          <span className="truncate">{sName}</span>
         </h2>
         {children}
       </div>
@@ -37,7 +38,7 @@ export function ToolHeader({ sName, icon, onClose, children, sClassName = "" }: 
 /** Puzzle picker inside the tool header (CubeTime's scramble type picker). */
 export function PuzzleSelect({ sValue, onChange, bDisabled = false }: { sValue: string; onChange: (s: string) => void; bDisabled?: boolean }) {
   return (
-    <select aria-label="Puzzle" className="mr-2 min-w-0 bg-transparent text-base text-accent-text disabled:text-muted" value={sValue} disabled={bDisabled} onChange={(e) => onChange(e.target.value)}>
+    <select aria-label="Puzzle" className="mr-2 shrink-0 bg-transparent text-base text-accent-text disabled:text-muted" value={sValue} disabled={bDisabled} onChange={(e) => onChange(e.target.value)}>
       {A_PUZZLE_OPTIONS}
     </select>
   );

@@ -177,3 +177,8 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   face in a row are one half turn, anything else counts on its own (a turn taken back counts twice). Solved =
   result (moves, time, solution); "Give up" = DNF. Results on the device only (localStorage
   `timeroni.linearFmc.v1`, Zod per entry, 100 kept): best, mean of the last 12 solved, last 12 listed.
+- **Back closes a tool** (bug hunt 2026-12-17): the open tool is the URL hash (`/tools#calculator`,
+  `components/useHashView.ts`, same pattern as the settings groups), so the Android back gesture / browser Back
+  returns to the Tools list instead of leaving it. Deep links (`?tool=battle&room=ABCD`) replace the URL with
+  `/tools#battle` without a new entry. A tool's header pill truncates the tool's name, never its controls (the
+  Scramble Generator's puzzle picker read "3:" on a 320 px phone).

@@ -42,6 +42,9 @@ describe("timeList", () => {
     expect(timeList(aNewestFirst, { ...defaultTimeListOptions, bHasComment: true }, fmt)).toEqual([c]);
     expect(timeList(aNewestFirst, { ...defaultTimeListOptions, sQuery: " pll " }, fmt)).toEqual([c]);
     expect(timeList(aNewestFirst, { ...defaultTimeListOptions, sQuery: "12" }, fmt)).toEqual([a]);
+    // The shown "DNF" in lower case, and a decimal comma for the decimal point (bug hunt 2026-12-17).
+    expect(timeList(aNewestFirst, { ...defaultTimeListOptions, sQuery: "dnf" }, fmt)).toEqual([d]);
+    expect(timeList(aNewestFirst, { ...defaultTimeListOptions, sQuery: "9,2" }, (s) => (s === b ? "9.2" : fmt(s)))).toEqual([b]);
   });
   it("phase values for multiphase sorting", () => {
     const m = solve(9000, { phasesMs: [4000, 9000] });

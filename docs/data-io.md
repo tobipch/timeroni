@@ -32,3 +32,7 @@ Export formats, import, backup reminder. Moved from CLAUDE.md; its rules and con
   first visit of the Sessions tab; a Timeroni backup of all sessions restarts them; "Not Now" waits 7
   days. Due + solves -> card at the top of the Sessions tab ("Last backup: never / n days ago", "Back Up
   Now" = one-tap backup of everything, "Not Now").
+- **Share needs a tap** (bug hunt 2026-12-17): iOS Safari (and Chrome) open the share sheet only right after a
+  tap; a large export or the "Share Solve" image can take longer and failed with NotAllowedError. `saveFiles`
+  then throws `ShareNeedsTapError` with the ready files: the export shows "Save Export", the Time Detail says
+  "Image ready: tap Share Solve again", and that tap shares at once. A backup counts once it is saved.

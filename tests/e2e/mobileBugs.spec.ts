@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createSession, openTimer, seedSolves } from "./helpers";
+import { createSession, openTimer, seedSolves, setSetting } from "./helpers";
 
 /* Bug hunt 2026-12-17: regressions found on phones (iPhone / Android), one test each. */
 
@@ -72,4 +72,58 @@ test.describe("iPhone Safari (not installed)", () => {
     await page.getByTestId("session-quick-switch").getByRole("button", { name: "New" }).click({ timeout: 5000 });
     await expect(page.getByRole("dialog", { name: "Add New Session" })).toBeVisible();
   });
+});
+
+/* Bug hunt round 2 (2026-12-17). */
+
+test("Back closes an open tool and the Times selection instead of leaving the page", async ({ page }) => {
+  await openTimer(page);
+  await page.goto("/tools");
+  await page.getByRole("button", { name: /^Calculator/ }).click();
+  await expect(page.getByRole("heading", { name: "Calculator" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/tools$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Tools" })).toBeVisible();
+  await page.goto("/times");
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Select Solves");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/times$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Times");
+});
+
+test("a double tap on Create makes one session", async ({ page }) => {
+  await openTimer(page);
+  await page.getByRole("link", { name: "Sessions" }).click();
+  await page.getByRole("button", { name: "New Session" }).click();
+  await page.getByRole("dialog", { name: "Add New Session" }).getByRole("button", { name: "Standard Session", exact: true }).click();
+  await page.getByLabel("Session Name").fill("Twice");
+  await page.getByRole("button", { name: "Create" }).dblclick();
+  await expect(page.getByRole("button", { name: /^Twice,/ })).toHaveCount(1);
+});
+
+test("small phone: a 7x7 scramble shrinks and starts below the header", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openTimer(page);
+  const nDefaultPx = await page.getByTestId("scramble").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  await createSession(page, "Big", "Standard", "7x7");
+  const scramble = page.getByTestId("scramble");
+  await expect(scramble).not.toHaveText(/Generating/, { timeout: 30_000 });
+  const nPx = await scramble.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  expect(nPx).toBeLessThan(nDefaultPx);
+  const area = await page.getByTestId("scramble-area").boundingBox();
+  const box = await scramble.boundingBox();
+  expect(box?.y ?? -1).toBeGreaterThanOrEqual((area?.y ?? 0) - 1);
+});
+
+test("typing mode: a long scramble starts at the top, below the header", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openTimer(page);
+  await setSetting(page, "Timer Mode", "Typing");
+  await createSession(page, "Big", "Standard", "7x7");
+  const scramble = page.getByTestId("scramble");
+  await expect(scramble).not.toHaveText(/Generating/, { timeout: 30_000 });
+  const header = await page.getByTestId("session-pill").boundingBox();
+  const box = await scramble.boundingBox();
+  expect((box?.y ?? 0) + 1).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0));
 });

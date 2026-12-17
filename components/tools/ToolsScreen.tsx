@@ -12,6 +12,7 @@ import { algTrainerStatus, goalsStatus, storedRoom, versusStatus } from "@/lib/t
 import { openVersusSession, useVersus } from "@/lib/versus/store";
 import dynamic from "next/dynamic";
 import { PageMain } from "@/components/shell/PageMain";
+import { replaceHash, useHashView } from "@/components/useHashView";
 
 /*
  * Each tool is its own chunk, loaded when it is opened: the list itself stays small (Manchester
@@ -72,6 +73,7 @@ const A_GROUPS: { sTitle: string; aTools: Tool[] }[] = [
   },
 ];
 const A_TOOLS = A_GROUPS.flatMap((g) => g.aTools);
+const A_TOOL_IDS: readonly ToolId[] = A_TOOLS.map((t) => t.id);
 
 function readStorage(sKey: string): string | null {
   try {
@@ -120,15 +122,15 @@ function useLiveStatus(nDp: TimePrecision, bListShown: boolean): { mText: Partia
 
 /** CubeTime's Tools list (opened from the Sessions tab); each tool opens full screen. */
 export function ToolsScreen() {
-  const [tool, setTool] = useState<ToolId | null>(null);
+  // The open tool is the URL hash (/tools#calculator): the system Back closes it instead of leaving Tools.
+  const { view: tool, open: openTool, close } = useHashView(A_TOOL_IDS);
   const [sInvite, setInvite] = useState<string | null>(null);
-  const close = () => setTool(null);
   const nDp = usePrecision();
   const { mText, sVersusId } = useLiveStatus(nDp, tool === null);
   const open = (id: ToolId) => {
     // An unfinished Versus game opens straight away (its score is on the tile).
     if (id === "versus" && sVersusId) openVersusSession(sVersusId);
-    setTool(id);
+    openTool(id);
   };
 
   // Deep links (home screen shortcuts, Battle invites): /tools?tool=battle&room=ABCD opens the tool once.
@@ -136,13 +138,14 @@ export function ToolsScreen() {
     const params = new URLSearchParams(window.location.search);
     const sTool = params.get("tool");
     if (!sTool) return;
-    window.history.replaceState(null, "", "/tools");
+    window.history.replaceState(window.history.state, "", "/tools");
     const found = A_TOOLS.find((t) => t.id === sTool);
     if (!found) return;
     // The URL is only known on the client (the page is prerendered), so the tool opens after mount.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setInvite(params.get("room"));
-    setTool(found.id);
+    // No history entry: Back from a deep-linked tool leaves as before.
+    replaceHash(found.id);
   }, []);
 
   // The tab bar is hidden (also for focus and screen readers) while a tool covers the screen.

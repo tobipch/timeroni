@@ -7,6 +7,30 @@ export interface SavedFile {
 
 export type SaveResult = "saved" | "cancelled";
 
+/**
+ * The share sheet refused to open because the tap that started the work is too long ago (iOS Safari and
+ * Chrome allow it only right after a tap; building a large export or an image takes longer). The files
+ * are ready: `share()` must be called straight from a new tap (a "Save" button), where it is allowed.
+ */
+export class ShareNeedsTapError extends Error {
+  readonly share: () => Promise<SaveResult>;
+  constructor(share: () => Promise<SaveResult>) {
+    super("The files are ready. Tap to save them.");
+    this.name = "ShareNeedsTapError";
+    this.share = share;
+  }
+}
+
+async function share(aShareFiles: File[]): Promise<SaveResult> {
+  try {
+    await navigator.share({ files: aShareFiles });
+    return "saved";
+  } catch (error: unknown) {
+    if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
+    throw error;
+  }
+}
+
 function toFile(file: SavedFile): File {
   // Copy into a plain ArrayBuffer (a Uint8Array may view a larger or shared buffer).
   return new File([file.data.slice().buffer], file.sName, { type: file.sMime });
@@ -22,10 +46,9 @@ export async function saveFiles(aFiles: readonly SavedFile[]): Promise<SaveResul
   const bTouch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   if (bTouch && typeof navigator.canShare === "function" && navigator.canShare({ files: aShareFiles })) {
     try {
-      await navigator.share({ files: aShareFiles });
-      return "saved";
+      return await share(aShareFiles);
     } catch (error: unknown) {
-      if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
+      if (error instanceof DOMException && error.name === "NotAllowedError") throw new ShareNeedsTapError(() => share(aShareFiles));
       throw error;
     }
   }
