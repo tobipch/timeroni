@@ -202,10 +202,10 @@ test("manual entry and comp sim rounds", async ({ page }) => {
     await page.getByRole("button", { name: "Save time" }).click();
   }
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 5");
-  await expect(page.getByTestId("round-info")).toHaveText(/Round 1 . Ao5 12\.000/);
+  await expect(page.getByTestId("round-info")).toHaveText("Round 1 Ao5 12.000");
   await input.fill("DNF");
   await page.getByRole("button", { name: "Save time" }).click();
-  await expect(page.getByTestId("round-info")).toHaveText(/Round 2 . 1\/5/);
+  await expect(page.getByTestId("round-info")).toHaveText("Solve 2 of 5");
   await expect(page.getByTestId("time")).toHaveText("DNF");
 
   // Times tab in comp sim: the current round as a grid, older rounds as bars (as in CubeTime).

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { GridIcon, TargetIcon } from "@/components/Icons";
 import { SessionIcon } from "@/components/PuzzleIcon";
 import { ScrambleTypeSheet } from "@/components/session/ScrambleTypeSheet";
@@ -9,7 +9,6 @@ import { getDataStore, useData } from "@/lib/data/client";
 import type { SessionType } from "@/lib/db/schema";
 import { A_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
 import { effectiveScrambleType, scrambleTypesFor } from "@/lib/scramble/scrambleTypes";
-import { buildRounds } from "@/lib/stats/compsim";
 
 const M_TYPE_NAME: Record<SessionType, string> = {
   standard: "Standard Session",
@@ -25,7 +24,7 @@ function Divider() {
 
 /**
  * Header pill as in CubeTime: icon square (tap shows the session type), session name (opens the
- * sessions tab). On the timer it adds "PHASES: n" (multiphase) or "SOLVE n" and the target (comp sim).
+ * sessions tab). On the timer it adds "PHASES: n" (multiphase) or the target (comp sim).
  */
 export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
   const data = useData();
@@ -33,11 +32,6 @@ export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
   const [bShowType, setShowType] = useState(false);
   const [bTypeSheet, setTypeSheet] = useState(false);
   const bCompsim = bTimer && session?.type === "compsim";
-  const nSolveInRound = useMemo(() => {
-    if (!bCompsim) return 1;
-    const round = buildRounds(data.solves)[0];
-    return round && round.bCurrent && round.nResultMs === null ? round.solves.length + 1 : 1;
-  }, [bCompsim, data.solves]);
 
   const event = session ? getEvent(session.event) : null;
   // Scramble types exist for some puzzles; comp sim (WCA only) and Timer Only (no scrambles) have none.
@@ -112,10 +106,7 @@ export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
       )}
       {bCompsim && session && (
         <>
-          <Divider />
-          <span className="shrink-0 px-1.5 text-[15px] whitespace-nowrap" data-testid="compsim-solve">
-            SOLVE {nSolveInRound}
-          </span>
+          {/* The attempt of the round is shown prominently below the time (RoundProgress), not here. */}
           <Divider />
           <TargetIcon className="ml-1 shrink-0 text-accent-text" />
           <TargetInput

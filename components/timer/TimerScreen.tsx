@@ -38,8 +38,8 @@ import { subscribeRedo, takeRedo } from "@/lib/scramble/redo";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
 import { parseScrambleKey, scrambleKey } from "@/lib/scramble/scrambleTypes";
 import { getServerSettings, getSettings, subscribeSettings, type Settings } from "@/lib/settings/settings";
-import { DNF } from "@/lib/stats/average";
 import { buildRounds } from "@/lib/stats/compsim";
+import { RoundProgress } from "./RoundProgress";
 import { isBestSingle, topSingleRank } from "@/lib/stats/summary";
 import { hasAverageBadge } from "@/lib/stats/averageRank";
 import { S_SCRAMBLE_MARK } from "@/lib/vitals/collect";
@@ -57,7 +57,7 @@ import {
   type TimerPhase,
 } from "@/lib/timer/machine";
 import { classifySwipe, isSwipeStarted, type SwipeDirection } from "@/lib/timer/gesture";
-import { formatAverageMs, formatMs, formatResult, formatRunning, N_MS_PER_MOVE, type Penalty, type Precision } from "@/lib/timer/time";
+import { formatMs, formatResult, formatRunning, N_MS_PER_MOVE, type Penalty } from "@/lib/timer/time";
 
 const A_ACTIVE_PHASES: readonly TimerPhase[] = ["inspecting", "holding", "ready", "running"];
 
@@ -97,10 +97,6 @@ interface Shown {
   penalty: Penalty;
 }
 
-function formatAverage(nMs: number | null, nDp: Precision): string {
-  if (nMs === null) return "-";
-  return nMs === DNF ? "DNF" : formatAverageMs(nMs, nDp);
-}
 
 /** Split times per phase (differences of the cumulative split points). */
 /** Two-finger tap = DNF: second finger within this gap, both lifted within the max time, little movement. */
@@ -996,14 +992,7 @@ export function TimerScreen() {
           {aPhaseMs.map((n, i) => `P${i + 1} ${formatMs(n, settings.nTimesDp)}`).join("  ")}
         </p>
       )}
-      {currentRound && (
-        <p className="hide-when-active text-sm text-muted" data-testid="round-info">
-          Round {currentRound.nNumber} &middot;{" "}
-          {currentRound.nResultMs === null
-            ? `${currentRound.solves.length}/${currentRound.nSize}`
-            : `${currentRound.format === "bo3" ? "Best" : currentRound.format === "ao5" ? "Ao5" : "Mo3"} ${formatAverage(currentRound.nResultMs, precisionFor(session?.event, settings.nTimesDp))}`}
-        </p>
-      )}
+      {bCompsim && session && <RoundProgress round={currentRound} sEvent={session.event} nDp={precisionFor(session.event, settings.nTimesDp)} />}
       {bManual && !countKind && session && (
         <ManualEntry
           onSubmit={(parsed) => {
@@ -1053,7 +1042,8 @@ export function TimerScreen() {
             <div className="flex h-[35px] shrink-0 items-center gap-2">
               {/* Solve count of the session, deliberately quiet; never squeezed (the pill truncates instead). The
                   live region in the footer announces it, so this copy is hidden from screen readers. */}
-              {session && data.bSolvesComplete && (
+              {/* Not in comp sim: the session name needs the room there (the round shows below the time). */}
+              {session && data.bSolvesComplete && !bCompsim && (
                 <span aria-hidden="true" className="text-[13px] whitespace-nowrap text-muted tabular-nums" data-testid="header-solve-count">
                   {data.solves.length} {data.solves.length === 1 ? "solve" : "solves"}
                 </span>
@@ -1131,12 +1121,7 @@ export function TimerScreen() {
                   }
                 />
               )}
-              {currentRound && (
-                <p className="text-sm text-muted" data-testid="round-info">
-                  Round {currentRound.nNumber} &middot;{" "}
-                  {currentRound.nResultMs === null ? `${currentRound.solves.length}/${currentRound.nSize}` : `Mo3 ${formatAverage(currentRound.nResultMs, precisionFor(session.event, settings.nTimesDp))}`}
-                </p>
-              )}
+              {bCompsim && <RoundProgress round={currentRound} sEvent={session.event} nDp={precisionFor(session.event, settings.nTimesDp)} />}
             </div>
           ) : bManual ? (
             // Manual entry: nothing is timed here, so plain flow; scrolls instead of overlapping on small screens.
@@ -1165,7 +1150,8 @@ export function TimerScreen() {
               bWideStats ? (bBldEvent ? "h-[98px]" : "h-[120px]") : bBldEvent ? "h-[154px]" : "h-[176px]"
             }`}
           >
-            {countKind !== "multi" && <RecentAttempts solves={data.solves} bBld={bBldEvent} />}
+            {/* Comp sim: the round's slots below the time take this part (on small phones they met the bars). */}
+            {countKind !== "multi" && !bCompsim && <RecentAttempts solves={data.solves} bBld={bBldEvent} />}
             <div className="flex items-end justify-between gap-3">
             {bScrambleImage ? (
               <div className="flex h-[120px] w-[min(180px,calc((100vw-48px)/2))] items-center justify-center rounded-xl bg-surface p-2">

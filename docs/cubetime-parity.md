@@ -23,7 +23,8 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
 ## Timer
 - Header pill (overlay1, h35, r6): icon square (overlay0 35x35) with session icon + session name 17 medium;
   tap on the icon toggles the session type name. Multiphase: "PHASES: n". Comp sim: "SOLVE n" | target
-  field (placeholder "0.00").
+  field (placeholder "0.00"). Accepted exception (Tobi 2026-12-18): Timeroni shows the attempt of the round
+  below the time instead ("Solve n of 5" with slots, docs/events.md); the pill keeps only the target.
 - Top right: zen mode button (if enabled); lock icon when the scramble is locked, spinner while generating.
 - Scramble: centred, from 35 pt below the top to half the area; tap -> sheet "Scramble" (text size -/+,
   drawing, Done); long press -> "Copy Scramble", "Lock Scramble" / "Unlock Scramble". Hidden while running.

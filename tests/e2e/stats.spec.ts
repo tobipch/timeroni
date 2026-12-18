@@ -107,7 +107,7 @@ test("Times Displayed To: 2 d.p. truncates singles and rounds averages", async (
   await expect(page.getByTestId("stat-ao5")).toHaveText("10.01");
 });
 
-test("comp sim: SOLVE n and target in the header; card shows BPA, WPA and the time to reach the target", async ({ page }) => {
+test("comp sim: target in the header, attempt of the round below the time; card shows BPA, WPA and the time to reach the target", async ({ page }) => {
   await createSession(page, "Comp", "Comp sim");
   await setSetting(page, "Timer Mode", "Typing");
   const pill = page.getByTestId("session-pill");
@@ -115,7 +115,9 @@ test("comp sim: SOLVE n and target in the header; card shows BPA, WPA and the ti
   await target.fill("11.50");
   await target.press("Enter");
   await expect(target).toHaveValue("11.500");
-  await expect(pill.getByTestId("compsim-solve")).toHaveText("SOLVE 1");
+  // No solve count in the comp sim header: the session name needs the room (Tobi 2026-12-18).
+  await expect(page.getByTestId("header-solve-count")).toHaveCount(0);
+  await expect(page.getByTestId("round-info")).toHaveText("Solve 1 of 5");
   await expect(page.getByTestId("stat-target")).toHaveText("...");
 
   await enterTimes(page, ["1000", "1200", "1100", "1300"]);
@@ -123,7 +125,8 @@ test("comp sim: SOLVE n and target in the header; card shows BPA, WPA and the ti
   await expect(page.getByTestId("stat-wpa")).toHaveText("12.000");
   // (x + 11 + 12) / 3 <= 11.500 -> x <= 11.500
   await expect(page.getByTestId("stat-target")).toHaveText("11.500");
-  await expect(pill.getByTestId("compsim-solve")).toHaveText("SOLVE 5");
+  await expect(page.getByTestId("round-info")).toHaveText("Solve 5 of 5");
+  await expect(page.getByTestId("round-progress").getByRole("listitem")).toHaveText(["10.000", "12.000", "11.000", "13.000", ""]);
   await target.fill("12.50");
   await target.press("Enter");
   await expect(page.getByTestId("stat-target")).toHaveText("Guaranteed");
@@ -132,8 +135,8 @@ test("comp sim: SOLVE n and target in the header; card shows BPA, WPA and the ti
   await expect(page.getByTestId("stat-target")).toHaveText("Not Possible");
 
   await enterTimes(page, ["900"]);
-  await expect(page.getByTestId("round-info")).toHaveText(/Round 1 . Ao5 11\.000/);
-  await expect(pill.getByTestId("compsim-solve")).toHaveText("SOLVE 1");
+  await expect(page.getByTestId("round-info")).toHaveText("Round 1 Ao5 11.000");
+  await expect(page.getByTestId("round-progress").getByRole("listitem")).toHaveText(["10.000", "12.000", "11.000", "(13.000)", "(9.000)"]);
   await expect(page.getByTestId("stat-bpa")).toHaveText("...");
 });
 

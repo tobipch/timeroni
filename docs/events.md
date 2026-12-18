@@ -27,3 +27,8 @@ here too.
   Round size 5 (Ao5, 3BLD included: user request, as the WCA counts it now), 3 for 666/777/4BLD/5BLD/FMC (Mo3;
   4BLD / 5BLD show best of 3 plus mean). 3BLD rounds started before 2026-12-06 08:58 UTC keep best of 3
   (`N_333BF_AO5_SINCE`, by the round's first solve), so finished old rounds stay finished.
+- **Comp sim on the timer** (Tobi 2026-12-18): the attempt of the round is shown prominently below the time
+  (`RoundProgress`): "Solve 3 of 5" and one slot per attempt (done: its time, next: accent frame, later: empty);
+  after the last attempt "Round n Ao5 x" with the trimmed times in parentheses, until the next solve. The header
+  pill keeps only the name and the target ("SOLVE n" left it), and the header has no solve count in comp sim,
+  so the session name has the room. The bars of the last attempts are left out in comp sim (the slots show them).
