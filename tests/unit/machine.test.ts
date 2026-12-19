@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   initialTimerState,
+  N_RESUME_COUNTDOWN_MS,
   inspectionStartOf,
   transition,
   type TimerConfig,
@@ -356,5 +357,46 @@ describe("helpers", () => {
     expect(inspectionStartOf(transition(sInspecting, press(1000), cfgInsp))).toBe(0);
     expect(inspectionStartOf(sHolding)).toBeNull();
     expect(inspectionStartOf(sIdle)).toBeNull();
+  });
+});
+
+describe("resume (countdown, then the timer runs on)", () => {
+  const resume = (t: number, nTimeMs = 72483, penalty: "none" | "plus2" | "dnf" = "none"): TimerEvent => ({ type: "resume", t, nTimeMs, penalty });
+
+  it("counts down from rest and runs on from the stopped time, even with a late tick", () => {
+    const sCountdown = run([resume(20000)], cfg, sResult);
+    expect(sCountdown).toEqual({ phase: "countdown", pointers: [], nCountdownStart: 20000, nTimeMs: 72483, penalty: "none" });
+    expect(run([tick(22999)], cfg, sCountdown).phase).toBe("countdown");
+    const sRun = run([tick(N_RESUME_COUNTDOWN_MS + 20500)], cfg, sCountdown);
+    expect(sRun).toEqual({ phase: "running", pointers: [], nStart: 23000 - 72483, inspectionPenalty: "none", splits: [] });
+    const sDone = run([press(30000), release(30100)], cfg, sRun);
+    expect(sDone.phase === "result" && sDone.result.nTimeMs).toBe(72483 + 7000);
+  });
+
+  it("keeps the penalty and also works from idle (after a reload)", () => {
+    const sRun = run([resume(0, 5000, "plus2"), tick(3000), press(4000)], cfg, sIdle);
+    expect(sRun.phase === "stopped" && sRun.result).toMatchObject({ nTimeMs: 6000, penalty: "plus2" });
+  });
+
+  it("a press cancels the countdown; Escape too", () => {
+    const sCancelled = run([resume(0), press(1000)], cfg, sResult);
+    expect(sCancelled).toEqual({ phase: "idle", pointers: ["a"] });
+    expect(run([release(1100)], cfg, sCancelled)).toEqual({ phase: "idle", pointers: [] });
+    expect(run([resume(0), reset], cfg, sResult)).toBe(initialTimerState);
+  });
+
+  it("is ignored mid-attempt, with a finger down, without a time and in multiphase", () => {
+    for (const s of [sHolding, sReady, sRunning, sStopped, sInspecting]) expect(run([resume(0)], cfg, s)).toBe(s);
+    const sDown = run([press(0)], cfgInsp, sResult);
+    expect(run([resume(10)], cfgInsp, sDown)).toBe(sDown);
+    expect(run([resume(0, 0)], cfg, sResult)).toBe(sResult);
+    expect(run([resume(0)], { ...cfg, nPhases: 2 }, sResult)).toBe(sResult);
+  });
+
+  it("ignores other events in the countdown", () => {
+    const sCountdown = run([resume(0)], cfg, sResult);
+    expect(run([resume(10)], cfg, sCountdown)).toBe(sCountdown);
+    expect(run([blur], cfg, sCountdown)).toBe(sCountdown);
+    expect(run([cancel("z")], cfg, sCountdown)).toBe(sCountdown);
   });
 });

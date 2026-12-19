@@ -53,13 +53,14 @@ import {
   type SolveResult,
   type TimerConfig,
   type TimerEvent,
+  N_RESUME_COUNTDOWN_MS,
   type TimerState,
   type TimerPhase,
 } from "@/lib/timer/machine";
 import { classifySwipe, isSwipeStarted, type SwipeDirection } from "@/lib/timer/gesture";
 import { formatMs, formatResult, formatRunning, N_MS_PER_MOVE, type Penalty } from "@/lib/timer/time";
 
-const A_ACTIVE_PHASES: readonly TimerPhase[] = ["inspecting", "holding", "ready", "running"];
+const A_ACTIVE_PHASES: readonly TimerPhase[] = ["inspecting", "holding", "ready", "countdown", "running"];
 
 /**
  * Pointer/key events carry event.timeStamp on the performance.now() time base.
@@ -138,6 +139,9 @@ export function TimerScreen() {
   const [bActionsVisible, setActionsVisible] = useState(false);
   const [bConfirmDelete, setConfirmDelete] = useState(false);
   const [bConfirmUnlock, setConfirmUnlock] = useState(false);
+  const [bConfirmResume, setConfirmResume] = useState(false);
+  /** The solve a resume continues (user request): its stop updates that solve instead of adding one. */
+  const resumeRef = useRef<string | null>(null);
   const [goalNews, setGoalNews] = useState<GoalNews | null>(null);
   const dismissGoalNews = useCallback(() => setGoalNews(null), []);
   // Record crowns (user request): the records of the user's country and the pop-up of a record solve.
@@ -418,6 +422,35 @@ export function TimerScreen() {
     [queue, setLastSolveId, setTimeText],
   );
 
+  /** The stop of a resumed attempt: the solve gets the new time (same scramble, no new solve). */
+  const saveResumed = useCallback(
+    async (sId: string, result: SolveResult) => {
+      bAwaitingSaveRef.current = true;
+      shownRef.current = { timeMs: result.nTimeMs, penalty: result.penalty };
+      const sText = formatResult(result.nTimeMs, result.penalty, settingsRef.current.nTimesDp);
+      setTimeText(sText);
+      if (elLive.current) elLive.current.textContent = `Time: ${sText}`;
+      queue.resume();
+      const store = getDataStore();
+      store.resume();
+      try {
+        await store.setResult(sId, result.nTimeMs, result.penalty);
+      } finally {
+        bAwaitingSaveRef.current = false;
+      }
+    },
+    [queue, setTimeText],
+  );
+
+  const startResume = () => {
+    const solve = lastSolveIdRef.current ? getDataStore().getSnapshot().solves.find((s) => s.id === lastSolveIdRef.current) : undefined;
+    if (!solve || bAwaitingSaveRef.current) return;
+    setActionsVisible(false);
+    resumeRef.current = solve.id;
+    dispatchRef.current({ type: "resume", t: performance.now(), nTimeMs: solve.timeMs, penalty: solve.penalty });
+    if (machineRef.current.phase !== "countdown") resumeRef.current = null;
+  };
+
   // The timer engine: native listeners, no React state during an attempt.
   useEffect(() => {
     const elRootNode = elRoot.current;
@@ -454,6 +487,10 @@ export function TimerScreen() {
       const nNow = performance.now();
       if (state.phase === "running") {
         setTimeText(formatRunning(nNow - state.nStart, settingsRef.current.nTimerUpdate));
+      } else if (state.phase === "countdown") {
+        // Shown like the inspection: whole seconds left (3, 2, 1).
+        setTimeText(String(Math.max(1, Math.ceil((state.nCountdownStart + N_RESUME_COUNTDOWN_MS - nNow) / 1000))));
+        dispatch({ type: "tick", t: nNow });
       } else {
         const nInspectionStart = inspectionStartOf(state);
         if (nInspectionStart === null) return;
@@ -513,12 +550,19 @@ export function TimerScreen() {
           if (inspectionStartOf(next) === null) setTimeText(formatMs(0, settingsRef.current.nTimesDp));
           triggerHaptic("ready");
           break;
+        case "countdown":
+          queue.pause();
+          getDataStore().pause();
+          setTimeText(String(N_RESUME_COUNTDOWN_MS / 1000));
+          ensureFrameLoop();
+          break;
         case "running":
           // Nothing else may run on the main thread during the solve.
           queue.pause();
           getDataStore().pause();
           setInspectionMarks(null, "");
-          setTimeText(formatRunning(0, settingsRef.current.nTimerUpdate));
+          // A resumed attempt runs on from its time.
+          setTimeText(formatRunning(Math.max(0, performance.now() - next.nStart), settingsRef.current.nTimerUpdate));
           triggerHaptic("start");
           ensureFrameLoop();
           break;
@@ -532,6 +576,12 @@ export function TimerScreen() {
         case "idle":
           setInspectionMarks(null, "");
           setTimeText(idleText());
+          if (prev.phase === "countdown") {
+            // Resume cancelled: the solve stays as it was.
+            resumeRef.current = null;
+            queue.resume();
+            getDataStore().resume();
+          }
           break;
         case "stopped":
         case "result":
@@ -542,7 +592,10 @@ export function TimerScreen() {
         setInspectionMarks(null, "");
         triggerHaptic("stop");
         const result: SolveResult = next.result;
-        void saveSolve(result);
+        const sResumedId = resumeRef.current;
+        resumeRef.current = null;
+        if (sResumedId) void saveResumed(sResumedId, result);
+        else void saveSolve(result);
       }
     };
 
@@ -786,7 +839,7 @@ export function TimerScreen() {
       if (nRaf !== null) cancelAnimationFrame(nRaf);
       // Leaving mid-attempt (e.g. switching to manual entry) must not leave anything paused.
       const state = machineRef.current;
-      if (state.phase === "running") {
+      if (state.phase === "running" || state.phase === "countdown") {
         queue.resume();
         getDataStore().resume();
       }
@@ -806,7 +859,7 @@ export function TimerScreen() {
       elRootNode.removeEventListener("contextmenu", onContextMenu);
       void releaseWakeLock();
     };
-  }, [bManual, idleText, queue, saveSolve, setTimeText]);
+  }, [bManual, idleText, queue, saveSolve, saveResumed, setTimeText]);
 
   const setPenalty = (penalty: Penalty) => {
     const sId = lastSolveIdRef.current;
@@ -873,6 +926,9 @@ export function TimerScreen() {
     };
   });
 
+  // Resume (user request): the newest solve of a single-phase timer session that has a time (not an inspection DNF).
+  const bCanResume =
+    savedSolve !== null && !bManual && session?.type !== "multiphase" && savedSolve.id === data.solves[0]?.id && savedSolve.timeMs > 0 && !savedSolve.phasesMs && !savedSolve.multi;
   const bCompsim = session?.type === "compsim";
   const currentRound = useMemo(() => (bCompsim ? (buildRounds(data.solves)[0] ?? null) : null), [bCompsim, data.solves]);
   // Without the scramble image the stats take the full width in one low row (user request).
@@ -1008,6 +1064,7 @@ export function TimerScreen() {
             penalty={savedSolve?.penalty ?? null}
             bShowAdd={bCanAddTime}
             onPenalty={setPenalty}
+            onResume={bCanResume ? () => setConfirmResume(true) : undefined}
             onAddTime={(parsed) => {
               setTimeText(formatResult(parsed.nTimeMs, parsed.penalty, settings.nTimesDp));
               void saveSolve({ nTimeMs: parsed.nTimeMs, penalty: parsed.penalty, phasesMs: null }).then(() => setActionsVisible(true));
@@ -1229,6 +1286,27 @@ export function TimerScreen() {
             }}
           >
             Unlock!
+          </button>
+        </div>
+      </Modal>
+      <Modal sTitle="Resume solve?" bOpen={bConfirmResume} onClose={() => setConfirmResume(false)}>
+        <p className="mb-5 text-muted">
+          The timer continues from <span className="font-mono text-fg">{savedSolve ? formatMs(savedSolve.timeMs, settings.nTimesDp) : ""}</span> after a 3 second
+          countdown. Get your hands ready.
+        </p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="rounded-xl px-4 py-2 font-semibold" onClick={() => setConfirmResume(false)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="rounded-xl bg-accent px-4 py-2 font-semibold text-white"
+            onClick={() => {
+              setConfirmResume(false);
+              startResume();
+            }}
+          >
+            Resume
           </button>
         </div>
       </Modal>

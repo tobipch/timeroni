@@ -169,6 +169,15 @@ export function CirclePlusIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Resume a stopped solve (penalty bar). */
+export function CirclePlayIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <CircleIcon {...props}>
+      <path d="M10.2 8.8v6.4l5-3.2z" fill="currentColor" />
+    </CircleIcon>
+  );
+}
+
 export function LockIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon width="22" height="22" {...props}>

@@ -284,3 +284,46 @@ test("non-BLD: bars around the mean, faster below in green, slower above", async
   await expect(slots.nth(1)).toHaveAttribute("data-diff", "faster");
   await expect(page.getByRole("button", { name: /^Last 2 attempts: 1 faster than the mean/ })).toBeVisible();
 });
+
+test("resume: asks, counts down 3-2-1 like the inspection, runs on and updates the same solve", async ({ page }) => {
+  await solve(page);
+  const time = page.getByTestId("time");
+  const nStopped = Number((await time.textContent())?.replace(/[^\d]/g, ""));
+  const sScramble = await page.getByTestId("scramble").textContent();
+  await swipe(page, "down");
+  const dialog = page.getByRole("dialog", { name: "Resume solve?" });
+
+  // Cancel in the dialog changes nothing.
+  await page.getByRole("button", { name: "Resume solve" }).click();
+  await expect(dialog).toContainText("after a 3 second countdown");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(time).not.toHaveText(/^[123]$/);
+
+  // A tap during the countdown cancels it; the solve stays as it was.
+  await swipe(page, "down");
+  await page.getByRole("button", { name: "Resume solve" }).click();
+  await dialog.getByRole("button", { name: "Resume" }).click();
+  await expectPhase(page, "countdown");
+  await expect(time).toHaveText(/^[123]$/);
+  await pointer(page, "pointerdown");
+  await pointer(page, "pointerup");
+  await expectPhase(page, "idle");
+  await expect(time).not.toHaveText(/^[123]$/);
+
+  await swipe(page, "down");
+  await page.getByRole("button", { name: "Resume solve" }).click();
+  await dialog.getByRole("button", { name: "Resume" }).click();
+  await expect(time).toHaveText("3");
+  await expect(time).toHaveText("1", { timeout: 3000 });
+  await expectPhase(page, "running");
+  await page.waitForTimeout(300);
+  await pointer(page, "pointerdown");
+  await pointer(page, "pointerup");
+  await expectPhase(page, "result");
+  const nResumed = Number((await time.textContent())?.replace(/[^\d]/g, ""));
+  expect(nResumed).toBeGreaterThanOrEqual(nStopped + 300);
+  // Still one solve, and the scramble did not move on again.
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
+  await expect(page.getByTestId("scramble")).toHaveText(sScramble ?? "");
+});

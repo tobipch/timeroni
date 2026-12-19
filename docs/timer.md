@@ -106,6 +106,15 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   to type a time; penalties set, not toggled, no highlight; "+" not in multiphase or typing mode), up =
   hide it (a tap also hides it). The bar is not shown automatically after a timed solve (as CubeTime);
   after a typed time it is. Comments are edited in the solve detail (Times), not on the timer.
+- **Resume a solve** (user request 2026-12-19, idea of a friend: ticket check on the train during 5BLD; not in
+  CubeTime): pausing is a normal stop. The penalty bar then has a play icon after OK (option A of the mockups:
+  small, like the other buttons; only for the newest solve of a single-phase timed session, with a time, not
+  in typing mode). It asks "Resume solve?" (continues from the time, 3 s countdown), then the machine's
+  `countdown` phase shows 3, 2, 1 in the time like the inspection (chrome hidden); the timer runs on from the
+  stopped time (`nStart` = countdown end - time, so a late tick does not shift it). A tap, Space or Escape
+  during the countdown cancels it and leaves the solve as it was. The next stop updates the same solve
+  (`setResult`: time and penalty; same scramble, no new solve, the scramble does not move on). Mockups:
+  project files `solve-pause/`.
   Keyboard: Backspace/Delete = delete without confirmation (as CubeTime), "+" = new scramble, 1/2/3 = OK/+2/DNF.
   Two-finger tap (user request, quick DNF for BLD): a second touch within 250 ms of the first while the
   timer stands still aborts the hold; both lifted within 500 ms of the first touch, each moved < 15 px ->

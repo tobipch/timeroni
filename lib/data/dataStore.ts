@@ -280,6 +280,11 @@ export class DataStore {
     return this.patchSolves([sId], () => ({ penalty }));
   }
 
+  /** A resumed solve ends with a new time (user request: pause and resume a solve). */
+  async setResult(sId: string, nTimeMs: number, penalty: Penalty): Promise<boolean> {
+    return this.patchSolves([sId], () => ({ timeMs: nTimeMs, penalty }));
+  }
+
   async setComment(sId: string, sComment: string): Promise<boolean> {
     const sTrimmed = sComment.trim().slice(0, 500);
     return this.patchSolves([sId], () => ({ comment: sTrimmed === "" ? undefined : sTrimmed }));

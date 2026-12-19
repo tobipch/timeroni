@@ -198,6 +198,13 @@ describe("solves", () => {
     expect(await store.setPenalty("unknown", "dnf")).toBe(false);
   });
 
+  it("sets the result of a resumed solve", async () => {
+    const { store } = await ready();
+    const solve = (await store.addSolve(input))?.solve as Solve;
+    expect(await store.setResult(solve.id, 99999, "plus2")).toBe(true);
+    expect(store.getSnapshot().solves[0]).toMatchObject({ id: solve.id, timeMs: 99999, penalty: "plus2", scramble: solve.scramble });
+  });
+
   it("soft deletes, restores and empties the trash", async () => {
     const { store, db } = await ready();
     const a = (await store.addSolve(input))?.solve as Solve;

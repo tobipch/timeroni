@@ -12,6 +12,9 @@ import { truncateSingle, type Penalty } from "./time";
 /** Multiphase: shortest phase after a split; presses earlier than this are ignored. */
 const N_MIN_PHASE_MS = 300;
 
+/** Resume (user request, e.g. a ticket check on the train during 5BLD): countdown before the timer runs on. */
+export const N_RESUME_COUNTDOWN_MS = 3000;
+
 export interface TimerConfig {
   nHoldMs: number;
   bInspection: boolean;
@@ -42,6 +45,8 @@ export type TimerState =
   | { phase: "ready"; pointers: Pointers; nInspectionStart: number | null }
   /** bExternal: a Bluetooth timer started the attempt and only it stops it (screen presses still split phases). */
   | { phase: "running"; pointers: Pointers; nStart: number; inspectionPenalty: Penalty; splits: readonly number[]; bExternal?: boolean }
+  /** Resume: the timer runs on from nTimeMs once the countdown is over; a press cancels it. */
+  | { phase: "countdown"; pointers: Pointers; nCountdownStart: number; nTimeMs: number; penalty: Penalty }
   | { phase: "stopped"; pointers: Pointers; result: SolveResult }
   | { phase: "result"; pointers: Pointers; result: SolveResult; bArmed?: boolean };
 
@@ -56,6 +61,8 @@ export type TimerEvent =
   | { type: "blur" }
   /** Abort an attempt that has not started yet (e.g. Escape, event change). */
   | { type: "reset" }
+  /** Resume a stopped single-phase attempt: countdown from t, then the timer runs on from nTimeMs. */
+  | { type: "resume"; t: number; nTimeMs: number; penalty: Penalty }
   /** Bluetooth timer (GAN): hands on its pads, hands lifted before it was ready, ready, started, stopped, gone. */
   | { type: "ext-hands-on"; t: number }
   | { type: "ext-hands-off" }
@@ -197,6 +204,31 @@ function fromRest(state: Extract<TimerState, { phase: "idle" | "result" }>, even
       return state.phase === "idle" && state.pointers.length === 0 ? state : initialTimerState;
     case "tick":
       return state;
+    case "resume":
+      if (state.pointers.length > 0 || config.nPhases > 1 || event.nTimeMs <= 0) return state;
+      return { phase: "countdown", pointers: [], nCountdownStart: event.t, nTimeMs: event.nTimeMs, penalty: event.penalty };
+  }
+}
+
+/** The countdown of a resume: over at its end (late ticks do not shift the time), a press cancels it. */
+function fromCountdown(state: Extract<TimerState, { phase: "countdown" }>, event: Exclude<TimerEvent, ExternalEvent | CubeEvent>): TimerState {
+  switch (event.type) {
+    case "tick": {
+      const nEnd = state.nCountdownStart + N_RESUME_COUNTDOWN_MS;
+      if (event.t < nEnd) return state;
+      return { phase: "running", pointers: state.pointers, nStart: nEnd - state.nTimeMs, inspectionPenalty: state.penalty, splits: [] };
+    }
+    case "press":
+      return { phase: "idle", pointers: withPointer(state.pointers, event.id) };
+    case "reset":
+      return initialTimerState;
+    case "release":
+    case "cancel":
+      return state.pointers.includes(event.id) ? { ...state, pointers: withoutPointer(state.pointers, event.id) } : state;
+    case "blur":
+      return state.pointers.length > 0 ? { ...state, pointers: [] } : state;
+    case "resume":
+      return state;
   }
 }
 
@@ -228,10 +260,13 @@ type CubeEvent = Extract<TimerEvent, { type: "cube-start" | "cube-stop" }>;
 export function transition(state: TimerState, event: TimerEvent, config: TimerConfig): TimerState {
   if (event.type === "cube-start" || event.type === "cube-stop") return cubeTransition(state, event, config);
   if (isExternalEvent(event)) return externalTransition(state, event, config);
+  if (event.type === "resume") return state.phase === "idle" || state.phase === "result" ? fromRest(state, event, config) : state;
   switch (state.phase) {
     case "idle":
     case "result":
       return fromRest(state, event, config);
+    case "countdown":
+      return fromCountdown(state, event);
 
     case "inspecting":
       switch (event.type) {

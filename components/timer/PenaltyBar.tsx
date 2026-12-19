@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { CircleCheckIcon, CirclePlusIcon, CircleXIcon } from "@/components/Icons";
+import { CircleCheckIcon, CirclePlayIcon, CirclePlusIcon, CircleXIcon } from "@/components/Icons";
 import { parseManualTime, type ManualTime } from "@/lib/timer/manualEntry";
 import type { Penalty } from "@/lib/timer/time";
 
@@ -11,15 +11,17 @@ interface Props {
   bShowAdd: boolean;
   onPenalty: (penalty: Penalty) => void;
   onAddTime: (time: ManualTime) => void;
+  /** Resume the shown solve (user request); undefined hides the button. */
+  onResume?: () => void;
 }
 
 const S_BUTTON = "flex h-[35px] min-w-[35px] items-center justify-center px-1.5";
 
 /**
- * CubeTime's penalty bar (swipe down to show): "+2", DNF, OK, divider, "+" (add a time).
+ * CubeTime's penalty bar (swipe down to show): "+2", DNF, OK, resume (not in CubeTime), divider, "+" (add a time).
  * The current penalty is not highlighted (as in CubeTime); the time shows it.
  */
-export function PenaltyBar({ penalty, bShowAdd, onPenalty, onAddTime }: Props) {
+export function PenaltyBar({ penalty, bShowAdd, onPenalty, onAddTime, onResume }: Props) {
   const [bAdding, setAdding] = useState(false);
   const [sDraft, setDraft] = useState("");
   const [bInvalid, setInvalid] = useState(false);
@@ -56,6 +58,11 @@ export function PenaltyBar({ penalty, bShowAdd, onPenalty, onAddTime }: Props) {
             <button type="button" aria-label="OK" aria-pressed={penalty === "none"} className={`${S_BUTTON} text-ready`} onClick={() => onPenalty("none")}>
               <CircleCheckIcon />
             </button>
+            {onResume && (
+              <button type="button" aria-label="Resume solve" className={`${S_BUTTON} text-accent-text`} onClick={onResume}>
+                <CirclePlayIcon />
+              </button>
+            )}
           </>
         )}
         {penalty !== null && bShowAdd && <span aria-hidden="true" className="mx-1 h-5 w-px bg-muted/40" />}
