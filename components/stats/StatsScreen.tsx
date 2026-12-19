@@ -4,7 +4,7 @@ import { Modal } from "@/components/Modal";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { CustomStatsSheet } from "@/components/session/CustomStatsSheet";
 import { SessionPill } from "@/components/session/SessionPill";
-import { formatStat, precisionFor } from "@/lib/stats/format";
+import { formatDuration, formatStat, precisionFor, totalSolveMs } from "@/lib/stats/format";
 import { MultiBlocks } from "./MultiBlocks";
 import { UndoToast } from "@/components/timer/UndoToast";
 import { SolveDetail } from "@/components/times/SolveDetail";
@@ -306,6 +306,12 @@ export function StatsScreen() {
 
           <DailyBlock aSessionSolves={data.solves} nDp={nDp} nDayStartHour={settings.nDayStartHour} bCountsOnly={bMulti} />
         </ErrorBoundary>
+        {/* Total time spent solving, quietly at the end (user choice "4"); FMC results are move counts, not times. */}
+        {data.solves.length > 0 && nDp !== "moves" && (
+          <p className="pt-1.5 text-center text-xs text-muted" data-testid="total-solve-time">
+            {formatDuration(totalSolveMs(data.solves))} spent solving in this session
+          </p>
+        )}
       </div>
 
       <StatsDetail

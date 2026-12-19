@@ -46,6 +46,10 @@ and conventions apply here too.
   equal consecutive parts (`accuracyBuckets`, needs 20 attempts), each part's success rate smoothed with
   its neighbours 1-2-1 (`smoothRates`), drawn as a monotone cubic curve (`monotonePath`, no overshoot)
   from 0 to 100 % with a dashed 50 % line.
+- **Total solve time** (user choice "4" of four mock-ups, 2026-12-19; not in CubeTime): one quiet line at the very
+  end of the Stats tab, "<time> spent solving in this session" (`totalSolveMs` + `formatDuration` in
+  `lib/stats/format.ts`): the sum of the session's clock times, DNFs included, +2 left out (a penalty, not time);
+  floored, "42 s" / "6 min 56 s" / "23 h 44 min". Hidden for an empty session and for FMC (move counts).
 - **Daily stats** (Stats tab, after TIME DISTRIBUTION, `DailyBlock`): practice streak (ends today or yesterday),
   16-week heatmap (Monday rows, tap selects a day), the day's count / minutes / MEAN / BEST SINGLE / BEST AO5 /
   AO12, LAST 7 DAYS bars; "All sessions" (`getAllSolves`) shows counts and minutes only (events mix).

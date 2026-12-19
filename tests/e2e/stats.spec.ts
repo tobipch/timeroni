@@ -194,6 +194,9 @@ test("stats page in CubeTime's layout: blocks, Stats Detail, trend, distribution
   await expect(page.getByTestId("distribution-bar")).toHaveCount(8);
   await expect(page.getByTestId("distribution-median")).toHaveText("11.500");
 
+  // Footnote: clock times 10 + 12 + 11 + 13 + 9 + 0 (typed DNF) + 11.5 (the +2 is not time) = 66.5 s.
+  await expect(page.getByTestId("total-solve-time")).toHaveText("1 min 6 s spent solving in this session");
+
 });
 
 test("stats page works with a single solve and with only DNFs", async ({ page }) => {
