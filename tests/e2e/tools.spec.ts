@@ -252,6 +252,18 @@ test("alg trainer: puzzle, set, cases; a set-up scramble, the case after the sto
   await tool.getByRole("button", { name: /Cases/ }).click();
   await expect(tool.getByRole("button", { name: "T perm" })).toContainText("(1)");
 
+  // One Handed: the 3x3 sets and algorithms, with their own chosen cases and times.
+  await back.click();
+  await back.click();
+  await tool.getByRole("button", { name: "One Handed", exact: true }).click();
+  await tool.getByRole("button", { name: "PLL", exact: true }).click();
+  await expect(tool.getByTestId("alg-set-badge")).toHaveText("OH PLL");
+  await expect(back).toHaveText("One Handed");
+  await expect(tool.getByTestId("alg-selected-count")).toHaveText("21 OF 21 CASES");
+  await expect(tool.getByRole("button", { name: "T perm" })).not.toContainText("(1)");
+  await openSet("3x3", "PLL");
+  await expect(tool.getByTestId("alg-selected-count")).toHaveText("1 OF 21 CASES");
+
   // Algs: type an own algorithm; it is checked, saved (synced settings) and shown after the next attempt.
   await tool.getByRole("button", { name: "Algs", exact: true }).click();
   await tool.getByLabel("Search cases or moves").fill("F R2");

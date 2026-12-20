@@ -7,7 +7,8 @@ import { ToolHeader } from "@/components/tools/ToolHeader";
 import { useToolTimer } from "@/components/tools/useToolTimer";
 import { getDataStore } from "@/lib/data/client";
 import { checkAlg } from "@/lib/algs/check";
-import { A_ALG_SETS, A_PUZZLES, caseSetup, getAlgSet, groupsOf, type AlgCase, type AlgSet, type Puzzle } from "@/lib/algs/sets";
+import { A_PUZZLES, caseSetup, getAlgSet, groupsOf, pickerPuzzleOf, setsOf, type AlgCase, type AlgSet, type PickerPuzzle } from "@/lib/algs/sets";
+import { trainSetName } from "@/lib/algs/setNames";
 import { addTime, loadTrainer, pickCase, recentMean, saveTrainer, selectedOf, timesKey, withSelected, type TrainerState } from "@/lib/algs/trainer";
 import { scrambleForCase } from "@/lib/scramble/cubing";
 import { CaseDiagram } from "./CaseDiagram";
@@ -74,7 +75,7 @@ export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<"train" | "algs">("train");
   const [bTraining, setTraining] = useState(false);
   const set = getAlgSet(state.sSet);
-  const [puzzle, setPuzzle] = useState<Puzzle>(set.puzzle);
+  const [puzzle, setPuzzle] = useState<PickerPuzzle>(() => pickerPuzzleOf(state.sSet));
   const aCases = useCases(set);
   const edits = useEdits();
   const update = (next: TrainerState) => {
@@ -88,7 +89,7 @@ export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
       <ToolHeader sName="Alg Trainer" icon={<GridIcon width="18" height="18" />} onClose={onClose}>
         {level === "cases" && (
           <span className="mr-2 rounded bg-accent px-1.5 text-sm font-semibold text-white" data-testid="alg-set-badge">
-            {set.sName}
+            {trainSetName(state.sSet)}
           </span>
         )}
       </ToolHeader>
@@ -112,7 +113,7 @@ export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
               {level === "cases" && (
                 <>
                   <span className="text-muted">&rsaquo;</span>
-                  <span className="pl-2 font-semibold">{set.sName}</span>
+                  <span className="pl-2 font-semibold">{trainSetName(state.sSet)}</span>
                 </>
               )}
             </nav>
@@ -137,9 +138,9 @@ export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
           {level === "sets" && (
             <SetList
               puzzle={puzzle}
-              current={set}
-              onPick={(sId) => {
-                update({ ...state, sSet: sId });
+              sCurrent={state.sSet}
+              onPick={(sKey) => {
+                update({ ...state, sSet: sKey });
                 setLevel("cases");
               }}
             />
@@ -156,18 +157,18 @@ export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
   );
 }
 
-function PuzzleList({ onPick }: { onPick: (p: Puzzle) => void }) {
+function PuzzleList({ onPick }: { onPick: (p: PickerPuzzle) => void }) {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-2 overflow-y-auto px-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+24px)]">
       <p className="text-[13px] font-medium text-muted">PUZZLE</p>
       <div className="grid grid-cols-2 gap-2">
         {A_PUZZLES.map(({ puzzle, sName }) => (
           <button key={puzzle} type="button" aria-label={sName} className="flex flex-col items-start gap-1 rounded-xl bg-surface p-3 text-left" onClick={() => onPick(puzzle)}>
-            <PuzzleIcon event={puzzle} nSize={30} />
+            <PuzzleIcon event={puzzle === "oh" ? "333oh" : puzzle} nSize={30} />
             <b className="text-[17px]">{sName}</b>
             <span className="text-xs text-muted">
-              {A_ALG_SETS.filter((s) => s.puzzle === puzzle)
-                .map((s) => s.sName)
+              {setsOf(puzzle)
+                .map(({ set }) => set.sName)
                 .join(" \u00b7 ")}
             </span>
           </button>
@@ -177,18 +178,18 @@ function PuzzleList({ onPick }: { onPick: (p: Puzzle) => void }) {
   );
 }
 
-function SetList({ puzzle, current, onPick }: { puzzle: Puzzle; current: AlgSet; onPick: (sId: string) => void }) {
+function SetList({ puzzle, sCurrent, onPick }: { puzzle: PickerPuzzle; sCurrent: string; onPick: (sKey: string) => void }) {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-2 overflow-y-auto px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+24px)]">
       <p className="text-[13px] font-medium text-muted">SET</p>
-      {A_ALG_SETS.filter((s) => s.puzzle === puzzle).map((s) => (
+      {setsOf(puzzle).map(({ sKey, set: s }) => (
         <button
-          key={s.sId}
+          key={sKey}
           type="button"
           aria-label={s.sName}
-          aria-current={s.sId === current.sId}
-          className={`flex items-center gap-3 rounded-xl bg-surface px-4 py-3 text-left ${s.sId === current.sId ? "outline-2 outline-accent" : ""}`}
-          onClick={() => onPick(s.sId)}
+          aria-current={sKey === sCurrent}
+          className={`flex items-center gap-3 rounded-xl bg-surface px-4 py-3 text-left ${sKey === sCurrent ? "outline-2 outline-accent" : ""}`}
+          onClick={() => onPick(sKey)}
         >
           <span className="min-w-0 flex-1">
             <b className="block text-[17px]">{s.sName}</b>
@@ -213,13 +214,13 @@ function Switch({ sLabel, bOn, onChange }: { sLabel: string; bOn: boolean; onCha
 function PickView({ set, aCases, state, onState, onStart }: { set: AlgSet; aCases: AlgCase[] | null; state: TrainerState; onState: (s: TrainerState) => void; onStart: () => void }) {
   const nDp = usePrecision();
   const aAll = aCases ?? [];
-  const aSelected = new Set(selectedOf(state, set.sId, aAll));
+  const aSelected = new Set(selectedOf(state, state.sSet, aAll));
   const setSelected = (a: Iterable<string>) => {
     const next = new Set(a);
     onState(
       withSelected(
         state,
-        set.sId,
+        state.sSet,
         aAll.map((c) => c.sName).filter((s) => next.has(s)),
       ),
     );
@@ -245,7 +246,7 @@ function PickView({ set, aCases, state, onState, onStart }: { set: AlgSet; aCase
 
   const caseButton = (c: AlgCase) => {
     const bOn = aSelected.has(c.sName);
-    const aTimes = state.mTimes[timesKey(set.sId, c.sName)];
+    const aTimes = state.mTimes[timesKey(state.sSet, c.sName)];
     const nMean = recentMean(aTimes);
     return (
       <button
@@ -490,7 +491,7 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
   const caseOf = (sName: string) => aCases.find((c) => c.sName === sName);
 
   const next = (trainer: TrainerState, sPrevious: string | null) => {
-    const sCase = pickCase(trainer, set.sId, selectedOf(trainer, set.sId, aCases), sPrevious);
+    const sCase = pickCase(trainer, trainer.sSet, selectedOf(trainer, trainer.sSet, aCases), sPrevious);
     const c = sCase ? caseOf(sCase) : undefined;
     if (!sCase || !c) return;
     const nId = ++nRequest.current;
@@ -525,7 +526,7 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
       // Without inspection there is no penalty; a DNF cannot happen here, +2 is counted all the same.
       if (result.penalty === "dnf") return;
       const nMs = result.nTimeMs + (result.penalty === "plus2" ? 2000 : 0);
-      const updated = addTime(stateRef.current, timesKey(set.sId, current.sCase), nMs);
+      const updated = addTime(stateRef.current, timesKey(stateRef.current.sSet, current.sCase), nMs);
       onState(updated);
       setLast({ sCase: current.sCase, nMs, sMoves: cubeMovesRef.current ? cubeMovesRef.current.join(" ") : null });
       cubeMovesRef.current = null;
@@ -549,7 +550,7 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
   );
 
   const lastCase = last ? caseOf(last.sCase) : undefined;
-  const aLastTimes = last ? state.mTimes[timesKey(set.sId, last.sCase)] : undefined;
+  const aLastTimes = last ? state.mTimes[timesKey(state.sSet, last.sCase)] : undefined;
   const nLastMean = recentMean(aLastTimes);
   const bOwn = lastCase !== undefined && editKey(set, lastCase) in edits;
 
@@ -567,7 +568,7 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
           <p className="text-center font-mono text-[19px] leading-snug font-semibold" data-testid="alg-scramble">
             {bCube && attempt?.sScramble && cube.view.aTokens.length > 0 ? <TrackedScramble view={cube.view} /> : (attempt?.sScramble ?? "Generating scramble...")}
           </p>
-          <p className="text-center text-xs text-muted">{set.sHint}</p>
+          <p className="text-center text-xs text-muted">{pickerPuzzleOf(state.sSet) === "oh" ? `One-handed. ${set.sHint}` : set.sHint}</p>
           {bCube && attempt?.sScramble && (
             <div className="pointer-events-auto">
               <SmartCubeLine view={cube.view} mode="timed" />

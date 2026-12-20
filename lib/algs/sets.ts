@@ -4,7 +4,7 @@ import { A_PLL_CASES, pllCaseState } from "./pll";
 import { permutationParity, solvedState, type CubeState, type OrbitState } from "@/lib/scramble/subsets";
 import { solvedPyraminx, turnVertex, type PyraminxState } from "@/lib/scramble/pyraminx";
 import { skewbSetup } from "./skewb";
-import { M_ALG_SET_NAMES } from "./setNames";
+import { M_ALG_SET_NAMES, S_OH_PREFIX, baseSetId } from "./setNames";
 
 /*
  * Alg Trainer sets (user request): PLL, OLL, COLL, ZBLL, CMLL (3x3x3), CLL, EG-1, EG-2 (2x2x2), L4E
@@ -39,7 +39,7 @@ export interface AlgCase {
 }
 
 type AlgSetId = keyof typeof M_ALG_SET_NAMES;
-export type Puzzle = "333" | "222" | "pyram" | "skewb" | "555" | "fto";
+type Puzzle = "333" | "222" | "pyram" | "skewb" | "555" | "fto";
 
 export interface AlgSet {
   sId: AlgSetId;
@@ -55,9 +55,13 @@ export interface AlgSet {
   load: () => Promise<AlgCase[]>;
 }
 
+/** A puzzle of the picker: the set puzzles and One Handed (the 3x3 sets). */
+export type PickerPuzzle = Puzzle | "oh";
+
 /** The puzzles in the order of the picker. */
-export const A_PUZZLES: readonly { puzzle: Puzzle; sName: string }[] = [
+export const A_PUZZLES: readonly { puzzle: PickerPuzzle; sName: string }[] = [
   { puzzle: "333", sName: "3x3" },
+  { puzzle: "oh", sName: "One Handed" },
   { puzzle: "222", sName: "2x2" },
   { puzzle: "pyram", sName: "Pyraminx" },
   { puzzle: "skewb", sName: "Skewb" },
@@ -251,8 +255,20 @@ export const A_ALG_SETS: readonly AlgSet[] = [
   },
 ];
 
-export function getAlgSet(sId: string): AlgSet {
-  return A_ALG_SETS.find((s) => s.sId === sId) ?? (A_ALG_SETS[0] as AlgSet);
+/** The set of a training key; "ohpll" is the PLL set (One Handed trains the 3x3 sets). */
+export function getAlgSet(sKey: string): AlgSet {
+  return A_ALG_SETS.find((s) => s.sId === baseSetId(sKey)) ?? (A_ALG_SETS[0] as AlgSet);
+}
+
+/** The picker puzzle a training key belongs to. */
+export function pickerPuzzleOf(sKey: string): PickerPuzzle {
+  return sKey.startsWith(S_OH_PREFIX) ? "oh" : getAlgSet(sKey).puzzle;
+}
+
+/** The sets of a picker puzzle with their training keys. */
+export function setsOf(puzzle: PickerPuzzle): { sKey: string; set: AlgSet }[] {
+  if (puzzle === "oh") return A_ALG_SETS.filter((s) => s.puzzle === "333").map((set) => ({ sKey: `${S_OH_PREFIX}${set.sId}`, set }));
+  return A_ALG_SETS.filter((s) => s.puzzle === puzzle).map((set) => ({ sKey: set.sId, set }));
 }
 
 /** Groups in the order their first case appears. */

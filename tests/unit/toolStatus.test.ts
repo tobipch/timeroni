@@ -27,6 +27,8 @@ describe("tools list live state", () => {
     expect(algTrainerStatus(pll)).toEqual({ sSet: "PLL", nMeanMs: 3000 });
     expect(algTrainerStatus({ ...pll, sSet: "oll" })).toEqual({ sSet: "OLL", nMeanMs: 9000 });
     expect(algTrainerStatus({ ...pll, sSet: "zbll" })).toBeNull();
+    // One Handed keeps its own times under "ohpll:".
+    expect(algTrainerStatus({ ...pll, sSet: "ohpll", mTimes: { ...pll.mTimes, "ohpll:Aa": [8000] } })).toEqual({ sSet: "OH PLL", nMeanMs: 8000 });
     expect(algTrainerStatus({ ...pll, sSet: "new", mTimes: { "new:x": [500] } })).toEqual({ sSet: "NEW", nMeanMs: 500 });
   });
 

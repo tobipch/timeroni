@@ -163,8 +163,11 @@ test("Alg Trainer: the case scramble is followed with yellow on top, the first t
   await expect(timer).toHaveAttribute("data-phase", "result");
   // The turns are shown in the trainer's frame (yellow on top).
   const aSolve = inverse(sScramble).split(" ");
-  const nQuarter = aSolve.reduce((n, s) => n + (s.endsWith("2") ? 2 : 1), 0);
-  await expect(tool.getByTestId("alg-reveal-moves")).toHaveText(new RegExp(`^Your turns \\(${nQuarter}\\): ${aSolve[0]![0]}`));
+  const quarters = (a: string[]) => a.reduce((n, s) => n + (s.endsWith("2") ? 2 : 1), 0);
+  const nQuarter = quarters(aSolve);
+  // PLL is solved up to the last U turn (AUF): a scramble that starts with one stops before it.
+  const nNoAuf = quarters(aSolve.slice(0, aSolve.length - (aSolve.at(-1)?.startsWith("U") ? 1 : 0)));
+  await expect(tool.getByTestId("alg-reveal-moves")).toHaveText(new RegExp(`^Your turns \\((${nQuarter}|${nNoAuf})\\): ${aSolve[0]![0]}`));
 });
 
 test("Linear FMC: every turn counts, a same-direction pair is one half turn", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { M_ALG_SET_NAMES } from "@/lib/algs/setNames";
+import { trainSetName } from "@/lib/algs/setNames";
 import { recentMean, type TrainerState } from "@/lib/algs/trainer";
 import type { GoalProgress } from "@/lib/goals/goals";
 import { codeSchema } from "@/lib/prestige/protocol";
@@ -18,8 +18,7 @@ export function algTrainerStatus(state: TrainerState): { sSet: string; nMeanMs: 
     .map(([, aTimes]) => recentMean(aTimes))
     .filter((n): n is number => n !== null);
   if (aMeans.length === 0) return null;
-  const sSet = (M_ALG_SET_NAMES as Record<string, string>)[state.sSet] ?? state.sSet.toUpperCase();
-  return { sSet, nMeanMs: aMeans.reduce((a, b) => a + b, 0) / aMeans.length };
+  return { sSet: trainSetName(state.sSet), nMeanMs: aMeans.reduce((a, b) => a + b, 0) / aMeans.length };
 }
 
 /** The newest Versus game with rounds that nobody has won yet, with its score. */
