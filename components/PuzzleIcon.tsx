@@ -8,6 +8,18 @@ import type { EventId } from "@/lib/scramble/events";
  * are square, so the font size is the icon size.
  */
 export function PuzzleIcon({ event, nSize, sClassName = "" }: { event: EventId; nSize: number; sClassName?: string }) {
+  // The font has no relay glyph: three stacked cubes of our own.
+  if (event === "relay") {
+    return (
+      <span aria-hidden="true" className={`inline-block leading-none ${sClassName}`} style={{ width: nSize, height: nSize }}>
+        <svg viewBox="0 0 24 24" width={nSize} height={nSize} fill="currentColor">
+          <rect x="1.5" y="13" width="9.5" height="9.5" rx="1.8" />
+          <rect x="13" y="13" width="9.5" height="9.5" rx="1.8" />
+          <rect x="7.25" y="1.5" width="9.5" height="9.5" rx="1.8" />
+        </svg>
+      </span>
+    );
+  }
   return <span aria-hidden="true" className={`cubing-icon event-${event} inline-block leading-none ${sClassName}`} style={{ fontSize: nSize }} />;
 }
 

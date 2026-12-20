@@ -122,6 +122,8 @@ function fasterText(nPercent: number): string {
 
 /** The drawing for the share image: the puzzle's own SVG (cubing.js keeps its drawing in a closed shadow root). */
 async function drawingSvg(sPuzzle: string, sScramble: string, elPreview: HTMLElement | null): Promise<string | null> {
+  // A relay's grid of puzzles is too small on the card: the text says it all.
+  if (sPuzzle === "relay") return null;
   const elOwn = elPreview?.querySelector("svg");
   if (elOwn) return new XMLSerializer().serializeToString(elOwn);
   try {

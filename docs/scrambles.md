@@ -3,7 +3,7 @@
 The WCA events and every scramble type (subsets, BLD helper, other puzzles). Moved from CLAUDE.md; its rules
 and conventions apply here too.
 
-- **Events**: the 17 WCA events of `lib/scramble/events.ts`, FTO included (user request; cubing.js random
+- **Events**: the 17 WCA events of `lib/scramble/events.ts`, FTO included, and Relay (below) (user request; cubing.js random
   state, csTimer id `ftoso`, comp sim Ao5).
 - **5x5x5 to 7x7x7 WCA scrambles** (`randomMoveScramble`, `lib/scramble/bigCubeMethods.ts`): own random-move
   generator (60 / 80 / 100 turns, outer and wide up to 3Rw) instead of cubing.js's, which repeated a layer
@@ -15,6 +15,20 @@ and conventions apply here too.
   CubeTime screenshot): own generator in the WCA order `UR DR DL UL U R D L ALL y2 U R D L ALL` (cubing.js
   listed the pairs first) with every amount uniform over the 12 hours (0+ to 6+, 1- to 5-; a random state, as
   TNoodle does), then the pins left up (`UR DR DL UL`, each with probability 1/2), as CubeTime shows them.
+- **Relay** (user request 2026-12-20: "Mini Guildford, Minx relay (Pyra, Skewb, Mega), 2-4 2-5 2-6 2-7,
+  3 3x3s etc"): an own event `relay` ("Relay", no cubing.js puzzle, own stacked-cubes icon; csTimer export
+  `r234`, import r234 / r2345 / r23456 / r234567) whose scramble types (`lib/scramble/relay.ts`) list the
+  puzzles: Cubes 2-4 / 2-5 / 2-6 / 2-7, Mini Guildford (2x2-5x5, OH, Clock, Megaminx, Pyraminx, Skewb,
+  Square-1), Guildford (2x2-7x7 and the same), Minx relay (Pyraminx, Skewb, Megaminx), Same puzzle 3 / 5 /
+  10 3x3s, 3 2x2s, 3 OH. No WCA scramble: without a choice (also Versus) a relay is 2-4 (default chosen,
+  the lightest), the sheet has no "Random state (WCA)" row, and comp sim offers no relay. Each part is its
+  event's WCA scramble (`generateScramble` per part), joined as one text with a labelled line per part
+  ("2x2: ...", a puzzle that repeats numbered "3x3 #1"); a Megaminx part keeps its 7 lines. `parseRelay`
+  reads it back (first line must carry a known label, at least two parts), so copy, export and Redo use the
+  plain text. Shown as one block per part with the label in front (`ScrambleText`); on the timer the text
+  scrolls instead of being cut off (up to 12 puzzles never fit); the image is a grid of every part's image
+  (`ScramblePreview`), the Share Solve card leaves the drawing out. Timed as one attempt (multiphase
+  sessions can split it per puzzle).
 - **Scramble types** (user picks from csTimer's list, own code, `docs` of the picks: artifact "Scramble
   Type Picker"): `Session.scrambleType` (none = WCA random state; comp sim always WCA, Timer Only none),
   every solve stores the type its scramble had (`Solve.scrambleType`, compact sync key `y`; plain

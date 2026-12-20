@@ -98,7 +98,8 @@ export function ScrambleTypeSheet({ session, bOpen, onClose }: { session: Sessio
               </button>
             ))}
           </div>
-          {!sQuery && !sGroup && (
+          {/* A relay has no WCA scramble (it falls back to 2-4). */}
+          {!sQuery && !sGroup && session.event !== "relay" && (
             <section>
               <h3 className="mb-1 text-xs font-semibold text-muted">STANDARD</h3>
               <ul className="overflow-hidden rounded-lg">{row(null, true)}</ul>

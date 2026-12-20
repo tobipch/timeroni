@@ -573,3 +573,31 @@ test("5x5 to 7x7 have method scramble types: Yau, Redux and Hoya tabs", async ({
   await expect(page.getByTestId("scramble-type")).toHaveText("Hoya cross edges");
   await expect(page.getByTestId("scramble")).toHaveText(/^(3?[UDRLFB]w?[2']? ?){60,110}$/, { timeout: 30_000 });
 });
+
+test("relay: 2-4 without a choice, Mini Guildford gives ten labelled scrambles and a grid of images", async ({ page }) => {
+  test.setTimeout(120_000);
+  await createSession(page, "Rel", "Standard", "Relay");
+  await expect(page.getByTestId("scramble-type")).toHaveText("2-4");
+  const aParts = page.getByTestId("scramble").getByTestId("relay-part");
+  await expect(aParts).toHaveCount(3, { timeout: 60_000 });
+  await expect(aParts.nth(0)).toHaveText(/^2x2: ([RUF][2']? ?){11}$/);
+  await expect(aParts.nth(2)).toHaveText(/^4x4: /);
+  await expect(page.getByTestId("relay-preview").getByTestId("scramble-preview")).toHaveCount(3);
+
+  await page.getByTestId("scramble-type").click();
+  const sheet = page.getByRole("dialog", { name: "Scramble Type" });
+  // A relay has no WCA scramble.
+  await expect(sheet.getByRole("button", { name: /^Random state/ })).toHaveCount(0);
+  await sheet.getByRole("button", { name: /^Mini Guildford/ }).click();
+  await expect(page.getByTestId("scramble-type")).toHaveText("Mini Guildford");
+  await expect(aParts).toHaveCount(10, { timeout: 60_000 });
+  const aLabels = await aParts.evaluateAll((a) => a.map((el) => el.textContent?.split(":")[0]));
+  expect(aLabels).toEqual(["2x2", "3x3", "4x4", "5x5", "OH", "Clock", "Megaminx", "Pyraminx", "Skewb", "Square-1"]);
+  // The Megaminx part keeps its WCA lines (7 lines ending in U or U').
+  await expect(aParts.nth(6)).toHaveText(/^Megaminx: ([RD](\+\+|--) ){10}U'?([RD](\+\+|--) ){10}U'?/);
+  await expect(page.getByTestId("relay-preview").getByTestId("scramble-preview")).toHaveCount(10);
+  if (process.env.RELAY_SHOT) {
+    await page.waitForTimeout(3000);
+    await page.getByTestId("relay-preview").screenshot({ path: process.env.RELAY_SHOT });
+  }
+});

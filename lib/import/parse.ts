@@ -96,6 +96,10 @@ const M_CSTIMER_EVENT: Record<string, EventId> = {
   ftoso: "fto",
   fto: "fto",
   sq1h: "sq1",
+  r234: "relay",
+  r2345: "relay",
+  r23456: "relay",
+  r234567: "relay",
 };
 
 const csTimerSolveSchema = z.tuple([z.array(z.number()).check(z.minLength(2)), z.string(), z.string(), z.number()], z.unknown());

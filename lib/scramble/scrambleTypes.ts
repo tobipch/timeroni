@@ -9,15 +9,16 @@ import { A_4X4_LL_TYPES, type BigCubeTypeId } from "./bigCube";
 import { A_BIG_METHOD_TYPES, type BigMethodTypeId } from "./bigCubeMethods";
 import { bldSpecSchema, type BldSpec } from "./bldScrambles";
 import { A_2X2_SUBSETS, M_SUBSETS, type Subset2x2Id, type SubsetId } from "./subsets";
+import { A_RELAY_TYPES, isRelayType, relayLabels, S_DEFAULT_RELAY, type RelayGroup, type RelayTypeId } from "./relay";
 
 /**
  * Scramble types besides the WCA random state (user picks from csTimer's list; own code). A session
  * stores one (Session.scrambleType, none = WCA); every solve stores the type its scramble had.
  */
 export interface ScrambleType {
-  id: SubsetId | Subset2x2Id | EasyId | MoveSubsetId | "2gll" | PyraminxTypeId | SkewbTypeId | Square1TypeId | MegaminxTypeId | FtoTypeId | BigCubeTypeId | BigMethodTypeId | "bldspec";
+  id: SubsetId | Subset2x2Id | EasyId | MoveSubsetId | "2gll" | PyraminxTypeId | SkewbTypeId | Square1TypeId | MegaminxTypeId | FtoTypeId | BigCubeTypeId | BigMethodTypeId | RelayTypeId | "bldspec";
   name: string;
-  group: "3x3x3" | "BLD" | "CFOP" | "Roux" | "Subsets" | "2x2x2" | "Pyraminx" | "Skewb" | "Square-1" | "Megaminx" | "4x4x4" | "FTO" | "Yau" | "Redux" | "Hoya";
+  group: "3x3x3" | "BLD" | "CFOP" | "Roux" | "Subsets" | "2x2x2" | "Pyraminx" | "Skewb" | "Square-1" | "Megaminx" | "4x4x4" | "FTO" | "Yau" | "Redux" | "Hoya" | RelayGroup;
   sNote?: string;
 }
 
@@ -103,6 +104,14 @@ const A_BIG_CUBE_TYPES: readonly ScrambleType[] = [
   { id: "hoyacross", name: "Hoya cross edges", group: "Hoya", sNote: "white, orange, red and blue centers solved" },
 ];
 
+/** Relays (lib/scramble/relay.ts); the cube relays list their puzzles as the note. */
+const A_RELAY_SCRAMBLE_TYPES: readonly ScrambleType[] = A_RELAY_TYPES.map((t) => ({
+  id: t.id,
+  name: t.name,
+  group: t.group,
+  ...("sNote" in t ? { sNote: t.sNote } : t.group === "Cubes" ? { sNote: relayLabels(t.aParts).join(", ") } : {}),
+}));
+
 const A_SCRAMBLE_TYPES: readonly ScrambleType[] = [
   ...A_3X3_TYPES,
   ...A_2X2_TYPES,
@@ -113,6 +122,7 @@ const A_SCRAMBLE_TYPES: readonly ScrambleType[] = [
   ...A_4X4_TYPES,
   ...A_FTO_SCRAMBLE_TYPES,
   ...A_BIG_CUBE_TYPES,
+  ...A_RELAY_SCRAMBLE_TYPES,
 ];
 
 /** The 3x3x3 types apply to every 3x3x3 event (3x3, OH, BLD, FMC), the 2x2x2 types to 2x2. */
@@ -128,6 +138,7 @@ export function scrambleTypesFor(event: EventId): readonly ScrambleType[] {
   if (event === "444") return A_4X4_TYPES;
   if (event === "fto") return A_FTO_SCRAMBLE_TYPES;
   if (event === "555" || event === "666" || event === "777") return A_BIG_CUBE_TYPES;
+  if (event === "relay") return A_RELAY_SCRAMBLE_TYPES;
   return [];
 }
 
@@ -135,10 +146,14 @@ export function getScrambleType(sId: string | undefined): ScrambleType | null {
   return A_SCRAMBLE_TYPES.find((t) => t.id === sId) ?? null;
 }
 
-/** The type a session really uses: only a known type of its event counts (others fall back to WCA). */
+/**
+ * The type a session really uses: only a known type of its event counts (others fall back to WCA).
+ * A relay has no WCA scramble: it falls back to 2-4.
+ */
 export function effectiveScrambleType(event: EventId, sType: string | undefined): ScrambleType | null {
   const type = getScrambleType(sType);
-  return type && scrambleTypesFor(event).includes(type) ? type : null;
+  if (type && scrambleTypesFor(event).includes(type)) return type;
+  return event === "relay" ? getScrambleType(S_DEFAULT_RELAY) : null;
 }
 
 /**
@@ -168,10 +183,15 @@ export type ParsedType =
   | { kind: "fto"; id: FtoTypeId }
   | { kind: "bigll"; id: BigCubeTypeId }
   | { kind: "bigmethod"; id: BigMethodTypeId }
-  | { kind: "bld"; id: "bldspec"; spec: BldSpec };
+  | { kind: "bld"; id: "bldspec"; spec: BldSpec }
+  | { kind: "relay"; id: RelayTypeId };
 
 export function parseScrambleKey(sKey: string): { sEvent: string; sType: ScrambleType["id"] | null; type: ParsedType | null } {
   const [sEvent = "", sType, sExtra] = sKey.split(":");
+  if (sEvent === "relay") {
+    const id = isRelayType(sType) ? sType : S_DEFAULT_RELAY;
+    return { sEvent, sType: id, type: { kind: "relay", id } };
+  }
   if (sType === "bldspec") {
     let raw: unknown = undefined;
     try {

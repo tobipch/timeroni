@@ -26,6 +26,8 @@ export const A_EVENTS = [
   { id: "sq1", name: "Square-1", puzzle: "square1" },
   // Official WCA event (user request); cubing.js generates random-state scrambles and draws it.
   { id: "fto", name: "FTO", puzzle: "fto" },
+  // Several puzzles in one attempt (lib/scramble/relay.ts); "relay" is not a cubing.js puzzle, every part is drawn on its own.
+  { id: "relay", name: "Relay", puzzle: "relay" },
 ] as const satisfies readonly CubeEvent[];
 
 export type EventId = (typeof A_EVENTS)[number]["id"];
@@ -45,7 +47,8 @@ export function countKindOf(event: string | null | undefined): CountKind | null 
 /** Events a session of this type can have: comp sim has no MultiBLD (no rounds), multiphase only timed events. */
 export function eventsForSessionType(type: string): readonly (typeof A_EVENTS)[number][] {
   if (type === "multiphase") return A_EVENTS.filter((e) => countKindOf(e.id) === null);
-  if (type === "compsim") return A_EVENTS.filter((e) => e.id !== "333mbf");
+  // Comp sim rounds are WCA events: no MultiBLD (no rounds), no relays.
+  if (type === "compsim") return A_EVENTS.filter((e) => e.id !== "333mbf" && e.id !== "relay");
   return A_EVENTS;
 }
 

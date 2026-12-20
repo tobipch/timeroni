@@ -123,7 +123,8 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
       ref={elButtonRef}
       data-testid="scramble"
       aria-haspopup="dialog"
-      className="mx-auto block max-h-[30vh] w-fit max-w-3xl overflow-hidden px-4 text-center font-mono leading-snug break-words [-webkit-touch-callout:none]"
+      // A relay (up to 12 puzzles) cannot fit even at the smallest size: it scrolls instead of being cut off.
+      className={`mx-auto block max-h-[30vh] w-fit max-w-3xl px-4 text-center ${puzzle === "relay" ? "overflow-y-auto overscroll-contain" : "overflow-hidden"} font-mono leading-snug break-words [-webkit-touch-callout:none]`}
       style={{ fontSize: `${nFontSize}px` }}
       onPointerDown={(e) => {
         bLongPressRef.current = false;

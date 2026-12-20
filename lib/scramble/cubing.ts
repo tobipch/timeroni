@@ -14,6 +14,7 @@ import { M_3X3_PART, parityPrefix } from "./bigCube";
 import { randomBldState } from "./bldScrambles";
 import { easyCrossState, M_SUBSETS, random2gllState, random2x2State, randomSubsetState, type CubeState, type Subset2x2Id } from "./subsets";
 import { longScramble2x2, scramble2x2 } from "./solve2x2";
+import { joinRelay, relayParts } from "./relay";
 
 /*
  * cubing.js is bundled separately with esbuild (scripts/build-cubing.mjs) and
@@ -121,6 +122,10 @@ export async function generateScramble(sKey: string): Promise<string> {
     // Easy cross: 2-4 placing turns; easy xcross: 3-5.
     const bX = type.id === "easyxc";
     return mod.scrambleFor3x3x3State(easyCrossState((bX ? 3 : 2) + Math.floor(Math.random() * 3), bX));
+  }
+  if (type?.kind === "relay") {
+    const aParts = relayParts(type.id);
+    return joinRelay(aParts, await Promise.all(aParts.map((e) => generateScramble(e))));
   }
   if (sEvent === "222") return random2x2Scramble("o222");
   if (sEvent === "555" || sEvent === "666" || sEvent === "777") return randomMoveScramble(Number(sEvent[0]));

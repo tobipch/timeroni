@@ -73,7 +73,8 @@ function NewVersusSheet({ bOpen, onClose }: { bOpen: boolean; onClose: () => voi
           <label className="flex flex-col gap-1 text-sm text-muted">
             Scramble Type
             <select className={`${S_FIELD} text-fg`} value={sType} onChange={(e) => setType(e.target.value)}>
-              <option value="">Random state (WCA)</option>
+              {/* A relay has no WCA scramble: no choice shows its first type, 2-4, the default. */}
+              {event !== "relay" && <option value="">Random state (WCA)</option>}
               {aTypes.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.group}: {t.name}

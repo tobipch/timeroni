@@ -251,6 +251,7 @@ const M_CSTIMER_TYPE: Record<EventId, string> = {
   skewb: "skbso",
   sq1: "sqrs",
   fto: "ftoso",
+  relay: "r234",
 };
 
 /**
