@@ -92,6 +92,7 @@ describe("settings parsing", () => {
       themePreset: "timeroni",
       bStaticGradient: true,
       bShowConfetti: true,
+      scrambleImageSize: "medium",
       bOverrideAppearance: false,
       bDarkMode: true,
       nScrambleFontSize: 18,

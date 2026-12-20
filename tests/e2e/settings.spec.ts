@@ -73,13 +73,13 @@ test("Scramble Image Size: medium by default, small and large change the timer's
   let { i, st } = await box();
   expect(i.height).toBe(150);
   expect(i.width).toBeGreaterThan(st.width);
-  await setSetting(page, "Scramble Image Size", "Large");
+  await setSetting(page, "Scramble Image Size", "Large", "Appearance");
   ({ i, st } = await box());
   // Large: the whole width, the stats in one row below.
   expect(i.height).toBe(210);
   expect(Math.abs(i.width - st.width)).toBeLessThan(2);
   expect(st.y).toBeGreaterThan(i.y + i.height);
-  await setSetting(page, "Scramble Image Size", "Small");
+  await setSetting(page, "Scramble Image Size", "Small", "Appearance");
   ({ i, st } = await box());
   expect(i.height).toBe(120);
   expect(Math.abs(i.y - st.y)).toBeLessThan(2);

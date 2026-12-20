@@ -243,20 +243,6 @@ export function SettingsScreen() {
               <Row sLabel="Show draw scramble on timer">
                 <Toggle bChecked={settings.bShowScrambleImage} onChange={(b) => save({ bShowScrambleImage: b })} />
               </Row>
-              {settings.bShowScrambleImage && (
-                <Row sLabel="Scramble Image Size">
-                  <select
-                    aria-label="Scramble Image Size"
-                    className={S_SELECT}
-                    value={settings.scrambleImageSize}
-                    onChange={(e) => save({ scrambleImageSize: e.target.value === "small" ? "small" : e.target.value === "large" ? "large" : "medium" })}
-                  >
-                    <option value="small">Small</option>
-                    <option value="medium">Medium</option>
-                    <option value="large">Large</option>
-                  </select>
-                </Row>
-              )}
               <Row sLabel="Show BLD memo letters">
                 <Toggle bChecked={settings.bShowBldMemoLetters} onChange={(b) => save({ bShowBldMemoLetters: b })} />
               </Row>
@@ -350,6 +336,18 @@ export function SettingsScreen() {
               </Row>
               <Row sLabel="Show Confetti">
                 <Toggle bChecked={settings.bShowConfetti} onChange={(b) => save({ bShowConfetti: b })} />
+              </Row>
+              <Row sLabel="Scramble Image Size">
+                <select
+                  aria-label="Scramble Image Size"
+                  className={S_SELECT}
+                  value={settings.scrambleImageSize}
+                  onChange={(e) => save({ scrambleImageSize: e.target.value === "small" ? "small" : e.target.value === "large" ? "large" : "medium" })}
+                >
+                  <option value="small">Small</option>
+                  <option value="medium">Medium</option>
+                  <option value="large">Large</option>
+                </select>
               </Row>
               <Row sLabel="Override System Appearance">
                 <Toggle bChecked={settings.bOverrideAppearance} onChange={(b) => save({ bOverrideAppearance: b })} />
