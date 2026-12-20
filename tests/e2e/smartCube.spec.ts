@@ -147,6 +147,8 @@ test("Alg Trainer: the case scramble is followed with yellow on top, the first t
   await connect(page);
   await openTool(page, /^Alg Trainer/);
   const tool = page.getByTestId("alg-trainer");
+  await tool.getByRole("button", { name: "3x3", exact: true }).click();
+  await tool.getByRole("button", { name: "PLL", exact: true }).click();
   await tool.getByRole("button", { name: /^Start/ }).click();
   const scramble = tool.getByTestId("tracked-scramble");
   await expect(scramble).toBeVisible({ timeout: 20_000 });

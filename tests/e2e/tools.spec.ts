@@ -198,8 +198,13 @@ test("alg trainer: puzzle, set, cases; a set-up scramble, the case after the sto
     await tool.getByRole("button", { name: sSet, exact: true }).click();
     await expect(tool.getByTestId("alg-set-badge")).toHaveText(sSet);
   };
-  // Opens on the last set (PLL at first); other sets load on demand and keep their own choice.
-  await expect(tool.getByTestId("alg-set-badge")).toHaveText("PLL");
+  // Opens on the puzzle list (user request); a set shows a labelled way back. Other sets load on demand
+  // and keep their own choice.
+  await expect(tool.getByRole("button", { name: "3x3", exact: true })).toBeVisible();
+  await expect(back).toHaveCount(0);
+  await tool.getByRole("button", { name: "FTO", exact: true }).click();
+  await expect(back).toHaveText("Puzzles");
+  await back.click();
   await openSet("2x2", "EG-1");
   await expect(tool.getByTestId("alg-selected-count")).toHaveText("40 OF 40 CASES");
   await tool.getByRole("button", { name: "Sune", exact: true }).click();

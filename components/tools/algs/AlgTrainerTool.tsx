@@ -69,7 +69,8 @@ type Level = "puzzles" | "sets" | "cases";
  */
 export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
   const [state, setState] = useState<TrainerState>(() => loadTrainer());
-  const [level, setLevel] = useState<Level>("cases");
+  // Opens on the puzzle list (user request), the last set stays marked there.
+  const [level, setLevel] = useState<Level>("puzzles");
   const [tab, setTab] = useState<"train" | "algs">("train");
   const [bTraining, setTraining] = useState(false);
   const set = getAlgSet(state.sSet);
@@ -85,36 +86,45 @@ export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-bg" data-testid="alg-trainer">
       <ToolHeader sName="Alg Trainer" icon={<GridIcon width="18" height="18" />} onClose={onClose}>
-        <span className="mr-2 rounded bg-accent px-1.5 text-sm font-semibold text-white" data-testid="alg-set-badge">
-          {set.sName}
-        </span>
+        {level === "cases" && (
+          <span className="mr-2 rounded bg-accent px-1.5 text-sm font-semibold text-white" data-testid="alg-set-badge">
+            {set.sName}
+          </span>
+        )}
       </ToolHeader>
       {bTraining && aCases ? (
         <TrainView set={set} aCases={aCases} state={state} edits={edits} onState={update} onBack={() => setTraining(false)} />
       ) : (
         <>
-          <div className="mx-auto mt-3 flex w-full max-w-xl gap-1 px-4" role="group" aria-label="View">
-            {(["train", "algs"] as const).map((s) => (
-              <button key={s} type="button" aria-pressed={tab === s} className={`flex-1 rounded-lg py-1.5 text-[15px] font-semibold ${tab === s ? "bg-accent text-white" : "bg-surface text-muted"}`} onClick={() => setTab(s)}>
-                {s === "train" ? "Train" : "Algs"}
-              </button>
-            ))}
-          </div>
           {level !== "puzzles" && (
-            <nav className="mx-auto flex w-full max-w-xl items-center gap-1 px-3 pt-2 text-[15px]" aria-label="Breadcrumb" data-testid="alg-crumb">
-              <button type="button" aria-label="Back" className="flex h-8 w-8 items-center justify-center text-accent-text" onClick={() => setLevel(level === "cases" ? "sets" : "puzzles")}>
+            // A labelled way back (user report: "I can't exit from an event, I'm stuck").
+            <nav className="mx-auto flex w-full max-w-xl items-center gap-1 px-2 pt-2 text-[17px]" aria-label="Breadcrumb" data-testid="alg-crumb">
+              <button
+                type="button"
+                aria-label={`Back to ${level === "cases" ? sPuzzleName : "Puzzles"}`}
+                className="flex h-11 items-center gap-0.5 rounded-lg pr-3 pl-1 font-medium text-accent-text"
+                onClick={() => setLevel(level === "cases" ? "sets" : "puzzles")}
+                data-testid="alg-back"
+              >
                 <ChevronLeftIcon />
-              </button>
-              <button type="button" className="font-medium text-accent-text" onClick={() => setLevel("sets")}>
-                {sPuzzleName}
+                {level === "cases" ? sPuzzleName : "Puzzles"}
               </button>
               {level === "cases" && (
                 <>
                   <span className="text-muted">&rsaquo;</span>
-                  <span className="font-semibold">{set.sName}</span>
+                  <span className="pl-2 font-semibold">{set.sName}</span>
                 </>
               )}
             </nav>
+          )}
+          {level === "cases" && (
+            <div className="mx-auto mt-1 flex w-full max-w-xl gap-1 px-4" role="group" aria-label="View">
+              {(["train", "algs"] as const).map((s) => (
+                <button key={s} type="button" aria-pressed={tab === s} className={`flex-1 rounded-lg py-1.5 text-[15px] font-semibold ${tab === s ? "bg-accent text-white" : "bg-surface text-muted"}`} onClick={() => setTab(s)}>
+                  {s === "train" ? "Train" : "Algs"}
+                </button>
+              ))}
+            </div>
           )}
           {level === "puzzles" && (
             <PuzzleList
@@ -543,59 +553,63 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
   const nLastMean = recentMean(aLastTimes);
   const bOwn = lastCase !== undefined && editKey(set, lastCase) in edits;
 
+  // Laid out as the timer tab (user request): scramble and the last case with its algorithm on top, the
+  // rest of the screen is the start / stop area (the surface lies under everything, as on the timer).
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3 overflow-y-auto px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+24px)]">
-      <button type="button" className="self-start text-accent-text" onClick={onBack}>
-        &lsaquo; Cases
-      </button>
-      <div ref={elRoot} className="mp-timer timer-root relative overflow-hidden rounded-xl bg-surface-2" style={{ padding: 0 }} data-phase="idle" data-testid="alg-timer">
-        <div ref={elSurface} className="absolute inset-0" aria-hidden="true" data-testid="alg-surface" />
-        <div className="mp-timer-body pointer-events-none relative flex min-h-[240px] flex-col items-center justify-center gap-3 px-4 py-5">
-          <p className="hide-when-active text-center font-mono text-[17px] leading-snug font-semibold" data-testid="alg-scramble">
+    <div ref={elRoot} className="timer-root relative flex min-h-0 flex-1 flex-col overflow-hidden" data-phase="idle" data-testid="alg-timer">
+      <div ref={elSurface} className="absolute inset-0" aria-hidden="true" data-testid="alg-surface" />
+      <div className="pointer-events-none relative mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col gap-2 px-4 pt-1 pb-[calc(env(safe-area-inset-bottom)+16px)]">
+        <button type="button" className="hide-when-active pointer-events-auto flex h-11 items-center gap-0.5 self-start pr-3 text-[17px] font-medium text-accent-text" onClick={onBack}>
+          <ChevronLeftIcon />
+          Cases
+        </button>
+        <div className="hide-when-active flex flex-col items-center gap-1">
+          <p className="text-center font-mono text-[19px] leading-snug font-semibold" data-testid="alg-scramble">
             {bCube && attempt?.sScramble && cube.view.aTokens.length > 0 ? <TrackedScramble view={cube.view} /> : (attempt?.sScramble ?? "Generating scramble...")}
           </p>
-          <p className="hide-when-active text-center text-xs text-muted">{set.sHint}</p>
+          <p className="text-center text-xs text-muted">{set.sHint}</p>
           {bCube && attempt?.sScramble && (
-            <div className="hide-when-active pointer-events-auto">
+            <div className="pointer-events-auto">
               <SmartCubeLine view={cube.view} mode="timed" />
             </div>
           )}
+        </div>
+        {lastCase && last ? (
+          <section className="hide-when-active flex items-center gap-3 rounded-xl bg-surface p-3" data-testid="alg-reveal">
+            <CaseDiagram set={set} c={lastCase} nSize={64} />
+            <div className="min-w-0 flex-1">
+              <p className="flex items-baseline justify-between gap-2">
+                <span className="flex items-center gap-2">
+                  <b className="text-lg" data-testid="alg-reveal-name">
+                    {caseLabel(set, lastCase.sName)}
+                  </b>
+                  {bOwn && <span className="rounded bg-accent px-1 text-[11px] font-semibold text-white">YOUR ALG</span>}
+                </span>
+                <span className="font-mono font-semibold">{formatMs(last.nMs, nDp)}</span>
+              </p>
+              {lastCase.sNote && <p className="text-xs text-muted">{lastCase.sNote}</p>}
+              <p className="font-mono text-[15px] break-words [word-spacing:2px]" data-testid="alg-reveal-alg">
+                {algOf(edits, set, lastCase)}
+              </p>
+              {last.sMoves !== null && (
+                <p className="font-mono text-xs break-words text-muted" data-testid="alg-reveal-moves">
+                  Your turns ({last.sMoves.split(" ").length}): {last.sMoves}
+                </p>
+              )}
+              <p className="text-xs text-muted">
+                Mean {nLastMean !== null ? formatAverageMs(nLastMean, nDp) : "-"} of the last {Math.min(12, aLastTimes?.length ?? 0)}
+              </p>
+            </div>
+          </section>
+        ) : (
+          <p className="hide-when-active px-1 text-center text-sm text-muted">Hold the screen, release to start, solve the case, tap to stop. The case and its algorithm show up here after the stop.</p>
+        )}
+        <div className="flex min-h-[180px] flex-1 flex-col items-center justify-center">
           <div ref={elTime} className="time-display leading-none">
             {formatMs(0, nDp)}
           </div>
-          <p className="mp-run-hint text-[15px] text-muted">Tap anywhere to stop</p>
         </div>
       </div>
-      {lastCase && last ? (
-        <section className="flex items-center gap-3 rounded-xl bg-surface p-3" data-testid="alg-reveal">
-          <CaseDiagram set={set} c={lastCase} nSize={72} />
-          <div className="min-w-0 flex-1">
-            <p className="flex items-baseline justify-between gap-2">
-              <span className="flex items-center gap-2">
-                <b className="text-lg" data-testid="alg-reveal-name">
-                  {caseLabel(set, lastCase.sName)}
-                </b>
-                {bOwn && <span className="rounded bg-accent px-1 text-[11px] font-semibold text-white">YOUR ALG</span>}
-              </span>
-              <span className="font-mono font-semibold">{formatMs(last.nMs, nDp)}</span>
-            </p>
-            {lastCase.sNote && <p className="text-xs text-muted">{lastCase.sNote}</p>}
-            <p className="font-mono text-[15px] break-words [word-spacing:2px]" data-testid="alg-reveal-alg">
-              {algOf(edits, set, lastCase)}
-            </p>
-            {last.sMoves !== null && (
-              <p className="font-mono text-xs break-words text-muted" data-testid="alg-reveal-moves">
-                Your turns ({last.sMoves.split(" ").length}): {last.sMoves}
-              </p>
-            )}
-            <p className="text-xs text-muted">
-              Mean {nLastMean !== null ? formatAverageMs(nLastMean, nDp) : "-"} of the last {Math.min(12, aLastTimes?.length ?? 0)}
-            </p>
-          </div>
-        </section>
-      ) : (
-        <p className="px-1 text-sm text-muted">Hold the timer, release to start, solve the case, tap to stop. The case is shown after the stop.</p>
-      )}
     </div>
   );
 }

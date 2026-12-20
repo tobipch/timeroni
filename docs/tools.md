@@ -67,9 +67,14 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   scripts/gen-algs/gen.ts <set> [part parts]` (tables cached in /tmp/alg-tables, ZBLL ~30 min on 3 cores), then
   `npx tsx scripts/gen-algs/write.ts`. Recognition-only mode not built.
 - **Alg Trainer rebuild** (user request, approved prototype 2, 2026-12-10). Navigation: puzzle list (3x3, 2x2,
-  Pyraminx, Skewb, 5x5, FTO) -> set list (description, case count) -> cases; breadcrumb with Back; it opens on
-  the cases of the last set. The Start button ("Start . n cases") is a footer that never scrolls away (ZBLL).
-  Tabs Train / Algs. **Algs**: every case with its algorithm, search over names and moves, chips All / Edited.
+  Pyraminx, Skewb, 5x5, FTO) -> set list (description, case count) -> cases. It opens on the puzzle list (user
+  request 2026-12-20; before: the cases of the last set, which stays marked in its set list). The way back is a
+  labelled button ("< Puzzles" on a set list, "< 3x3" on the cases; user report "I can't exit from an event,
+  I'm stuck": the bare chevron next to the puzzle name did not read as a button). The Start button ("Start .
+  n cases") is a footer that never scrolls away (ZBLL). Tabs Train / Algs only on the cases. Training (same
+  request) is laid out as the timer tab: "< Cases", the scramble and below it the last case with its
+  algorithm, time and mean on top; the rest of the screen is the start / stop area (the surface lies under
+  everything, so a tap anywhere stops; the top hides during an attempt). **Algs**: every case with its algorithm, search over names and moves, chips All / Edited.
   A case opens a sheet with up to 4 alternatives (the default tagged "Most used", or "Sheet" for sets from the
   user's sheets) and "Your own": live check (`lib/algs/check.ts`: parse, then the algorithm must reach the
   set's goal from the case state up to AUF, with y / U pre-moves as the set allows), Save only when it solves,
