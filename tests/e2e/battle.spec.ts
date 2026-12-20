@@ -129,3 +129,56 @@ test("two devices battle: same scramble, winner, event switch for everyone", asy
   expect(consoleProblems(a)).toEqual([]);
   expect(consoleProblems(b)).toEqual([]);
 });
+
+test("own times into a session, and playing together shows the sum (server mocked)", async ({ page }) => {
+  // A fake /api/battle: one open round with a scramble, Anna done, two earlier rounds.
+  let mode = "battle";
+  let nVersion = 5;
+  let nMyMs: number | null = null;
+  const e = (pid: string, name: string, ms: number) => ({ pid, name, ms });
+  const state = (sMe: string) => ({
+    code: "KXRT",
+    nVersion,
+    nRound: 3,
+    event: "333",
+    mode,
+    sScramble: "R U2 F' L2 D",
+    notice: null,
+    members: [
+      { pid: sMe, name: "Tobi", bActive: true, nSince: 1 },
+      { pid: "p-anna", name: "Anna", bActive: true, nSince: 1 },
+    ],
+    aSubmitted: ["p-anna", ...(nMyMs === null ? [] : [sMe])],
+    nMyMs,
+    rounds: [1, 2].map((n) => ({ n, event: "333", scramble: "R U", mode, entries: [e(sMe, "Tobi", 11000 + n * 100), e("p-anna", "Anna", 10000 + n * 200)] })),
+  });
+  await page.route("**/api/battle", async (route) => {
+    const request = route.request().postDataJSON() as { action: string; pid: string; mode?: string; ms?: number; nVersion?: number };
+    if (request.action === "mode" && request.mode) mode = request.mode;
+    if (request.action === "submit" && request.ms !== undefined) nMyMs = request.ms;
+    if (request.action === "mode" || request.action === "submit") nVersion++;
+    if (request.action === "poll" && request.nVersion === nVersion) return route.fulfill({ json: { bUnchanged: true, nVersion } });
+    await route.fulfill({ json: { bUnchanged: false, state: state(request.pid) } });
+  });
+  await openBattle(page);
+  await page.getByLabel("Your name").fill("Tobi");
+  await page.getByRole("button", { name: "Create room" }).click();
+  await expect(page.getByTestId("cb-standings")).toBeVisible();
+
+  // Times into the active 3x3 session (the default "Session 1").
+  await page.getByRole("switch", { name: "Add my times to a session" }).check();
+  await expect(page.getByLabel("Session for my times")).toHaveValue(/.+/);
+  await page.getByLabel("Enter time").fill("12.34");
+  await page.getByLabel("Enter time").press("Enter");
+  await expect(page.getByTestId("cb-save-status")).toHaveText("Saved to Session 1.");
+
+  // Together: the round shows the sum, the team card its numbers.
+  await page.getByTestId("cb-mode").getByRole("button", { name: "Together" }).click();
+  await expect(page.getByTestId("cb-team-sum")).toHaveText("21.600");
+  await expect(page.getByTestId("cb-team-best-sum")).toHaveText("21.300");
+  await expect(page.getByTestId("cb-standings")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.goto("/sessions");
+  await expect(page.getByRole("button", { name: /^Session 1,.*1 solve/ })).toBeVisible();
+});

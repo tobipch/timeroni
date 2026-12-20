@@ -109,6 +109,18 @@ describe("solves", () => {
     expect(listener).toHaveBeenCalled();
   });
 
+  it("saves a solve into another session without showing it in the active one (Cube Battle)", async () => {
+    const { store, db } = await ready();
+    const other = await store.createSession({ name: "Battle", event: "222", type: "standard" });
+    const result = await store.addSolve(input, other?.id);
+    expect(result?.solve).toMatchObject({ sessionId: other?.id, event: "222" });
+    expect(store.getSnapshot().solves).toHaveLength(0);
+    expect(await store.getSessionSolves(other?.id ?? "")).toHaveLength(1);
+    expect(await db.solves.count()).toBe(1);
+    // A session that does not exist (or was deleted) gets nothing.
+    expect(await store.addSolve(input, "missing")).toBeNull();
+  });
+
   it("survives a reload (new store on the same database)", async () => {
     const first = await ready();
     await first.store.addSolve(input);

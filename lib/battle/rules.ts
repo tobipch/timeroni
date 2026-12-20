@@ -5,6 +5,10 @@ import { averageOfValues, DNF, meanOfValues } from "@/lib/stats/average";
  * their own device, the fastest time wins the round. Pure rules, shared by the server and the client.
  */
 
+/** Battle: the fastest time wins. Team ("Together", user request): everyone's times add up to one sum. */
+export const A_CB_MODES = ["battle", "team"] as const;
+export type CbMode = (typeof A_CB_MODES)[number];
+
 /** A DNF result (stored as -1 ms, as in Manchester Prestige). */
 export const N_CB_DNF = -1;
 
@@ -20,6 +24,7 @@ export interface CbRound {
   event: string;
   scramble: string;
   entries: CbEntry[];
+  mode: CbMode;
 }
 
 /** Sort value of a result: a DNF is slower than any time. */
@@ -90,6 +95,51 @@ export function standings(aRounds: readonly CbRound[], aPids: readonly string[],
     return { pid, nWins, nEventWins, nEventRounds: aTimes.length, nAo5: aTimes.length >= 5 ? averageOfValues(aTimes.slice(-5)) : null, nMean: meanOfValues(aOk) };
   });
   return aRows.sort((a, b) => b.nWins - a.nWins || b.nEventWins - a.nEventWins || (a.nMean ?? DNF) - (b.nMean ?? DNF) || 0);
+}
+
+/** A team round's sum of everyone's times (ms); one DNF makes it a DNF (N_CB_DNF). */
+export function teamSum(aEntries: readonly CbEntry[]): number {
+  if (aEntries.length === 0 || aEntries.some((e) => e.ms === N_CB_DNF)) return N_CB_DNF;
+  return aEntries.reduce((n, e) => n + e.ms, 0);
+}
+
+/** The players of a round in a fixed order: sums are only compared between rounds of the same line-up. */
+const rosterOf = (aPids: readonly string[]): string => [...aPids].sort().join(",");
+
+export interface CbTeamStats {
+  /** Team rounds of this event and line-up. */
+  nRounds: number;
+  /** Best sum (ms), null without a finished one. */
+  nBest: number | null;
+  /** Ao5 of the last five sums (exact ms, DNF = Infinity), null below five. */
+  nAo5: number | null;
+  /** Mean of the non-DNF sums (exact ms), null without one. */
+  nMean: number | null;
+}
+
+/** The team's numbers over the team rounds of the event played by exactly these players. */
+export function teamStats(aRounds: readonly CbRound[], aPids: readonly string[], sEvent: string): CbTeamStats {
+  const sRoster = rosterOf(aPids);
+  const aSums = aRounds
+    .filter((r) => r.mode === "team" && r.event === sEvent && rosterOf(r.entries.map((e) => e.pid)) === sRoster)
+    .map((r) => sortValue(teamSum(r.entries)));
+  const aOk = aSums.filter((n) => n !== DNF);
+  return {
+    nRounds: aSums.length,
+    nBest: aOk.length > 0 ? Math.min(...aOk) : null,
+    nAo5: aSums.length >= 5 ? averageOfValues(aSums.slice(-5)) : null,
+    nMean: meanOfValues(aOk),
+  };
+}
+
+/** The last round is a team round whose sum beats every earlier sum of its event and line-up (not the first one). */
+export function isNewTeamBest(aRounds: readonly CbRound[]): boolean {
+  const last = aRounds.at(-1);
+  if (!last || last.mode !== "team") return false;
+  const nSum = teamSum(last.entries);
+  if (nSum === N_CB_DNF) return false;
+  const before = teamStats(aRounds.slice(0, -1), last.entries.map((e) => e.pid), last.event);
+  return before.nRounds > 0 && (before.nBest === null || nSum < before.nBest);
 }
 
 /** Scrambles from cubing.js and its other generators: moves, brackets, slashes, signs and line breaks only. */

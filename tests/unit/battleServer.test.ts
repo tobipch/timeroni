@@ -66,9 +66,33 @@ describe("Cube Battle server", () => {
     expect(state(await send(db, { action: "submit", ...B, code: sCode, nRound: 1, ms: 1 })).nMyMs).toBe(9000);
     const done = state(await send(db, { action: "submit", ...A, code: sCode, nRound: 1, ms: N_CB_DNF }));
     expect(done).toMatchObject({ nRound: 2, sScramble: null, aSubmitted: [], nMyMs: null });
-    expect(done.rounds).toEqual([{ n: 1, event: "333", scramble: "R U R'", entries: [{ pid: A.pid, name: "Anna", ms: N_CB_DNF }, { pid: B.pid, name: "Ben", ms: 9000 }] }]);
+    expect(done.rounds).toEqual([{ n: 1, event: "333", scramble: "R U R'", entries: [{ pid: A.pid, name: "Anna", ms: N_CB_DNF }, { pid: B.pid, name: "Ben", ms: 9000 }], mode: "battle" }]);
     // A late result for the closed round is ignored.
     expect(state(await send(db, { action: "submit", ...A, code: sCode, nRound: 1, ms: 5000 })).aSubmitted).toEqual([]);
+  });
+
+  it("together mode: set at creation or switched by anyone, kept with every round", async () => {
+    const db = await serverDb();
+    const created = state(await send(db, { action: "create", ...A, name: "Anna", mode: "team" }));
+    expect(created.mode).toBe("team");
+    const sCode = await room(db);
+    expect(state(await send(db, { action: "poll", ...A, code: sCode })).mode).toBe("battle");
+    state(await send(db, { action: "submit", ...A, code: sCode, nRound: 1, ms: 8000 }));
+    // The switch keeps the open round's results; the round closes in the new mode.
+    const switched = state(await send(db, { action: "mode", ...B, code: sCode, mode: "team" }));
+    expect(switched).toMatchObject({ mode: "team", nRound: 1, aSubmitted: [A.pid] });
+    expect(state(await send(db, { action: "mode", ...A, code: sCode, mode: "team" })).nVersion).toBe(switched.nVersion);
+    const done = state(await send(db, { action: "submit", ...B, code: sCode, nRound: 1, ms: 9000 }));
+    expect(done.rounds.map((r) => [r.n, r.mode])).toEqual([[1, "team"]]);
+    state(await send(db, { action: "mode", ...A, code: sCode, mode: "battle" }));
+    state(await send(db, { action: "scramble", ...A, code: sCode, nRound: 2, event: "333", scramble: "F" }));
+    state(await send(db, { action: "submit", ...A, code: sCode, nRound: 2, ms: 1000 }));
+    const second = state(await send(db, { action: "submit", ...B, code: sCode, nRound: 2, ms: 2000 }));
+    expect(second.rounds.map((r) => [r.n, r.mode])).toEqual([
+      [1, "team"],
+      [2, "battle"],
+    ]);
+    await rejects(send(db, { action: "mode", ...C, code: sCode, mode: "team" }), "auth");
   });
 
   it("switches the event for everyone: a new round, no scramble, open results dropped, a notice", async () => {

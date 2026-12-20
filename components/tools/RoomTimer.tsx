@@ -36,7 +36,8 @@ interface Props {
   /** Names of the players who are still solving. */
   aWaitingFor: string[];
   nRound: number;
-  onSubmit: (nMs: number) => Promise<boolean>;
+  /** The effective result (ms, N_MP_DNF), and the time with its penalty (Cube Battle saves it to a session). */
+  onSubmit: (nMs: number, result: { nTimeMs: number; penalty: Penalty }) => Promise<boolean>;
   /** An attempt runs (true) or stopped (false). */
   onActive: (bActive: boolean) => void;
   /** An own result is known (after a stop or a typed time): the room shows its popup or legend. */
@@ -93,9 +94,9 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
     sRestText: sRest,
   });
 
-  const send = async (nMs: number) => {
+  const send = async (result: { nTimeMs: number; penalty: Penalty }) => {
     setSending(true);
-    const bOk = await onSubmit(nMs);
+    const bOk = await onSubmit(effectiveMs(result.nTimeMs, result.penalty), result);
     setSending(false);
     if (bOk) {
       setPending(null);
@@ -106,9 +107,8 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
     e.preventDefault();
     const parsed = parseManualTime(sTyped);
     if (!parsed) return;
-    const nMs = effectiveMs(parsed.nTimeMs, parsed.penalty);
-    if (parsed.penalty !== "dnf") onOwnResult(nMs);
-    void send(nMs);
+    if (parsed.penalty !== "dnf") onOwnResult(effectiveMs(parsed.nTimeMs, parsed.penalty));
+    void send({ nTimeMs: parsed.nTimeMs, penalty: parsed.penalty });
   };
 
   const shownMs = nPendingMs ?? nMyMs;
@@ -158,7 +158,7 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
             <button type="button" className="flex-1 rounded-lg bg-surface-2 py-2.5 font-semibold" onClick={() => setPending(null)}>
               {t.redo}
             </button>
-            <button type="button" disabled={bSending} className="flex-1 rounded-lg bg-accent py-2.5 font-semibold text-white disabled:opacity-60" onClick={() => void send(effectiveMs(pending.nTimeMs, pending.penalty))}>
+            <button type="button" disabled={bSending} className="flex-1 rounded-lg bg-accent py-2.5 font-semibold text-white disabled:opacity-60" onClick={() => void send({ nTimeMs: pending.nTimeMs, penalty: pending.penalty })}>
               {t.send}
             </button>
           </div>

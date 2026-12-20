@@ -43,6 +43,13 @@
       "when": 1796636011866,
       "tag": "0005_vitals",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797776573740,
+      "tag": "0006_battle_team_mode",
+      "breakpoints": true
     }
   ]
 }

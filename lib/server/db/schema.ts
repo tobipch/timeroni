@@ -120,6 +120,8 @@ export const cbRooms = pgTable("cb_rooms", {
   event: text("event").notNull(),
   scramble: text("scramble"),
   notice: json("notice"),
+  /** "battle" (fastest wins) or "team" (everyone together: the sum of all times counts). */
+  mode: text("mode").notNull().default("battle"),
 });
 
 export const cbMembers = pgTable(
@@ -164,6 +166,8 @@ export const cbRounds = pgTable(
     event: text("event").notNull(),
     scramble: text("scramble").notNull(),
     entries: json("entries").notNull(),
+    /** The room's mode when the round closed. */
+    mode: text("mode").notNull().default("battle"),
   },
   (t) => [primaryKey({ columns: [t.room, t.n] })],
 );

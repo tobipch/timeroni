@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { cbRequestSchema, scrambleSchema } from "@/lib/battle/protocol";
-import { N_CB_DNF, ranking, standings, winnersOf, type CbRound } from "@/lib/battle/rules";
+import { isNewTeamBest, N_CB_DNF, ranking, standings, teamStats, teamSum, winnersOf, type CbMode, type CbRound } from "@/lib/battle/rules";
 
 const e = (pid: string, ms: number) => ({ pid, name: pid.toUpperCase(), ms });
-const round = (n: number, event: string, aEntries: ReturnType<typeof e>[]): CbRound => ({ n, event, scramble: "R U", entries: aEntries });
+const round = (n: number, event: string, aEntries: ReturnType<typeof e>[], mode: CbMode = "battle"): CbRound => ({ n, event, scramble: "R U", entries: aEntries, mode });
 
 describe("Cube Battle rules", () => {
   it("the fastest time wins; ties share the win; all DNFs: nobody", () => {
@@ -50,5 +50,41 @@ describe("Cube Battle rules", () => {
     const base = { pid: "p".repeat(16), token: "t".repeat(32), code: "ABCD" };
     expect(cbRequestSchema.safeParse({ action: "event", ...base, event: "nope" }).success).toBe(false);
     expect(cbRequestSchema.parse({ action: "create", pid: base.pid, token: base.token, name: " Tobi " })).toMatchObject({ name: "Tobi", event: "333" });
+  });
+
+  it("together: the sum of everyone's times, a DNF makes it a DNF", () => {
+    expect(teamSum([e("a", 9000), e("b", 8000), e("c", 10500)])).toBe(27500);
+    expect(teamSum([e("a", 9000), e("b", N_CB_DNF)])).toBe(N_CB_DNF);
+    expect(teamSum([])).toBe(N_CB_DNF);
+  });
+
+  it("together: best, Ao5 and mean of the sums of one event and line-up only", () => {
+    const team = (n: number, a: number, b: number, sEvent = "333") => round(n, sEvent, [e("a", a), e("b", b)], "team");
+    const aRounds = [
+      team(1, 9000, 9000), // 18000
+      team(2, 8000, 9000), // 17000
+      round(3, "333", [e("a", 1000), e("b", 1000)]), // battle: not counted
+      team(4, 10000, 10000, "222"), // other event
+      round(5, "333", [e("a", 5000), e("b", 5000), e("c", 5000)], "team"), // other line-up
+      team(6, 10000, N_CB_DNF), // DNF
+      team(7, 9500, 9500), // 19000
+      team(8, 8000, 8000), // 16000
+    ];
+    const stats = teamStats(aRounds, ["b", "a"], "333");
+    expect(stats.nRounds).toBe(5);
+    expect(stats.nBest).toBe(16000);
+    // 18000 17000 DNF 19000 16000: drop 16000 and DNF.
+    expect(stats.nAo5).toBe(18000);
+    expect(stats.nMean).toBe(17500);
+    expect(teamStats(aRounds, ["a"], "333")).toEqual({ nRounds: 0, nBest: null, nAo5: null, nMean: null });
+  });
+
+  it("together: a new best sum needs an earlier round of the same line-up", () => {
+    const team = (n: number, a: number) => round(n, "333", [e("a", a), e("b", 9000)], "team");
+    expect(isNewTeamBest([team(1, 9000)])).toBe(false);
+    expect(isNewTeamBest([team(1, 9000), team(2, 8000)])).toBe(true);
+    expect(isNewTeamBest([team(1, 9000), team(2, 9000)])).toBe(false);
+    expect(isNewTeamBest([team(1, 9000), team(2, N_CB_DNF)])).toBe(false);
+    expect(isNewTeamBest([round(1, "333", [e("a", 9000), e("b", 9000)], "team"), round(2, "333", [e("a", 1000), e("b", 1000)])])).toBe(false);
   });
 });

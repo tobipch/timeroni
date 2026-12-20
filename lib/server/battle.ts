@@ -2,7 +2,7 @@ import { and, desc, eq, gt } from "drizzle-orm";
 import * as schema from "@/lib/server/db/schema";
 import type { Db } from "@/lib/server/sync";
 import type { CbNotice, CbParsedRequest, CbResponse, CbRoomState } from "@/lib/battle/protocol";
-import type { CbEntry, CbRound } from "@/lib/battle/rules";
+import type { CbEntry, CbMode, CbRound } from "@/lib/battle/rules";
 import type { EventId } from "@/lib/scramble/events";
 import { addResult, authed, completeRound, createRoom, finishRequest, joinRoom, leaveRoom, N_ROUNDS_MAX, pollRoom, RoomError, roomPeople, type RoomTables, type Tx } from "@/lib/server/rooms";
 
@@ -31,9 +31,11 @@ async function finalize(tx: Tx, sCode: string): Promise<void> {
   if (!room || room.scramble === null) return;
   const aEntries = await completeRound(tx, T, sCode, room.round);
   if (!aEntries) return;
-  await tx.insert(schema.cbRounds).values({ room: sCode, n: room.round, event: room.event, scramble: room.scramble, entries: aEntries });
+  await tx.insert(schema.cbRounds).values({ room: sCode, n: room.round, event: room.event, scramble: room.scramble, entries: aEntries, mode: room.mode });
   await tx.update(schema.cbRooms).set({ round: room.round + 1, scramble: null }).where(eq(schema.cbRooms.code, sCode));
 }
+
+const modeOf = (sMode: string): CbMode => (sMode === "team" ? "team" : "battle");
 
 async function roomState(tx: Tx, sCode: string, sPid: string, nSinceRound: number): Promise<CbRoomState> {
   const [room] = await tx.select().from(schema.cbRooms).where(eq(schema.cbRooms.code, sCode));
@@ -49,10 +51,11 @@ async function roomState(tx: Tx, sCode: string, sPid: string, nSinceRound: numbe
     nVersion: room.version,
     nRound: room.round,
     event: room.event as EventId,
+    mode: modeOf(room.mode),
     sScramble: room.scramble,
     notice: (room.notice as CbNotice | null) ?? null,
     ...(await roomPeople(tx, T, sCode, room.round, sPid)),
-    rounds: aRounds.reverse().map((r): CbRound => ({ n: r.n, event: r.event, scramble: r.scramble, entries: r.entries as CbEntry[] })),
+    rounds: aRounds.reverse().map((r): CbRound => ({ n: r.n, event: r.event, scramble: r.scramble, entries: r.entries as CbEntry[], mode: modeOf(r.mode) })),
   };
 }
 
@@ -63,7 +66,7 @@ export async function handleBattle(db: Db, request: CbParsedRequest, nNow: numbe
       const sCode = await createRoom(tx, T, request, nNow, random, async (sNew) => {
         const aInserted = await tx
           .insert(schema.cbRooms)
-          .values({ code: sNew, round: 1, version: 1, event: request.event, scramble: null, notice: null, createdAt: nNow, updatedAt: nNow })
+          .values({ code: sNew, round: 1, version: 1, event: request.event, mode: request.mode, scramble: null, notice: null, createdAt: nNow, updatedAt: nNow })
           .onConflictDoNothing()
           .returning({ code: schema.cbRooms.code });
         return aInserted.length > 0;
@@ -113,6 +116,14 @@ export async function handleBattle(db: Db, request: CbParsedRequest, nNow: numbe
         step.bChanged = true;
         break;
       }
+      case "mode":
+        await authed(tx, T, request, true);
+        step.nSince = request.nSinceRound;
+        if (request.mode === room.mode) break;
+        // The open round keeps its results; it closes in the new mode.
+        await tx.update(schema.cbRooms).set({ mode: request.mode }).where(eq(schema.cbRooms.code, sCode));
+        step.bChanged = true;
+        break;
       case "leave":
         step.nSince = request.nSinceRound;
         step.bChanged = await leaveRoom(tx, T, request);

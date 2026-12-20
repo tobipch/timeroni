@@ -126,6 +126,19 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   uqr, dark on white for cameras) and the link `/tools?tool=battle&room=CODE` (Copy Link / Share Link). The link
   opens Cube Battle with the code filled in and joins at once when this device has a name (else the name field
   waits); an invite wins over the device's last room. `/tools?tool=<id>` opens any tool (home screen shortcuts).
+  Update (user request 2026-12-20): **Together** mode ("battle but cube together, the sum of all people is
+  shown"): the room has a mode `battle` / `team` (column `mode` on `cb_rooms` and `cb_rounds`, migration
+  0006, default battle), switched by anyone with the Battle / Together control (action `mode`; the open round
+  keeps its results and closes in the new mode; the others get a notice). A team round shows the sum of
+  everyone's times (one DNF makes it a DNF) and each player's time; the Team card has best sum, Ao5 and mean
+  of the sums over team rounds of the event with exactly the current players (`teamStats`; a new line-up
+  starts its own numbers) plus each player's Ao5 / mean; a new best sum (not the first round) gives confetti
+  on every device. **Times into a session**: "Add my times to a session" (per device, off by default,
+  `timeroni.battle.save.v1`, session remembered per event, `lib/battle/saveTimes.ts`): every own result the
+  room accepted is also saved as a solve (time, penalty, scramble) in a standard session of the room's event
+  (the chosen one, else the active one when it fits, else the first that fits, else a new "Cube Battle
+  <event>"), via `DataStore.addSolve(input, sessionId)`. **Layout** ("too tight"): cards p-4 with 20 px gaps,
+  the room code in its own card, 44 px buttons, players as a list with a status pill, bigger rows.
 - **Manchester Prestige** (Tools, user request, approved prototype v3, variant A: own API + Postgres with
   polling): several players on their own devices solve a 3x3 at the same time (own cubing.js scramble per
   device and round). Times are rounded half up to whole seconds (+2 included), the group's sum counts, the

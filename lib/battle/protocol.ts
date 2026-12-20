@@ -1,7 +1,7 @@
 import * as z from "zod/mini";
 import { codeSchema, msSchema, nameSchema, pidSchema, tokenSchema } from "@/lib/prestige/protocol";
 import { A_EVENT_IDS } from "@/lib/scramble/events";
-import { N_SCRAMBLE_MAX, RE_SCRAMBLE } from "@/lib/battle/rules";
+import { A_CB_MODES, N_SCRAMBLE_MAX, RE_SCRAMBLE } from "@/lib/battle/rules";
 
 /**
  * Wire format of /api/battle (Cube Battle rooms). Codes, device identity, names and results work as in
@@ -10,6 +10,7 @@ import { N_SCRAMBLE_MAX, RE_SCRAMBLE } from "@/lib/battle/rules";
  */
 
 const eventSchema = z.enum(A_EVENT_IDS);
+const modeSchema = z.enum(A_CB_MODES);
 export const scrambleSchema = z.string().check(z.minLength(1), z.maxLength(N_SCRAMBLE_MAX), z.regex(RE_SCRAMBLE));
 
 const auth = { pid: pidSchema, token: tokenSchema };
@@ -18,7 +19,7 @@ const known = { nSinceRound: z._default(z.number().check(z.int(), z.gte(0), z.lt
 const openRound = { nRound: z.number().check(z.int(), z.gte(1)) };
 
 export const cbRequestSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("create"), ...auth, name: nameSchema, event: z._default(eventSchema, "333") }),
+  z.object({ action: z.literal("create"), ...auth, name: nameSchema, event: z._default(eventSchema, "333"), mode: z._default(modeSchema, "battle") }),
   z.object({ action: z.literal("join"), ...inRoom, name: nameSchema }),
   z.object({ action: z.literal("poll"), ...inRoom, ...known }),
   /** The scramble of the open round: the first one sent counts (every device then shows it). */
@@ -26,13 +27,15 @@ export const cbRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("submit"), ...inRoom, ...known, ...openRound, ms: msSchema }),
   /** Everyone switches to another event: the open round starts over with a new scramble. */
   z.object({ action: z.literal("event"), ...inRoom, ...known, event: eventSchema }),
+  /** Battle (fastest wins) or together (the sum of everyone's times): for everyone, from the open round on. */
+  z.object({ action: z.literal("mode"), ...inRoom, ...known, mode: modeSchema }),
   z.object({ action: z.literal("leave"), ...inRoom, ...known, target: z.optional(pidSchema) }),
 ]);
 export type CbRequest = z.input<typeof cbRequestSchema>;
 export type CbParsedRequest = z.output<typeof cbRequestSchema>;
 
 const entrySchema = z.object({ pid: z.string(), name: z.string(), ms: z.number().check(z.int()) });
-const cbRoundSchema = z.object({ n: z.number().check(z.int()), event: z.string(), scramble: z.string(), entries: z.array(entrySchema) });
+const cbRoundSchema = z.object({ n: z.number().check(z.int()), event: z.string(), scramble: z.string(), entries: z.array(entrySchema), mode: z.catch(modeSchema, "battle") });
 const memberSchema = z.object({ pid: z.string(), name: z.string(), bActive: z.boolean(), nSince: z.number().check(z.int()) });
 /** The last event switch: who, to what, and the round it started. */
 const noticeSchema = z.object({ pid: z.string(), name: z.string(), event: z.string(), nRound: z.number().check(z.int()) });
@@ -42,6 +45,7 @@ const cbRoomStateSchema = z.object({
   nVersion: z.number().check(z.int()),
   nRound: z.number().check(z.int()),
   event: eventSchema,
+  mode: z.catch(modeSchema, "battle"),
   /** The open round's scramble (null until a device sent one). */
   sScramble: z.nullable(z.string()),
   notice: z.nullable(noticeSchema),

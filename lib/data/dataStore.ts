@@ -250,8 +250,10 @@ export class DataStore {
    * Saves a new solve in the active session. Resolves with the record and
    * whether it is committed; uncommitted records are retried automatically.
    */
-  async addSolve(input: NewSolveInput): Promise<{ solve: Solve; bSaved: boolean } | null> {
-    const session = this.activeSession();
+  /** A new solve in the active session, or in the given one (Cube Battle times, user request). */
+  async addSolve(input: NewSolveInput, sSessionId?: string): Promise<{ solve: Solve; bSaved: boolean } | null> {
+    const target = sSessionId === undefined ? undefined : this.mSessions.get(sSessionId);
+    const session = sSessionId === undefined ? this.activeSession() : target && !target.deleted ? target : null;
     if (!session) return null;
     const nNow = this.now();
     const solve: Solve = {
