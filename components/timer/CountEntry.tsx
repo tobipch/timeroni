@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Modal } from "@/components/Modal";
 import { getDataStore } from "@/lib/data/client";
 import type { Solve } from "@/lib/db/schema";
@@ -90,7 +91,8 @@ function EventClock({ clock, onEnd, onCancel }: { clock: EventClockState; onEnd:
 
   const sColour = view.bOver ? "text-holding" : view.bWarn ? "text-warn-12" : "";
   const nFraction = bDown ? view.nLeftMs / clock.nLimitMs : view.nElapsedMs / clock.nLimitMs;
-  return (
+  // On the body: inside the timer's middle area the bottom cards were painted over its lower part.
+  return createPortal(
     <div
       className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-4 bg-bg px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
       role="timer"
@@ -147,7 +149,8 @@ function EventClock({ clock, onEnd, onCancel }: { clock: EventClockState; onEnd:
           Cancel
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
