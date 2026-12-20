@@ -155,15 +155,19 @@ function getTables(): Tables {
   return tables;
 }
 
-/** Shortest solution (move indices into A_MOVES); the move order is shuffled so equal states vary. */
-function solve(state: OrbitState, rand: () => number): number[] {
+/**
+ * Solution in move indices into A_MOVES: the shortest, or with nLength exactly that many moves (never the
+ * same face twice in a row; null when no such sequence exists). The move order is shuffled so equal states vary.
+ */
+function solve(state: OrbitState, rand: () => number, nLength?: number): number[] | null {
   const { aPermMove, aOriMove, aPermDist, aOriDist } = getTables();
   const nMoves = A_MOVES.length;
   const aOrder = A_MOVES.map((_, i) => i).sort(() => rand() - 0.5);
   const aPath: number[] = [];
+  const bExact = nLength !== undefined;
   const search = (nPerm: number, nOri: number, nLeft: number, nLastFace: number): boolean => {
     const nH = Math.max(aPermDist[nPerm] as number, aOriDist[nOri] as number);
-    if (nH === 0) return true;
+    if (nLeft === 0 || (nH === 0 && !bExact)) return nH === 0;
     if (nH > nLeft) return false;
     for (const i of aOrder) {
       if ((A_MOVES[i] as (typeof A_MOVES)[number]).nFace === nLastFace) continue;
@@ -175,6 +179,7 @@ function solve(state: OrbitState, rand: () => number): number[] {
   };
   const nPerm = permIndex(state.pieces);
   const nOri = oriIndex(state.orientation);
+  if (nLength !== undefined) return search(nPerm, nOri, nLength, -1) ? aPath : null;
   for (let nDepth = 0; ; nDepth++) if (search(nPerm, nOri, nDepth, -1)) return aPath;
 }
 
@@ -183,7 +188,27 @@ function solve(state: OrbitState, rand: () => number): number[] {
  * an optimal solution, so "R U' F2" style, at most 11 moves.
  */
 export function scramble2x2(state: OrbitState, rand: () => number = Math.random): string {
-  const aSolution = solve(withFixedCorner(state, rand), rand);
+  return movesText(solve(withFixedCorner(state, rand), rand) ?? []);
+}
+
+/** WCA 2x2 scramble length (TNoodle's scrambles are 11 moves; user report 2026-12-20: optimal ones were often far shorter). */
+const N_WCA_2X2_LENGTH = 11;
+
+/**
+ * A scramble of exactly nLength moves (default 11) in R, U, F that produces the state: not the shortest, so
+ * a random state never gives a 4-move scramble. Falls back to the shortest when no such sequence exists.
+ */
+export function longScramble2x2(state: OrbitState, rand: () => number = Math.random, nLength = N_WCA_2X2_LENGTH): string {
+  const fixed = withFixedCorner(state, rand);
+  for (let n = nLength; n > 0; n--) {
+    const aSolution = solve(fixed, rand, n);
+    if (aSolution) return movesText(aSolution);
+  }
+  return movesText(solve(fixed, rand) ?? []);
+}
+
+/** The scramble is the inverse of a solution. */
+function movesText(aSolution: number[]): string {
   return aSolution
     .reverse()
     .map((i) => {

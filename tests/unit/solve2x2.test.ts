@@ -2,7 +2,7 @@ import { KPattern } from "cubing/kpuzzle";
 import { cube2x2x2 } from "cubing/puzzles";
 import { experimentalSolve2x2x2 } from "cubing/search";
 import { describe, expect, it } from "vitest";
-import { scramble2x2 } from "@/lib/scramble/solve2x2";
+import { longScramble2x2, scramble2x2 } from "@/lib/scramble/solve2x2";
 import { A_2X2_SUBSETS, random2x2State, type OrbitState } from "@/lib/scramble/subsets";
 import { seededRandom } from "./support/syncSamples";
 
@@ -42,4 +42,21 @@ describe("2x2x2 scrambles in R, U, F", () => {
       expect(scramble2x2(corners, rand).split(" ").filter(Boolean).length).toBe(nOptimal);
     }
   }, 60_000);
+
+  it("WCA random states: exactly 11 moves that reach the same state as the optimal scramble", async () => {
+    const kpuzzle = await cube2x2x2.kpuzzle();
+    const solved = kpuzzle.defaultPattern();
+    const rand = seededRandom(13);
+    for (let i = 0; i < 40; i++) {
+      const corners = random2x2State("o222", rand);
+      const sLong = longScramble2x2(corners, rand);
+      expect(sLong).toMatch(/^([RUF][2']? ){10}[RUF][2']?$/);
+      // Never the same face twice in a row.
+      const aFaces = sLong.split(" ").map((m) => m[0]);
+      expect(aFaces.every((f, j) => j === 0 || f !== aFaces[j - 1])).toBe(true);
+      // DBL is home in "o222" states, so both scrambles reach the very same corners.
+      const reach = (s: string) => key(solved.applyAlg(s).patternData.CORNERS as OrbitState);
+      expect(reach(sLong)).toBe(reach(scramble2x2(corners, rand)));
+    }
+  });
 });

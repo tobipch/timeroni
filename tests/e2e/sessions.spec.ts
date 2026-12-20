@@ -190,6 +190,30 @@ test("multiphase: taps record splits", async ({ page }) => {
   await expect(page.getByTestId("detail-phases")).toContainText("2: +");
 });
 
+test("typing: Enter saves and keeps the field ready; on touch devices closing the keyboard saves too", async ({ page }) => {
+  await setSetting(page, "Timer Mode", "Typing");
+  const input = page.getByLabel("Enter time");
+  await input.click();
+  await page.keyboard.type("1234");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
+  await expect(input).toBeFocused();
+  await page.keyboard.type("1500");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 2");
+  // The iPhone's number pad has no Enter key: its "Done" closes the keyboard (a blur) and saves.
+  await input.fill("1100");
+  await input.evaluate((el) => (el as HTMLInputElement).blur());
+  if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
+    await expect(page.getByTestId("solve-count")).toHaveText("Solves: 3");
+    await expect(input).toHaveValue("");
+  } else {
+    await page.waitForTimeout(400);
+    await expect(page.getByTestId("solve-count")).toHaveText("Solves: 2");
+    await expect(input).toHaveValue("1100");
+  }
+});
+
 test("manual entry and comp sim rounds", async ({ page }) => {
   await createSession(page, "Comp", "Comp sim");
   await setSetting(page, "Timer Mode", "Typing");
@@ -451,7 +475,7 @@ test("clock scrambles in WCA order with the final pins, own image without labels
 test("2x2 scrambles turn only R, U and F", async ({ page }) => {
   await createSession(page, "Two", "Standard", "2x2");
   await page.getByRole("link", { name: "Timer" }).click();
-  await expect(page.getByTestId("scramble")).toHaveText(/^([RUF][2']? ?){4,11}$/, { timeout: 30_000 });
+  await expect(page.getByTestId("scramble")).toHaveText(/^([RUF][2']? ?){11}$/, { timeout: 30_000 });
   await page.getByTestId("scramble-type").click();
   await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^EG2/ }).click();
   await expect(page.getByTestId("scramble-type")).toHaveText("EG2");

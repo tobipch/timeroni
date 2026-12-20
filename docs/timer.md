@@ -106,6 +106,11 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   to type a time; penalties set, not toggled, no highlight; "+" not in multiphase or typing mode), up =
   hide it (a tap also hides it). The bar is not shown automatically after a timed solve (as CubeTime);
   after a typed time it is. Comments are edited in the solve detail (Times), not on the timer.
+- **Typing mode** (`ManualEntry`, number pad via `inputMode="decimal"`): Enter saves the time and keeps the
+  field focused, so the next time can be typed right away (the scramble advances). The iPhone's number pad
+  has no Enter key, so on touch devices closing the keyboard ("Done") saves a typed time too (user request
+  2026-12-20); 150 ms later and only while the page is visible, so an app switch saves nothing. On desktop a
+  click elsewhere keeps the text. An empty field saves nothing (no error); Android shows "Done" (`enterKeyHint`).
 - **Resume a solve** (user request 2026-12-19, idea of a friend: ticket check on the train during 5BLD; not in
   CubeTime): pausing is a normal stop. The penalty bar then has a play icon after OK (option A of the mockups:
   small, like the other buttons; only for the newest solve of a single-phase timed session, with a time, not

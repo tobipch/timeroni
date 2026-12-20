@@ -13,7 +13,7 @@ import type { FtoTypeId } from "./fto";
 import { M_3X3_PART, parityPrefix } from "./bigCube";
 import { randomBldState } from "./bldScrambles";
 import { easyCrossState, M_SUBSETS, random2gllState, random2x2State, randomSubsetState, type CubeState, type Subset2x2Id } from "./subsets";
-import { scramble2x2 } from "./solve2x2";
+import { longScramble2x2, scramble2x2 } from "./solve2x2";
 
 /*
  * cubing.js is bundled separately with esbuild (scripts/build-cubing.mjs) and
@@ -87,12 +87,10 @@ function workerScramble(sKind: "square1" | "fto", sType: Square1TypeId | FtoType
   });
 }
 
-/** A 2x2x2 scramble in R, U, F; random states (WCA, "Optimal") need at least 4 moves, as in WCA scrambles. */
+/** A 2x2x2 scramble in R, U, F; random states (WCA, "Optimal") get 11 moves as WCA scrambles, the cases their shortest. */
 function random2x2Scramble(sId: Subset2x2Id): string {
-  for (;;) {
-    const sScramble = scramble2x2(random2x2State(sId));
-    if (sId !== "o222" || sScramble.split(" ").length >= 4) return sScramble;
-  }
+  const state = random2x2State(sId);
+  return sId === "o222" ? longScramble2x2(state) : scramble2x2(state);
 }
 
 /** A scramble for a queue key: "333" (WCA random state) or "333:pll" (a subset, lib/scramble/subsets.ts). */

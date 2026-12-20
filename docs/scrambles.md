@@ -43,7 +43,9 @@ and conventions apply here too.
   tables from cubing.js's kpuzzle, distance tables of permutation and orientation, ~1 ms), DBL corner fixed;
   a state with DBL elsewhere becomes the same case recoloured about U / D (y' S y, keeps CLL / EG / LS cases
   as they are) or else the same cube held another way. WCA 2x2 and "Optimal": random state with DBL home,
-  at least 4 moves (as WCA scrambles). Types (`random2x2State`): Optimal, EG (all), CLL, EG1 (bottom adjacent swap),
+  exactly 11 moves (`longScramble2x2`: depth-first search for a sequence of that length, no face twice in a
+  row; TNoodle's WCA 2x2 scrambles are 11 moves; user report 2026-12-20: optimal ones of 4-8 moves felt too
+  short); the case types keep their shortest scramble. Types (`random2x2State`): Optimal, EG (all), CLL, EG1 (bottom adjacent swap),
   EG2 (diagonal swap), TCLL / TCLL+ (front right bottom corner orientation 1 = clockwise) / TCLL-, LS.
   Easy cross (2-4 random turns from solved place the cross, everything else random: cross solvable in at
   most that many moves) and easy xcross (3-5 turns, cross + front right pair), `easyCrossState`, own face-turn
