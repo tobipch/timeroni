@@ -10,17 +10,18 @@ import { parseRelay } from "@/lib/scramble/relay";
 export function ScrambleText({ sScramble, sWidth = "(min(100vw, 48rem) - 3rem)" }: { sScramble: string; /** CSS width the lines must fit (default: the page). */ sWidth?: string }) {
   const aRelay = parseRelay(sScramble);
   if (aRelay) {
-    // A relay: one block per puzzle, its label in front; the moves wrap as usual (a Megaminx part keeps its lines).
+    // A relay (Time Detail, tools): the puzzle's label on its own line, then its scramble set as that puzzle's
+    // own (Megaminx lines whole, Square-1 moves together).
     return (
-      <span className="inline-block text-left" data-testid="relay-scramble">
+      <span className="block text-left" data-testid="relay-scramble">
         {aRelay.map((part, i) => (
-          <span key={i} className="block not-first:mt-1" data-testid="relay-part">
-            <span className="mr-1 font-sans text-[0.8em] font-semibold text-muted">{part.sLabel}:</span>{" "}
-            {part.sScramble.split("\n").map((sLine, j) => (
-              <span key={j} className={j > 0 ? "block" : undefined}>
-                <MovesText sScramble={sLine} />
-              </span>
-            ))}
+          <span key={i} className="block not-first:mt-2" data-testid="relay-part">
+            <span className="block font-sans text-[0.7em] font-semibold text-muted" data-testid="relay-label">
+              {part.sLabel}
+            </span>
+            <span className="block">
+              <ScrambleText sScramble={part.sScramble} sWidth={sWidth} />
+            </span>
           </span>
         ))}
       </span>

@@ -5,6 +5,8 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Modal } from "@/components/Modal";
 import { HistoryIcon } from "@/components/Icons";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
+import { RelayScrambles } from "@/components/timer/RelayScrambles";
+import { parseRelay, type RelayPart } from "@/lib/scramble/relay";
 import type { ScrambleSlot } from "@/lib/scramble/scrambleQueue";
 import { classifySwipe } from "@/lib/timer/gesture";
 import type { TrackView } from "@/lib/smartcube/tracker";
@@ -39,6 +41,16 @@ interface Props {
 }
 
 const N_LONG_PRESS_MS = 500;
+
+/** The relay's stand-in on the timer: how many scrambles, the puzzles in order. */
+function RelayChip({ aParts }: { aParts: readonly RelayPart[] }) {
+  return (
+    <span className="flex flex-col items-center gap-1 font-sans" data-testid="relay-chip">
+      <span className="rounded-xl bg-surface px-3 py-2 text-sm font-semibold">{aParts.length} scrambles &middot; tap to show</span>
+      <span className="text-xs text-muted">{aParts.map((p) => p.sLabel).join(" \u00b7 ")}</span>
+    </span>
+  );
+}
 const N_MIN_FIT_PX = 12;
 const N_LONG_PRESS_SLOP_PX = 10;
 const S_SHEET_BUTTON = "flex h-9 w-9 items-center justify-center rounded-md bg-surface-2 text-xl font-semibold";
@@ -98,6 +110,8 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
 
   const sScramble = history ? history.sScramble : slot.status === "ready" ? slot.scramble : null;
   const sText = sScramble ?? "Generating scramble...";
+  // A relay (up to 12 puzzles) never fits here: a button as for MultiBLD, the scrambles in the sheet.
+  const aRelay = sScramble && puzzle === "relay" ? parseRelay(sScramble) : null;
   const nSize = nSheetSize ?? Math.round(nFontSize * 1.3);
 
   const cancelPress = () => {
@@ -123,8 +137,7 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
       ref={elButtonRef}
       data-testid="scramble"
       aria-haspopup="dialog"
-      // A relay (up to 12 puzzles) cannot fit even at the smallest size: it scrolls instead of being cut off.
-      className={`mx-auto block max-h-[30vh] w-fit max-w-3xl px-4 text-center ${puzzle === "relay" ? "overflow-y-auto overscroll-contain" : "overflow-hidden"} font-mono leading-snug break-words [-webkit-touch-callout:none]`}
+      className="mx-auto block max-h-[30vh] w-fit max-w-3xl overflow-hidden px-4 text-center font-mono leading-snug break-words [-webkit-touch-callout:none]"
       style={{ fontSize: `${nFontSize}px` }}
       onPointerDown={(e) => {
         bLongPressRef.current = false;
@@ -155,7 +168,13 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
       }}
     >
       <span className={sScramble ? undefined : "text-muted"}>
-        {track && sScramble && track.aTokens.length > 0 ? <TrackedScramble view={track} /> : <ScrambleText sScramble={sText} />}
+        {aRelay ? (
+          <RelayChip aParts={aRelay} />
+        ) : track && sScramble && track.aTokens.length > 0 ? (
+          <TrackedScramble view={track} />
+        ) : (
+          <ScrambleText sScramble={sText} />
+        )}
       </span>
     </button>
   );
@@ -217,16 +236,23 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
               +
             </button>
           </div>
-          <p className="text-center font-mono leading-relaxed break-words select-text" style={{ fontSize: `${nSize}px` }} data-testid="scramble-sheet-text">
-            <ScrambleText sScramble={sText} />
-          </p>
-          <div className="mx-auto h-48 w-full max-w-sm">
-            {sScramble && bSheet && (
-              <ErrorBoundary name="Scramble image" bCompact>
-                <ScramblePreview puzzle={puzzle} scramble={sScramble} />
-              </ErrorBoundary>
-            )}
-          </div>
+          {aRelay ? (
+            // Up to 12 puzzles: smaller text than a single scramble by default (the - / + buttons still apply).
+            bSheet && <RelayScrambles aParts={aRelay} nSize={nSheetSize ?? Math.round(nFontSize * 0.8)} />
+          ) : (
+            <>
+              <p className="text-center font-mono leading-relaxed break-words select-text" style={{ fontSize: `${nSize}px` }} data-testid="scramble-sheet-text">
+                <ScrambleText sScramble={sText} />
+              </p>
+              <div className="mx-auto h-48 w-full max-w-sm">
+                {sScramble && bSheet && (
+                  <ErrorBoundary name="Scramble image" bCompact>
+                    <ScramblePreview puzzle={puzzle} scramble={sScramble} />
+                  </ErrorBoundary>
+                )}
+              </div>
+            </>
+          )}
           <button type="button" className="self-end rounded-lg bg-accent px-4 py-2 font-semibold text-white" onClick={() => setSheet(false)}>
             Done
           </button>

@@ -25,9 +25,13 @@ and conventions apply here too.
   event's WCA scramble (`generateScramble` per part), joined as one text with a labelled line per part
   ("2x2: ...", a puzzle that repeats numbered "3x3 #1"); a Megaminx part keeps its 7 lines. `parseRelay`
   reads it back (first line must carry a known label, at least two parts), so copy, export and Redo use the
-  plain text. Shown as one block per part with the label in front (`ScrambleText`); on the timer the text
-  scrolls instead of being cut off (up to 12 puzzles never fit); the image is a grid of every part's image
-  (`ScramblePreview`), the Share Solve card leaves the drawing out. Timed as one attempt (multiphase
+  plain text. On the timer only a button as for MultiBLD ("10 scrambles - tap to show" and the puzzles in
+  order; user request 2026-12-20, the full text "was just full and not really useful"), the tap opens the
+  Scramble sheet with one card per puzzle (`RelayScrambles`): number and label, the scramble set as that
+  puzzle's own (Megaminx lines whole and fitted, Square-1 moves never split; text 0.8 x the scramble size,
+  - / + still apply) and its image. Elsewhere (Time Detail, tools) `ScrambleText` shows the label above each
+  part's scramble, set the same way. The timer image is a grid of every part's image (`ScramblePreview`),
+  the Share Solve card leaves the drawing out. Timed as one attempt (multiphase
   sessions can split it per puzzle).
 - **Scramble types** (user picks from csTimer's list, own code, `docs` of the picks: artifact "Scramble
   Type Picker"): `Session.scrambleType` (none = WCA random state; comp sim always WCA, Timer Only none),
