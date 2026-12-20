@@ -44,6 +44,12 @@ export const settingsSchema = z.object({
   nTimerUpdate: z.catch(z.union([z.literal(-1), z.literal(0), z.literal(1), z.literal(2), z.literal(3)]), 3),
   bShowScrambleImage: z.catch(z.boolean(), true),
   /**
+   * Size of the scramble image on the timer (user request 2026-12-20, "make it bigger"): small = the first
+   * 120 px card, medium (default) = 150 px and wider than the stats card, large = a 210 px full-width card above a
+   * one-row stats card.
+   */
+  scrambleImageSize: z.catch(z.enum(["small", "medium", "large"]), "medium"),
+  /**
    * BLD helper (user pick): Speffz memo letters under 3BLD scrambles. Off by default (user request); the
    * key was renamed from bShowBldMemo so the "on" stored by the first version does not linger.
    */
@@ -128,6 +134,7 @@ export const A_GENERAL_KEYS = [
   "timerMode",
   "nTimerUpdate",
   "bShowScrambleImage",
+  "scrambleImageSize",
   "bShowBldMemoLetters",
   "bShowStatsOnTimer",
   "bShowZenMode",

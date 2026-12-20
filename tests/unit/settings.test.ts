@@ -28,6 +28,7 @@ describe("settings parsing", () => {
       timerMode: "timer",
       nTimerUpdate: 3,
       bShowScrambleImage: true,
+      scrambleImageSize: "medium",
       bShowBldMemoLetters: false,
       bldScrambleSpec: defaultBldSpec,
       bShowStatsOnTimer: true,

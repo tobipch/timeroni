@@ -138,6 +138,10 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   Calm swipes (user request): a hold from rest is "arming" for its first 200 ms (`N_ARMING_MS`,
   `data-arming`): no red, no 0.000, chrome and tab bar stay; a swipe is recognised before that.
   Without the scramble image (setting off or Timer Only) the stats card is one full-width 64 px row.
+  Scramble Image Size (General, under "Show draw scramble on timer"; user request 2026-12-20 "make it
+  possible to change the scramble image size, or make it bigger in general"): Small = the 120 px half-width
+  card as before, Medium (new default) = 150 px high, 55 % of the row (stats card 45 %), Large = a 210 px
+  full-width card with the stats as the one-row card below. Footer heights stay fixed per layout (`footerLayout`).
   Streak badge (tester idea, user choice "A" of four mock-ups, tiers from variant 2 of a second set;
   `lib/stats/streak.ts`, `StreakBadge` in `RecentAttempts`): the newest solves in a row that are faster than the
   session mean (also inside the bars' grey 1 % band, user request; BLD: successes); from 3 a pill floats above the bars,

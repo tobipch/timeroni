@@ -60,6 +60,31 @@ test("Timer Update: None shows ... while running", async ({ page }) => {
   await expect(page.getByTestId("time")).toHaveText(/^\d+\.\d{3}$/);
 });
 
+test("Scramble Image Size: medium by default, small and large change the timer's bottom cards", async ({ page }) => {
+  const image = page.getByTestId("timer-scramble-image");
+  const stats = page.getByTestId("timer-stats");
+  const box = async () => {
+    await expect(stats).toBeVisible();
+    const [i, st] = [await image.boundingBox(), await stats.boundingBox()];
+    if (!i || !st) throw new Error("bottom cards missing");
+    return { i, st };
+  };
+  // Medium: 150 px high and wider than the stats card.
+  let { i, st } = await box();
+  expect(i.height).toBe(150);
+  expect(i.width).toBeGreaterThan(st.width);
+  await setSetting(page, "Scramble Image Size", "Large");
+  ({ i, st } = await box());
+  // Large: the whole width, the stats in one row below.
+  expect(i.height).toBe(210);
+  expect(Math.abs(i.width - st.width)).toBeLessThan(2);
+  expect(st.y).toBeGreaterThan(i.y + i.height);
+  await setSetting(page, "Scramble Image Size", "Small");
+  ({ i, st } = await box());
+  expect(i.height).toBe(120);
+  expect(Math.abs(i.y - st.y)).toBeLessThan(2);
+});
+
 test("without the deletion prompt a swipe left deletes at once (also right after the stop)", async ({ page }) => {
   await setSetting(page, "Show Solve Deletion Prompt", false);
   await startSolve(page);

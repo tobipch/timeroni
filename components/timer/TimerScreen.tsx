@@ -111,6 +111,25 @@ function phaseDurations(aCumulative: readonly number[]): number[] {
   return aCumulative.map((n, i) => n - (aCumulative[i - 1] ?? 0));
 }
 
+/** Bottom cards of the timer (heights fixed per layout, no CLS): bars / strip, then image and stats. */
+function footerLayout(imageSize: "small" | "medium" | "large" | null, bWideStats: boolean, bStats: boolean, bBld: boolean) {
+  // Above the cards: the 28 px bars (BLD: the 6 px strip in its 26 px target) with the gaps and padding.
+  const nAbove = bBld ? 34 : 56;
+  const S_HALF = "h-[120px] w-[min(180px,calc((100vw-48px)/2))]";
+  if (imageSize === "large") {
+    return { sImageCard: "h-[210px] w-full", sStatsCard: "h-16 w-full", nFooterPx: nAbove + 210 + (bStats ? 12 + 64 : 0) };
+  }
+  if (imageSize === "medium") {
+    return {
+      sImageCard: "h-[150px] w-[min(260px,calc((100vw-48px)*0.55))]",
+      sStatsCard: "h-[150px] w-[min(180px,calc((100vw-48px)*0.45))]",
+      nFooterPx: nAbove + 150,
+    };
+  }
+  if (bWideStats) return { sImageCard: S_HALF, sStatsCard: "h-16 w-full", nFooterPx: nAbove + 64 };
+  return { sImageCard: S_HALF, sStatsCard: S_HALF, nFooterPx: nAbove + 120 };
+}
+
 export function TimerScreen() {
   const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
   const data = useData();
@@ -933,8 +952,11 @@ export function TimerScreen() {
   const currentRound = useMemo(() => (bCompsim ? (buildRounds(data.solves)[0] ?? null) : null), [bCompsim, data.solves]);
   // Without the scramble image the stats take the full width in one low row (user request).
   const bScrambleImage = settings.bShowScrambleImage && !bNoQueue;
-  const bWideStats = settings.bShowStatsOnTimer && !bScrambleImage;
+  const imageSize = bScrambleImage ? settings.scrambleImageSize : null;
+  // Large: the image takes the whole width, the stats become the one-row card below it.
+  const bWideStats = settings.bShowStatsOnTimer && (!bScrambleImage || imageSize === "large");
   const bBldEvent = /^\d{3}bf$/.test(session?.event ?? "");
+  const { sImageCard, sStatsCard, nFooterPx } = footerLayout(imageSize, bWideStats, settings.bShowStatsOnTimer, bBldEvent);
   const aPhaseMs = lastSolve?.phasesMs && lastSolve.phasesMs.length > 1 ? phaseDurations(lastSolve.phasesMs) : null;
   const event = getEvent(session?.event ?? "333");
   const aScrambleHistory = useMemo(() => scrambleHistory(data.solves), [data.solves]);
@@ -1203,15 +1225,14 @@ export function TimerScreen() {
 
           {/* BLD: 6 px accuracy strip; other events: 28 px bars around the mean (22 px more). */}
           <footer
-            className={`timer-footer hide-when-active pointer-events-auto relative z-10 flex flex-col justify-end gap-3 px-4 pb-4 ${
-              bWideStats ? (bBldEvent ? "h-[98px]" : "h-[120px]") : bBldEvent ? "h-[154px]" : "h-[176px]"
-            }`}
+            className="timer-footer hide-when-active pointer-events-auto relative z-10 flex flex-col justify-end gap-3 px-4 pb-4"
+            style={{ height: nFooterPx }}
           >
             {/* Comp sim: the round's slots below the time take this part (on small phones they met the bars). */}
             {countKind !== "multi" && !bCompsim && <RecentAttempts solves={data.solves} bBld={bBldEvent} />}
-            <div className="flex items-end justify-between gap-3">
+            <div className={imageSize === "large" ? "flex flex-col gap-3" : "flex items-end justify-between gap-3"}>
             {bScrambleImage ? (
-              <div className="flex h-[120px] w-[min(180px,calc((100vw-48px)/2))] items-center justify-center rounded-xl bg-surface p-2">
+              <div className={`flex items-center justify-center rounded-xl bg-surface p-2 ${sImageCard}`} data-testid="timer-scramble-image">
                 {sShownScramble !== null && (
                   <ErrorBoundary name="Scramble image" bCompact>
                     <ScramblePreview puzzle={sShownPuzzle} scramble={sShownScramble} />
@@ -1223,7 +1244,7 @@ export function TimerScreen() {
               !bWideStats && <span />
             )}
             {settings.bShowStatsOnTimer && (
-              <div className={`rounded-xl bg-surface ${bWideStats ? "h-16 w-full" : "h-[120px] w-[min(180px,calc((100vw-48px)/2))]"}`}>
+              <div className={`rounded-xl bg-surface ${sStatsCard}`}>
                 <ErrorBoundary name="Statistics" bCompact>
                   {/* Session bests need all solves: the card fills once the rest of a large session is read. */}
                   {data.bSolvesComplete && <TimerStats
