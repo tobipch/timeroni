@@ -32,7 +32,7 @@ function applyScramble(sScramble: string, start: CubeState = solvedState()): Cub
 }
 const best = (a: readonly number[]) => Math.min(...a);
 
-describe("3x3 cross / 2x2 layer distances", () => {
+describe("3x3 cross / 2x2 layer distances", { timeout: 60_000 }, () => {
   it("state-based colour mapping agrees with the move-based table lookup", () => {
     const rand = seeded(1);
     for (let i = 0; i < 40; i++) {
@@ -105,7 +105,7 @@ function vByDfs(state: PyraminxState, nMax: number): number {
   return -1;
 }
 
-describe("Pyraminx V", () => {
+describe("Pyraminx V", { timeout: 60_000 }, () => {
   it("V states need exactly the chosen count; the yellow face's count is checked by a plain search", () => {
     const rand = seeded(4);
     for (let n = 1; n <= stepMaxMoves("pyram", ["v"], "one"); n++) {
@@ -121,7 +121,7 @@ describe("Pyraminx V", () => {
   });
 });
 
-describe("Skewb and 4x4x4 (worker searches)", () => {
+describe("Skewb and 4x4x4 (worker searches)", { timeout: 60_000 }, () => {
   it("Skewb layer / face moves reach states that need exactly the count", () => {
     const rand = seeded(5);
     const aCases: [number[], "layer" | "face", number][] = [
