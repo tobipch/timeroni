@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { bldSpecSchema } from "../scramble/bldScrambles";
+import { stepSpecSchema } from "../scramble/stepSpec";
 import { A_THEME_IDS } from "./themes";
 import { goalsSchema } from "../goals/goals";
 
@@ -56,6 +57,8 @@ export const settingsSchema = z.object({
   bShowBldMemoLetters: z.catch(z.boolean(), false),
   /** BLD helper scrambles (csTimer's tool): the conditions of the "BLD helper" scramble type. */
   bldScrambleSpec: bldSpecSchema,
+  /** "X moves to a step" scramble choices per puzzle (lib/scramble/stepSpec.ts). */
+  stepScrambleSpec: stepSpecSchema,
   bShowStatsOnTimer: z.catch(z.boolean(), true),
   /**
    * "Show Solve Deletion Prompt". CubeTime defaults to off; on here because the user asked for the
@@ -165,5 +168,5 @@ export const A_APPEARANCE_KEYS = [
 export const A_BACKGROUND_KEYS = ["nBgDim", "nBgBlur", "nBgCardOpacity", "bgScope"] as const satisfies readonly (keyof Settings)[];
 
 /** Settings that follow the user to other devices (General and Appearance; not device state). */
-export const A_SYNCED_KEYS = [...A_GENERAL_KEYS, ...A_APPEARANCE_KEYS, "bldScrambleSpec", "goals", "algEdits"] as const;
+export const A_SYNCED_KEYS = [...A_GENERAL_KEYS, ...A_APPEARANCE_KEYS, "bldScrambleSpec", "stepScrambleSpec", "goals", "algEdits"] as const;
 

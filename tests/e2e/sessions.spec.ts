@@ -537,6 +537,51 @@ test("BLD helper: corners all solved gives scrambles whose memo has edges only",
   await expect(page.getByTestId("bld-memo-edges")).toHaveText(/^([A-X]{2} )*[A-X]{1,2}$/);
 });
 
+test("X moves to a step: the sheet sets steps, colours and counts; every puzzle gets its scrambles", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.getByRole("link", { name: "Timer" }).click();
+  await page.getByTestId("scramble-type").click();
+  await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^X moves to cross/ }).click();
+  const sheet = page.getByRole("dialog", { name: "X moves to cross" });
+  await expect(sheet.getByTestId("step-summary")).toHaveText("Cross, white, 4 moves");
+  await sheet.getByRole("button", { name: "2 moves" }).click();
+  await sheet.getByRole("button", { name: "4 moves" }).click();
+  await sheet.getByRole("group", { name: "Colour" }).getByRole("button", { name: "Any colour" }).click();
+  await expect(sheet.getByTestId("step-summary")).toHaveText("Cross, any colour, 2 moves");
+  // Any colour offers up to 7 moves, white alone 8.
+  await expect(sheet.getByRole("group", { name: "Moves" }).getByRole("button")).toHaveCount(7);
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByTestId("scramble-type")).toHaveText("X moves to cross");
+  await expect(page.getByTestId("scramble")).toHaveText(/^([RLUDFB][2']? ?){8,30}$/, { timeout: 60_000 });
+
+  // 2x2: several layer kinds at once; the top count follows the choice.
+  await createSession(page, "Two steps", "Standard", "2x2");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await page.getByTestId("scramble-type").click();
+  await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: /^X moves to layer/ }).click();
+  const layer = page.getByRole("dialog", { name: "X moves to layer" });
+  await layer.getByRole("button", { name: /^EG1 layer/ }).click();
+  await expect(layer.getByTestId("step-summary")).toHaveText("CLL layer or EG1 layer, white, 3 moves");
+  await expect(layer.getByRole("group", { name: "Moves" }).getByRole("button")).toHaveCount(6);
+  await layer.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByTestId("scramble")).toHaveText(/^([RUF][2']? ?){1,11}$/, { timeout: 30_000 });
+
+  // Pyraminx (main thread), Skewb and 4x4 (worker search).
+  const aPuzzles: [string, RegExp, RegExp][] = [
+    ["Pyraminx", /^X moves to V/, /^([ULRBulrb]'? ?){2,20}$/],
+    ["Skewb", /^X moves to layer/, /^([ULRB]'? ?){2,20}$/],
+    ["4x4", /^X moves to F2C/, /^([RLUDFB]w?[2']? ?){41,60}$/],
+  ];
+  for (const [sEvent, reType, reScramble] of aPuzzles) {
+    await createSession(page, `${sEvent} steps`, "Standard", sEvent);
+    await page.getByRole("link", { name: "Timer" }).click();
+    await page.getByTestId("scramble-type").click();
+    await page.getByRole("dialog", { name: "Scramble Type" }).getByRole("button", { name: reType }).click();
+    await page.getByTestId("step-spec-sheet").getByRole("button", { name: "Done" }).click();
+    await expect(page.getByTestId("scramble")).toHaveText(reScramble, { timeout: 60_000 });
+  }
+});
+
 test("easy xcross scramble type gives a 3x3 scramble", async ({ page }) => {
   await page.getByRole("link", { name: "Timer" }).click();
   await page.getByTestId("scramble-type").click();

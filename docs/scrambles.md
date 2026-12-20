@@ -139,3 +139,45 @@ and conventions apply here too.
   big cubes (24-piece center orbits; its fixed centers are ordered differently), free stickers on their own
   face about as often as in a random state (~1/6), block share (L8E / Redux below 0.08, Yau cross 0.16, Hoya
   0.3), length (L8E / Redux at most 58 / 62 / 66) and wing parity (each orbit odd 35-65 %).
+
+## X moves to a step (step trainer)
+
+User request 2026-12-20: "a scramble that is X moves away from a step". One scramble type per puzzle, group
+"Step trainer": 3x3 (also OH / 3BLD / FMC sessions) "X moves to cross" (`steps333`), 2x2 "X moves to layer"
+(`steps222`), 4x4 "X moves to F2C" (`steps444`), Pyraminx "X moves to V" (`stepspyr`), Skewb "X moves to
+layer" (`stepsskb`). The choices are a global synced setting per puzzle, `stepScrambleSpec`
+(`lib/scramble/stepSpec.ts`): step(s), colours, one or more move counts (each scramble draws one of them).
+`StepSpecSheet` opens right after choosing the type and from "Configure steps and moves..." under the group.
+The queue key carries the puzzle's choices as JSON (`<event>:<type>:<json>`), so a change refills the queue.
+Counts are optimal: face turns (HTM) for 3x3 / 2x2, outer and wide turns for 4x4, turns without tips for
+Pyraminx, turns for Skewb. Several steps or colours: the shortest of them is the count (a CLL + EG1 scramble
+with 4 has no CLL or EG1 layer in 3).
+
+- **3x3 cross** (`lib/scramble/stepCubes.ts`): distance table of the yellow cross (`crossDistances` in
+  `lib/solver/firstSteps.ts`), a random table entry at that distance, every other piece random (parity
+  matched), turned so the chosen colour is at the bottom; each other allowed colour is checked by mapping the
+  state through a whole-cube rotation (`rotationMap`, tested against move renaming). Colours: white, white or
+  yellow, any. Top counts: 8 white (102 of 190 080 cross states), 7 otherwise (best of two / six colours at 8
+  almost never happens). Solved by cubing.js into a random-state scramble.
+- **2x2 layer**: kinds CLL (solved layer), EG1 (two adjacent bottom corners swapped), EG2 (diagonal swap),
+  TCLL (one corner twisted), several at once; goal sets are closed under D turns and whole-cube rotations.
+  Top counts per set of kinds (`M_LAYER_MAX`): the table maximum for one colour / white or yellow (CLL / EG1 /
+  EG2 7, TCLL 6, ...), and for any colour what the sampling finds every time in 40 of 40 tries (CLL / EG2 6,
+  most others 5 or 4). Scramble: `scramble2x2` (R U F, optimal).
+- **Pyraminx V** (`lib/scramble/stepPyraminx.ts`): a face's three centers aligned and two of its three edges
+  solved (the fourth center is a top turn, tips ignored). Exact table per face (27 x 1728 states), top count 7.
+  Colour: the bottom face (yellow in the WCA scheme; centers never leave their places) or any face.
+  Solved by cubing.js.
+- **Skewb layer** (`lib/scramble/stepSearch.ts`, solver worker): "Layer" (a face and its four side pairs) or
+  "EG2 layer" (the face alone, as the Alg Trainer's Skewb EG2: both layers from a solved face). From a random
+  state with the step solved, X random turns that each make the step exactly one turn longer (exact
+  iterative-deepening search); cubing.js then turns the moves into a random-state scramble. Top counts: 7, or 6
+  for a face or any colour (longer ones take seconds or do not exist).
+- **4x4 first two centers** (solver worker): white and yellow, or any opposite pair. Own center model
+  (36 outer and wide turns), IDA* with per-face subset tables. There is no random-state 4x4 solver, so the
+  scramble is 40 random turns that keep one allowed pair (outer turns and wide turns about its axis) and then
+  the X setup turns; the last X turns of the scramble set up the centers. Top counts: 7, any pair 6 (7 takes
+  about 6 s).
+- Generation gives up after a bounded number of tries and throws; the queue retries (only seen for counts the
+  sheet does not offer). Tests: `tests/unit/stepScrambles.test.ts` (every offered top count, exact counts,
+  plain-search cross-check for Pyraminx), E2E in `sessions.spec.ts`.

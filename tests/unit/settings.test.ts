@@ -1,4 +1,5 @@
 import { defaultBldSpec } from "@/lib/scramble/bldScrambles";
+import { defaultStepSpec } from "@/lib/scramble/stepSpec";
 import { describe, expect, it, vi } from "vitest";
 import {
   A_APPEARANCE_KEYS,
@@ -31,6 +32,7 @@ describe("settings parsing", () => {
       scrambleImageSize: "medium",
       bShowBldMemoLetters: false,
       bldScrambleSpec: defaultBldSpec,
+      stepScrambleSpec: defaultStepSpec,
       bShowStatsOnTimer: true,
       bPromptDelete: true,
       bRecordCrowns: true,

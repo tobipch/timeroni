@@ -2,10 +2,12 @@
 import { useState } from "react";
 import { Modal } from "@/components/Modal";
 import { BldSpecSheet } from "@/components/session/BldSpecSheet";
+import { StepSpecSheet } from "@/components/session/StepSpecSheet";
 import type { Session } from "@/lib/db/schema";
 import { getDataStore, useData } from "@/lib/data/client";
 import { getEvent } from "@/lib/scramble/events";
 import { effectiveScrambleType, scrambleTypesFor, type ScrambleType } from "@/lib/scramble/scrambleTypes";
+import { stepPuzzleOfType, type StepPuzzle } from "@/lib/scramble/stepSpec";
 
 const S_ROW = "flex min-h-[44px] w-full items-center justify-between gap-3 bg-surface-2 px-3 py-2 text-left";
 
@@ -20,6 +22,7 @@ export function ScrambleTypeSheet({ session, bOpen, onClose }: { session: Sessio
   const [sGroup, setGroup] = useState<string | null>(null);
   const [pending, setPending] = useState<{ type: ScrambleType | null; nOther: number } | null>(null);
   const [bBldSpec, setBldSpec] = useState(false);
+  const [stepPuzzle, setStepPuzzle] = useState<StepPuzzle | null>(null);
   const current = effectiveScrambleType(session.event, session.scrambleType);
   const aTypes = scrambleTypesFor(session.event);
   const aGroups = [...new Set(aTypes.map((t) => t.group))];
@@ -31,16 +34,20 @@ export function ScrambleTypeSheet({ session, bOpen, onClose }: { session: Sessio
     setPending(null);
     onClose();
   };
+  // The BLD helper and the step types are only useful with their choices: show them right away.
+  const openChoices = (type: ScrambleType | null): boolean => {
+    if (type?.id === "bldspec") setBldSpec(true);
+    else if (stepPuzzleOfType(type?.id)) setStepPuzzle(stepPuzzleOfType(type?.id));
+    else return false;
+    return true;
+  };
   const apply = (type: ScrambleType | null) => {
     void getDataStore().updateSession(session.id, { scrambleType: type?.id });
-    // The BLD helper is only useful with its conditions: show them right away.
-    if (type?.id === "bldspec") {
-      setPending(null);
-      setBldSpec(true);
-    } else close();
+    setPending(null);
+    if (!openChoices(type)) close();
   };
   const choose = (type: ScrambleType | null) => {
-    if ((type?.id ?? null) === (current?.id ?? null)) return type?.id === "bldspec" ? setBldSpec(true) : close();
+    if ((type?.id ?? null) === (current?.id ?? null)) return openChoices(type) ? undefined : close();
     // Solves of another type in this session would mix in its averages: ask first.
     const nOther = data.solves.filter((s) => (s.scrambleType ?? null) !== (type?.id ?? null)).length;
     if (nOther > 0) setPending({ type, nOther });
@@ -82,7 +89,7 @@ export function ScrambleTypeSheet({ session, bOpen, onClose }: { session: Sessio
   return (
     <>
       {/* Handing over to the question closes this dialog too: that close must not drop the question. */}
-      <Modal sTitle="Scramble Type" bOpen={bOpen && !pending && !bBldSpec} onClose={() => (pending || bBldSpec ? undefined : close())}>
+      <Modal sTitle="Scramble Type" bOpen={bOpen && !pending && !bBldSpec && !stepPuzzle} onClose={() => (pending || bBldSpec || stepPuzzle ? undefined : close())}>
         <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto overscroll-contain *:shrink-0" data-testid="scramble-type-sheet">
           <input aria-label="Search scramble types" placeholder="Search..." className="rounded-lg bg-surface-2 px-3 py-2" value={sQuery} onChange={(e) => setQuery(e.target.value)} />
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Groups">
@@ -118,6 +125,11 @@ export function ScrambleTypeSheet({ session, bOpen, onClose }: { session: Sessio
                       Configure BLD helper...
                     </button>
                   )}
+                  {g === "Step trainer" && aInGroup[0] && (
+                    <button type="button" className="mt-1.5 w-full rounded-lg bg-surface-2 px-3 py-2 text-left text-accent-text" onClick={() => setStepPuzzle(stepPuzzleOfType(aInGroup[0]?.id))}>
+                      Configure steps and moves...
+                    </button>
+                  )}
                 </section>
               );
             })}
@@ -128,6 +140,14 @@ export function ScrambleTypeSheet({ session, bOpen, onClose }: { session: Sessio
         bOpen={bOpen && bBldSpec}
         onClose={() => {
           setBldSpec(false);
+          close();
+        }}
+      />
+      <StepSpecSheet
+        puzzle={stepPuzzle}
+        bOpen={bOpen && stepPuzzle !== null}
+        onClose={() => {
+          setStepPuzzle(null);
           close();
         }}
       />

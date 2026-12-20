@@ -7,9 +7,8 @@ import { randomClockScramble } from "./clock";
 import { moveSubsetScramble } from "./moveScrambles";
 import { randomPyraminxState, type PyraminxState } from "./pyraminx";
 import { randomSkewbWalk } from "./skewb";
-import type { Square1TypeId } from "./square1";
 import { randomMegaminxState, type MegaminxState } from "./megaminx";
-import type { FtoTypeId } from "./fto";
+import type { LayerVariant } from "@/lib/solver/firstSteps";
 import { M_3X3_PART, parityPrefix } from "./bigCube";
 import { randomBldState } from "./bldScrambles";
 import { easyCrossState, M_SUBSETS, random2gllState, random2x2State, randomSubsetState, type CubeState, type Subset2x2Id } from "./subsets";
@@ -63,8 +62,8 @@ let worker: Worker | null = null;
 let nNextRequest = 0;
 const M_PENDING = new Map<number, { resolve: (s: string) => void; reject: (e: Error) => void }>();
 
-/** Square-1 and FTO types: their solvers need up to seconds, so they run in a module worker. */
-function workerScramble(sKind: "square1" | "fto", sType: Square1TypeId | FtoTypeId): Promise<string> {
+/** Square-1 and FTO types and the searched step scrambles (sType: the queue key): their solvers need up to seconds, so they run in a module worker. */
+function workerScramble(sKind: "square1" | "fto" | "steps", sType: string): Promise<string> {
   if (!worker) {
     const created = new Worker(S_SOLVER_WORKER_URL, { type: "module" });
     created.onmessage = (event: MessageEvent<{ nId: number; sScramble?: string; sError?: string }>) => {
@@ -122,6 +121,28 @@ export async function generateScramble(sKey: string): Promise<string> {
     // Easy cross: 2-4 placing turns; easy xcross: 3-5.
     const bX = type.id === "easyxc";
     return mod.scrambleFor3x3x3State(easyCrossState((bX ? 3 : 2) + Math.floor(Math.random() * 3), bX));
+  }
+  if (type?.kind === "steps") {
+    // Loaded on demand: the step tables are not needed by anything else on the timer.
+    const { puzzle, spec } = type;
+    if (puzzle === "skewb") return mod.scrambleForSkewbAlg(await workerScramble("steps", sKey));
+    if (puzzle === "444") return workerScramble("steps", sKey);
+    const nMoves = spec.aMoves[Math.floor(Math.random() * spec.aMoves.length)] ?? 1;
+    const sNone = `No ${puzzle} step state in ${nMoves} moves found`;
+    if (puzzle === "pyram") {
+      const state = (await import("./stepPyraminx")).vStepState(spec.colours === "cn", nMoves);
+      if (!state) throw new Error(sNone);
+      return mod.scrambleForPyraminxState(state);
+    }
+    const steps = await import("./stepCubes");
+    if (puzzle === "222") {
+      const corners = steps.layerStepCorners(spec.aSteps as LayerVariant[], spec.colours, nMoves);
+      if (!corners) throw new Error(sNone);
+      return scramble2x2(corners);
+    }
+    const state = steps.crossStepState(spec.colours, nMoves);
+    if (!state) throw new Error(sNone);
+    return mod.scrambleFor3x3x3State(state);
   }
   if (type?.kind === "relay") {
     const aParts = relayParts(type.id);

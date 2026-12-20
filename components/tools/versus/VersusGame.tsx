@@ -154,7 +154,7 @@ function VersusHalf({ session, nPlayer, sScramble, bCanStart, sWaiting, lastResu
  */
 export function VersusGame({ session, onClose }: { session: VersusSession; onClose: () => void }) {
   const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
-  const sKey = scrambleKey(session.event as EventId, session.scrambleType, settings.bldScrambleSpec);
+  const sKey = scrambleKey(session.event as EventId, session.scrambleType, settings.bldScrambleSpec, settings.stepScrambleSpec);
   const [queue] = useState(() => new ScrambleQueue(generateScramble, sKey));
   useEffect(() => queue.setEvent(sKey), [queue, sKey]);
   const slot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);

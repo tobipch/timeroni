@@ -338,8 +338,8 @@ export function TimerScreen() {
   const sScrambleType = session?.type === "compsim" ? undefined : session?.scrambleType;
   useEffect(() => {
     // Timer Only sessions have no scrambles: nothing is generated (MultiBLD makes its own).
-    if (sEvent && !bNoQueue) queue.setEvent(scrambleKey(sEvent, sScrambleType, settings.bldScrambleSpec));
-  }, [queue, sEvent, bNoQueue, sScrambleType, settings.bldScrambleSpec]);
+    if (sEvent && !bNoQueue) queue.setEvent(scrambleKey(sEvent, sScrambleType, settings.bldScrambleSpec, settings.stepScrambleSpec));
+  }, [queue, sEvent, bNoQueue, sScrambleType, settings.bldScrambleSpec, settings.stepScrambleSpec]);
   // "Redo scramble" from the Time Detail: show that scramble once the session's queue is set up.
   const sSessionId = session?.id;
   useEffect(() => {

@@ -10,17 +10,21 @@ import { A_BIG_METHOD_TYPES, type BigMethodTypeId } from "./bigCubeMethods";
 import { bldSpecSchema, type BldSpec } from "./bldScrambles";
 import { A_2X2_SUBSETS, M_SUBSETS, type Subset2x2Id, type SubsetId } from "./subsets";
 import { A_RELAY_TYPES, isRelayType, relayLabels, S_DEFAULT_RELAY, type RelayGroup, type RelayTypeId } from "./relay";
+import { defaultStepSpec, M_STEP_TYPE_IDS, parsePuzzleSpec, stepPuzzleOfType, type StepPuzzle, type StepPuzzleSpec, type StepSpec, type StepTypeId } from "./stepSpec";
 
 /**
  * Scramble types besides the WCA random state (user picks from csTimer's list; own code). A session
  * stores one (Session.scrambleType, none = WCA); every solve stores the type its scramble had.
  */
 export interface ScrambleType {
-  id: SubsetId | Subset2x2Id | EasyId | MoveSubsetId | "2gll" | PyraminxTypeId | SkewbTypeId | Square1TypeId | MegaminxTypeId | FtoTypeId | BigCubeTypeId | BigMethodTypeId | RelayTypeId | "bldspec";
+  id: SubsetId | Subset2x2Id | EasyId | MoveSubsetId | "2gll" | PyraminxTypeId | SkewbTypeId | Square1TypeId | MegaminxTypeId | FtoTypeId | BigCubeTypeId | BigMethodTypeId | RelayTypeId | StepTypeId | "bldspec";
   name: string;
-  group: "3x3x3" | "BLD" | "CFOP" | "Roux" | "Subsets" | "2x2x2" | "Pyraminx" | "Skewb" | "Square-1" | "Megaminx" | "4x4x4" | "FTO" | "Yau" | "Redux" | "Hoya" | RelayGroup;
+  group: "3x3x3" | "BLD" | "CFOP" | "Roux" | "Subsets" | "2x2x2" | "Pyraminx" | "Skewb" | "Square-1" | "Megaminx" | "4x4x4" | "FTO" | "Yau" | "Redux" | "Hoya" | RelayGroup | "Step trainer";
   sNote?: string;
 }
+
+/** "X moves to a step" (lib/scramble/stepSpec.ts); the step, colours and counts are set in its sheet. */
+const stepType = (puzzle: StepPuzzle, name: string, sNote: string): ScrambleType => ({ id: M_STEP_TYPE_IDS[puzzle], name, group: "Step trainer", sNote });
 
 const A_3X3_TYPES: readonly ScrambleType[] = [
   { id: "edges", name: "Edges only", group: "3x3x3" },
@@ -44,6 +48,7 @@ const A_3X3_TYPES: readonly ScrambleType[] = [
   { id: "2gen", name: "2-gen <R, U>", group: "Subsets", sNote: "random moves" },
   { id: "domino", name: "Domino <U, D, R2, L2, F2, B2>", group: "Subsets", sNote: "random moves" },
   { id: "half", name: "Half turns only", group: "Subsets", sNote: "random moves" },
+  stepType("333", "X moves to cross", "cross in a chosen number of moves"),
 ];
 
 const A_2X2_TYPES: readonly ScrambleType[] = [
@@ -56,6 +61,7 @@ const A_2X2_TYPES: readonly ScrambleType[] = [
   { id: "tcllp", name: "TCLL+", group: "2x2x2", sNote: "corner twisted clockwise" },
   { id: "tclln", name: "TCLL-", group: "2x2x2", sNote: "corner twisted counter-clockwise" },
   { id: "ls222", name: "LS", group: "2x2x2", sNote: "last slot" },
+  stepType("222", "X moves to layer", "CLL, EG1, EG2 or TCLL layer"),
 ];
 
 const A_PYRAMINX_SCRAMBLE_TYPES: readonly ScrambleType[] = [
@@ -63,11 +69,13 @@ const A_PYRAMINX_SCRAMBLE_TYPES: readonly ScrambleType[] = [
   { id: "pyrtop", name: "Top first", group: "Pyraminx", sNote: "top center with its three edges solved" },
   { id: "4tips", name: "4 tips", group: "Pyraminx", sNote: "random state, every tip twisted" },
   { id: "pyrnb", name: "No bar", group: "Pyraminx", sNote: "no edge attached to a center" },
+  stepType("pyram", "X moves to V", "three centers and two edges"),
 ];
 
 const A_SKEWB_SCRAMBLE_TYPES: readonly ScrambleType[] = [
   { id: "skbnb", name: "No bar", group: "Skewb", sNote: "no corner sticker matches its center" },
   { id: "skbll", name: "Last layer", group: "Skewb", sNote: "bottom layer solved" },
+  stepType("skewb", "X moves to layer", "layer or EG2 layer (face)"),
 ];
 
 const A_SQUARE1_SCRAMBLE_TYPES: readonly ScrambleType[] = [
@@ -94,6 +102,7 @@ const A_4X4_TYPES: readonly ScrambleType[] = [
   { id: "444ll", name: "Last layer", group: "4x4x4", sNote: "3x3 last layer plus OLL / PLL parity" },
   { id: "444ell", name: "ELL", group: "4x4x4", sNote: "last-layer edges, parity included" },
   { id: "rruu", name: "<R, r, U, u>", group: "4x4x4", sNote: "random moves" },
+  stepType("444", "X moves to F2C", "first two centers"),
 ];
 
 /** 5x5x5 to 7x7x7 by method (user request; random moves that keep the step's pieces, lib/scramble/bigCubeMethods.ts). */
@@ -160,9 +169,11 @@ export function effectiveScrambleType(event: EventId, sType: string | undefined)
  * Key of the scramble queue: "333" (WCA) or "333:pll". The BLD helper carries its conditions as a third
  * part ("333bf:bldspec:<json>"), so changing them refills the queue.
  */
-export function scrambleKey(event: EventId, sType: string | undefined, bldSpec?: BldSpec): string {
+export function scrambleKey(event: EventId, sType: string | undefined, bldSpec?: BldSpec, stepSpec?: StepSpec): string {
   const type = effectiveScrambleType(event, sType);
   if (type?.id === "bldspec") return `${event}:bldspec:${encodeURIComponent(JSON.stringify(bldSpec ?? bldSpecSchema.parse({})))}`;
+  const stepPuzzle = stepPuzzleOfType(type?.id);
+  if (type && stepPuzzle) return `${event}:${type.id}:${encodeURIComponent(JSON.stringify((stepSpec ?? defaultStepSpec)[stepPuzzle]))}`;
   return type ? `${event}:${type.id}` : event;
 }
 
@@ -184,13 +195,26 @@ export type ParsedType =
   | { kind: "bigll"; id: BigCubeTypeId }
   | { kind: "bigmethod"; id: BigMethodTypeId }
   | { kind: "bld"; id: "bldspec"; spec: BldSpec }
-  | { kind: "relay"; id: RelayTypeId };
+  | { kind: "relay"; id: RelayTypeId }
+  | { kind: "steps"; id: StepTypeId; puzzle: StepPuzzle; spec: StepPuzzleSpec };
 
 export function parseScrambleKey(sKey: string): { sEvent: string; sType: ScrambleType["id"] | null; type: ParsedType | null } {
   const [sEvent = "", sType, sExtra] = sKey.split(":");
   if (sEvent === "relay") {
     const id = isRelayType(sType) ? sType : S_DEFAULT_RELAY;
     return { sEvent, sType: id, type: { kind: "relay", id } };
+  }
+  const stepPuzzle = stepPuzzleOfType(sType);
+  if (stepPuzzle) {
+    let raw: unknown = undefined;
+    try {
+      raw = JSON.parse(decodeURIComponent(sExtra ?? ""));
+    } catch {
+      // A broken key (cannot come from scrambleKey) falls back to the default choices.
+      raw = undefined;
+    }
+    const id = M_STEP_TYPE_IDS[stepPuzzle];
+    return { sEvent, sType: id, type: { kind: "steps", id, puzzle: stepPuzzle, spec: parsePuzzleSpec(stepPuzzle, raw) } };
   }
   if (sType === "bldspec") {
     let raw: unknown = undefined;

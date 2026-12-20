@@ -393,3 +393,78 @@ function solveVariant(aScramble: readonly Move[], def: StepDef, colour: ColourId
   }
   return best;
 }
+
+/* ---------- exact step distances (step scrambles, lib/scramble/stepScrambles.ts) ---------- */
+
+/** 2x2 layers by what the last layer then is: CLL (solved layer), EG1 / EG2 (adjacent / diagonal swap), TCLL (one twisted corner). */
+export type LayerVariant = "cll" | "eg1" | "eg2" | "tcll";
+/** The variants on D as corner coordinates of the D pieces 4..7 (slot * 3 + twist; DFR DLF DBL DRB in a ring). */
+const A_D_SLOTS = [4, 5, 6, 7];
+const swapped = (a: number, b: number) => A_D_SLOTS.map((n) => (n === a ? b : n === b ? a : n) * 3);
+const M_LAYER_BASES: Record<LayerVariant, readonly (readonly number[])[]> = {
+  cll: [A_D_SLOTS.map((n) => n * 3)],
+  // Every neighbouring pair swapped / both diagonals; TCLL: any one corner twisted either way.
+  eg1: [swapped(4, 5), swapped(5, 6), swapped(6, 7), swapped(7, 4)],
+  eg2: [swapped(4, 6), swapped(5, 7)],
+  tcll: A_D_SLOTS.flatMap((_, j) => [1, 2].map((nTwist) => A_D_SLOTS.map((n, i) => n * 3 + (i === j ? nTwist : 0)))),
+};
+
+/** Every placement of the variants: turned by D, then the whole cube turned (as layerGoals). */
+function variantGoals(aVariants: readonly LayerVariant[]): State[] {
+  const nFace = (s: SolverFace) => A_SOLVER_FACES.indexOf(s) * 3;
+  const aGenerators = [[nFace("R"), nFace("L") + 2], [nFace("U"), nFace("D") + 2], [nFace("F"), nFace("B") + 2]];
+  const mSeen = new Map<string, State>();
+  const aQueue: State[] = [];
+  const add = (state: State) => {
+    const sKey = state.c.join(",");
+    if (mSeen.has(sKey)) return;
+    mSeen.set(sKey, state);
+    aQueue.push(state);
+  };
+  for (const sVariant of aVariants) {
+    for (const aBase of M_LAYER_BASES[sVariant]) {
+      let turned: State = { e: [], c: [...aBase], eo: 0 };
+      for (let k = 0; k < 4; k++) {
+        add(turned);
+        turned = applyMove(turned, nFace("D"));
+      }
+    }
+  }
+  while (aQueue.length > 0) {
+    const state = aQueue.pop() as State;
+    for (const aGen of aGenerators) add(aGen.reduce((s, m) => applyMove(s, m), state));
+  }
+  return [...mSeen.values()];
+}
+
+/** Exact distances (face turns) of the yellow cross; index: edge coordinates of DF, DR, DB, DL times 24^j. */
+export function crossDistances(): Uint8Array {
+  return crossTable().dist;
+}
+
+/** Exact distances of the yellow corners to any of the layer variants (index as crossDistances, corners). */
+export function layerDistances(aVariants: readonly LayerVariant[]): Uint8Array {
+  const aSorted = [...new Set(aVariants)].sort();
+  return cached(`variants:${aSorted.join(",")}`, () => buildTable(0, 4, false, variantGoals(aSorted))).dist;
+}
+
+/** The rotation that undoes a colour's rotation to the bottom ("x" for "x'"). */
+export function inverseRotation(sRotation: string): string {
+  return sRotation
+    .split(" ")
+    .filter(Boolean)
+    .reverse()
+    .map((s) => (s.endsWith("2") ? s : s.endsWith("'") ? s.slice(0, -1) : `${s}'`))
+    .join(" ");
+}
+
+/** The whole-cube rotation that brings a colour to the bottom. */
+export const bottomRotation = (colour: ColourId): string => M_BOTTOM[colour];
+
+/** Table index (crossDistances / layerDistances) of a scramble seen with the colour at the bottom. */
+export function stepIndex(aScramble: readonly Move[], kind: "cross" | "layer", colour: ColourId): number {
+  const start = kind === "cross" ? solvedOf([4, 5, 6, 7], []) : solvedOf([], [4, 5, 6, 7]);
+  const state = rotateMoves(aScramble, M_BOTTOM[colour]).reduce((s, [face, k]) => applyMove(s, A_SOLVER_FACES.indexOf(face) * 3 + k - 1), start);
+  const aCoords = kind === "cross" ? state.e : state.c;
+  return aCoords.reduce((n, nCoord, j) => n + nCoord * 24 ** j, 0);
+}
