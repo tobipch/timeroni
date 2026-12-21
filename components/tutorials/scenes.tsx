@@ -17,6 +17,15 @@ function prefersReducedMotion(): boolean {
 /** Thumbnails show the still frame only. */
 const StaticContext = createContext(false);
 
+/** The "Times Displayed To" setting; times in the scenes are written with 3 decimals. */
+export const DpContext = createContext<2 | 3>(3);
+
+/** Cuts the 3-decimal times in a text to the setting (singles are truncated, as in the app). */
+export function useDp(): (sText: string) => string {
+  const nDp = useContext(DpContext);
+  return (sText) => (nDp === 3 ? sText : sText.replace(/(\d\.\d\d)\d(?!\d)/g, "$1"));
+}
+
 /** Time inside a looping animation of nPeriodMs; with reduced motion (or a thumbnail) the scene stays at nStillMs. */
 function useLoop(nPeriodMs: number, nStillMs: number): number {
   const bStatic = useContext(StaticContext);
@@ -84,19 +93,21 @@ export function Scramble({ sText = S_SCRAMBLE_A, style }: { sText?: string; styl
 }
 
 export function Time({ sText, sColor = "var(--color-fg)", nSize = 40, nTop = 160, style }: { sText: string; sColor?: string; nSize?: number; nTop?: number; style?: CSSProperties }) {
+  const d = useDp();
   return (
     <span className="absolute inset-x-0 text-center font-mono font-bold tabular-nums" style={{ top: nTop, fontSize: nSize, color: sColor, ...style }}>
-      {sText}
+      {d(sText)}
     </span>
   );
 }
 
 function Stats() {
+  const d = useDp();
   const aCells: [string, string][] = [
-    ["ao5", "11.42"],
-    ["ao12", "11.87"],
-    ["ao100", "12.30"],
-    ["mean", "12.41"],
+    ["ao5", "11.421"],
+    ["ao12", "11.873"],
+    ["ao100", "12.302"],
+    ["mean", "12.414"],
   ];
   return (
     <div className="absolute inset-x-2.5 bottom-[46px] flex h-[84px] gap-2">
@@ -105,7 +116,7 @@ function Stats() {
         {aCells.map(([sLabel, sValue]) => (
           <div key={sLabel} className="text-[9px] font-bold text-muted uppercase">
             {sLabel}
-            <b className="block font-mono text-[13px] text-fg">{sValue}</b>
+            <b className="block font-mono text-[13px] text-fg">{d(sValue)}</b>
           </div>
         ))}
       </div>
@@ -325,26 +336,27 @@ function SessionsScene() {
 
 function TimesScene() {
   const nT = useLoop(4200, 2500);
-  const aTimes = ["11.48", "12.03", "10.87", "13.12", "11.95", "12.66", "DNF", "11.20", "12.41", "10.99", "11.73", "12.08"];
+  const d = useDp();
+  const aTimes = ["11.482", "12.031", "10.874", "13.120", "11.953", "12.660", "DNF", "11.204", "12.413", "10.991", "11.732", "12.083"];
   const bDetail = between(nT, 500, 1300);
   const bMenu = between(nT, 2100, 3800);
   return (
     <>
       <span className="absolute top-3 left-3.5 text-[22px] font-extrabold">Times</span>
       <div className="absolute inset-x-3.5 top-[52px] flex justify-between text-[12px] font-bold">
-        Today<span className="font-medium text-muted">12 solves &middot; 11.92</span>
+        Today<span className="font-medium text-muted">12 solves &middot; {d("11.921")}</span>
       </div>
       <div className="absolute inset-x-3 top-[74px] grid grid-cols-4 gap-[5px]">
         {aTimes.map((s, i) => (
           <span key={i} className="relative flex h-10 items-center justify-center rounded-lg bg-surface font-mono text-[13px] font-bold">
             {i === 2 && <em className="absolute top-0.5 left-1.5 rounded bg-accent px-1 text-[8px] font-bold text-white not-italic">PR 1</em>}
-            {s}
+            {d(s)}
           </span>
         ))}
       </div>
       {bDetail && (
         <div className="absolute inset-x-3 top-[160px] rounded-xl bg-surface p-3 text-[12px] shadow-[0_8px_30px_rgba(0,0,0,.6)]">
-          <b className="font-mono text-[22px]">12.66</b>
+          <b className="font-mono text-[22px]">{d("12.660")}</b>
           <p className="text-muted">Faster than 42 % of your solves</p>
           <p className="mt-1">Comment, Redo scramble, Share</p>
         </div>
@@ -403,6 +415,7 @@ function KeepScene() {
 
 function TypingScene() {
   const nT = useLoop(3600, 1700);
+  const d = useDp();
   const sFull = "12.53";
   const sTyped = sFull.slice(0, Math.min(sFull.length, Math.floor(nT / 280)));
   const bDone = between(nT, 2000, 2300);
@@ -415,7 +428,7 @@ function TypingScene() {
         {nT >= 2300 ? "" : sTyped}
         <span className="ml-0.5 inline-block h-7 w-0.5 bg-accent-text align-[-3px]" />
       </div>
-      {nT >= 2300 && <span className="absolute inset-x-0 top-[180px] text-center text-[12px] text-ready">Saved: 12.53</span>}
+      {nT >= 2300 && <span className="absolute inset-x-0 top-[180px] text-center text-[12px] text-ready">Saved: {d("12.530")}</span>}
       <div className="absolute inset-x-0 bottom-0 grid h-[160px] grid-cols-3 gap-1.5 bg-surface p-2">
         {aKeys.map((s) => (
           <span key={s} className={`flex items-center justify-center rounded-md text-[15px] font-semibold ${s === "Done" && bDone ? "bg-accent text-white" : "bg-muted/25"}`}>
@@ -433,12 +446,13 @@ function MultiphaseScene() {
   const nEnd = nT >= 2700 ? 2700 : nT;
   const aSplits = aTaps.filter((n) => nT >= n);
   const sTime = fmtSeconds((nEnd - 200) * 5);
+  const d = useDp();
   return (
     <TimerScreenScene sTime={nT < 200 ? "0.000" : sTime} sScramble="PHASES: 3" bStats={false}>
       <div className="absolute inset-x-0 top-[220px] text-center font-mono text-[12px] leading-relaxed text-muted">
         {aSplits.map((n, i) => (
           <div key={n}>
-            {i + 1}&nbsp;&nbsp;+{fmtSeconds((n - (i === 0 ? 200 : (aTaps[i - 1] ?? 0))) * 5)}
+            {i + 1}&nbsp;&nbsp;+{d(fmtSeconds((n - (i === 0 ? 200 : (aTaps[i - 1] ?? 0))) * 5))}
           </div>
         ))}
       </div>
@@ -453,26 +467,27 @@ function MultiphaseScene() {
 function CompsimScene() {
   const nT = useLoop(4000, 2000);
   const nAttempt = 1 + Math.floor(nT / 1000);
-  const aTimes = ["11.92", "12.40", "11.31", "12.06"];
+  const d = useDp();
+  const aTimes = ["11.921", "12.403", "11.312", "12.064"];
   return (
     <>
       <span className="absolute top-3 left-3 flex items-center gap-1.5 rounded-[10px] bg-surface py-1 pr-2.5 pl-1 text-[12px] font-semibold">
         <span className="h-4 w-4 rounded bg-accent" />
-        Target 12.00
+        Target {d("12.000")}
       </span>
       <Scramble />
       <Time sText={aTimes[nAttempt - 1] ?? "0.000"} />
       <span className="absolute inset-x-0 top-[218px] text-center text-[12px] text-muted">Attempt {nAttempt} of 5</span>
       <div className="absolute inset-x-2.5 bottom-[46px] grid h-[84px] grid-cols-2 gap-1 rounded-xl bg-surface p-2">
         {[
-          ["BPA", nAttempt >= 4 ? "11.79" : "..."],
-          ["WPA", nAttempt >= 4 ? "12.13" : "..."],
-          ["To reach", nAttempt >= 4 ? "12.37" : "..."],
-          ["Target", "12.00"],
+          ["BPA", nAttempt >= 4 ? "11.793" : "..."],
+          ["WPA", nAttempt >= 4 ? "12.131" : "..."],
+          ["To reach", nAttempt >= 4 ? "12.372" : "..."],
+          ["Target", "12.000"],
         ].map(([sLabel, sValue]) => (
           <div key={sLabel} className="text-[9px] font-bold text-muted uppercase">
             {sLabel}
-            <b className="block font-mono text-[13px] text-fg">{sValue}</b>
+            <b className="block font-mono text-[13px] text-fg">{d(sValue ?? "")}</b>
           </div>
         ))}
       </div>
@@ -529,12 +544,13 @@ function SymbolsScene() {
 function StatsScene() {
   const nT = useLoop(4000, 2000);
   const nSheet = seg(nT, 900, 1300);
+  const d = useDp();
   return (
     <>
       <span className="absolute top-3 left-3.5 text-[22px] font-extrabold">Stats</span>
       <div className="absolute inset-x-3 top-[52px] rounded-xl bg-surface px-3 py-2">
         <small className="text-[10px] font-bold text-muted uppercase">ao12</small>
-        <b className="block font-mono text-[26px]">11.87</b>
+        <b className="block font-mono text-[26px]">{d("11.873")}</b>
       </div>
       <div className="absolute inset-x-3 top-[132px] grid grid-cols-[repeat(14,1fr)] gap-[3px]">
         {Array.from({ length: 42 }, (_, i) => (
@@ -544,11 +560,11 @@ function StatsScene() {
       <Label nX={16} nY={232} sColor="var(--color-muted)">daily stats and streaks</Label>
       {nSheet > 0 && (
         <div className="absolute inset-x-0 bottom-0 h-[220px] rounded-t-2xl bg-surface p-3 text-[12px]" style={{ transform: `translateY(${(1 - nSheet) * 220}px)` }}>
-          <b className="text-[14px]">Average of 12: 11.87</b>
+          <b className="text-[14px]">Average of 12: {d("11.873")}</b>
           <div className="mt-2 grid grid-cols-4 gap-1 font-mono">
-            {["11.48", "(10.87)", "12.03", "11.95", "12.41", "(13.12)", "11.20", "12.66", "10.99", "11.73", "12.08", "11.92"].map((s, i) => (
+            {["11.482", "(10.874)", "12.031", "11.953", "12.413", "(13.120)", "11.204", "12.660", "10.991", "11.732", "12.083", "11.921"].map((s, i) => (
               <span key={i} className={s.startsWith("(") ? "text-muted" : ""}>
-                {s}
+                {d(s)}
               </span>
             ))}
           </div>
@@ -589,12 +605,13 @@ function BluetoothScene() {
   const bHands = between(nT, 300, 1300);
   const nRun = nT < 1300 ? 0 : (Math.min(nT, 3200) - 1300) * 5;
   const sTime = fmtSeconds(nRun);
+  const d = useDp();
   return (
     <TimerScreenScene sTime={sTime} sTimeColor={bHands ? (nT < 800 ? C_RED : C_GREEN) : undefined} bStats={false}>
       <span className="absolute top-3.5 right-4 h-5 w-3.5 rounded-[3px] border-2 border-accent-text" />
       <div className="absolute inset-x-8 top-[236px] flex h-10 items-center justify-between rounded-2xl bg-surface px-1.5">
         <span className="h-6 w-14 rounded-full bg-muted/30" />
-        <span className="font-mono text-[13px] font-bold text-ready">{sTime}</span>
+        <span className="font-mono text-[13px] font-bold text-ready">{d(sTime)}</span>
         <span className="h-6 w-14 rounded-full bg-muted/30" />
       </div>
       <Finger nX={66} nY={256} bOn={bHands || between(nT, 3200, 3400)} nSize={26} />

@@ -29,6 +29,10 @@ interface TutorialCard {
   sTitle: string;
   sText: string;
   tryIt?: TryId;
+  /** Shown only with inspection on, or only while not signed in to WCA Sync (user request 2026-12-21). */
+  only?: "inspection" | "signedOut";
+  /** Where to find it in the app, as "Settings > General > Timer Mode" (user request 2026-12-21). */
+  sWhere?: string;
 }
 
 export interface Tutorial {
@@ -45,13 +49,13 @@ export const A_TUTORIALS: readonly Tutorial[] = [
     sMinutes: "about 1 min",
     aCards: [
       { scene: "start", sTitle: "Start and stop", sText: "Hold your finger on the screen until the time turns green. Let go to start, tap anywhere to stop.", tryIt: "start" },
-      { scene: "inspection", sTitle: "Inspection", sText: "With inspection on, the first tap starts 15 seconds to look at the cube. Then hold and go as usual." },
+      { scene: "inspection", sTitle: "Inspection", sText: "With inspection on, the first tap starts 15 seconds to look at the cube. Then hold and go as usual.", only: "inspection" },
       { scene: "swipe", sTitle: "Swipe on the timer", sText: "Swipe left to delete the last solve, swipe right for a new scramble.", tryIt: "swipe" },
       { scene: "penalty", sTitle: "Penalties", sText: "Swipe down for +2, DNF or OK. A quick tap with two fingers sets DNF.", tryIt: "penalty" },
       { scene: "scramble", sTitle: "The scramble", sText: "Tap it to see it big. Hold it to copy or lock it. Swipe sideways to see earlier scrambles." },
       { scene: "sessions", sTitle: "Sessions", sText: "One session per event or goal. Hold the Sessions tab to switch without leaving the timer.", tryIt: "quickSwitch" },
       { scene: "times", sTitle: "Your times", sText: "Tap a time for details, comments and Redo scramble. Hold it to copy, move or delete." },
-      { scene: "keep", sTitle: "Keep your solves", sText: "Your solves live on this device. Sign in with WCA Sync, or export now and then, so a new phone keeps every solve." },
+      { scene: "keep", sTitle: "Keep your solves", sText: "Your solves live on this device. Sign in with WCA Sync, or export now and then, so a new phone keeps every solve.", only: "signedOut" },
     ],
   },
   {
@@ -59,15 +63,15 @@ export const A_TUTORIALS: readonly Tutorial[] = [
     sTitle: "Advanced",
     sMinutes: "about 2 min",
     aCards: [
-      { scene: "typing", sTitle: "Typing mode", sText: "Using a Stackmat? Switch Timer Mode to Typing in General and enter each time." },
-      { scene: "multiphase", sTitle: "Multiphase", sText: "Split a solve into phases, for example cross, F2L, LL. While the timer runs, each tap ends a phase.", tryIt: "multiphase" },
-      { scene: "compsim", sTitle: "Comp sim", sText: "Rounds of five with a target. Shows your best and worst possible average and what you need to reach the target." },
-      { scene: "resume", sTitle: "Resume a solve", sText: "Had to stop mid-solve? Swipe down and tap play to continue from the stopped time." },
-      { scene: "symbols", sTitle: "Symbols on the timer", sText: "A crown is your best, PB 3! your third best. The flame counts solves faster than your mean, the bars show the last 12." },
-      { scene: "stats", sTitle: "Stats", sText: "Tap any average to see its solves. Daily stats show your days and streaks, and you can add your own averages." },
-      { scene: "zen", sTitle: "Zen mode and look", sText: "Zen mode hides everything but the time (General). Gradient, fonts and a background image are in Appearance." },
-      { scene: "bluetooth", sTitle: "Bluetooth", sText: "Connect a GAN timer or a smart cube in Settings, Bluetooth. Works where the browser supports Bluetooth." },
-      { scene: "data", sTitle: "Import, export, shortcuts", sText: "Bring your csTimer times, export to a spreadsheet. On Android, hold the app icon to start a session right away." },
+      { scene: "typing", sTitle: "Typing mode", sText: "Using a Stackmat or another timer? Type each time in instead of timing on the phone.", sWhere: "Settings > General > Timer Mode > Typing" },
+      { scene: "multiphase", sTitle: "Multiphase", sText: "Split a solve into phases, for example cross, F2L, LL. While the timer runs, each tap ends a phase.", tryIt: "multiphase", sWhere: "Sessions > New Session > Multiphase" },
+      { scene: "compsim", sTitle: "Comp sim", sText: "Rounds of five with a target. Shows your best and worst possible average and what you need to reach the target.", sWhere: "Sessions > New Session > Compsim" },
+      { scene: "resume", sTitle: "Resume a solve", sText: "Had to stop mid-solve? Swipe down and tap play to continue from the stopped time.", sWhere: "Timer, right after the stop" },
+      { scene: "symbols", sTitle: "Symbols on the timer", sText: "A crown is your best, PB 3! your third best. The flame counts solves faster than your mean, the bars show the last 12.", sWhere: "On the timer" },
+      { scene: "stats", sTitle: "Stats", sText: "Tap any average to see its solves. Daily stats show your days and streaks. Hold the stats card on the timer to pick your own averages.", sWhere: "Stats > Averages" },
+      { scene: "zen", sTitle: "Zen mode and look", sText: "Zen mode hides everything but the time: turn on its button, then tap the moon on the timer. Theme, gradient, fonts and a background image are in Appearance.", sWhere: "Settings > General > Show zen mode button" },
+      { scene: "bluetooth", sTitle: "Bluetooth", sText: "Connect a GAN timer or a smart cube. Works where the browser supports Bluetooth.", sWhere: "Settings > Bluetooth" },
+      { scene: "data", sTitle: "Import, export, shortcuts", sText: "Bring your csTimer times, export to a spreadsheet. On Android, hold the app icon to start a session right away.", sWhere: "Sessions > Import & Export" },
     ],
   },
 ];
@@ -125,3 +129,8 @@ export const A_GESTURE_GROUPS: readonly { sTitle: string; aRows: readonly Gestur
     ],
   },
 ];
+
+/** The cards this user sees: inspection only when it is on, the sync card only while not signed in. */
+export function visibleCards(tutorial: Tutorial, { bInspection, bSignedIn }: { bInspection: boolean; bSignedIn: boolean }): readonly TutorialCard[] {
+  return tutorial.aCards.filter((c) => (c.only === "inspection" ? bInspection : c.only === "signedOut" ? !bSignedIn : true));
+}

@@ -181,6 +181,12 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   done" confirms it; nothing is saved. Gestures (`#gestures`, back to Tutorials): one page with every gesture,
   grouped Timer / Scramble / Times / Sessions and Stats; no keyboard shortcuts (Tobi's decision). The tutorial
   code loads only when Tutorials is opened (`next/dynamic`). Tools tutorials may follow later.
+  Adapted to the user (user requests 2026-12-21, `visibleCards`, `useTutorialView`): the Basics inspection card
+  only with inspection on, the "Keep your solves" card only while not signed in to WCA Sync (counts, seen bars
+  and progress use the visible cards). Times in the scenes, practice fields and Setup previews follow "Times
+  Displayed To" (`DpContext` / `useDp`: written with 3 decimals, cut to 2; the decimals question shows each
+  option's own). Advanced cards say where to find the feature (`sWhere`, "Settings > General > Timer Mode >
+  Typing", shown in accent colour with chevrons under the text).
   **Setup** (user request 2026-12-21, Tobi chose variant "B" of two mockups; first row in Tutorials,
   `#tutorial-setup`, `SetupViewer`, questions in `lib/tutorials/setup.ts`): 7 questions, one per card, the
   options side by side as small timer screens (`aria-pressed`, check = the current setting); a tap applies the
