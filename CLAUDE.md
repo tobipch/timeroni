@@ -48,6 +48,8 @@ components/session/   SessionsScreen (CubeTime list, cards, long-press menu, New
                       SessionPill (header, playground puzzle picker), TargetInput
 components/times/     TimesScreen (CubeTime grid, search, sort/filter menu, select mode, long-press menu,
                       comp sim rounds, trash, day / time groups, PR ranks), Scrubber (jump bar), SolveDetail ("Time Detail" sheet)
+components/tutorials/ TutorialsPage (+ GesturesPage), StoryViewer (story cards), scenes (animated mini timer screens),
+                      TryIt (practice fields)
 components/settings/  SettingsScreen (Account card, CubeTime cards General / Appearance / Help & About Us, then
                       storage status and error log), AccountCard (WCA sign-in, sync status)
 components/stats/     StatsScreen (CubeTime blocks), CompsimBlocks, StatsBlock, TrendChart + DistributionChart (SVG/CSS),
@@ -94,6 +96,7 @@ lib/battle/           Cube Battle: rules.ts (winners, ranking, standings), proto
 lib/rooms/            client.ts (rooms tools in the browser: device identity, postRoomApi, state merge)
 lib/smartcube/        tracker.ts (scramble -> cube-frame face turns, scramble progress, solved detection; pure), link.ts (bundle interface),
                       goals.ts (Alg Trainer goals), linearFmc.ts (Linear FMC counting, results)
+lib/tutorials/        content.ts (tutorial cards, gestures list), progress.ts (seen cards per tutorial, local)
 lib/admin/            stats.ts (Zod model of the admin numbers, formatBytes)
 lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (Prestige rooms),
                       admin.ts (admin WCA IDs, touchLastSync, adminStats),

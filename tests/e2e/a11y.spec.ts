@@ -5,10 +5,11 @@ import { openTimer } from "./helpers";
 /** Automated accessibility check (WCAG 2.1 A/AA: contrast, names, roles, ...) of every page in both themes. */
 for (const colorScheme of ["dark", "light"] as const) {
   test(`pages have no WCAG A/AA violations (${colorScheme})`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme });
+    // Reduced motion: the tutorial cards then show their fixed still frame instead of a random moment.
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await openTimer(page);
     const aReport: string[] = [];
-    for (const sPath of ["/", "/times", "/stats", "/sessions", "/settings", "/settings#sync", "/settings#general", "/settings#appearance", "/settings#bluetooth", "/settings#about", "/tools", "/export", "/import"]) {
+    for (const sPath of ["/", "/times", "/stats", "/sessions", "/settings", "/settings#sync", "/settings#general", "/settings#appearance", "/settings#bluetooth", "/settings#tutorials", "/settings#gestures", "/settings#tutorial-basics", "/settings#about", "/tools", "/export", "/import"]) {
       if (sPath !== "/") await page.goto(sPath);
       await page.waitForLoadState("networkidle");
       const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();

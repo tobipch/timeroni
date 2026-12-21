@@ -166,6 +166,21 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   Create). Types: `playground` changes its event from the timer pill (each solve keeps its event);
   `timeronly` generates no scrambles (no scramble text or image; the timer starts without waiting).
   Deviation: the event of standard sessions stays editable (earlier user decision).
+- **Tutorials** (user request 2026-12-21, not in CubeTime; mockups in project files `tutorials/`, Tobi chose
+  story cards with "Try it"): Settings list has its own "Tutorials" block (between Bluetooth and About). Nothing
+  ever pops up or changes pages by itself (Tobi's rule). Settings > Tutorials (`#tutorials`) lists Basics (8 cards)
+  and Advanced (9 cards; content in `lib/tutorials/content.ts`) with a still thumbnail, card count and a seen bar
+  (local only, `timeroni.tutorials`, `lib/tutorials/progress.ts`; a tutorial reopens at its first unseen card), then
+  "Gestures". A tutorial (`#tutorial-basics` / `#tutorial-advanced`, so Back closes it) is a full-screen story
+  (`StoryViewer`, portalled to body above the tab bar): bars on top, tap right 2/3 = next, left 1/3 = back, swipe
+  down / X / Escape = close, arrow keys too; no auto-advance. Each card shows an animated scene instead of a GIF:
+  a small timer screen in the app's own colours (`components/tutorials/scenes.tsx`, rAF timeline per scene, sharp,
+  themed, offline, a few KB); reduced motion (and the thumbnails) show a fixed still frame. Gesture cards (start /
+  stop, swipe, penalties, quick switch, multiphase) have "Try it": the scene becomes a practice field
+  (`TryIt.tsx`; start / multiphase use the real `transition()` with the user's hold time), a checklist or "Well
+  done" confirms it; nothing is saved. Gestures (`#gestures`, back to Tutorials): one page with every gesture,
+  grouped Timer / Scramble / Times / Sessions and Stats; no keyboard shortcuts (Tobi's decision). The tutorial
+  code loads only when Tutorials is opened (`next/dynamic`). Tools tutorials may follow later.
 - **Quick switch** (user request 2026-12-16, not in CubeTime; Tobi picked the compact tile variant "C"): a
   long press (or right click) on the Sessions tab opens a small menu right above the tab bar, centred on the
   tab with an arrow (next to the side bar on wide screens), screen dimmed and blurred, tab bar sharp

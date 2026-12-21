@@ -430,6 +430,16 @@ export function ContrastIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Settings list "Tutorials": a card with a play triangle. */
+export function PlayCardIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" strokeWidth="2" {...props}>
+      <rect x="4.5" y="3.5" width="15" height="17" rx="2.5" />
+      <path d="M10 9l5 3-5 3z" fill="currentColor" />
+    </Icon>
+  );
+}
+
 /** Settings list "About": an "i" in a circle. */
 export function InfoCircleIcon(props: SVGProps<SVGSVGElement>) {
   return (

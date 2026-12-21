@@ -1,0 +1,131 @@
+import { expect, test, type Page } from "@playwright/test";
+import { consoleProblems, openTimer } from "./helpers";
+
+test.beforeEach(async ({ page }) => {
+  await openTimer(page);
+});
+
+test.afterEach(async ({ page }) => {
+  expect(consoleProblems(page)).toEqual([]);
+});
+
+/** One-finger swipe on the practice field (down and up only; the field reads the distance at release). */
+async function swipeField(page: Page, nDx: number, nDy: number, aIds = [11]) {
+  await page.evaluate(
+    ({ nDx, nDy, aIds }) => {
+      const el = document.querySelector("[data-testid=try-field]");
+      if (!el) throw new Error("try field missing");
+      const fire = (type: string, nId: number, nStep: number) =>
+        el.dispatchEvent(new PointerEvent(type, { pointerId: nId, pointerType: "touch", isPrimary: nId === aIds[0], button: 0, bubbles: true, cancelable: true, clientX: 140 + nDx * nStep, clientY: 200 + nDy * nStep }));
+      for (const nId of aIds) fire("pointerdown", nId, 0);
+      for (const nId of aIds) fire("pointerup", nId, 1);
+    },
+    { nDx, nDy, aIds },
+  );
+}
+
+async function openTutorials(page: Page) {
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByTestId("tutorials-row").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Tutorials" })).toBeVisible();
+}
+
+test("Tutorials: story cards move only on a tap, Try it practices the gesture, progress is kept", async ({ page }) => {
+  await openTutorials(page);
+  await expect(page.getByTestId("tutorial-row-basics")).toContainText("8 cards, about 1 min");
+  await page.getByTestId("tutorial-row-basics").click();
+  const viewer = page.getByTestId("story-viewer");
+  await expect(viewer).toContainText("Basics 1 of 8");
+  await expect(viewer.getByRole("heading", { name: "Start and stop" })).toBeVisible();
+  // Nothing moves on by itself.
+  await page.waitForTimeout(1500);
+  await expect(viewer).toContainText("Basics 1 of 8");
+
+  await viewer.getByRole("button", { name: "Next card" }).click();
+  await viewer.getByRole("button", { name: "Next card" }).click();
+  await expect(viewer.getByRole("heading", { name: "Swipe on the timer" })).toBeVisible();
+  await viewer.getByRole("button", { name: "Previous card" }).click();
+  await expect(viewer.getByRole("heading", { name: "Inspection" })).toBeVisible();
+  await viewer.getByRole("button", { name: "Next card" }).click();
+
+  // Try it: swipe left and right on the practice field.
+  await viewer.getByRole("button", { name: "Try it" }).click();
+  await expect(viewer.getByRole("heading", { name: "Your turn" })).toBeVisible();
+  await swipeField(page, -90, 0);
+  await expect(page.getByTestId("try-done")).toHaveCount(0);
+  await swipeField(page, 90, 0);
+  await expect(page.getByTestId("try-done")).toHaveText("Well done");
+  await viewer.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(viewer.getByRole("heading", { name: "Penalties" })).toBeVisible();
+
+  // Penalties: swipe down, pick DNF, then a two-finger tap.
+  await viewer.getByRole("button", { name: "Try it" }).click();
+  await swipeField(page, 0, 90);
+  await viewer.getByRole("button", { name: "+2" }).click();
+  await expect(page.getByTestId("try-field")).toContainText("13.482+");
+  await swipeField(page, 0, 0, [21, 22]);
+  await expect(page.getByTestId("try-field")).toContainText("DNF");
+  await expect(page.getByTestId("try-done")).toBeVisible();
+  await viewer.getByRole("button", { name: "Back" }).click();
+
+  // X closes; the list shows how far the tutorial got and the next open starts there.
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await expect(viewer).toHaveCount(0);
+  await expect(page.getByTestId("tutorial-row-basics")).toContainText("4 seen");
+  await page.getByTestId("tutorial-row-basics").click();
+  await expect(viewer).toContainText("Basics 5 of 8");
+  // Android / browser Back closes the cards too.
+  await page.goBack();
+  await expect(viewer).toHaveCount(0);
+  await expect(page).toHaveURL(/\/settings#tutorials$/);
+
+  // The last card finishes the tutorial; a finished one shows a check.
+  await page.reload();
+  await page.getByTestId("tutorial-row-advanced").click();
+  for (let i = 0; i < 8; i++) await viewer.getByRole("button", { name: "Next card" }).click();
+  await expect(viewer).toContainText("Advanced 9 of 9");
+  await viewer.getByRole("button", { name: "Finish", exact: true }).click();
+  await expect(viewer).toHaveCount(0);
+  await expect(page.getByTestId("tutorial-row-advanced").getByLabel("Seen")).toBeVisible();
+});
+
+test("Tutorials: Try it with the real timer, and the gestures page", async ({ page }) => {
+  await openTutorials(page);
+  await page.getByTestId("tutorial-row-basics").click();
+  const viewer = page.getByTestId("story-viewer");
+  await viewer.getByRole("button", { name: "Try it" }).click();
+  const field = page.getByTestId("try-field");
+  const fire = (type: string) =>
+    page.evaluate((type) => {
+      document.querySelector("[data-testid=try-field]")?.dispatchEvent(new PointerEvent(type, { pointerId: 31, pointerType: "touch", isPrimary: true, button: 0, bubbles: true, cancelable: true }));
+    }, type);
+  await fire("pointerdown");
+  await page.waitForTimeout(700);
+  await fire("pointerup");
+  await page.waitForTimeout(300);
+  await fire("pointerdown");
+  await fire("pointerup");
+  await expect(page.getByTestId("try-done")).toBeVisible();
+  await expect(field).toContainText(/0\.[1-9]\d\d|[1-9]\.\d{3}/);
+  // Swipe down closes the cards (not while practising).
+  await viewer.getByRole("button", { name: "Back" }).click();
+  await page.evaluate(() => {
+    const el = document.querySelector("[data-testid=story-viewer]");
+    const fire = (type: string, nY: number) => el?.dispatchEvent(new PointerEvent(type, { pointerId: 41, pointerType: "touch", isPrimary: true, bubbles: true, cancelable: true, clientX: 200, clientY: nY }));
+    fire("pointerdown", 200);
+    fire("pointermove", 260);
+    fire("pointerup", 360);
+  });
+  await expect(viewer).toHaveCount(0);
+
+  await page.getByTestId("gestures-row").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Gestures" })).toBeVisible();
+  const gestures = page.getByTestId("gestures");
+  await expect(gestures.getByRole("heading", { level: 2 })).toHaveText(["Timer", "Scramble", "Times", "Sessions and Stats"]);
+  await expect(gestures).toContainText("Two-finger tapDNF or OK");
+  await expect(gestures).not.toContainText("Keyboard");
+  await page.getByRole("button", { name: "Tutorials", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Tutorials" })).toBeVisible();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByTestId("settings-groups")).toBeVisible();
+});

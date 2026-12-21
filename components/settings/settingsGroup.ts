@@ -1,13 +1,22 @@
 /** The groups of the top level (account row and list); the open one is the URL hash, so Back closes it. */
-export type Group = "sync" | "general" | "appearance" | "bluetooth" | "about";
+export type Group = "sync" | "general" | "appearance" | "bluetooth" | "tutorials" | "gestures" | "tutorial-basics" | "tutorial-advanced" | "about";
 
-export const A_GROUPS: readonly { id: Group; sTitle: string }[] = [
+/** parent: the page Back returns to (none = the Settings list). */
+export const A_GROUPS: readonly { id: Group; sTitle: string; parent?: Group }[] = [
   { id: "sync", sTitle: "WCA Sync" },
   { id: "general", sTitle: "General" },
   { id: "appearance", sTitle: "Appearance" },
   { id: "bluetooth", sTitle: "Bluetooth" },
+  { id: "tutorials", sTitle: "Tutorials" },
+  { id: "gestures", sTitle: "Gestures", parent: "tutorials" },
+  { id: "tutorial-basics", sTitle: "Tutorials", parent: "tutorials" },
+  { id: "tutorial-advanced", sTitle: "Tutorials", parent: "tutorials" },
   { id: "about", sTitle: "About" },
 ];
+
+function parentOf(id: Group): Group | null {
+  return A_GROUPS.find((g) => g.id === id)?.parent ?? null;
+}
 
 export function subscribeHash(onChange: () => void): () => void {
   window.addEventListener("hashchange", onChange);
@@ -20,24 +29,26 @@ export function getGroup(): Group | null {
 
 /** Cleanup of the settings page: a group reached later by the browser's Back was not opened by a card. */
 export function forgetOpenedFromCards() {
-  bOpenedFromCards = false;
+  nOpenedFromCards = 0;
 }
 
-/** Set when a card opened the group, so the back button can return with history.back(). */
-let bOpenedFromCards = false;
+/** How many groups in a row a card opened (Tutorials > Gestures is two), so Back can use history.back(). */
+let nOpenedFromCards = 0;
 
 export function openGroup(id: Group) {
-  bOpenedFromCards = true;
+  nOpenedFromCards++;
   window.location.hash = id;
 }
 
 export function closeGroup() {
-  if (bOpenedFromCards) {
-    bOpenedFromCards = false;
+  if (nOpenedFromCards > 0) {
+    nOpenedFromCards--;
     window.history.back();
     return;
   }
-  // Opened by a link or reload: no entry of the card page to go back to.
-  window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  // Opened by a link or reload: no entry of the card page to go back to; go to the parent page.
+  const group = getGroup();
+  const parent = group ? parentOf(group) : null;
+  window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + (parent ? `#${parent}` : ""));
   window.dispatchEvent(new HashChangeEvent("hashchange"));
 }

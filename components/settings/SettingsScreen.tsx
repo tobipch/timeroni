@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ChevronLeftIcon } from "@/components/Icons";
@@ -26,6 +27,11 @@ import {
 } from "@/lib/settings/settings";
 import { PageMain } from "@/components/shell/PageMain";
 import { BluetoothSettings } from "./BluetoothSettings";
+
+// The tutorials (scenes, practice fields) load only when Tutorials is opened.
+const TutorialsPage = dynamic(() => import("@/components/tutorials/TutorialsPage").then((m) => m.TutorialsPage));
+const GesturesPage = dynamic(() => import("@/components/tutorials/TutorialsPage").then((m) => m.GesturesPage));
+const StoryViewer = dynamic(() => import("@/components/tutorials/StoryViewer").then((m) => m.StoryViewer));
 
 function Section({ sTitle, children }: { sTitle: string; children: ReactNode }) {
   return (
@@ -162,7 +168,7 @@ export function SettingsScreen() {
           <>
             <button type="button" className="-ml-1 flex items-center gap-0.5 self-start text-accent-text" onClick={closeGroup}>
               <ChevronLeftIcon />
-              Settings
+              {group === "gestures" ? "Tutorials" : "Settings"}
             </button>
             <h1 className="text-[34px] leading-tight font-bold">{A_GROUPS.find((g) => g.id === group)?.sTitle}</h1>
             {bSaveFailed && (
@@ -384,6 +390,12 @@ export function SettingsScreen() {
         )}
 
         {group === "bluetooth" && <BluetoothSettings bTypingMode={settings.timerMode === "typing"} />}
+
+        {(group === "tutorials" || group === "tutorial-basics" || group === "tutorial-advanced") && <TutorialsPage />}
+        {group === "gestures" && <GesturesPage />}
+        {(group === "tutorial-basics" || group === "tutorial-advanced") && (
+          <StoryViewer id={group === "tutorial-basics" ? "basics" : "advanced"} onClose={closeGroup} />
+        )}
 
         {group === "about" && (
           <>
