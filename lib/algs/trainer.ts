@@ -13,14 +13,28 @@ export const N_TIMES_KEPT = 50;
 const N_RECENT = 12;
 
 const caseNames = z.array(z.string().check(z.maxLength(32))).check(z.maxLength(500));
+const setKey = z.string().check(z.regex(/^[a-z0-9]{2,8}$/));
+
+/**
+ * "Each case once" round (user request 2026-12-21): the cases still to come (shuffled, the next first) and
+ * the ones done with their time. "Redo later" moves a done case back to the end.
+ */
+const roundSchema = z.object({
+  aLeft: caseNames,
+  aDone: z.array(z.object({ s: z.string().check(z.maxLength(32)), n: z.number().check(z.int(), z.gte(0), z.lte(3_600_000)) })).check(z.maxLength(500)),
+});
+export type Round = z.infer<typeof roundSchema>;
 
 const trainerSchema = z.object({
   sSet: z.catch(z.string().check(z.regex(/^[a-z0-9]{2,8}$/)), "pll"),
   aSelected: z.catch(caseNames, [...A_PLL_NAMES]),
   /** Chosen cases of the other sets (a set without an entry uses its default). */
-  mSelected: z.catch(z.record(z.string().check(z.regex(/^[a-z0-9]{2,8}$/)), caseNames), {}),
+  mSelected: z.catch(z.record(setKey, caseNames), {}),
   bAuf: z.catch(z.boolean(), true),
   bWeighted: z.catch(z.boolean(), true),
+  bOnce: z.catch(z.boolean(), false),
+  /** The running "each case once" round per set (finished rounds are dropped). */
+  mRounds: z.catch(z.record(setKey, roundSchema), {}),
   mTimes: z.catch(z.record(z.string().check(z.maxLength(48)), z.array(z.number().check(z.int(), z.gte(0), z.lte(3_600_000))).check(z.maxLength(N_TIMES_KEPT))), {}),
 });
 export type TrainerState = z.infer<typeof trainerSchema>;
@@ -96,4 +110,56 @@ export function pickCase(state: TrainerState, sSet: string, aPool: readonly stri
     if (nRest < 0) return aChoices[i] ?? null;
   }
   return aChoices[aChoices.length - 1] ?? null;
+}
+
+/** A new round over the cases in a random order. */
+export function newRound(aCases: readonly string[], rand: () => number = Math.random): Round {
+  const aLeft = [...aCases];
+  for (let i = aLeft.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [aLeft[i], aLeft[j]] = [aLeft[j] as string, aLeft[i] as string];
+  }
+  return { aLeft, aDone: [] };
+}
+
+export function withRound(state: TrainerState, sSet: string, round: Round | null): TrainerState {
+  const mRounds = { ...state.mRounds };
+  if (round) mRounds[sSet] = round;
+  else delete mRounds[sSet];
+  return { ...state, mRounds };
+}
+
+/** A round that still has cases to come (a finished one is not continued). */
+export function openRound(state: TrainerState, sSet: string): Round | null {
+  const round = state.mRounds[sSet];
+  return round && round.aLeft.length > 0 ? round : null;
+}
+
+/** The case at the front was solved in nMs. */
+export function roundSolved(round: Round, sCase: string, nMs: number): Round {
+  const nAt = round.aLeft.indexOf(sCase);
+  if (nAt < 0) return round;
+  return { aLeft: round.aLeft.filter((_, i) => i !== nAt), aDone: [...round.aDone, { s: sCase, n: nMs }] };
+}
+
+/** "Redo later": the last done case goes back to the end of the round. */
+export function roundRedo(round: Round): Round {
+  const last = round.aDone[round.aDone.length - 1];
+  if (!last) return round;
+  return { aLeft: [...round.aLeft, last.s], aDone: round.aDone.slice(0, -1) };
+}
+
+/** Drops the newest time of a case (the attempt that is redone later). */
+export function dropNewestTime(state: TrainerState, sKey: string): TrainerState {
+  const aTimes = state.mTimes[sKey];
+  if (!aTimes || aTimes.length === 0) return state;
+  const mTimes = { ...state.mTimes };
+  if (aTimes.length === 1) delete mTimes[sKey];
+  else mTimes[sKey] = aTimes.slice(1);
+  return { ...state, mTimes };
+}
+
+/** The cases of a finished round, slowest first. */
+export function roundSummary(round: Round): { s: string; n: number }[] {
+  return [...round.aDone].sort((a, b) => b.n - a.n);
 }

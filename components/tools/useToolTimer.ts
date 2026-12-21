@@ -3,6 +3,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { playInspectionAlert, unlockAudio } from "@/lib/platform/audio";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { getSettings } from "@/lib/settings/settings";
+import { classifySwipe, isSwipeStarted, type SwipeDirection } from "@/lib/timer/gesture";
 import { crossedWarning, formatInspection, inspectionStage } from "@/lib/timer/inspection";
 import { initialTimerState, inspectionStartOf, transition, type SolveResult, type TimerConfig, type TimerEvent, type TimerState } from "@/lib/timer/machine";
 import { formatMs, formatResult, formatRunning } from "@/lib/timer/time";
@@ -27,6 +28,13 @@ interface Options {
    * versus halves (two timers on one screen).
    */
   bKeyboard?: boolean;
+  /**
+   * Swipes at rest as on the timer tab (Alg Trainer: left deletes the last attempt). A press that moves
+   * further than half the "Gesture Activation Distance" is a swipe and never starts the timer.
+   */
+  onSwipe?: (direction: SwipeDirection) => void;
+  /** Backspace / Delete at rest (the timer tab's keyboard delete). Needs bKeyboard. */
+  onDeleteKey?: () => void;
 }
 
 const canStartAlways = () => true;
@@ -156,12 +164,25 @@ export function useToolTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
       const phase = stateRef.current.phase;
       return (phase === "idle" || phase === "result") && !(optionsRef.current.canStart ?? canStartAlways)();
     };
+    // One finger pressed at rest may turn into a swipe (only when the tool listens for swipes).
+    let swipe: { sId: string; nX0: number; nY0: number; bActive: boolean } | null = null;
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
+      const sId = `p:${e.pointerId}`;
+      const phase = stateRef.current.phase;
+      const bAtRest = phase === "idle" || phase === "result";
+      swipe = optionsRef.current.onSwipe && bAtRest && stateRef.current.pointers.length === 0 ? { sId, nX0: e.clientX, nY0: e.clientY, bActive: false } : null;
       if (bBlocked()) return;
       unlockAudio();
-      dispatch({ type: "press", t: e.timeStamp, id: `p:${e.pointerId}` });
+      dispatch({ type: "press", t: e.timeStamp, id: sId });
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!swipe || swipe.bActive || swipe.sId !== `p:${e.pointerId}`) return;
+      if (!isSwipeStarted(e.clientX - swipe.nX0, e.clientY - swipe.nY0, getSettings().nGestureDistance)) return;
+      // The finger moves: a gesture, not a hold.
+      swipe.bActive = true;
+      dispatch({ type: "cancel", id: swipe.sId });
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (!optionsRef.current.bKeyboard) return;
@@ -170,7 +191,13 @@ export function useToolTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
         dispatch({ type: "reset" });
         return;
       }
-      if (e.code !== "Space" && stateRef.current.phase !== "running") return;
+      const phase = stateRef.current.phase;
+      if ((e.code === "Backspace" || e.code === "Delete") && (phase === "idle" || phase === "result") && optionsRef.current.onDeleteKey) {
+        e.preventDefault();
+        optionsRef.current.onDeleteKey();
+        return;
+      }
+      if (e.code !== "Space" && phase !== "running") return;
       if (bBlocked()) return;
       e.preventDefault();
       if (e.repeat) return;
@@ -182,8 +209,23 @@ export function useToolTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
       e.preventDefault();
       dispatch({ type: "release", t: e.timeStamp, id: `k:${e.code}` });
     };
-    const onPointerUp = (e: PointerEvent) => dispatch({ type: "release", t: e.timeStamp, id: `p:${e.pointerId}` });
-    const onPointerCancel = (e: PointerEvent) => dispatch({ type: "cancel", id: `p:${e.pointerId}` });
+    const onPointerUp = (e: PointerEvent) => {
+      const sId = `p:${e.pointerId}`;
+      if (swipe?.sId === sId) {
+        const finished = swipe;
+        swipe = null;
+        if (finished.bActive) {
+          const direction = classifySwipe(e.clientX - finished.nX0, e.clientY - finished.nY0, getSettings().nGestureDistance);
+          if (direction) optionsRef.current.onSwipe?.(direction);
+          return;
+        }
+      }
+      dispatch({ type: "release", t: e.timeStamp, id: sId });
+    };
+    const onPointerCancel = (e: PointerEvent) => {
+      if (swipe?.sId === `p:${e.pointerId}`) swipe = null;
+      dispatch({ type: "cancel", id: `p:${e.pointerId}` });
+    };
     const onBlur = () => dispatch({ type: "blur" });
     const onVisibility = () => {
       if (document.visibilityState === "hidden") {
@@ -197,6 +239,7 @@ export function useToolTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
     const onContextMenu = (e: Event) => e.preventDefault();
 
     elSurfaceNode.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerCancel);
     window.addEventListener("keydown", onKeyDown);
@@ -208,6 +251,7 @@ export function useToolTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
       clearHold();
       if (nRaf !== null) cancelAnimationFrame(nRaf);
       elSurfaceNode.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerCancel);
       window.removeEventListener("keydown", onKeyDown);

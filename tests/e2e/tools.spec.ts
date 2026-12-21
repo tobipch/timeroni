@@ -303,3 +303,74 @@ test("alg trainer: puzzle, set, cases; a set-up scramble, the case after the sto
   await tool.getByRole("button", { name: "Algs", exact: true }).click();
   await expect(tool.getByTestId("alg-row")).toHaveCount(13);
 });
+
+test("alg trainer: each case once, redo later, summary, continue; swipe left deletes the last attempt", async ({ page }) => {
+  await page.getByRole("button", { name: /^Alg Trainer/ }).click();
+  const tool = page.getByTestId("alg-trainer");
+  await tool.getByRole("button", { name: "3x3", exact: true }).click();
+  await tool.getByRole("button", { name: "PLL", exact: true }).click();
+  await tool.getByRole("button", { name: "None" }).click();
+  await tool.getByRole("button", { name: "T perm" }).click();
+  await tool.getByRole("button", { name: "Y perm" }).click();
+  const scramble = tool.getByTestId("alg-scramble");
+  const timer = tool.getByTestId("alg-timer");
+  const surface = (sType: "pointerdown" | "pointermove" | "pointerup", nX = 200, nY = 500) =>
+    page.evaluate(
+      ([sType, nX, nY]) => {
+        const el = document.querySelector("[data-testid=alg-surface]");
+        if (!el) throw new Error("alg trainer surface missing");
+        el.dispatchEvent(new PointerEvent(sType as string, { pointerId: 7, pointerType: "touch", isPrimary: true, button: 0, clientX: nX as number, clientY: nY as number, bubbles: true, cancelable: true }));
+      },
+      [sType, nX, nY] as const,
+    );
+  const solveOnce = async () => {
+    await expect(scramble).not.toHaveText(/Generating/, { timeout: 20_000 });
+    await surface("pointerdown");
+    await expect(timer).toHaveAttribute("data-phase", "ready");
+    await surface("pointerup");
+    await expect(timer).toHaveAttribute("data-phase", "running");
+    await page.waitForTimeout(100);
+    await surface("pointerdown");
+    await surface("pointerup");
+    await expect(timer).toHaveAttribute("data-phase", "result");
+  };
+
+  // Outside a round: swipe left asks, then deletes the last attempt's time (as on the timer).
+  await tool.getByRole("button", { name: /^Start/ }).click();
+  await solveOnce();
+  const sFirst = await tool.getByTestId("alg-reveal-name").textContent();
+  await surface("pointerdown", 300, 500);
+  await surface("pointermove", 250, 500);
+  await surface("pointerup", 150, 500);
+  // A swipe never starts the timer.
+  await expect(timer).not.toHaveAttribute("data-phase", /running|ready|holding/);
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(tool.getByTestId("alg-redone")).toHaveText("Deleted");
+  await tool.getByRole("button", { name: /Cases/ }).click();
+  await expect(tool.getByRole("button", { name: sFirst ?? "" })).not.toContainText("(1)");
+
+  // Each case once: progress, "Redo later" puts the case back, then the summary.
+  await tool.getByRole("switch", { name: "Each case once" }).check();
+  await expect(tool.getByRole("switch", { name: "Slower cases more often" })).toBeDisabled();
+  await tool.getByRole("button", { name: /^Start/ }).click();
+  const progress = tool.getByTestId("alg-progress");
+  await expect(progress).toHaveText("1 / 2");
+  await solveOnce();
+  await expect(progress).toHaveText("2 / 2");
+  await tool.getByRole("button", { name: "Redo later" }).click();
+  await expect(tool.getByTestId("alg-redone")).toHaveText("Comes again later");
+  await expect(progress).toHaveText("1 / 2");
+  await solveOnce();
+  // Leave mid-round: the round is kept.
+  await tool.getByRole("button", { name: /Cases/ }).click();
+  await expect(tool.getByRole("button", { name: /^Continue/ })).toHaveText(/2 \/ 2$/);
+  await tool.getByRole("button", { name: /^Continue/ }).click();
+  await expect(progress).toHaveText("2 / 2");
+  await solveOnce();
+  const summary = tool.getByTestId("alg-summary");
+  await expect(summary).toBeVisible();
+  await expect(summary.getByTestId("alg-summary-row")).toHaveCount(2);
+  await summary.getByRole("button", { name: "Again" }).click();
+  await expect(summary).toHaveCount(0);
+  await expect(progress).toHaveText("1 / 2");
+});

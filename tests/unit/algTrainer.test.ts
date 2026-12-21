@@ -3,7 +3,7 @@ import { KPattern } from "cubing/kpuzzle";
 import { cube3x3x3 } from "cubing/puzzles";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { A_PLL_CASES, A_PLL_NAMES, M_PLL_GROUPS, pllCaseState } from "@/lib/algs/pll";
-import { addTime, loadTrainer, N_TIMES_KEPT, parseTrainer, pickCase, recentMean, saveTrainer, selectedOf, timesKey, withSelected } from "@/lib/algs/trainer";
+import { addTime, dropNewestTime, loadTrainer, N_TIMES_KEPT, newRound, openRound, parseTrainer, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withSelected } from "@/lib/algs/trainer";
 
 describe("PLL cases", () => {
   it("match the pattern cubing.js gets from each inverted algorithm", async () => {
@@ -48,9 +48,9 @@ describe("trainer state", () => {
   });
 
   it("parses with defaults and keeps valid parts", () => {
-    expect(parseTrainer(null)).toEqual({ sSet: "pll", aSelected: A_PLL_NAMES, mSelected: {}, bAuf: true, bWeighted: true, mTimes: {} });
+    expect(parseTrainer(null)).toEqual({ sSet: "pll", aSelected: A_PLL_NAMES, mSelected: {}, bAuf: true, bWeighted: true, bOnce: false, mRounds: {}, mTimes: {} });
     // State of the PLL-only version stays valid.
-    expect(parseTrainer({ aSelected: ["T"], bAuf: false, bWeighted: "x", mTimes: { T: [1000] } })).toEqual({ sSet: "pll", aSelected: ["T"], mSelected: {}, bAuf: false, bWeighted: true, mTimes: { T: [1000] } });
+    expect(parseTrainer({ aSelected: ["T"], bAuf: false, bWeighted: "x", mTimes: { T: [1000] } })).toEqual({ sSet: "pll", aSelected: ["T"], mSelected: {}, bAuf: false, bWeighted: true, bOnce: false, mRounds: {}, mTimes: { T: [1000] } });
     expect(parseTrainer({ sSet: "zbll", mSelected: { oll: ["OLL 1"] }, mTimes: { "oll:OLL 1": [900] } })).toMatchObject({ sSet: "zbll", mSelected: { oll: ["OLL 1"] }, mTimes: { "oll:OLL 1": [900] } });
     expect(parseTrainer({ sSet: "BAD SET", mSelected: "x" })).toMatchObject({ sSet: "pll", mSelected: {} });
   });
@@ -107,6 +107,41 @@ describe("trainer state", () => {
     expect(withSelected(state, "pll", ["T"]).aSelected).toEqual(["T"]);
     expect(timesKey("pll", "T")).toBe("T");
     expect(timesKey("zbll", "T 1.2")).toBe("zbll:T 1.2");
+  });
+
+  it("goes through each case once, with redo later and a summary", () => {
+    const round = newRound(["A", "B", "C"], () => 0);
+    expect([...round.aLeft].sort()).toEqual(["A", "B", "C"]);
+    expect(round.aLeft).toEqual(["B", "C", "A"]);
+    let state = withRound(parseTrainer({ bOnce: true }), "oll", round);
+    expect(openRound(state, "oll")).toEqual(round);
+    expect(openRound(state, "pll")).toBeNull();
+
+    let r = roundSolved(round, "B", 3000);
+    expect(roundSolved(r, "gone", 1)).toBe(r);
+    r = roundSolved(r, "C", 1000);
+    expect(r).toEqual({ aLeft: ["A"], aDone: [{ s: "B", n: 3000 }, { s: "C", n: 1000 }] });
+    // Redo later: C goes back behind A.
+    r = roundRedo(r);
+    expect(r).toEqual({ aLeft: ["A", "C"], aDone: [{ s: "B", n: 3000 }] });
+    expect(roundRedo({ aLeft: ["A"], aDone: [] })).toEqual({ aLeft: ["A"], aDone: [] });
+    r = roundSolved(roundSolved(r, "A", 2000), "C", 500);
+    expect(r.aLeft).toEqual([]);
+    expect(roundSummary(r).map((x) => x.s)).toEqual(["B", "A", "C"]);
+    // A finished round is not continued; storing null drops it.
+    state = withRound(state, "oll", r);
+    expect(openRound(state, "oll")).toBeNull();
+    expect(withRound(state, "oll", null).mRounds).toEqual({});
+    // Kept through a save; bad rounds are dropped.
+    expect(parseTrainer(JSON.parse(JSON.stringify(state))).mRounds.oll).toEqual(r);
+    expect(parseTrainer({ mRounds: { oll: { aLeft: "x" } } }).mRounds).toEqual({});
+  });
+
+  it("deletes the newest time of a case", () => {
+    const state = addTime(addTime(parseTrainer({}), "T", 1000), "T", 2000);
+    expect(dropNewestTime(state, "T").mTimes.T).toEqual([1000]);
+    expect(dropNewestTime(dropNewestTime(state, "T"), "T").mTimes).toEqual({});
+    expect(dropNewestTime(state, "Y")).toBe(state);
   });
 
   it("loads and saves through localStorage and survives broken storage", () => {
