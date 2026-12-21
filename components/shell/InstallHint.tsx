@@ -43,9 +43,9 @@ function snoozeNow(snooze: HintSnooze): number {
   return nNow;
 }
 
-const S_BANNER =
+export const S_BANNER =
   "app-banners fixed inset-x-3 bottom-[calc(66px+env(safe-area-inset-bottom))] z-[28] mx-auto flex max-w-xl items-center gap-3 rounded-[14px] border border-surface-2 bg-surface py-3 pr-2 pl-3.5 text-sm shadow-lg";
-const S_BUTTON = "flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-2 font-semibold whitespace-nowrap text-white";
+export const S_BUTTON = "flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 py-2 font-semibold whitespace-nowrap text-white";
 
 /**
  * Install banner on the timer screen, per device and browser: Android Chrome opens Chrome's install

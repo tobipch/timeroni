@@ -21,6 +21,8 @@ describe("settings parsing", () => {
       aRecentSessionIds: [],
       nInstallHintDismissals: 0,
       nInstallHintHiddenUntil: 0,
+      nSetupHintDismissals: 0,
+      nSetupHintHiddenUntil: 0,
       bSessionValuesMigrated: false,
       bInspection: false,
       bInspectionCountdown: false,

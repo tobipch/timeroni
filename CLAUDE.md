@@ -41,7 +41,7 @@ app/                  layout (AppShell, metadata, theme script), fonts.ts (Recur
 components/           ErrorBoundary, Modal (native <dialog>, portalled to body, close button), VirtualList (fixed row height), Icons (own SVGs),
                       PuzzleIcon (puzzle / session type icons), fitText (font size that fits long values), QrCode
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
-                      InstallHint (install banner per device) + InstallGuide (steps), useServiceWorker, useAppearance, useSessionValuesMigration
+                      InstallHint (install banner per device) + InstallGuide (steps), SetupHint (Setup banner in the installed app), useServiceWorker, useAppearance, useSessionValuesMigration
 components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PenaltyBar,
                       ManualEntry, UndoToast, CountEntry (FMC / MultiBLD entry, EventClock)
 components/session/   SessionsScreen (CubeTime list, cards, long-press menu, New Session / Customise),

@@ -177,3 +177,44 @@ test("Setup: options side by side apply at once, summary jumps back, WCA Sync is
   await page.getByTestId("tutorials-row").click();
   await expect(page.getByTestId("tutorial-row-setup").getByLabel("Seen")).toBeVisible();
 });
+
+/** Makes the page look like the installed app (Safari's flag; Chromium reads display-mode too). */
+async function asInstalledApp(page: Page) {
+  await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  await page.reload();
+  await expect(page.getByTestId("session-picker")).not.toHaveText("Loading...");
+}
+
+test("Installed app: the Setup banner opens the Setup, which ends with Basics; Back returns to the timer", async ({ page }) => {
+  await asInstalledApp(page);
+  const hint = page.getByTestId("setup-hint");
+  await expect(hint).toContainText("Set up Timeroni to your liking");
+  await expect(page.getByTestId("install-hint")).toHaveCount(0);
+  await hint.getByRole("button", { name: "Start" }).click();
+  const setup = page.getByTestId("setup-viewer");
+  await expect(setup.getByRole("heading", { name: "How do you time?" })).toBeVisible();
+  // 7 questions and the summary; no sync card without a sync server.
+  for (let i = 0; i < 8; i++) await setup.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByTestId("setup-basics")).toContainText("Learn the basics");
+  await setup.getByRole("button", { name: "Watch Basics" }).click();
+  const viewer = page.getByTestId("story-viewer");
+  await expect(viewer).toContainText("Basics 1 of 8");
+  await viewer.getByRole("button", { name: "Close" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByTestId("scramble")).toBeVisible();
+  // The Setup was opened: no banner any more.
+  await expect(hint).toHaveCount(0);
+});
+
+test("Installed app: X snoozes the Setup banner; it never shows in the browser tab", async ({ page }) => {
+  await expect(page.getByTestId("setup-hint")).toHaveCount(0);
+  await asInstalledApp(page);
+  const hint = page.getByTestId("setup-hint");
+  await hint.getByRole("button", { name: "Dismiss" }).click();
+  await expect(hint).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("session-picker")).not.toHaveText("Loading...");
+  await expect(hint).toHaveCount(0);
+  const n = await page.evaluate(() => (JSON.parse(localStorage.getItem("timeroni.settings.v1") ?? "{}") as { nSetupHintDismissals: number }).nSetupHintDismissals);
+  expect(n).toBe(1);
+});

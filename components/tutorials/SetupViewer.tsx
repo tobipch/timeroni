@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CheckIcon, ChevronRightIcon, CloseIcon, CloudUpIcon } from "@/components/Icons";
+import { CheckIcon, ChevronRightIcon, CloseIcon, CloudUpIcon, PlayCardIcon } from "@/components/Icons";
 import { useBtTimer } from "@/lib/platform/btTimer";
 import { getServerSettings, getSettings, subscribeSettings, updateSettings } from "@/lib/settings/settings";
 import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
 import { A_SETUP, setupOptions, type SetupOption, type SetupPreview } from "@/lib/tutorials/setup";
-import { markSeen } from "@/lib/tutorials/progress";
+import { getTutorial } from "@/lib/tutorials/content";
+import { getServerTutorialProgress, getTutorialProgress, markSeen, subscribeTutorialProgress } from "@/lib/tutorials/progress";
 import { replaceGroup } from "@/components/settings/settingsGroup";
 import { N_SCENE_H, N_SCENE_W, Pill, Scramble, Screen, Tabs, Time } from "./scenes";
 
@@ -172,12 +173,13 @@ const S_BUTTON = "h-[50px] flex-1 rounded-[14px] text-[16px] font-bold";
 
 /**
  * Setup (user request 2026-12-21, variant B): one question per card, the options side by side as small timer
- * screens; a tap applies the setting at once. Then a summary (each line jumps back) and, when not signed in,
- * a WCA Sync suggestion. Nothing moves on by itself.
+ * screens; a tap applies the setting at once. Then a summary (each line jumps back), when not signed in a WCA
+ * Sync suggestion, and while Basics is not seen to the end the suggestion to watch it. Nothing moves on by itself.
  */
 export function SetupViewer({ onClose }: { onClose: () => void }) {
   const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
   const account = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
+  const progress = useSyncExternalStore(subscribeTutorialProgress, getTutorialProgress, getServerTutorialProgress);
   const bt = useBtTimer();
   const bBluetooth = bt.support === "ok";
   const [nStep, setStep] = useState(0);
@@ -186,8 +188,12 @@ export function SetupViewer({ onClose }: { onClose: () => void }) {
   const start = useRef<{ nX: number; nY: number } | null>(null);
 
   const bOfferSync = account.status === "ready" && account.bConfigured && account.user === null;
+  const nBasicsCards = getTutorial("basics").aCards.length;
+  // Decided when the Setup opens, so the card does not vanish once Basics is watched elsewhere.
+  const [bOfferBasics] = useState(() => (progress.basics ?? 0) < nBasicsCards);
   const nQuestions = A_SETUP.length;
-  const nSteps = nQuestions + 1 + (bOfferSync ? 1 : 0);
+  const nSyncStep = bOfferSync ? nQuestions + 1 : -1;
+  const nSteps = nQuestions + 1 + (bOfferSync ? 1 : 0) + (bOfferBasics ? 1 : 0);
   const question = A_SETUP[nStep];
 
   useEffect(() => markSeen("setup", Math.min(nStep + 1, nQuestions + 1)), [nStep, nQuestions]);
@@ -255,7 +261,7 @@ export function SetupViewer({ onClose }: { onClose: () => void }) {
         )}
       </div>
     );
-  } else {
+  } else if (nStep === nSyncStep) {
     body = (
       <div className="flex flex-col items-center px-8 pt-16 text-center" data-testid="setup-sync">
         <span className="flex h-20 w-20 items-center justify-center rounded-full bg-muted/25 text-muted">
@@ -270,9 +276,26 @@ export function SetupViewer({ onClose }: { onClose: () => void }) {
         </button>
       </div>
     );
+  } else {
+    body = (
+      <div className="flex flex-col items-center px-8 pt-16 text-center" data-testid="setup-basics">
+        <span className="flex h-20 w-20 items-center justify-center rounded-full bg-[#1f9a6a] text-white">
+          <PlayCardIcon width="40" height="40" />
+        </span>
+        <h2 className="mt-6 text-[28px] leading-tight font-bold">Learn the basics</h2>
+        <p className="mt-2 text-[16px] leading-snug text-fg/70">
+          Timing, swipes, penalties, sessions and your solves. {nBasicsCards} short cards, about 1 min.
+        </p>
+        <button type="button" className={`${S_BUTTON} mt-8 w-full flex-none bg-accent text-white`} onClick={() => replaceGroup("tutorial-basics")}>
+          Watch Basics
+        </button>
+      </div>
+    );
   }
 
   const bLast = nStep === nSteps - 1;
+  // The sync and Basics cards have their own main button; the footer then only skips.
+  const bOffer = nStep > nQuestions;
   return createPortal(
     <div
       role="dialog"
@@ -305,8 +328,8 @@ export function SetupViewer({ onClose }: { onClose: () => void }) {
               Back
             </button>
           )}
-          <button type="button" className={`${S_BUTTON} ${bLast && bOfferSync ? "bg-surface" : "bg-accent text-white"}`} onClick={() => go(nStep + 1)}>
-            {bLast ? (bOfferSync ? "Not now" : "Done") : "Next"}
+          <button type="button" className={`${S_BUTTON} ${bOffer ? "bg-surface" : "bg-accent text-white"}`} onClick={() => go(nStep + 1)}>
+            {bOffer ? "Not now" : bLast ? "Done" : "Next"}
           </button>
         </div>
       </div>

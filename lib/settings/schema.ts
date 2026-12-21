@@ -33,6 +33,9 @@ export const settingsSchema = z.object({
   /** Install banner snooze on this device (not synced): number of X taps, hidden until this time (ms). */
   nInstallHintDismissals: z.catch(z.number().check(z.int(), z.nonnegative()), 0),
   nInstallHintHiddenUntil: z.catch(z.number().check(z.nonnegative()), 0),
+  /** Setup banner in the installed app, snoozed like the install banner (not synced). */
+  nSetupHintDismissals: z.catch(z.number().check(z.int(), z.nonnegative()), 0),
+  nSetupHintHiddenUntil: z.catch(z.number().check(z.nonnegative()), 0),
   /** True once the per-session timer values were copied into these global settings. */
   bSessionValuesMigrated: z.catch(z.boolean(), false),
   // General (CubeTime defaults).

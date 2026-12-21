@@ -190,8 +190,15 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   / medium / large; "none" on Tobi's request), Light or dark (dark / light / auto, theme tiles keep their own
   colours). Then "Your setup" (each line jumps back to its question) and, when sync is set up but nobody is
   signed in, "Keep your solves safe" with "Set up WCA Sync" (`replaceGroup("sync")`: the setup's history
-  entry is replaced, so Back from WCA Sync returns to the Settings list). Back / Next buttons instead of tap
-  zones (the tiles take the taps); swipe down, X or Escape close.
+  entry is replaced, so Back from WCA Sync returns to the Settings list). Last, while Basics was not seen to
+  the end (decided when the Setup opens), "Learn the basics" with "Watch Basics" (user request 2026-12-21;
+  replaces the setup's entry with Basics, so Back returns to where the Setup was opened from). Back / Next
+  buttons instead of tap zones (the tiles take the taps); swipe down, X or Escape close.
+  **Setup banner** (user request 2026-12-21, `SetupHint`): only in the installed app (standalone), on the timer
+  screen, until the Setup was opened once. Same look and place as the install banner ("Set up Timeroni to your
+  liking", Start, X); X snoozes it with the install banner's steps (5 min, 1 h, 1 d, 3 d, 7 d, 30 d, then
+  never; `nSetupHintDismissals` / `nSetupHintHiddenUntil`, device only). Start opens `#tutorial-setup` with
+  `markOpenedFromPage()`, so closing the Setup (or Basics after it) returns to the timer.
 - **Quick switch** (user request 2026-12-16, not in CubeTime; Tobi picked the compact tile variant "C"): a
   long press (or right click) on the Sessions tab opens a small menu right above the tab bar, centred on the
   tab with an arrow (next to the side bar on wide screens), screen dimmed and blurred, tab bar sharp

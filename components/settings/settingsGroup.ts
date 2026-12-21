@@ -32,6 +32,7 @@ export function getGroup(): Group | null {
 export function forgetOpenedFromCards() {
   nOpenedFromCards = 0;
   bReplaced = false;
+  bFromPage = false;
 }
 
 /** How many groups in a row a card opened (Tutorials > Gestures is two), so Back can use history.back(). */
@@ -42,17 +43,27 @@ export function openGroup(id: Group) {
   window.location.hash = id;
 }
 
+/** Another page (the timer's Setup banner) opens a group: Back returns to that page. Call before navigating. */
+export function markOpenedFromPage() {
+  nOpenedFromCards = 1;
+  bReplaced = false;
+  bFromPage = true;
+}
+
 /**
- * Swaps the open page for a top-level group (Setup's "Set up WCA Sync"): the history entry is replaced, so
- * the group's Back skips the page that is left too and returns to the Settings list.
+ * Swaps the open page for another group (Setup's "Set up WCA Sync", "Watch Basics"): the history entry is
+ * replaced. A top-level group's Back then skips the page that is left too and returns to the Settings list;
+ * a sibling (Setup -> Basics) returns to the same page the left one would have.
  */
 export function replaceGroup(id: Group) {
+  const current = getGroup();
   window.history.replaceState(window.history.state, "", `${window.location.pathname}#${id}`);
-  bReplaced = true;
+  bReplaced = !current || parentOf(current) !== parentOf(id);
   window.dispatchEvent(new HashChangeEvent("hashchange"));
 }
 
 let bReplaced = false;
+let bFromPage = false;
 
 export function closeGroup() {
   if (bReplaced) {
@@ -60,6 +71,13 @@ export function closeGroup() {
     if (nOpenedFromCards >= 2) {
       nOpenedFromCards -= 2;
       window.history.go(-2);
+      return;
+    }
+    if (bFromPage && nOpenedFromCards === 1) {
+      // Opened from the timer: back to it.
+      nOpenedFromCards = 0;
+      bFromPage = false;
+      window.history.back();
       return;
     }
     // The page before was opened by a link or reload: go to the Settings list in place.
@@ -70,6 +88,7 @@ export function closeGroup() {
   }
   if (nOpenedFromCards > 0) {
     nOpenedFromCards--;
+    if (nOpenedFromCards === 0) bFromPage = false;
     window.history.back();
     return;
   }

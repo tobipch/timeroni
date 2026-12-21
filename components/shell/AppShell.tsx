@@ -9,6 +9,7 @@ import { BackgroundLayer } from "./BackgroundLayer";
 import { DataBanners } from "./DataBanners";
 import { InstallHint } from "./InstallHint";
 import { PageTransition } from "./PageTransition";
+import { SetupHint } from "./SetupHint";
 import { useAppearance } from "./useAppearance";
 import { useSessionValuesMigration } from "./useSessionValuesMigration";
 
@@ -32,6 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <ErrorBoundary name="Status">
         <DataBanners />
         <InstallHint />
+        <SetupHint />
       </ErrorBoundary>
       <PageTransition>{children}</PageTransition>
       <AppNav />
