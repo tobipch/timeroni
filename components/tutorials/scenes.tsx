@@ -231,7 +231,7 @@ function SwipeScene() {
       sTime={bDeleted ? "12.031" : "11.482"}
       sScramble={nT >= 2500 ? S_SCRAMBLE_B : S_SCRAMBLE_A}
       scrambleStyle={{ opacity: between(nT, 2300, 2600) ? 0.2 : 1 }}
-      timeStyle={{ transform: `translateX(${bDeleted ? 0 : -nLeft * 90}px)`, opacity: bDeleted ? seg(nT, 900, 1200) : 1 - nLeft }}
+      timeStyle={{ opacity: bDeleted ? seg(nT, 900, 1200) : 1 - nLeft * 0.75 }}
     >
       <Finger nX={nFx} nY={250} bOn={bLeft || bRight} />
       <Label nX={22} nY={272} sColor={C_RED} bOn={between(nT, 300, 1300)}>delete</Label>
