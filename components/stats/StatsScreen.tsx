@@ -16,6 +16,7 @@ import { accuracyBuckets, phaseMeans, smoothRates } from "@/lib/stats/summary";
 import { bestStat, currentStat, parseStat, sessionStats, statLabel, type StatSpec } from "@/lib/stats/customAverages";
 import { formatResult } from "@/lib/timer/time";
 import { DNF, effectiveMs } from "@/lib/stats/average";
+import type { TrendWindow } from "@/lib/stats/charts";
 import { DailyBlock } from "./DailyBlock";
 import { AccuracyChart } from "./BldBlocks";
 import { CompsimBlocks } from "./CompsimBlocks";
@@ -129,6 +130,15 @@ export function StatsScreen() {
       };
     });
   }, [session, data.solves, stats.values, nDp, aOldestFirst.length]);
+  // Trend lines: the session's Ao / Mo stats (user request 2026-12-21); BLD and comp sim chart singles /
+  // round results only.
+  const aTrendWindows = useMemo<TrendWindow[]>(() => {
+    if (bBld || bCompsim) return [];
+    return aCustom.flatMap((stat) => {
+      const spec = parseStat(stat.sId);
+      return spec && (spec.kind === "ao" || spec.kind === "mo") ? [{ sLabel: stat.sId, bMean: spec.kind === "mo", nSize: spec.nSize }] : [];
+    });
+  }, [bBld, bCompsim, aCustom]);
   const bestSingle = stats.bestSingle ? aOldestFirst[stats.bestSingle.nIndex] : undefined;
   const lastSolve = aOldestFirst[aOldestFirst.length - 1];
   // BEST / CURRENT (user choice "C2"): windows with a best first, mean / success (no best) after them,
@@ -198,6 +208,7 @@ export function StatsScreen() {
             <TrendCard
               aValues={aChartValues}
               aTimes={aChartTimes}
+              aWindows={aTrendWindows}
               nDp={nDp}
               bGlow={settings.bGraphGlow}
               bAnimate={settings.bGraphAnimation}

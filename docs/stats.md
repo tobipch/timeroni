@@ -31,9 +31,12 @@ and conventions apply here too.
   not enough solves. SOLVE COUNT / SESSION MEAN blocks removed (count in Daily and the footnote).
   Then AVERAGE PHASES (multiphase; each phase its own colour in bar and legend dots, blue / orange / green /
   purple / yellow / pink / teal / red, user request); TIME TREND (`TrendCard`, Trend | Spread pills):
-  Trend = the whole session (`overviewTrend`): singles as thin dots (thinned to 700), AO100 line from
-  1000 solves (AO12 from 24, none below; thinned to 400, gradient, optional glow / 1.2 s draw-in),
-  best-single staircase dashed in `--color-pb-step`; axis min..max(p98, line max), "nice" ticks; x labels
+  Trend = the whole session (`overviewTrend`): singles as thin dots (thinned to 700); one line for each of
+  the first three Ao / Mo stats of the session (user request 2026-12-21; drawn once it has two values,
+  thinned to 400, gradient; the largest window strongest with optional glow / 1.2 s draw-in, smaller ones
+  fainter); blindfolded events and comp sim: no lines, the singles / round results as accent dots (user:
+  BLD shows the single successes); best-single staircase dashed in `--color-pb-step`; axis
+  min..max(p98, largest line max), "nice" ticks; x labels
   years (closer than 12 % of the width -> earlier one dropped) or "first" / "now". "Time Trend Show"
   setting removed from Settings (field kept in the schema for stored / synced settings). Tap = "Time Trend" sheet: `TrendDetail`, CubeTime's detailed trend over every solve
   (comp sim: every finished round), scrolled sideways, magnifier zoom 2-100 px per solve, DNFs as grey

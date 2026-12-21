@@ -1,6 +1,6 @@
 "use client";
 import { useId, useMemo, useState } from "react";
-import { distribution, formatLegend, overviewTrend, type OverviewPoint } from "@/lib/stats/charts";
+import { distribution, formatLegend, overviewTrend, type OverviewPoint, type TrendWindow } from "@/lib/stats/charts";
 import type { Precision } from "@/lib/timer/time";
 import { DistributionChart } from "./DistributionChart";
 import { NotEnough, StatsBlock } from "./StatsBlock";
@@ -8,12 +8,20 @@ import { NotEnough, StatsBlock } from "./StatsBlock";
 const N_WIDTH = 1000;
 const N_HEIGHT = 200;
 const N_PAD = 6;
+/** Line styles from the largest window down: the smaller (noisier) windows recede. */
+const A_LINE_STYLES = [
+  { nWidth: 2.6, nOpacity: 1 },
+  { nWidth: 1.8, nOpacity: 0.55 },
+  { nWidth: 1.4, nOpacity: 0.3 },
+] as const;
 
 interface Props {
   /** Effective values oldest first, DNF included (comp sim: the round results). */
   aValues: readonly number[];
   /** Creation times parallel to aValues (year labels); omitted for comp sim rounds. */
   aTimes?: readonly number[];
+  /** The session's Ao / Mo stats in the user's order (BLD and comp sim: none, singles only). */
+  aWindows: readonly TrendWindow[];
   nDp: Precision;
   bGlow: boolean;
   bAnimate: boolean;
@@ -44,13 +52,13 @@ function yearMarks(aTimes: readonly number[] | undefined): { nIndex: number; sLa
 
 /**
  * TIME TREND (user choice "A" in the Stats redesign, 2026-12-21): every solve of the session as a dot,
- * a rolling average (ao12 / ao100) as the line and the best single so far as dashed steps; "Spread"
+ * the session's chosen averages as lines (up to three; BLD: none) and the best single so far as dashed steps; "Spread"
  * switches to the time distribution. A tap on the chart opens the detailed trend sheet.
  */
-export function TrendCard({ aValues, aTimes, nDp, bGlow, bAnimate, onOpen }: Props) {
+export function TrendCard({ aValues, aTimes, aWindows, nDp, bGlow, bAnimate, onOpen }: Props) {
   const sId = useId().replace(/:/g, "");
   const [bSpread, setSpread] = useState(false);
-  const trend = useMemo(() => overviewTrend(aValues), [aValues]);
+  const trend = useMemo(() => overviewTrend(aValues, aWindows), [aValues, aWindows]);
   const dist = useMemo(() => (bSpread ? distribution(aValues) : null), [bSpread, aValues]);
   const aYears = useMemo(() => yearMarks(aTimes), [aTimes]);
   const bMoves = nDp === "moves";
@@ -68,6 +76,9 @@ export function TrendCard({ aValues, aTimes, nDp, bGlow, bAnimate, onOpen }: Pro
     // Zero-length round-capped segments draw round dots that keep their shape in the stretched viewBox.
     const sDots = trend.aDots.map((p) => `M${x(p.nIndex).toFixed(1)} ${y(p.nValue).toFixed(1)}h0`).join("");
     const bFew = trend.nCount < 50;
+    // Without lines (BLD) the singles are the trend: accent dots.
+    const bDotsMain = bFew || trend.aLines.length === 0;
+    const style = (i: number) => A_LINE_STYLES[Math.min(trend.aLines.length - 1 - i, A_LINE_STYLES.length - 1)] as (typeof A_LINE_STYLES)[number];
     chart = (
       <>
         <button type="button" className="mt-2 flex h-[170px] w-full gap-2 text-left" onClick={onOpen} aria-label="Open time trend" data-testid="trend-chart">
@@ -91,24 +102,28 @@ export function TrendCard({ aValues, aTimes, nDp, bGlow, bAnimate, onOpen }: Pro
             {trend.aTicks.map((n, i) => (
               <line key={n} x1="0" x2={N_WIDTH} y1={y(n)} y2={y(n)} stroke="var(--color-indent-0)" strokeDasharray={i === 0 ? undefined : "6 6"} vectorEffect="non-scaling-stroke" />
             ))}
-            <path d={sDots} stroke={bFew ? "var(--color-gradient-from)" : "var(--color-muted)"} strokeOpacity={bFew ? 1 : 0.45} strokeWidth={bFew ? 6 : 2.2} strokeLinecap="round" vectorEffect="non-scaling-stroke" data-testid="trend-dots" />
+            <path d={sDots} stroke={bDotsMain ? "var(--color-gradient-from)" : "var(--color-muted)"} strokeOpacity={bDotsMain ? (bFew ? 1 : 0.8) : 0.45} strokeWidth={bFew ? 6 : bDotsMain ? 3.5 : 2.2} strokeLinecap="round" vectorEffect="non-scaling-stroke" data-testid="trend-dots" />
             <path d={sSteps} fill="none" stroke="var(--color-pb-step)" strokeWidth="1.5" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" data-testid="trend-steps" />
-            {trend.aLine.length > 1 && (
-              <>
-                {bGlow && <path d={path(trend.aLine)} fill="none" stroke={`url(#${sId}-g)`} strokeWidth="6" opacity="0.45" filter={`url(#${sId}-glow)`} vectorEffect="non-scaling-stroke" />}
-                <path
-                  d={path(trend.aLine)}
-                  fill="none"
-                  stroke={`url(#${sId}-g)`}
-                  strokeWidth="2.6"
-                  strokeLinejoin="round"
-                  vectorEffect="non-scaling-stroke"
-                  pathLength={1}
-                  className={bAnimate ? "trend-draw" : undefined}
-                  data-testid="trend-line"
-                />
-              </>
-            )}
+            {trend.aLines.map((line, i) => {
+              const bMain = i === trend.aLines.length - 1;
+              const sPath = path(line.aPoints);
+              return (
+                <g key={line.sLabel} opacity={style(i).nOpacity}>
+                  {bMain && bGlow && <path d={sPath} fill="none" stroke={`url(#${sId}-g)`} strokeWidth="6" opacity="0.45" filter={`url(#${sId}-glow)`} vectorEffect="non-scaling-stroke" />}
+                  <path
+                    d={sPath}
+                    fill="none"
+                    stroke={`url(#${sId}-g)`}
+                    strokeWidth={style(i).nWidth}
+                    strokeLinejoin="round"
+                    vectorEffect="non-scaling-stroke"
+                    pathLength={1}
+                    className={bAnimate ? "trend-draw" : undefined}
+                    data-testid={bMain ? "trend-line" : "trend-line-minor"}
+                  />
+                </g>
+              );
+            })}
           </svg>
         </button>
         <div className="relative mt-1 ml-11 h-3.5 text-[10px] text-muted">
@@ -126,12 +141,12 @@ export function TrendCard({ aValues, aTimes, nDp, bGlow, bAnimate, onOpen }: Pro
           )}
         </div>
         <p className="mt-1 flex gap-3.5 text-[12px] text-muted">
-          {trend.nWindow && (
-            <span className="flex items-center gap-1.5">
-              <i className="block h-[3px] w-3.5 rounded-full bg-linear-to-r from-gradient-from to-gradient-to" />
-              {bMoves ? `mo${trend.nWindow}` : `ao${trend.nWindow}`}
+          {trend.aLines.map((line, i) => (
+            <span key={line.sLabel} className="flex items-center gap-1.5">
+              <i className="block h-[3px] w-3.5 rounded-full bg-linear-to-r from-gradient-from to-gradient-to" style={{ opacity: style(i).nOpacity }} />
+              {line.sLabel}
             </span>
-          )}
+          ))}
           <span className="flex items-center gap-1.5">
             <i className="block w-3.5 border-t-2 border-dashed border-pb-step" />
             best single

@@ -52,15 +52,16 @@ describe("distribution", () => {
 });
 
 describe("overview trend (Stats tab)", () => {
+  const ao = (nSize: number) => ({ sLabel: `ao${nSize}`, bMean: false, nSize });
+  const A_DEFAULT = [ao(5), ao(12), ao(100)];
   it("needs two non-DNF results", () => {
-    expect(overviewTrend([1000, DNF])).toBeNull();
-    expect(overviewTrend([])).toBeNull();
+    expect(overviewTrend([1000, DNF], A_DEFAULT)).toBeNull();
+    expect(overviewTrend([], A_DEFAULT)).toBeNull();
   });
   it("few solves: dots and best-single steps, no line", () => {
-    const result = overviewTrend([12000, DNF, 11000, 13000, 10500]);
+    const result = overviewTrend([12000, DNF, 11000, 13000, 10500], A_DEFAULT);
     expect(result?.nCount).toBe(5);
-    expect(result?.nWindow).toBeNull();
-    expect(result?.aLine).toEqual([]);
+    expect(result?.aLines).toEqual([]);
     expect(result?.aDots.map((p) => p.nIndex)).toEqual([0, 2, 3, 4]);
     expect(result?.aSteps).toEqual([
       { nIndex: 0, nValue: 12000 },
@@ -71,20 +72,30 @@ describe("overview trend (Stats tab)", () => {
     // Range 10.5 .. 13 s: five 0.5 s steps.
     expect(result?.aTicks).toEqual([10500, 11000, 11500, 12000, 12500, 13000]);
   });
-  it("ao12 from 24 results, ao100 from 1000; thinned; axis cut at the 98th percentile", () => {
+  it("one line per chosen window with two values, smallest first, at most three; mo is a plain mean", () => {
     const a24 = Array.from({ length: 24 }, (_, i) => 10000 + (i % 5) * 100);
-    expect(overviewTrend(a24)?.nWindow).toBe(12);
-    expect(overviewTrend(a24)?.aLine).toHaveLength(13);
+    const result = overviewTrend(a24, A_DEFAULT);
+    // ao100 has no value yet: only ao5 (20 points) and ao12 (13 points).
+    expect(result?.aLines.map((l) => [l.sLabel, l.aPoints.length])).toEqual([["ao5", 20], ["ao12", 13]]);
+    const aMo = overviewTrend([10000, 11000, 12000, 13000], [{ sLabel: "mo3", bMean: true, nSize: 3 }]);
+    expect(aMo?.aLines[0]?.aPoints).toEqual([{ nIndex: 2, nValue: 11000 }, { nIndex: 3, nValue: 12000 }]);
+    const aFour = overviewTrend(a24, [ao(12), ao(3), ao(5), ao(10)]);
+    expect(aFour?.aLines.map((l) => l.sLabel)).toEqual(["ao3", "ao5", "ao12"]);
+    // BLD: no windows, singles only.
+    expect(overviewTrend(a24, [])?.aLines).toEqual([]);
+  });
+  it("thinned; axis cut at the 98th percentile, the largest line stays inside", () => {
     const aMany = Array.from({ length: 2000 }, (_, i) => (i < 10 ? 600_000 : 10000 + (i % 7) * 200));
-    const result = overviewTrend(aMany);
-    expect(result?.nWindow).toBe(100);
+    const result = overviewTrend(aMany, A_DEFAULT);
     expect(result?.aDots.length).toBeLessThanOrEqual(701);
     expect(result?.aDots[result.aDots.length - 1]?.nIndex).toBe(1999);
-    expect(result?.aLine.length).toBeLessThanOrEqual(401);
-    // The ten 10-minute outliers do not stretch the axis, but the line stays inside it.
+    const main = result?.aLines[result.aLines.length - 1];
+    expect(main?.sLabel).toBe("ao100");
+    expect(main?.aPoints.length).toBeLessThanOrEqual(401);
+    // The ten 10-minute outliers do not stretch the axis, but the ao100 line stays inside it.
     const nTop = result?.aTicks[result.aTicks.length - 1] ?? 0;
     expect(nTop).toBeLessThan(600_000);
-    expect(Math.max(...(result?.aLine ?? []).map((p) => p.nValue))).toBeLessThanOrEqual(nTop);
+    expect(Math.max(...(main?.aPoints ?? []).map((p) => p.nValue))).toBeLessThanOrEqual(nTop);
   });
 });
 
