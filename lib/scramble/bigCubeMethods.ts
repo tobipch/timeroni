@@ -11,8 +11,8 @@
  *   made of whole rows of one colour each (a half turn only mirrors the rows), so the centers are a small
  *   puzzle of their own: rows of 4 side faces, which IDA* solves exactly (pruning tables per pair of rows a
  *   half turn swaps). Each step of the walk is the best of several random candidates on a model of all edge
- *   pieces (fewest neighbouring wings still alike per turn), so about 40-65 turns mix the edges as much as a
- *   random state. L8E keeps the white cross edges whole: they never sit in a vertical (E-layer) slot while a
+ *   pieces (fewest pairs of pieces on one edge still alike per turn, neighbours or not), so about 50-75 turns
+ *   mix the edges as much as a random state. L8E keeps the white cross edges whole: they never sit in a vertical (E-layer) slot while a
  *   wide turn runs, so after the centers they are solved like a 3x3 cross (table of all cross states).
  *   The center search also gives each wing orbit a random parity (the last-two-edges parity of a random
  *   state; a center-keeping flip after it when that search runs long), and 8 random outer turns at the end
@@ -302,11 +302,11 @@ function solveCross(aCross: readonly Edge[]): Move[] {
 /* ---------- Edge pieces (wings, midges) to measure mixing ---------- */
 
 /**
- * Steps of the walk, each the best of 30 random candidates (enough to split the pairs as well as a WCA
- * scramble does on 5x5 to 7x7), and random outer turns at the end.
+ * Steps of the walk (22 / 26 / 30 on 5x5 / 6x6 / 7x7), each the best of 20 random candidates (enough to split the pairs, also the ones that
+ * are not neighbours, as well as a WCA scramble does on 5x5 to 7x7), and random outer turns at the end.
  */
-const N_STEPS = 22;
-const N_CANDIDATES = 30;
+const nSteps = (nSize: number) => 22 + 4 * (nSize - 5);
+const N_CANDIDATES = 20;
 const N_OUTER_TURNS = 8;
 /** Score per turn a candidate costs, and the weight of pairs in vertical slots (the centers' solution moves them). */
 const N_TURN_COST = 0.3;
@@ -363,25 +363,33 @@ function turnWings(aWings: readonly Wing[], nSize: number, m: Move): Wing[] {
 }
 
 /**
- * Neighbouring edge pieces on one edge that still look alike (same colours on the same faces); pairs in
- * vertical slots count N_RING_WEIGHT.
+ * Pairs of edge pieces on one edge that look alike (same colours on the same faces), neighbours or not: a
+ * wing next to its midge, and also the two wings of one edge around a wrong midge (user report 2026-12-21:
+ * counting only neighbours left 5x5 wing pairs at 5 times a random state's rate). Neighbours count double;
+ * pairs in vertical slots count N_RING_WEIGHT.
  */
 function alikePairs(aWings: readonly Wing[], nSize: number): number {
-  const nOff = nSize;
-  const nKey = (p: Vec) => ((p[0] + nOff) * 64 + p[1] + nOff) * 64 + p[2] + nOff;
   const look = (w: Wing) => {
     const x = A_FACES.indexOf(faceOfVec(w.a)) * 6 + A_FACES.indexOf(w.ca);
     const y = A_FACES.indexOf(faceOfVec(w.b)) * 6 + A_FACES.indexOf(w.cb);
     return x < y ? x * 36 + y : y * 36 + x;
   };
-  const mAt = new Map<number, number>();
-  for (const w of aWings) mAt.set(nKey(w.p), look(w));
-  let n = 0;
+  // Per edge: the looks of its pieces by place along the edge (every place holds one piece).
+  const mSlots = new Map<number, number[]>();
   for (const w of aWings) {
-    const nAlong = [0, 1, 2].find((d) => Math.abs(w.p[d] as number) !== nSize - 1) as number;
-    const q = [...w.p] as [number, number, number];
-    q[nAlong] = (q[nAlong] as number) + 2;
-    if (mAt.get(nKey(q)) === look(w)) n += Math.abs(w.p[1]) !== nSize - 1 ? N_RING_WEIGHT : 1;
+    const nAlong = w.p.findIndex((v) => Math.abs(v) !== nSize - 1);
+    const nKey = w.p.reduce((n, v, d) => n * 64 + (d === nAlong ? 0 : v) + nSize, 0);
+    const aLooks = mSlots.get(nKey) ?? [];
+    aLooks[(w.p[nAlong] as number) + nSize] = look(w);
+    mSlots.set(nKey, aLooks);
+  }
+  let n = 0;
+  for (const [nKey, aSparse] of mSlots) {
+    // The key's y part is nSize (y zeroed) for a vertical slot.
+    const nWeight = Math.floor(nKey / 64) % 64 === nSize ? N_RING_WEIGHT : 1;
+    const aLooks = aSparse.filter((x) => x !== undefined);
+    for (let i = 0; i < aLooks.length; i++)
+      for (let j = i + 1; j < aLooks.length; j++) if (aLooks[i] === aLooks[j]) n += j === i + 1 ? 2 * nWeight : nWeight;
   }
   return n;
 }
@@ -395,7 +403,7 @@ const bVertical = (e: Edge) => e.p[1] === 0;
  * Redux edges / Yau L8E: a guided walk on the moves that keep the side centers in rows, then the exact
  * solution of the centers (and the L8E cross). Each step is the best of a few random candidates (wide U / D
  * turn, outer U / D turn, side half turn, quarter turn of a one-colour side face, trigger P X P'): the one
- * that leaves the fewest neighbouring wings still alike, counted on a model of all edge pieces, per turn it
+ * that leaves the fewest pairs of edge pieces still alike (alikePairs), on a model of all edge pieces, per turn it
  * costs. Wings in vertical slots count half, since the wide turns of the centers' solution move them again.
  * L8E keeps the white cross edges whole: no wide turn while one sits in a vertical slot, and no step ends
  * with one there.
@@ -430,7 +438,7 @@ function walkAndSolve(nSize: number, bL8e: boolean, rand: () => number): Move[] 
     const p: Move = { sFace: pick(A_SIDES, rand), nDepth: 1, k: pick([1, 3], rand) };
     return [p, { sFace: pick(["U", "D"] as const, rand), nDepth: 1, k: power(rand) }, inverse(p)];
   };
-  for (let nDone = 0; nDone < N_STEPS; ) {
+  for (let nDone = 0; nDone < nSteps(nSize); ) {
     const prev = aOut[aOut.length - 1];
     let best: { aStep: Move[]; next: NonNullable<ReturnType<typeof tryStep>> } | null = null;
     let nBest = Infinity;

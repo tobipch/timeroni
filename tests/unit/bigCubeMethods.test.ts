@@ -18,24 +18,32 @@ function kindOf(s: Sticker, nSize: number): { sKind: "center" | "edge" | "corner
 }
 
 /**
- * Share of neighbouring edge pieces (wings, midges) on one edge that still look alike (same colours, same
- * way round): blocks of wings an unmixed scramble leaves. Edges in the U layer count only when bTop.
+ * Share of pairs of edge pieces (wings, midges) on one edge that still look alike (same colours, same way
+ * round): neighbours only (blocks an unmixed scramble leaves), or (bAll) any two pieces on the edge, e.g.
+ * the two wings of one edge around a wrong midge (user report 2026-12-21). Edges in the U layer count only
+ * when bTop.
  */
-function blockShare(st: readonly Sticker[], nSize: number, bTop: boolean): number {
+function blockShare(st: readonly Sticker[], nSize: number, bTop: boolean, bAll = false): number {
   const nH = (nSize - 1) / 2;
-  const mAt = new Map<string, Sticker[]>();
-  for (const s of st) mAt.set(s.p.join(","), [...(mAt.get(s.p.join(",")) ?? []), s]);
   const look = (a: readonly Sticker[]) => a.map((s) => faceOf(s.n) + s.c).sort().join("");
+  const mEdges = new Map<string, Map<number, Sticker[]>>();
+  for (const s of st) {
+    const nAlong = [0, 1, 2].find((d) => Math.abs(s.p[d] as number) !== nH);
+    if (nAlong === undefined || [0, 1, 2].filter((d) => Math.abs(s.p[d] as number) === nH).length !== 2) continue;
+    if (!bTop && s.p[1] === nH) continue;
+    const sEdge = s.p.map((v, d) => (d === nAlong ? "*" : v)).join(",");
+    const mEdge = mEdges.get(sEdge) ?? new Map<number, Sticker[]>();
+    mEdges.set(sEdge, mEdge.set(s.p[nAlong] as number, [...(mEdge.get(s.p[nAlong] as number) ?? []), s]));
+  }
   let nPairs = 0;
   let nAlike = 0;
-  for (const a of mAt.values()) {
-    const p = (a[0] as Sticker).p;
-    if (a.length !== 2 || (!bTop && p[1] === nH)) continue;
-    const nAlong = [0, 1, 2].find((d) => Math.abs(p[d] as number) !== nH) as number;
-    const next = mAt.get(p.map((v, d) => (d === nAlong ? v + 1 : v)).join(","));
-    if (next?.length !== 2) continue;
-    nPairs++;
-    if (look(a) === look(next)) nAlike++;
+  for (const mEdge of mEdges.values()) {
+    const aPieces = [...mEdge.entries()].sort(([a], [b]) => a - b).map(([, a]) => look(a));
+    for (let i = 0; i < aPieces.length; i++)
+      for (let j = i + 1; j < (bAll ? aPieces.length : Math.min(i + 2, aPieces.length)); j++) {
+        nPairs++;
+        if (aPieces[i] === aPieces[j]) nAlike++;
+      }
   }
   return nAlike / nPairs;
 }
@@ -86,6 +94,7 @@ describe("big-cube method scrambles", () => {
         let nHome = 0;
         let nLength = 0;
         let nBlocks = 0;
+        let nAllPairs = 0;
         for (let i = 0; i < 12; i++) {
           const sScramble = bigMethodScramble(sId, nSize, rand);
           expect(sScramble).toMatch(nSize === 5 ? /^([UDRLFB]w?[2']? ?)+$/ : /^(3?[UDRLFB]w?[2']? ?)+$/);
@@ -96,6 +105,7 @@ describe("big-cube method scrambles", () => {
           nLength += aTokens.length;
           const st = nxnAfter(nSize, sScramble);
           nBlocks += blockShare(st, nSize, !kept.bCross);
+          nAllPairs += blockShare(st, nSize, !kept.bCross, true);
           for (const s of st) {
             const { sKind, bTop } = kindOf(s, nSize);
             const sFace = faceOf(s.n);
@@ -110,12 +120,14 @@ describe("big-cube method scrambles", () => {
         // A random state has about 1/6 (L8E: about 1/5) of the free edge and corner stickers on their own face.
         expect(nHome / nFree, `${sId} ${nSize}`).toBeLessThan(0.27);
         // A random state: about 0.04-0.07; one wide turn out and back around each trigger left 0.2-0.47, a blind
-        // walk 0.25-0.32. The guided walk (L8E, Redux) with 22 steps, the parity and 8 outer turns measures
-        // 0.04-0.06 in about 49 / 54 / 54 turns, shorter than WCA scrambles. Yau cross and Hoya (random turns,
-        // approved as they are) leave more.
+        // walk 0.25-0.32. The guided walk (L8E, Redux) with 22 / 26 / 30 steps, the parity and 8 outer turns measures
+        // 0.02-0.06, shorter than WCA scrambles. Yau cross and Hoya (random turns, approved as they are) leave more.
         const bGuided = sId === "yaul8e" || sId === "redges";
         expect(nBlocks / 12, `${sId} ${nSize} blocks`).toBeLessThan(bGuided ? 0.08 : sId === "hoyacross" ? 0.3 : 0.16);
-        expect(nLength / 12, `${sId} ${nSize}`).toBeLessThanOrEqual(bGuided ? 58 + 4 * (nSize - 5) : 90 + 25 * (nSize - 5));
+        // Any two pieces on one edge (e.g. two matching wings around a wrong midge): WCA scrambles 0.036-0.043;
+        // a walk scored on neighbours only left 0.10-0.14 (user report 2026-12-21), now 0.02-0.05.
+        if (bGuided) expect(nAllPairs / 12, `${sId} ${nSize} all pairs`).toBeLessThan(0.07);
+        expect(nLength / 12, `${sId} ${nSize}`).toBeLessThanOrEqual(bGuided ? 54 + 11 * (nSize - 5) : 90 + 25 * (nSize - 5));
       }
     // Dozens of guided walks with centre and cross solves: well over 5 s under coverage in CI.
   }, 60_000);

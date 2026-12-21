@@ -135,10 +135,16 @@ and conventions apply here too.
   64 / 78 / 86 turns: "very very long" (user, 2026-12-17). Measured instead: 6-10 outer turns after the walk
   already match a 300-turn reference on single places and pairs of pieces, and the walk needs only 22 steps
   (best of 30 candidates) on every size to split pairs as well as a WCA scramble (0.05). Now about 49 / 52 /
-  53 turns (WCA: 60 / 80 / 100), parity 50 / 50 per orbit, generation up to ~50 ms. `bigCubeMethods.test.ts`: kept pieces on the NxN sticker model and on cubing.js's
+  53 turns (WCA: 60 / 80 / 100), parity 50 / 50 per orbit, generation up to ~50 ms. User report 2026-12-21 ("5x5 Redux edges
+  too easy: often two matching wings without their midge"): the walk scored only neighbouring pieces, so the
+  two wings of one edge around a wrong midge stayed together (5x5: 2.6 such edges per scramble against 0.5 in
+  a random state, a whole edge done in 24 % of scrambles against 2 %; any two pieces on one edge alike
+  0.10-0.14 against 0.04 on all sizes). Now the walk scores every pair of pieces on one edge (neighbours count
+  double), best of 20 candidates, 22 / 26 / 30 steps: 5x5 wing pairs 0.47, whole edges 0.07 (6 %), all
+  pairs 0.02-0.05, about 49 / 60 / 72 turns. `bigCubeMethods.test.ts`: kept pieces on the NxN sticker model and on cubing.js's
   big cubes (24-piece center orbits; its fixed centers are ordered differently), free stickers on their own
   face about as often as in a random state (~1/6), block share (L8E / Redux below 0.08, Yau cross 0.16, Hoya
-  0.3), length (L8E / Redux at most 58 / 62 / 66) and wing parity (each orbit odd 35-65 %).
+  0.3), any two pieces on one edge alike (L8E / Redux below 0.07), length (L8E / Redux at most 54 / 65 / 76) and wing parity (each orbit odd 35-65 %).
 
 ## X moves to a step (step trainer)
 
