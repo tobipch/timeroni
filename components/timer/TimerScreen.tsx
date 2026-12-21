@@ -102,8 +102,9 @@ interface Shown {
 /** Split times per phase (differences of the cumulative split points). */
 /** Two-finger tap = DNF: second finger within this gap, both lifted within the max time, little movement. */
 const N_TWO_TAP_GAP_MS = 250;
-/** A hold from rest changes the screen only after this long (a swipe is recognised well before). */
-const N_ARMING_MS = 200;
+/** A hold from rest changes the screen only after this long (a swipe is recognised well before). Not shorter
+ * than the two-finger gap: a second finger after the arming would flash 0.00 and hide the chrome for a frame. */
+const N_ARMING_MS = N_TWO_TAP_GAP_MS;
 const N_TWO_TAP_MAX_MS = 500;
 const N_TWO_TAP_SLOP_PX = 15;
 

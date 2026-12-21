@@ -279,7 +279,7 @@ html[data-font-full] {
   .hide-when-active {
   visibility: hidden;
 }
-/* The first 200 ms of a hold from rest change nothing on screen (swipes stay calm, user request). */
+/* The first 250 ms of a hold from rest change nothing on screen (swipes stay calm, user request). */
 .timer-root[data-arming][data-phase="holding"] .hide-when-active {
   visibility: visible;
 }
