@@ -114,10 +114,10 @@ export const A_TOOL_TUTORIALS: readonly (Tutorial & { tool: ToolKey })[] = [
     sTitle: "Alg Trainer",
     sMinutes: "about 1 min",
     aCards: [
-      { scene: "algsPick", sTitle: "Pick your cases", sText: "Choose a puzzle and a set, for example 3x3 PLL. Tap cases or whole groups to train only those.", sWhere: `${S_TOOLS}Alg Trainer` },
-      { scene: "algsTrain", sTitle: "Train", sText: "Start, apply the scramble, then solve the case like a normal solve. After the stop you see the case, its algorithm and your time." },
-      { scene: "algsOnce", sTitle: "Each case once", sText: "Turn it on to get every chosen case once per round. Redo later puts a case at the end; at the end you see your slowest cases.", sWhere: "Alg Trainer > Each case once" },
-      { scene: "algsOwn", sTitle: "Your own algorithms", sText: "In Algs, tap a case to pick another algorithm or type your own. It is checked, saved and synced.", sWhere: "Alg Trainer > set > Algs" },
+      { scene: "algsPick", sTitle: "Pick your cases", sText: "Example: 3x3 > PLL, tap None, then the 7 perms you want to drill (T, Y, Ua, Ub, Aa, Ab, Jb). Start shows how many.", sWhere: `${S_TOOLS}Alg Trainer` },
+      { scene: "algsTrain", sTitle: "Train", sText: "Apply the scramble (yellow top, green front), then hold, let go and solve the case. After the stop: T perm, its algorithm and your 1.885." },
+      { scene: "algsOnce", sTitle: "Each case once", sText: "Every chosen case comes once per round: here 3 / 7. Messed one up? Redo later puts it at the end. After the last case you see your slowest.", sWhere: "Alg Trainer > Each case once" },
+      { scene: "algsOwn", sTitle: "Your own algorithms", sText: "In Algs, tap a case: pick another algorithm or type your own. It is checked (Solves this case) before Save, and synced.", sWhere: "Alg Trainer > set > Algs" },
     ],
   },
   {
@@ -126,8 +126,8 @@ export const A_TOOL_TUTORIALS: readonly (Tutorial & { tool: ToolKey })[] = [
     sTitle: "Solver",
     sMinutes: "under 1 min",
     aCards: [
-      { scene: "solverSteps", sTitle: "Best first steps", sText: "Shows the shortest cross, XCross, first block and more for the current scramble, for every colour.", sWhere: `${S_TOOLS}Solver` },
-      { scene: "solverColours", sTitle: "Your colours", sText: "Pick all colours or only the ones you solve on. BEST marks the shortest. New scramble or type your own." },
+      { scene: "solverSteps", sTitle: "Best first steps", sText: "Paste a scramble or take the one from the timer. For Cross it shows the shortest solution for every colour, here 6 moves on white.", sWhere: `${S_TOOLS}Solver` },
+      { scene: "solverColours", sTitle: "Your step, your colours", sText: "Switch to XCross, XXCross, EOCross, first block and more, and to the colours you use, for example White / yellow. BEST marks the shortest." },
     ],
   },
   {
@@ -136,8 +136,8 @@ export const A_TOOL_TUTORIALS: readonly (Tutorial & { tool: ToolKey })[] = [
     sTitle: "Goals",
     sMinutes: "under 1 min",
     aCards: [
-      { scene: "goalsSet", sTitle: "Set a daily goal", sText: "For example 30 solves, an Ao12 sub 15 or 20 minutes of solving. Link the sessions that count.", sWhere: `${S_TOOLS}Goals > + Goal` },
-      { scene: "goalsReach", sTitle: "Reach it", sText: "The timer tells you the moment you reach a goal. Goals start again each day." },
+      { scene: "goalsSet", sTitle: "Set a daily goal", sText: "Example: Average, Ao12 sub 15.00 on 3x3, counted from Session 1. Other types: a number of solves, a single, a mean or minutes of solving.", sWhere: `${S_TOOLS}Goals > + Goal` },
+      { scene: "goalsReach", sTitle: "Reach it", sText: "The timer tells you the moment you make it, here \"Goal reached: 1 solve\". Goals start again every day." },
     ],
   },
   {
@@ -146,8 +146,8 @@ export const A_TOOL_TUTORIALS: readonly (Tutorial & { tool: ToolKey })[] = [
     sTitle: "Linear FMC",
     sMinutes: "under 1 min",
     aCards: [
-      { scene: "fmcConnect", sTitle: "Connect a smart cube", sText: "Works with GAN and MoYu smart cubes, where the browser supports Bluetooth.", sWhere: "Settings > Bluetooth" },
-      { scene: "fmcSolve", sTitle: "Every turn counts", sText: "Scramble the cube as shown, look as long as you like, then solve straight away. No undo: every turn is counted.", sWhere: `${S_TOOLS}Linear FMC` },
+      { scene: "fmcConnect", sTitle: "Connect a smart cube", sText: "Turn the cube on and tap Connect under Smart cube. GAN and MoYu cubes work, where the browser supports Bluetooth.", sWhere: "Settings > Bluetooth" },
+      { scene: "fmcSolve", sTitle: "Every turn counts", sText: "Scramble the cube as shown, look as long as you like, then solve without undo. Here 9 moves so far; best and mean of your last 12 below.", sWhere: `${S_TOOLS}Linear FMC` },
     ],
   },
   {
@@ -156,9 +156,9 @@ export const A_TOOL_TUTORIALS: readonly (Tutorial & { tool: ToolKey })[] = [
     sTitle: "Cube Battle",
     sMinutes: "about 1 min",
     aCards: [
-      { scene: "battleRoom", sTitle: "Open a room", sText: "Enter your name and create a room. Friends join with the 4-letter code, or scan the QR code under Invite.", sWhere: `${S_TOOLS}Cube Battle` },
-      { scene: "battleRound", sTitle: "Same scramble, fastest wins", sText: "Everyone solves on their own phone. When all are done, the fastest gets the round. Anyone can switch the event." },
-      { scene: "battleTogether", sTitle: "Together", sText: "Switch to Together to add everyone's times to one sum and beat your best as a team. Your times can also go into a session.", sWhere: "Cube Battle > room > Together" },
+      { scene: "battleRoom", sTitle: "Open a room", sText: "Enter your name and create a room, here KXPT. Friends type the code or scan the QR code under Invite.", sWhere: `${S_TOOLS}Cube Battle` },
+      { scene: "battleRound", sTitle: "Same scramble, fastest wins", sText: "Everyone solves on their own phone. Tobi won round 3 with 9.814, Anna was +0.609 behind. Standings count the wins." },
+      { scene: "battleTogether", sTitle: "Together", sText: "Tap Together and everyone's times add up to one sum: beat your best sum as a team. Your own times can also go into a session.", sWhere: "Cube Battle > room > Together" },
     ],
   },
   {
@@ -167,8 +167,8 @@ export const A_TOOL_TUTORIALS: readonly (Tutorial & { tool: ToolKey })[] = [
     sTitle: "Versus",
     sMinutes: "under 1 min",
     aCards: [
-      { scene: "versusSetup", sTitle: "Two players, one phone", sText: "Create a Versus session with both names, the event and, if you like, the points to play to.", sWhere: `${S_TOOLS}Versus > New Versus Session` },
-      { scene: "versusRace", sTitle: "Race", sText: "Each half of the screen is a timer. Same scramble for both; the faster gets the point, a tie gives both a point." },
+      { scene: "versusSetup", sTitle: "Two players, one phone", sText: "Example: Anna against Luca, 3x3, play to 5. Player 1 sits at the top, Player 2 at the bottom.", sWhere: `${S_TOOLS}Versus > New Versus Session` },
+      { scene: "versusRace", sTitle: "Race", sText: "Each half is a timer with the same scramble. Luca stopped at 1.606, faster than Anna, so Luca gets the point. A tie gives both a point." },
     ],
   },
   {
@@ -177,9 +177,9 @@ export const A_TOOL_TUTORIALS: readonly (Tutorial & { tool: ToolKey })[] = [
     sTitle: "Manchester Prestige",
     sMinutes: "about 1 min",
     aCards: [
-      { scene: "prestigeRoom", sTitle: "A game for the group", sText: "Everyone solves a 3x3 at the same time on their own phone. Create a room and share the code.", sWhere: `${S_TOOLS}Manchester Prestige` },
-      { scene: "prestigeRounding", sTitle: "Whole seconds", sText: "Every time is rounded to whole seconds and the group's sum counts. .50 to .59 is a Wiise, .40 to .49 a Marokanner, one DNF sends everyone to West Sahara." },
-      { scene: "prestigeStory", sTitle: "Story mode", sText: "Pick a level and travel together: each round is a challenge on the way to the sea. Swiss German or English." },
+      { scene: "prestigeRoom", sTitle: "A game for the group", sText: "Everyone solves a 3x3 at the same time on their own phone. Create a room and share the code, here MPRS. Swiss German or English.", sWhere: `${S_TOOLS}Manchester Prestige` },
+      { scene: "prestigeRounding", sTitle: "Whole seconds", sText: "Times are rounded to whole seconds and the sum counts. 10.51 is a Wiise, 12.47 a Marokanner, and Mia's DNF sent everyone to West Sahara." },
+      { scene: "prestigeStory", sTitle: "Story mode", sText: "Tap Story mode and pick a level: every round is a stage on the way to the sea, like Quicksand: no DNF now." },
     ],
   },
   {
@@ -187,28 +187,28 @@ export const A_TOOL_TUTORIALS: readonly (Tutorial & { tool: ToolKey })[] = [
     tool: "timer",
     sTitle: "Timer Only",
     sMinutes: "a few seconds",
-    aCards: [{ scene: "timerOnly", sTitle: "Just a timer", sText: "No scramble, nothing saved. Same hold and inspection as the timer, for a quick solve or a friend's cube.", sWhere: `${S_TOOLS}Timer Only` }],
+    aCards: [{ scene: "timerOnly", sTitle: "Just a timer", sText: "No scramble, nothing saved: hold, let go, tap. Good for a friend's cube or a quick try with someone else's puzzle.", sWhere: `${S_TOOLS}Timer Only` }],
   },
   {
     id: "tool-scramble",
     tool: "scramble",
     sTitle: "Scramble Only",
     sMinutes: "a few seconds",
-    aCards: [{ scene: "scrambleOnly", sTitle: "One scramble at a time", sText: "Big scrambles, no timer. Tap for the next one, pick the puzzle at the top. Handy for scrambling for others.", sWhere: `${S_TOOLS}Scramble Only` }],
+    aCards: [{ scene: "scrambleOnly", sTitle: "One scramble at a time", sText: "Big scrambles, no timer. Tap anywhere for the next one, pick the puzzle at the top. Handy for scrambling for others.", sWhere: `${S_TOOLS}Scramble Only` }],
   },
   {
     id: "tool-generator",
     tool: "generator",
     sTitle: "Scramble Generator",
     sMinutes: "a few seconds",
-    aCards: [{ scene: "generator", sTitle: "Many scrambles at once", sText: "Pick the puzzle, enter how many (up to 5000) and generate. Then copy or share the whole list.", sWhere: `${S_TOOLS}Scramble Generator` }],
+    aCards: [{ scene: "generator", sTitle: "Many scrambles at once", sText: "Example: 12 scrambles for 3x3 (up to 5000). Share sends the whole numbered list to another app.", sWhere: `${S_TOOLS}Scramble Generator` }],
   },
   {
     id: "tool-calculator",
     tool: "calculator",
     sTitle: "Calculator",
     sMinutes: "a few seconds",
-    aCards: [{ scene: "calculator", sTitle: "Average from your times", sText: "Pick average or mean and how many solves, type the times, add +2 or DNF. The result follows the WCA rules.", sWhere: `${S_TOOLS}Calculator` }],
+    aCards: [{ scene: "calculator", sTitle: "Average from your times", sText: "Type five times for an Ao5: the best and worst are left out, as at a competition. 11.48, 12.03, 10.87, 11.95 and 13.20 give 11.820.", sWhere: `${S_TOOLS}Calculator` }],
   },
 ];
 

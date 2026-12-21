@@ -26,7 +26,7 @@ function listFiles(sDir: string): string[] {
 
 /**
  * Collects everything the app needs offline: built Next.js assets, the cubing.js
- * bundle, icons, the manifest and the prerendered pages. The version is a hash
+ * bundle, icons, the tool tutorial screenshots, the manifest and the prerendered pages. The version is a hash
  * over all asset contents, so every deployment with changed files gets a new
  * service worker (and therefore a new cache).
  */
@@ -37,7 +37,7 @@ export function collectPrecache(sRoot: string): PrecacheManifest {
       sFile,
       sUrl: `/_next/static/${path.relative(path.join(sRoot, ".next", "static"), sFile).split(path.sep).join("/")}`,
     })),
-    ...["vendor", "icons"].flatMap((sSub) =>
+    ...["vendor", "icons", "tutorials"].flatMap((sSub) =>
       listFiles(path.join(sRoot, "public", sSub)).map((sFile) => ({
         sFile,
         sUrl: `/${path.relative(path.join(sRoot, "public"), sFile).split(path.sep).join("/")}`,

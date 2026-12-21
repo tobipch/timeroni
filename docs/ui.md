@@ -192,8 +192,13 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   `A_TOOL_TUTORIALS` (ids `tool-<key>`, keys in `lib/tutorials/toolIds.ts`, groups `#tutorial-tool-<key>`),
   22 cards: Alg Trainer 4, Cube Battle 3, Manchester Prestige 3, Solver / Goals / Linear FMC / Versus 2, Timer
   Only / Scramble Only / Scramble Generator / Calculator 1. The first card of each says where the tool is
-  ("Sessions > Tools > ..."). Scenes in `components/tutorials/toolScenes.tsx` (drawn after the real tool
-  screens, same loop / finger helpers; `AnyScene` picks timer or tool scenes). No "Try it" for tools.
+  ("Sessions > Tools > ..."). Real screenshots instead of drawn scenes (user request 2026-12-21, "more real
+  examples and screenshots"): `scripts/tutorial-shots.mjs` drives a running prod server (390x585 = 2:3 of the
+  scene, DPR 2, dark, seeded example data, mocked Battle / Prestige room APIs, fake Bluetooth smart cube) and
+  writes `public/tutorials/<scene>.webp` (560x840) plus the tap marks (fractions of the image) to
+  `lib/tutorials/shots.json`. Re-run it (optionally with scene names) when a tool's look changes; the card texts
+  quote the example values in the shots. `ShotScene` in `components/tutorials/toolScenes.tsx` shows the image
+  with pulsing rings on the marks; `/tutorials` is precached for offline use. No "Try it" for tools.
   **Setup** (user request 2026-12-21, Tobi chose variant "B" of two mockups; first row in Tutorials,
   `#tutorial-setup`, `SetupViewer`, questions in `lib/tutorials/setup.ts`): 7 questions, one per card, the
   options side by side as small timer screens (`aria-pressed`, check = the current setting); a tap applies the

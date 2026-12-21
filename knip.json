@@ -7,9 +7,13 @@
     "scripts/smartcube-entry.ts",
     "scripts/gen-algs/gen.ts",
     "scripts/gen-algs/write.ts",
-    "scripts/generate-icons.mjs"
+    "scripts/generate-icons.mjs",
+    "scripts/tutorial-shots.mjs"
   ],
   "ignore": [
     "scripts/vendor/**"
+  ],
+  "ignoreDependencies": [
+    "sharp"
   ]
 }

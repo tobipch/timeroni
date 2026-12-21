@@ -27,7 +27,7 @@ export function useDp(): (sText: string) => string {
 }
 
 /** Time inside a looping animation of nPeriodMs; with reduced motion (or a thumbnail) the scene stays at nStillMs. */
-export function useLoop(nPeriodMs: number, nStillMs: number): number {
+function useLoop(nPeriodMs: number, nStillMs: number): number {
   const bStatic = useContext(StaticContext);
   const [nT, setT] = useState(nStillMs);
   useEffect(() => {
@@ -43,14 +43,14 @@ export function useLoop(nPeriodMs: number, nStillMs: number): number {
 }
 
 /** 0 before nFrom, 1 after nTo, linear in between. */
-export function seg(nT: number, nFrom: number, nTo: number): number {
+function seg(nT: number, nFrom: number, nTo: number): number {
   return Math.min(1, Math.max(0, (nT - nFrom) / (nTo - nFrom)));
 }
 
-export const between = (nT: number, nFrom: number, nTo: number) => nT >= nFrom && nT < nTo;
+const between = (nT: number, nFrom: number, nTo: number) => nT >= nFrom && nT < nTo;
 
 /** A fingertip: a soft white dot, with a ring while it holds. */
-export function Finger({ nX, nY, bOn, bHold = false, nSize = 30 }: { nX: number; nY: number; bOn: boolean; bHold?: boolean; nSize?: number }) {
+function Finger({ nX, nY, bOn, bHold = false, nSize = 30 }: { nX: number; nY: number; bOn: boolean; bHold?: boolean; nSize?: number }) {
   return (
     <span
       aria-hidden="true"
@@ -67,7 +67,7 @@ export function Finger({ nX, nY, bOn, bHold = false, nSize = 30 }: { nX: number;
   );
 }
 
-export function Label({ nX, nY, children, sColor = "var(--color-fg)", bOn = true }: { nX: number; nY: number; children: ReactNode; sColor?: string; bOn?: boolean }) {
+function Label({ nX, nY, children, sColor = "var(--color-fg)", bOn = true }: { nX: number; nY: number; children: ReactNode; sColor?: string; bOn?: boolean }) {
   return (
     <span className="absolute text-[12px] font-semibold whitespace-nowrap transition-opacity duration-200" style={{ left: nX, top: nY, color: sColor, opacity: bOn ? 1 : 0 }}>
       {children}
@@ -175,8 +175,8 @@ function TimerScreenScene({ children, sTime, sTimeColor, sPill, sScramble, bStat
   );
 }
 
-export const C_RED = "var(--color-holding)";
-export const C_GREEN = "var(--color-ready)";
+const C_RED = "var(--color-holding)";
+const C_GREEN = "var(--color-ready)";
 
 export const fmtSeconds = (nMs: number) => (Math.max(0, nMs) / 1000).toFixed(3);
 
