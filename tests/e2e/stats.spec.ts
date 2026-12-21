@@ -140,22 +140,23 @@ test("comp sim: target in the header, attempt of the round below the time; card 
   await expect(page.getByTestId("stat-bpa")).toHaveText("...");
 });
 
-test("stats page in CubeTime's layout: blocks, Stats Detail, trend, distribution; calculator in settings", async ({ page, browserName, context }) => {
+test("stats page: BEST / CURRENT cards, Stats Detail, trend, spread", async ({ page, browserName, context }) => {
   await enterTimes(page, ["1000", "1200", "1100", "1300", "900", "DNF", "1150+"]);
   await page.getByRole("link", { name: "Stats" }).click();
   await expect(page.getByRole("heading", { name: "Stats", exact: true })).toBeVisible();
-  await expect(page.getByTestId("solve-count-stat")).toHaveText("7");
+  // Default stats AO5 AO12 AO100 MEAN: CURRENT has LAST first and MEAN last (no best, so no BEST row).
+  await expect(page.getByTestId("current-card").getByTestId(/^current-\w+$/)).toHaveText(["13.500+", "12.500", "-", "-", "11.417"]);
+  await expect(page.getByTestId("best-card").getByTestId(/^best-\w+$/)).toHaveText(["9.000", "11.000", "-", "-"]);
   // Mean of 10, 12, 11, 13, 9, 13.5 = 68.5 / 6 = 11.41666 -> 11.417
-  await expect(page.getByTestId("stats-mean")).toHaveText("11.417");
+  await expect(page.getByTestId("current-mean")).toHaveText("11.417");
   await expect(page.getByTestId("best-single")).toHaveText("9.000");
   // ao5 windows: [10,12,11,13,9] 11.00; [12,11,13,9,DNF] 12.00; [11,13,9,DNF,13.5] 12.50
   await expect(page.getByTestId("current-ao5")).toHaveText("12.500");
-  await expect(page.getByTestId("current-ao12")).toHaveText("-");
+  await expect(page.getByTestId("current-ao5")).not.toHaveAttribute("data-pb");
   await expect(page.getByTestId("best-ao5")).toHaveText("11.000");
-  await expect(page.getByTestId("best-ao5-times").getByRole("listitem")).toHaveText(["10.000", "12.000", "11.000", "(13.000)", "(9.000)"]);
 
   // Best AO5 -> Stats Detail with the times newest first.
-  await page.getByTestId("best-ao5-block").click();
+  await page.getByTestId("best-ao5-row").click();
   const detail = page.getByRole("dialog", { name: "Stats Detail" });
   await expect(detail.getByTestId("stats-detail-average")).toHaveText("11.000");
   await expect(detail.getByTestId("stats-detail-times").getByRole("listitem")).toHaveCount(5);
@@ -170,12 +171,12 @@ test("stats page in CubeTime's layout: blocks, Stats Detail, trend, distribution
   }
   await detail.getByRole("button", { name: "Done" }).click();
 
-  await page.getByTestId("best-single-block").click();
+  await page.getByTestId("best-single-row").click();
   await expect(page.getByTestId("solve-detail")).toContainText("9.000");
   await page.getByTestId("solve-detail").getByRole("button", { name: "Done" }).click();
 
   await expect(page.getByTestId("time-trend").getByTestId("trend-chart")).toBeVisible();
-  await page.getByTestId("time-trend").click();
+  await page.getByTestId("trend-chart").click();
   // Detailed trend: all 7 solves, the DNF marked; selecting the newest point opens it.
   const trendSheet = page.getByRole("dialog", { name: "Time Trend" });
   await expect(trendSheet.getByTestId("trend-dnf")).toHaveCount(1);
@@ -190,7 +191,8 @@ test("stats page in CubeTime's layout: blocks, Stats Detail, trend, distribution
   await expect(page.getByTestId("solve-detail")).toContainText("DNF");
   await page.getByTestId("solve-detail").getByRole("button", { name: "Done" }).click();
 
-  // 6 finished solves: 6 bins plus the "<" and ">" buckets; median (11 + 12) / 2.
+  // Spread: 6 finished solves, 6 bins plus the "<" and ">" buckets; median (11 + 12) / 2.
+  await page.getByTestId("time-trend").getByRole("button", { name: "Spread" }).click();
   await expect(page.getByTestId("distribution-bar")).toHaveCount(8);
   await expect(page.getByTestId("distribution-median")).toHaveText("11.500");
 
@@ -203,13 +205,17 @@ test("stats page works with a single solve and with only DNFs", async ({ page })
   await enterTimes(page, ["26"]);
   await page.getByRole("link", { name: "Stats" }).click();
   await expect(page.getByTestId("best-single")).toHaveText("0.260");
+  // The only solve is the best single: LAST is highlighted.
+  await expect(page.getByTestId("current-last")).toHaveAttribute("data-pb", "true");
   await expect(page.getByTestId("time-trend")).toContainText("not enough solves to");
-  await expect(page.getByTestId("time-distribution")).toContainText("not enough solves to");
+  await page.getByTestId("time-trend").getByRole("button", { name: "Spread" }).click();
+  await expect(page.getByTestId("time-trend")).toContainText("not enough solves to");
 
   await page.getByRole("link", { name: "Timer" }).click();
   await enterTimes(page, ["DNF"]);
   await page.getByRole("link", { name: "Stats" }).click();
-  await expect(page.getByTestId("solve-count-stat")).toHaveText("2");
+  await expect(page.getByTestId("current-last")).toHaveText("DNF");
+  await expect(page.getByTestId("current-last")).not.toHaveAttribute("data-pb");
   await expect(page.getByTestId("current-ao5")).toHaveText("-");
   // afterEach checks that no error reached the console.
 });
@@ -231,7 +237,8 @@ test("comp sim stats: current and best round, target reached, round results in t
   await expect(page.getByTestId("compsim-current-mo10")).toHaveText("-");
   await expect(page.getByTestId("best-single")).toHaveText("9.000");
   await expect(page.getByTestId("time-trend").getByTestId("trend-chart")).toBeVisible();
-  await expect(page.getByTestId("time-distribution")).toContainText("not enough solves to");
+  await page.getByTestId("time-trend").getByRole("button", { name: "Spread" }).click();
+  await expect(page.getByTestId("time-trend")).toContainText("not enough solves to");
 
   await page.getByTestId("compsim-best-block").click();
   const detail = page.getByRole("dialog", { name: "Stats Detail" });

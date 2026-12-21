@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { getDataStore } from "@/lib/data/client";
 import type { Solve } from "@/lib/db/schema";
-import { dayKey, heatLevel, heatmapKeys, practiceStreak, shiftKey, summarizeDays, type DailySolve, type DaySummary } from "@/lib/stats/daily";
+import { dayBars, dayKey, heatLevel, heatmapKeys, practiceStreak, shiftKey, summarizeDays, type DailySolve, type DaySummary } from "@/lib/stats/daily";
 import { formatStat } from "@/lib/stats/format";
 import { dayCsvFile } from "@/lib/export/formats";
 import { saveFiles } from "@/lib/platform/saveFiles";
@@ -81,12 +81,17 @@ export function DailyBlock({
   const nStreak = practiceStreak(mDays, sToday);
   const sDay = sSelected ?? sToday;
   const day: DaySummary | undefined = mDays.get(sDay);
+  // The day's solves as bars (user choice "C2"): blue = at or under the mean of the 30 days before.
+  const strip = useMemo(() => (day && !bAll && !bCountsOnly ? dayBars(aSolves, sDay, nDayStartHour) : null), [day, bAll, bCountsOnly, aSolves, sDay, nDayStartHour]);
   const aWeek = Array.from({ length: 7 }, (_, i) => shiftKey(sToday, i - 6));
   const nWeekMax = Math.max(1, ...aWeek.map((k) => mDays.get(k)?.nCount ?? 0));
-  const aMonths = [0, 4, 8, 12].map((nCol) => {
-    const sKey = aKeys[nCol * 7];
-    return sKey ? keyDate(sKey).toLocaleDateString("en-GB", { month: "short" }) : "";
-  });
+  // A month name every 4 weeks, left out where it would repeat the one before ("Nov", "Nov").
+  const aMonths = [0, 4, 8, 12]
+    .map((nCol) => {
+      const sKey = aKeys[nCol * 7];
+      return sKey ? keyDate(sKey).toLocaleDateString("en-GB", { month: "short" }) : "";
+    })
+    .map((sMonth, i, a) => (i > 0 && sMonth === a[i - 1] ? "" : sMonth));
   const fmt = (n: number | null) => formatStat(n, nDp);
   const [sExportError, setExportError] = useState<string | null>(null);
 
@@ -155,6 +160,18 @@ export function DailyBlock({
         <p className="-mt-[18px] self-end text-[13px] text-muted" data-testid="daily-day-count">
           {day ? `${day.nCount} ${day.nCount === 1 ? "solve" : "solves"}${nDp === "moves" && !bAll ? "" : ` · ${minutesText(day.nSolvingMs)}`}` : "No solves"}
         </p>
+        {strip && strip.aBars.length > 0 && (
+          <div className="mt-2 flex h-[30px] items-end gap-[2px]" role="img" aria-label="Solves of the day; blue ones are faster than the 30 days before" data-testid="daily-day-bars">
+            {strip.aBars.map((bar, i) => (
+              <i
+                key={i}
+                className={`block max-w-3 min-w-px flex-1 rounded-[2px] ${bar.bFast ? "bg-accent" : "bg-muted/35"} ${bar.bDnf ? "opacity-50" : ""}`}
+                style={{ height: `${bar.nHeight * 100}%` }}
+                data-fast={bar.bFast ? "true" : undefined}
+              />
+            ))}
+          </div>
+        )}
         {day && !bAll && !bCountsOnly && (
           <div className="mt-2 grid grid-cols-2 gap-2 font-mono">
             {(

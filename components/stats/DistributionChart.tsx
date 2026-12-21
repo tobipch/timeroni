@@ -1,5 +1,5 @@
 "use client";
-import { formatLegend, type Distribution } from "@/lib/stats/charts";
+import { formatBin, formatLegend, type Distribution } from "@/lib/stats/charts";
 import { formatMs, type Precision } from "@/lib/timer/time";
 import { S_GRADIENT } from "./StatsBlock";
 
@@ -16,7 +16,9 @@ export function DistributionChart({ distribution, nDp, bGlow }: { distribution: 
   const nColumns = aBars.length;
   const nFraction = nLastMs > nFirstMs ? (nMedianMs - nFirstMs) / (nLastMs - nFirstMs) : 0.5;
   const nMedianPct = ((1 + Math.min(1, Math.max(0, nFraction)) * (nColumns - 2)) / nColumns) * 100;
-  const label = (kind: string, nMs: number) => (kind === "below" ? `<${formatLegend(nMs)}` : kind === "above" ? `>${formatLegend(nMs)}` : `${formatLegend(nMs)}+`);
+  // Bins under a second wide get a decimal, or labels like "11+" would repeat.
+  const nWidth = (aBars[2]?.nFromMs ?? nLastMs) - (aBars[1]?.nFromMs ?? nFirstMs);
+  const label = (kind: string, nMs: number) => (kind === "below" ? `<${formatLegend(nMs)}` : kind === "above" ? `>${formatLegend(nMs)}` : `${formatBin(nMs, nWidth)}+`);
   return (
     <figure className="relative flex flex-col" data-testid="time-distribution-chart">
       <p className="mb-2 text-[11px] font-bold">

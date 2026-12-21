@@ -52,7 +52,7 @@ components/tutorials/ TutorialsPage (+ GesturesPage), StoryViewer (story cards),
                       TryIt (practice fields), SetupViewer (Setup: settings side by side)
 components/settings/  SettingsScreen (Account card, CubeTime cards General / Appearance / Help & About Us, then
                       storage status and error log), AccountCard (WCA sign-in, sync status)
-components/stats/     StatsScreen (CubeTime blocks), CompsimBlocks, StatsBlock, TrendChart + DistributionChart (SVG/CSS),
+components/stats/     StatsScreen, StatsCards (BEST | CURRENT), CompsimBlocks, StatsBlock, TrendCard (Trend | Spread) + DistributionChart (SVG/CSS),
                       TrendDetail (sheet: all solves, zoom, DNF marks, selectable points),
                       StatsDetail (average sheet), DailyBlock (heatmap, streak, day, last 7 days)
 components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, useToolTimer (timer machine of every tool),
@@ -69,7 +69,7 @@ lib/timer/            machine.ts (pure state machine incl. multiphase, Bluetooth
 lib/stats/            average.ts (aoN, mean, trimming), rolling.ts (all windows, best), format.ts (formatStat),
                       charts.ts also has the detailed-trend helpers (trendScale, trendY, visible range, zoom),
                       summary.ts (session stats, quick stats, BLD, phases, isBestSingle), prediction.ts
-                      (BPA/WPA, target), charts.ts (window trimming, distribution, trend, smooth path),
+                      (BPA/WPA, target), charts.ts (window trimming, distribution, overview trend, smooth path),
                       shareText.ts (Copy Average text), compsim.ts (rounds, compsimStats), calculator.ts (Tools),
                       timeGroups.ts (Times tab groups, PR ranks, scrubber marks), daily.ts (day keys with day start, day summaries, streak, heatmap), multi.ts (MultiBLD
                       points, ranking, limit, summary)

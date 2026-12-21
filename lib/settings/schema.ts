@@ -72,7 +72,10 @@ export const settingsSchema = z.object({
   bPromptDelete: z.catch(z.boolean(), true),
   bHaptics: z.catch(z.boolean(), true),
   nGestureDistance: z.catch(z.pipe(z.number().check(z.int()), z.transform(clamp(20, 300))), 50),
-  /** "Time Trend Show": number of solves in the stats time trend. */
+  /**
+   * "Time Trend Show" (CubeTime): solves in the old stats trend. No longer shown or used since the Stats
+   * redesign (2026-12-21, the trend covers the whole session); kept so stored and synced settings stay valid.
+   */
   nTimeTrendShow: z.catch(z.union([z.literal(25), z.literal(50), z.literal(80), z.literal(100), z.literal(200)]), 80),
   // Appearance.
   nScrambleFontSize: z.catch(z.pipe(z.number().check(z.int()), z.transform(clamp(15, 36))), 18),

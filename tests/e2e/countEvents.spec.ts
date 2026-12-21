@@ -34,7 +34,7 @@ test("FMC: move count entry, solution check, clock and moves in the stats", asyn
   await page.getByRole("link", { name: "Times" }).click();
   await expect(page.getByRole("button", { name: "31", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Stats" }).click();
-  await expect(page.getByTestId("stats-mean")).toHaveText("29.50");
+  await expect(page.getByTestId("current-mean")).toHaveText("29.50");
   expect(consoleProblems(page)).toEqual([]);
 });
 

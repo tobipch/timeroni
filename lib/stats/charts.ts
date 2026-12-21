@@ -1,9 +1,10 @@
 /*
  * Data for the Stats tab as in CubeTime (pure, integer ms in): which solves of an average are
  * trimmed, the time distribution (bins plus "<" / ">" outlier buckets and the median) and the
- * time trend (last N non-DNF singles, axis ticks, a smoothed curve).
+ * time trend (every solve, a rolling average and the best-single steps).
  */
 import { DNF, trimEachEnd } from "./average";
+import { rollingAverage } from "./rolling";
 
 /** One solve of an average window: its index (oldest first) and whether it is trimmed. */
 export interface WindowEntry {
@@ -70,21 +71,88 @@ export function distribution(aValues: readonly number[]): Distribution | null {
   };
 }
 
-export interface Trend {
-  /** Last N non-DNF values, oldest first. */
-  aValues: number[];
-  /** 5 axis values from min to max (equal steps). */
+/** A point of the Stats tab's time trend: position in the session (oldest first) and value. */
+export interface OverviewPoint {
+  nIndex: number;
+  nValue: number;
+}
+
+/** The Stats tab's time trend (user choice "A"): every solve as a dot, a rolling average, the best-single steps. */
+export interface OverviewTrend {
+  /** Number of results (DNFs included): the x axis runs from 0 to nCount - 1. */
+  nCount: number;
+  /** Non-DNF results, thinned to about N_TREND_DOTS. */
+  aDots: OverviewPoint[];
+  /** Rolling average (aoN of nWindow), thinned; empty without a window. */
+  aLine: OverviewPoint[];
+  nWindow: number | null;
+  /** Best single so far: a point at every new best and one at the end. */
+  aSteps: OverviewPoint[];
+  /** Axis values, low to high; the plot spans aTicks[0] .. last tick. */
   aTicks: number[];
 }
 
-/** CubeTime's time trend: the last `nCount` singles without DNFs; null with fewer than 2. */
-export function trend(aValues: readonly number[], nCount: number): Trend | null {
-  const aFinite = aValues.filter((n) => n !== DNF).slice(-nCount);
+const N_TREND_DOTS = 700;
+const N_TREND_LINE = 400;
+/** Tick steps (ms): the first one that gives at most 5 steps over the range. */
+const A_TICK_STEPS = [100, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 30_000, 60_000, 120_000, 300_000, 600_000, 1_800_000, 3_600_000];
+
+function thin(aPoints: OverviewPoint[], nMax: number): OverviewPoint[] {
+  if (aPoints.length <= nMax) return aPoints;
+  const nStride = Math.ceil(aPoints.length / nMax);
+  const aOut = aPoints.filter((_, i) => i % nStride === 0);
+  const last = aPoints[aPoints.length - 1] as OverviewPoint;
+  if (aOut[aOut.length - 1] !== last) aOut.push(last);
+  return aOut;
+}
+
+/**
+ * Time trend of a whole session (values oldest first, DNF included): the line is ao100 from 1000
+ * results, ao12 from 24, none below. The axis is cut at the 98th percentile so a few very slow early
+ * solves do not flatten the rest (dots above are drawn at the top). Null with fewer than 2 non-DNF results.
+ */
+export function overviewTrend(aValues: readonly number[]): OverviewTrend | null {
+  const aFinite: OverviewPoint[] = [];
+  aValues.forEach((nValue, nIndex) => {
+    if (nValue !== DNF) aFinite.push({ nIndex, nValue });
+  });
   if (aFinite.length < 2) return null;
-  const nMin = Math.min(...aFinite);
-  const nMax = Math.max(...aFinite);
-  const nStep = (nMax - nMin) / 4;
-  return { aValues: aFinite, aTicks: [0, 1, 2, 3, 4].map((i) => nMin + i * nStep) };
+  const nWindow = aValues.length >= 1000 ? 100 : aValues.length >= 24 ? 12 : null;
+  const aLine: OverviewPoint[] = [];
+  if (nWindow) {
+    rollingAverage(aValues, nWindow).forEach((nValue, nIndex) => {
+      if (nValue !== null && nValue !== DNF) aLine.push({ nIndex, nValue });
+    });
+  }
+  const aSteps: OverviewPoint[] = [];
+  let nBest = DNF;
+  for (const point of aFinite) {
+    if (point.nValue < nBest) {
+      nBest = point.nValue;
+      aSteps.push(point);
+    }
+  }
+  aSteps.push({ nIndex: aValues.length - 1, nValue: nBest });
+
+  const aSorted = aFinite.map((p) => p.nValue).sort((a, b) => a - b);
+  const nLow = aSorted[0] as number;
+  const nP98 = aSorted[Math.min(aSorted.length - 1, Math.floor(aSorted.length * 0.98))] as number;
+  const nHigh = Math.max(nP98, ...aLine.map((p) => p.nValue), nLow + 1);
+  const nStep = A_TICK_STEPS.find((n) => (nHigh - nLow) / n <= 5) ?? (A_TICK_STEPS[A_TICK_STEPS.length - 1] as number);
+  const nFirst = Math.floor(nLow / nStep) * nStep;
+  const aTicks: number[] = [];
+  for (let n = nFirst; n < nHigh + nStep; n += nStep) aTicks.push(n);
+  return { nCount: aValues.length, aDots: thin(aFinite, N_TREND_DOTS), aLine: thin(aLine, N_TREND_LINE), nWindow, aSteps, aTicks };
+}
+
+/** Axis label of a distribution bin: one decimal where whole seconds would repeat (bins under 1 s). */
+export function formatBin(nMs: number, nWidthMs: number): string {
+  if (nMs < 10_000 || nWidthMs >= 1000) return formatLegend(nMs);
+  const nTenths = Math.floor(nMs / 100);
+  const nSeconds = Math.floor(nTenths / 10);
+  const nMinutes = Math.floor(nSeconds / 60);
+  const sSeconds = `${nMinutes > 0 ? String(nSeconds % 60).padStart(2, "0") : nSeconds % 60}.${nTenths % 10}`;
+  return nMinutes > 0 ? `${nMinutes}:${sSeconds}` : sSeconds;
 }
 
 /**

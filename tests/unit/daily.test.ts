@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DNF } from "@/lib/stats/average";
-import { bestWindow, dayKey, dayStartMs, heatLevel, heatmapKeys, practiceStreak, shiftKey, summarizeDays, weekdayOf, type DailySolve } from "@/lib/stats/daily";
+import { bestWindow, dayBars, dayKey, dayStartMs, heatLevel, heatmapKeys, practiceStreak, shiftKey, summarizeDays, weekdayOf, type DailySolve } from "@/lib/stats/daily";
 
 const at = (nDay: number, nHour: number, nMinute = 0) => new Date(2026, 11, nDay, nHour, nMinute).getTime();
 const solve = (createdAt: number, timeMs: number, penalty: DailySolve["penalty"] = "none"): DailySolve => ({ createdAt, timeMs, penalty });
@@ -108,5 +108,39 @@ describe("bestWindow equals the naive search", () => {
       }),
       { numRuns: 300 },
     );
+  });
+});
+
+describe("dayBars", () => {
+  const at = (sDay: string, nHour: number) => {
+    const [y, m, d] = sDay.split("-").map(Number) as [number, number, number];
+    return new Date(y, m - 1, d, nHour).getTime();
+  };
+  const solve = (timeMs: number, createdAt: number, penalty: "none" | "plus2" | "dnf" = "none"): DailySolve => ({ timeMs, penalty, createdAt });
+
+  it("marks the day's solves against the 30 days before, oldest first", () => {
+    const aSolves = [
+      solve(12000, at("2026-12-01", 10)),
+      solve(14000, at("2026-12-10", 10)),
+      // 40 days before: not part of the reference.
+      solve(5000, at("2026-11-10", 10)),
+      solve(15000, at("2026-12-20", 12)),
+      solve(11000, at("2026-12-20", 11)),
+      solve(10000, at("2026-12-20", 13), "dnf"),
+      // The next day (day starts at 4 h): not shown.
+      solve(9000, at("2026-12-21", 5)),
+    ];
+    const { aBars, nBaseMs } = dayBars(aSolves, "2026-12-20", 4);
+    expect(nBaseMs).toBe(13000);
+    expect(aBars).toEqual([
+      { nHeight: 0.15, bFast: true, bDnf: false },
+      { nHeight: 1, bFast: false, bDnf: false },
+      { nHeight: 1, bFast: false, bDnf: true },
+    ]);
+  });
+
+  it("uses the day's own mean without earlier solves; one solve is a middle bar", () => {
+    expect(dayBars([solve(12000, at("2026-12-20", 10))], "2026-12-20", 0)).toEqual({ aBars: [{ nHeight: 0.6, bFast: true, bDnf: false }], nBaseMs: 12000 });
+    expect(dayBars([], "2026-12-20", 0)).toEqual({ aBars: [], nBaseMs: null });
   });
 });

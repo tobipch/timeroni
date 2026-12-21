@@ -137,3 +137,39 @@ export function heatLevel(nCount: number, nMax: number): number {
   if (nCount <= 0 || nMax <= 0) return 0;
   return Math.min(4, Math.max(1, Math.ceil((nCount / nMax) * 4)));
 }
+
+export interface DayBar {
+  /** 0.15 (fastest of the day) ... 1 (slowest); DNFs are 1. */
+  nHeight: number;
+  /** At or under the mean of the 30 days before the day. */
+  bFast: boolean;
+  bDnf: boolean;
+}
+
+function keyStartMs(sKey: string, nDayStartHour: number): number {
+  const [nYear, nMonth, nDay] = sKey.split("-").map(Number) as [number, number, number];
+  return new Date(nYear, nMonth - 1, nDay, nDayStartHour).getTime();
+}
+
+/**
+ * The day's solves as small bars, oldest first (user choice "C2": the parts of the old "Today" card that
+ * stay). The reference is the mean of the 30 days before the day, or the day's own mean without them.
+ */
+export function dayBars(aSolves: readonly DailySolve[], sDay: string, nDayStartHour: number): { aBars: DayBar[]; nBaseMs: number | null } {
+  const nStart = keyStartMs(sDay, nDayStartHour);
+  const nEnd = keyStartMs(shiftKey(sDay, 1), nDayStartHour);
+  const nFrom = keyStartMs(shiftKey(sDay, -30), nDayStartHour);
+  const aDay = aSolves.filter((s) => s.createdAt >= nStart && s.createdAt < nEnd).sort((a, b) => a.createdAt - b.createdAt);
+  const aBefore = aSolves.filter((s) => s.createdAt >= nFrom && s.createdAt < nStart);
+  const aValues = aDay.map(effectiveMs);
+  const nBaseMs = sessionMean((aBefore.length > 0 ? aBefore : aDay).map(effectiveMs));
+  const aOk = aValues.filter((n) => n !== DNF);
+  const nMin = aOk.length > 0 ? Math.min(...aOk) : 0;
+  const nRange = aOk.length > 0 ? Math.max(...aOk) - nMin : 0;
+  const aBars = aValues.map((nValue) =>
+    nValue === DNF
+      ? { nHeight: 1, bFast: false, bDnf: true }
+      : { nHeight: nRange > 0 ? 0.15 + 0.85 * ((nValue - nMin) / nRange) : 0.6, bFast: nBaseMs !== null && nValue <= nBaseMs, bDnf: false },
+  );
+  return { aBars, nBaseMs };
+}

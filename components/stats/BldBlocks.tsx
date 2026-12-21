@@ -1,40 +1,5 @@
 import { monotonePath } from "@/lib/stats/charts";
 
-/** Success ring (user choice "C"): share of successful attempts of the session, count and mean below. */
-export function SuccessRing({ nSuccess, nTotal }: { nSuccess: number; nTotal: number }) {
-  const nRate = nTotal === 0 ? 0 : nSuccess / nTotal;
-  const nRadius = 26;
-  const nCircumference = 2 * Math.PI * nRadius;
-  return (
-    <div className="mt-2.5 flex items-center gap-3" data-testid="success-ring">
-      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true" className="shrink-0">
-        <circle cx="32" cy="32" r={nRadius} fill="none" className="stroke-holding/25" strokeWidth="7" />
-        {nSuccess > 0 && (
-          <circle
-            cx="32"
-            cy="32"
-            r={nRadius}
-            fill="none"
-            className="stroke-ready"
-            strokeWidth="7"
-            strokeLinecap="round"
-            strokeDasharray={`${nCircumference * nRate} ${nCircumference}`}
-            transform="rotate(-90 32 32)"
-          />
-        )}
-      </svg>
-      <div className="min-w-0">
-        <p className="font-mono text-[26px] leading-tight font-bold" data-testid="success-rate">
-          {nTotal === 0 ? "-" : `${Math.round(nRate * 100)}%`}
-        </p>
-        <p className="font-mono text-[13px] text-muted" data-testid="success-count">
-          {nSuccess} / {nTotal}
-        </p>
-      </div>
-    </div>
-  );
-}
-
 const N_WIDTH = 300;
 const N_HEIGHT = 90;
 

@@ -97,9 +97,10 @@ test("20'000 solves: smooth list, instant timer", async ({ page }) => {
   const nStatsStart = Date.now();
   await page.getByRole("link", { name: "Stats" }).click();
   await expect(page.getByTestId("best-ao100")).not.toHaveText("-");
-  await expect(page.getByTestId("time-trend").getByTestId("trend-chart")).toBeVisible();
-  await expect(page.getByTestId("time-distribution-chart")).toBeVisible();
+  await expect(page.getByTestId("time-trend").getByTestId("trend-line")).toBeVisible();
   const nStatsMs = Date.now() - nStatsStart;
+  await page.getByTestId("time-trend").getByRole("button", { name: "Spread" }).click();
+  await expect(page.getByTestId("time-distribution-chart")).toBeVisible();
 
 
   console.log(

@@ -64,7 +64,9 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
 - Standard: CURRENT STATS (AO5, AO12, AO100) | SOLVE COUNT, SESSION MEAN; BEST SINGLE (gradient block)
   + BEST STATS (AO12, AO100) | BEST AO5 with its 5 solves; AVERAGE PHASES (multiphase); TIME TREND
   (singles, last N solves; tap -> "Time Trend" sheet with zoom and DNF markers); TIME DISTRIBUTION (up to
-  8 bins, outliers "<" ">", median line).
+  8 bins, outliers "<" ">", median line). Accepted exception (Tobi 2026-12-21, redesign "C2"): Timeroni
+  shows BEST | CURRENT cards, one TIME TREND card over the whole session with a Spread toggle for the
+  distribution, and per-solve bars in Daily; "Time Trend Show" is not offered (see docs/stats.md).
 - Comp sim: CURRENT / AVERAGES | BEST SINGLE / BEST; TARGET, REACHED; REACHED TARGETS bar; CURRENT MO10
   AO5, BEST MO10 AO5; trend and distribution of round averages.
 - "Stats Detail" sheet: average, puzzle | name, "Copy Average" / "Share Average", TIMES list (newest

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DNF } from "@/lib/stats/average";
-import { distribution, formatLegend, monotonePath, nearestTrendIndex, smoothPath, trend, trendScale, trendY, visibleTrendRange, windowEntries, zoomTrendInterval } from "@/lib/stats/charts";
+import { distribution, formatBin, formatLegend, monotonePath, nearestTrendIndex, overviewTrend, smoothPath, trendScale, trendY, visibleTrendRange, windowEntries, zoomTrendInterval } from "@/lib/stats/charts";
 
 describe("windowEntries", () => {
   it("marks the fastest and slowest of an ao5 as trimmed (DNF is slowest, ties: earlier first)", () => {
@@ -51,12 +51,49 @@ describe("distribution", () => {
   });
 });
 
-describe("trend", () => {
-  it("uses the last N singles without DNFs and five ticks", () => {
-    expect(trend([1000, DNF], 10)).toBeNull();
-    const result = trend([9000, DNF, 13000, 11000, 15000], 3);
-    expect(result?.aValues).toEqual([13000, 11000, 15000]);
-    expect(result?.aTicks).toEqual([11000, 12000, 13000, 14000, 15000]);
+describe("overview trend (Stats tab)", () => {
+  it("needs two non-DNF results", () => {
+    expect(overviewTrend([1000, DNF])).toBeNull();
+    expect(overviewTrend([])).toBeNull();
+  });
+  it("few solves: dots and best-single steps, no line", () => {
+    const result = overviewTrend([12000, DNF, 11000, 13000, 10500]);
+    expect(result?.nCount).toBe(5);
+    expect(result?.nWindow).toBeNull();
+    expect(result?.aLine).toEqual([]);
+    expect(result?.aDots.map((p) => p.nIndex)).toEqual([0, 2, 3, 4]);
+    expect(result?.aSteps).toEqual([
+      { nIndex: 0, nValue: 12000 },
+      { nIndex: 2, nValue: 11000 },
+      { nIndex: 4, nValue: 10500 },
+      { nIndex: 4, nValue: 10500 },
+    ]);
+    // Range 10.5 .. 13 s: five 0.5 s steps.
+    expect(result?.aTicks).toEqual([10500, 11000, 11500, 12000, 12500, 13000]);
+  });
+  it("ao12 from 24 results, ao100 from 1000; thinned; axis cut at the 98th percentile", () => {
+    const a24 = Array.from({ length: 24 }, (_, i) => 10000 + (i % 5) * 100);
+    expect(overviewTrend(a24)?.nWindow).toBe(12);
+    expect(overviewTrend(a24)?.aLine).toHaveLength(13);
+    const aMany = Array.from({ length: 2000 }, (_, i) => (i < 10 ? 600_000 : 10000 + (i % 7) * 200));
+    const result = overviewTrend(aMany);
+    expect(result?.nWindow).toBe(100);
+    expect(result?.aDots.length).toBeLessThanOrEqual(701);
+    expect(result?.aDots[result.aDots.length - 1]?.nIndex).toBe(1999);
+    expect(result?.aLine.length).toBeLessThanOrEqual(401);
+    // The ten 10-minute outliers do not stretch the axis, but the line stays inside it.
+    const nTop = result?.aTicks[result.aTicks.length - 1] ?? 0;
+    expect(nTop).toBeLessThan(600_000);
+    expect(Math.max(...(result?.aLine ?? []).map((p) => p.nValue))).toBeLessThanOrEqual(nTop);
+  });
+});
+
+describe("distribution bin labels", () => {
+  it("adds a decimal only where whole seconds would repeat", () => {
+    expect(formatBin(9876, 300)).toBe("9.8");
+    expect(formatBin(11400, 2000)).toBe("11");
+    expect(formatBin(11460, 300)).toBe("11.4");
+    expect(formatBin(62340, 500)).toBe("1:02.3");
   });
 });
 

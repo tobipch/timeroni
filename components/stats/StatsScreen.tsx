@@ -10,20 +10,19 @@ import { UndoToast } from "@/components/timer/UndoToast";
 import { SolveDetail } from "@/components/times/SolveDetail";
 import { getDataStore, useCompleteData } from "@/lib/data/client";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
-import { distribution, trend, windowEntries } from "@/lib/stats/charts";
 import { buildRounds, compsimStats, type Round } from "@/lib/stats/compsim";
 import { sessionData } from "@/lib/stats/sessionCache";
-import { accuracyBuckets, phaseMeans, smoothRates, type AverageKey } from "@/lib/stats/summary";
+import { accuracyBuckets, phaseMeans, smoothRates } from "@/lib/stats/summary";
 import { bestStat, currentStat, parseStat, sessionStats, statLabel, type StatSpec } from "@/lib/stats/customAverages";
 import { formatResult } from "@/lib/timer/time";
-import { effectiveMs } from "@/lib/stats/average";
-import { DistributionChart } from "./DistributionChart";
+import { DNF, effectiveMs } from "@/lib/stats/average";
 import { DailyBlock } from "./DailyBlock";
-import { AccuracyChart, SuccessRing } from "./BldBlocks";
+import { AccuracyChart } from "./BldBlocks";
 import { CompsimBlocks } from "./CompsimBlocks";
-import { BigValue, NotEnough, SmallValue, StatsBlock, TimeList } from "./StatsBlock";
+import { NotEnough, StatsBlock } from "./StatsBlock";
+import { StatsCards, type StatRow } from "./StatsCards";
+import { TrendCard } from "./TrendCard";
 import { StatsDetail, type AverageRef } from "./StatsDetail";
-import { TrendChart } from "./TrendChart";
 import { TrendDetail } from "./TrendDetail";
 import { PageMain } from "@/components/shell/PageMain";
 
@@ -42,8 +41,6 @@ const A_PHASE_COLOURS = [
   { sFill: "#fe5b5b", sText: "#000000" },
 ] as const;
 const phaseColour = (i: number) => A_PHASE_COLOURS[i % A_PHASE_COLOURS.length] as (typeof A_PHASE_COLOURS)[number];
-
-const M_SIZE: Record<AverageKey, number> = { mo3: 3, ao5: 5, ao12: 12, ao50: 50, ao100: 100, ao1000: 1000 };
 
 function formatWhen(nMs: number): string {
   return new Date(nMs).toLocaleString(undefined, { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -69,7 +66,7 @@ export function StatsScreen() {
   const compsim = useMemo(() => (bCompsim ? compsimStats(buildRounds(data.solves), nTargetMs) : null), [bCompsim, data.solves, nTargetMs]);
   // Comp sim sessions chart their round results (as in CubeTime), the others their singles.
   const aChartValues = compsim ? compsim.aResults : stats.values;
-  const trendData = useMemo(() => trend(aChartValues, settings.nTimeTrendShow), [aChartValues, settings.nTimeTrendShow]);
+  const aChartTimes = useMemo(() => (compsim ? undefined : aOldestFirst.map((solve) => solve.createdAt)), [compsim, aOldestFirst]);
   // Detailed trend (sheet): every solve (comp sim: every finished round), DNFs included.
   const aCompleteRounds = useMemo(() => (bCompsim ? buildRounds(data.solves).filter((r) => r.nResultMs !== null).reverse() : []), [bCompsim, data.solves]);
   const trendDetail = useMemo(() => {
@@ -85,29 +82,13 @@ export function StatsScreen() {
       aLabels: aOldestFirst.map((solve) => ({ sTime: formatResult(solve.timeMs, solve.penalty, nDp), sWhen: formatWhen(solve.createdAt) })),
     };
   }, [bTrendSheet, bCompsim, aCompleteRounds, aOldestFirst, nDp]);
-  const dist = useMemo(() => distribution(aChartValues), [aChartValues]);
   // Blindfolded (user choice "C"): success ring and accuracy chart (SUCCESS / WO50 come from the custom stats).
   const bBld = !bCompsim && /^\d{3}bf$/.test(session?.event ?? "");
-  const bld = useMemo(() => {
-    if (!bBld) return null;
-    return {
-      nSuccess: aOldestFirst.filter((s) => s.penalty !== "dnf").length,
-      aAccuracy: ((a) => (a ? smoothRates(a) : null))(accuracyBuckets(aOldestFirst)),
-    };
-  }, [bBld, aOldestFirst]);
+  const bld = useMemo(() => (bBld ? { aAccuracy: ((a) => (a ? smoothRates(a) : null))(accuracyBuckets(aOldestFirst)) } : null), [bBld, aOldestFirst]);
   const nPhases = session?.type === "multiphase" ? (session.nPhases ?? 2) : 0;
   const aPhaseMeans = useMemo(() => (nPhases > 0 ? phaseMeans(aOldestFirst, nPhases) : []), [nPhases, aOldestFirst]);
   const detail = sDetailId ? (data.solves.find((s) => s.id === sDetailId) ?? null) : null;
 
-  /** Opens the Stats Detail of an average: its best window or the current one. */
-  const openAverage = (key: AverageKey, bBest: boolean) => {
-    const avg = stats.averages[key];
-    const nEnd = bBest ? avg.best?.nIndex : aOldestFirst.length - 1;
-    const nValue = bBest ? avg.best?.nValue : avg.nCurrent;
-    if (nEnd === undefined || nValue === undefined || nValue === null) return;
-    setAverage({ sName: key.toUpperCase(), nValueMs: nValue, nEnd, nSize: M_SIZE[key], bMean: key === "mo3" });
-  };
-  const fmt = (n: number | null | undefined) => (n === null || n === undefined ? null : formatStat(n, nDp));
   const openRound = (round: Round) => {
     if (round.nResultMs === null) return;
     setAverage({
@@ -134,20 +115,50 @@ export function StatsScreen() {
         bWindow && nValue !== null && nValue !== undefined && nEnd !== undefined
           ? () => setAverage({ sName: statLabel(sId), nValueMs: nValue, nEnd, nSize, bMean: spec.kind === "mo" })
           : undefined;
+      const nCurrentMs = current.kind === "time" ? current.nMs : null;
       return {
         sId,
+        kind: spec.kind,
         sCurrent,
         sBest: best ? formatStat(best.nValue, nDp) : null,
+        // The current window is the best one (exact values; DNF windows never count).
+        bPb: nCurrentMs !== null && nCurrentMs !== DNF && best !== null && best.nValue !== DNF && nCurrentMs <= best.nValue + 1e-6,
         bHasBest: spec.kind === "ao" || spec.kind === "mo" || spec.kind === "wo",
         onOpenCurrent: open(current.kind === "time" ? current.nMs : null, aOldestFirst.length - 1),
         onOpenBest: open(best?.nValue, best?.nIndex),
       };
     });
   }, [session, data.solves, stats.values, nDp, aOldestFirst.length]);
-  const aBests = aCustom.filter((c) => c.bHasBest && c.sId !== "ao5");
-  const bestAo5 = stats.averages.ao5.best;
-  const aBestAo5 = bestAo5 ? windowEntries(stats.values, bestAo5.nIndex, 5, false) : [];
   const bestSingle = stats.bestSingle ? aOldestFirst[stats.bestSingle.nIndex] : undefined;
+  const lastSolve = aOldestFirst[aOldestFirst.length - 1];
+  // BEST / CURRENT (user choice "C2"): windows with a best first, mean / success (no best) after them,
+  // "best" left out (the Single row shows it).
+  const aWindows = aCustom.filter((c) => c.bHasBest);
+  const aCurrentRows: StatRow[] = [
+    {
+      sId: "last",
+      sLabel: "LAST",
+      sValue: lastSolve ? formatResult(lastSolve.timeMs, lastSolve.penalty, nDp) : null,
+      bPb: lastSolve !== undefined && lastSolve === bestSingle,
+      onOpen: lastSolve ? () => setDetailId(lastSolve.id) : undefined,
+    },
+    ...[...aWindows, ...aCustom.filter((c) => !c.bHasBest && c.kind !== "best")].map((c) => ({
+      sId: c.sId,
+      sLabel: statLabel(c.sId),
+      sValue: c.sCurrent,
+      bPb: c.bPb,
+      onOpen: c.onOpenCurrent,
+    })),
+  ];
+  const aBestRows: StatRow[] = [
+    {
+      sId: "single",
+      sLabel: "SINGLE",
+      sValue: bestSingle ? formatResult(bestSingle.timeMs, bestSingle.penalty, nDp) : null,
+      onOpen: bestSingle ? () => setDetailId(bestSingle.id) : undefined,
+    },
+    ...aWindows.map((c) => ({ sId: c.sId, sLabel: statLabel(c.sId), sValue: c.sBest, onOpen: c.onOpenBest })),
+  ];
   const nPhaseTotal = aPhaseMeans.reduce<number>((n, m) => n + (m ?? 0), 0);
 
   return (
@@ -180,63 +191,18 @@ export function StatsScreen() {
               onOpenSolve={setDetailId}
             />
           ) : (
-          <div className="grid grid-cols-2 gap-2.5">
-            <StatsBlock sTitle="CURRENT STATS" nHeight={160} bTappable sTestId="current-stats">
-              {/* Three rows must fit the 160 px block (title 20, rows 3 x 39, padding 16). */}
-              <div className="mt-0.5 flex flex-col gap-0.5">
-                {/* The session's custom stats (user request): its first three here, all of them on the timer. */}
-                {aCustom.slice(0, 3).map((c) => (
-                  <SmallValue key={c.sId} sLabel={statLabel(c.sId)} sValue={c.sCurrent} onClick={c.onOpenCurrent} sTestId={`current-${c.sId}`} />
-                ))}
-              </div>
-            </StatsBlock>
-            {bld ? (
-              <StatsBlock sTitle="SOLVES · SUCCESS" nHeight={160} sTestId="success-block">
-                <SuccessRing nSuccess={bld.nSuccess} nTotal={stats.nCount} />
-                <p className="mt-2 text-[13px] text-muted">
-                  MEAN{" "}
-                  <span className="font-mono font-bold text-fg" data-testid="stats-mean">
-                    {fmt(stats.nMeanMs) ?? "-"}
-                  </span>
-                </p>
-              </StatsBlock>
-            ) : (
-              <div className="flex flex-col gap-2.5">
-                <StatsBlock sTitle="SOLVE COUNT" nHeight={75}>
-                  <BigValue sValue={String(stats.nCount)} sTestId="solve-count-stat" />
-                </StatsBlock>
-                <StatsBlock sTitle="SESSION MEAN" nHeight={75}>
-                  <BigValue sValue={fmt(stats.nMeanMs)} sTestId="stats-mean" />
-                </StatsBlock>
-              </div>
-            )}
+            <StatsCards aBest={aBestRows} aCurrent={aCurrentRows} />
+          )}
 
-            <div className="flex flex-col gap-2.5">
-              <StatsBlock sTitle="BEST SINGLE" nHeight={75} bColoured onClick={bestSingle ? () => setDetailId(bestSingle.id) : undefined} sTestId="best-single-block">
-                <BigValue sValue={bestSingle ? formatResult(bestSingle.timeMs, bestSingle.penalty, nDp) : null} sTestId="best-single" />
-              </StatsBlock>
-              <StatsBlock sTitle="BEST STATS" nHeight={130} bTappable>
-                {/* Best of each custom average (AO5 has its own block; mean and rates have no "best"). */}
-                <div className={`mt-1 grid gap-x-3 gap-y-1 ${aBests.length > 2 ? "grid-cols-2" : "grid-cols-1"}`}>
-                  {aBests.slice(0, 4).map((c) => (
-                    <SmallValue key={c.sId} sLabel={statLabel(c.sId)} sValue={c.sBest} onClick={c.onOpenBest} sTestId={`best-${c.sId}`} />
-                  ))}
-                  {aBests.length === 0 && <p className="text-sm text-muted">Add an average to see its best.</p>}
-                </div>
-              </StatsBlock>
-            </div>
-            <StatsBlock sTitle="BEST AO5" nHeight={215} onClick={bestAo5 ? () => openAverage("ao5", true) : undefined} sTestId="best-ao5-block">
-              <BigValue sValue={fmt(bestAo5?.nValue)} bGradientText sTestId="best-ao5" />
-              <TimeList
-                aEntries={aBestAo5.flatMap((entry) => {
-                  const solve = aOldestFirst[entry.nIndex];
-                  return solve ? [{ sKey: solve.id, sTime: formatResult(solve.timeMs, solve.penalty, nDp), bTrimmed: entry.bTrimmed }] : [];
-                })}
-                sTrimmedClass="text-muted"
-                sTestId="best-ao5-times"
-              />
-            </StatsBlock>
-          </div>
+          {!bMulti && (
+            <TrendCard
+              aValues={aChartValues}
+              aTimes={aChartTimes}
+              nDp={nDp}
+              bGlow={settings.bGraphGlow}
+              bAnimate={settings.bGraphAnimation}
+              onOpen={() => setTrendSheet(true)}
+            />
           )}
 
           {nPhases > 0 && (
@@ -278,30 +244,6 @@ export function StatsScreen() {
                 <p className="m-auto text-center text-sm text-muted">needs 20 attempts</p>
               )}
             </StatsBlock>
-          )}
-
-          {!bMulti && (
-          <>
-          <StatsBlock sTitle="TIME TREND" nHeight={trendData ? 310 : 150} onClick={trendData ? () => setTrendSheet(true) : undefined} sTestId="time-trend">
-            {trendData ? (
-              <div className="mt-3">
-                <TrendChart trend={trendData} bGlow={settings.bGraphGlow} bAnimate={settings.bGraphAnimation} bMoves={nDp === "moves"} />
-              </div>
-            ) : (
-              <NotEnough />
-            )}
-          </StatsBlock>
-
-          <StatsBlock sTitle="TIME DISTRIBUTION" nHeight={dist ? 300 : 150} sTestId="time-distribution">
-            {dist ? (
-              <div className="mt-2">
-                <DistributionChart distribution={dist} nDp={nDp} bGlow={settings.bGraphGlow} />
-              </div>
-            ) : (
-              <NotEnough />
-            )}
-          </StatsBlock>
-          </>
           )}
 
           <DailyBlock aSessionSolves={data.solves} nDp={nDp} nDayStartHour={settings.nDayStartHour} bCountsOnly={bMulti} />

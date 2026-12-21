@@ -36,6 +36,8 @@
   --color-ready: #2bc773;
   --color-warn-8: #ffe411;
   --color-warn-12: #ff8d49;
+  /* Best-single steps in the Stats tab's time trend. */
+  --color-pb-step: #ffd45c;
   /* Theme presets (lib/settings/themes.ts) set --p-* on <html>; the original colours are the fallbacks. */
   --color-gradient-from: var(--p-g1, #91b0ff);
   --color-gradient-to: var(--p-g2, #365deb);
@@ -53,6 +55,7 @@
     --color-muted: #656669;
     --color-accent: var(--p-light-accent, #496ddf);
     --color-accent-text: var(--p-light-accent-text, #405fc3);
+    --color-pb-step: #b88400;
     color-scheme: light;
   }
 }
@@ -66,6 +69,7 @@
   --color-muted: #656669;
   --color-accent: var(--p-light-accent, #496ddf);
   --color-accent-text: var(--p-light-accent-text, #405fc3);
+  --color-pb-step: #b88400;
   color-scheme: light;
 }
 :root {

@@ -64,35 +64,6 @@ export function BigValue({ sValue, bGradientText = false, sTestId }: { sValue: s
   );
 }
 
-/** Small labelled row (CURRENT STATS / BEST STATS); tappable when it has a value and a handler. */
-export function SmallValue({ sLabel, sValue, onClick, sTestId }: { sLabel: string; sValue: string | null; onClick?: () => void; sTestId?: string }) {
-  const value =
-    sValue === null ? (
-      <span className="text-[20px] leading-[24px] font-medium text-muted" data-testid={sTestId}>
-        -
-      </span>
-    ) : (
-      <span className="font-mono leading-[24px] font-bold whitespace-nowrap tabular-nums" style={{ fontSize: fitFontSize(sValue, 22) }} data-testid={sTestId}>
-        {sValue}
-      </span>
-    );
-  const label = <span className="text-[13px] leading-[15px] font-medium text-muted">{sLabel}</span>;
-  if (onClick && sValue !== null) {
-    return (
-      <button type="button" className="flex flex-col items-start text-left" onClick={onClick}>
-        {label}
-        {value}
-      </button>
-    );
-  }
-  return (
-    <div className="flex flex-col">
-      {label}
-      {value}
-    </div>
-  );
-}
-
 /** The times of an average (BEST AO5, comp sim rounds); trimmed ones in parentheses, all fitted to the block. */
 export function TimeList({ aEntries, sTrimmedClass, sTestId }: { aEntries: { sKey: string; sTime: string; bTrimmed: boolean }[]; sTrimmedClass: string; sTestId: string }) {
   const aTexts = aEntries.map((e) => (e.bTrimmed ? `(${e.sTime})` : e.sTime));

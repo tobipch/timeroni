@@ -231,12 +231,12 @@ test("stats card: long averages (minutes, hours) shrink to fit their cells", asy
   await expect(page.getByTestId("stat-ao100")).toHaveText(/^62:0\d\.\d{3}$/);
   await expectInside();
 
-  // The Stats tab: every value stays inside its block, also vertically (CURRENT STATS has 3 rows).
+  // The Stats tab: every value stays inside its card (BEST / CURRENT), also vertically.
   await page.getByRole("link", { name: "Stats" }).click();
   await expect(page.getByTestId("current-ao5")).toHaveText(/^62:0\d\.\d{3}$/);
-  for (const sId of ["current-ao5", "current-ao12", "current-ao100", "stats-mean", "best-single", "best-ao12", "best-ao100", "best-ao5", "best-ao5-times"]) {
+  for (const sId of ["current-last", "current-ao5", "current-ao12", "current-ao100", "current-mean", "best-single", "best-ao12", "best-ao100", "best-ao5"]) {
     const nOverflow = await page.getByTestId(sId).evaluate((el) => {
-      const elBlock = el.closest("section, button[data-testid]") ?? el.parentElement;
+      const elBlock = el.closest("section") ?? el.parentElement;
       if (!elBlock) return -1;
       const value = el.getBoundingClientRect();
       const block = elBlock.getBoundingClientRect();
@@ -322,11 +322,10 @@ test("BLD sessions show SUCCESS and WO50 instead of AO12 and AO100", async ({ pa
   await expect(page.getByTestId("stat-ao12")).toHaveCount(0);
   await expect(page.getByTestId("stat-ao100")).toHaveCount(0);
 
-  // Stats tab: success ring, SUCCESS / WO50, best WO50 and the accuracy chart instead of AO12 / AO100.
+  // Stats tab: SUCCESS / WO50, best WO50 and the accuracy chart instead of AO12 / AO100.
   await page.getByRole("link", { name: "Stats" }).click();
-  await expect(page.getByTestId("success-count")).toHaveText("33 / 50");
-  await expect(page.getByTestId("success-rate")).toHaveText("66%");
   await expect(page.getByTestId("current-success")).toHaveText("66.00%");
+  await expect(page.getByTestId("best-success")).toHaveCount(0);
   await expect(page.getByTestId("current-wo50")).toHaveText(/^1:0\d\.\d{3}$/);
   await expect(page.getByTestId("best-wo50")).toHaveText(/^1:0\d\.\d{3}$/);
   await expect(page.getByTestId("accuracy-chart")).toBeVisible();
