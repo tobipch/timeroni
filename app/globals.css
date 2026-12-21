@@ -279,11 +279,12 @@ html[data-font-full] {
   .hide-when-active {
   visibility: hidden;
 }
-/* The first 250 ms of a hold from rest change nothing on screen (swipes stay calm, user request). */
-.timer-root[data-arming][data-phase="holding"] .hide-when-active {
+/* The first 250 ms of a hold from rest change nothing on screen, also when already ready (swipes and two-finger
+   taps stay calm, user request). */
+.timer-root[data-arming]:is([data-phase="holding"], [data-phase="ready"]) .hide-when-active {
   visibility: visible;
 }
-.timer-root[data-arming][data-phase="holding"] .time-display {
+.timer-root[data-arming]:is([data-phase="holding"], [data-phase="ready"]) .time-display {
   color: var(--color-fg);
 }
 

@@ -214,30 +214,41 @@ test("two-finger tap toggles DNF on the shown solve, never starts the timer", as
   await expect(page.getByTestId("dnf-time")).toHaveCount(0);
 });
 
-test("a late second finger of a two-finger tap shows no hold flash", async ({ page }) => {
-  await solve(page);
-  await page.evaluate(async () => {
-    const w = window as unknown as { aSeen: string[] };
-    w.aSeen = [];
-    const elRoot = document.querySelector("[data-testid=timer-root]");
-    const el = document.querySelector("[data-testid=timer-surface]");
-    if (!elRoot || !el) throw new Error("timer missing");
-    new MutationObserver(() => {
-      if (!elRoot.hasAttribute("data-arming") && elRoot.getAttribute("data-phase") === "holding") w.aSeen.push("flash");
-    }).observe(elRoot, { attributes: true });
-    const fire = (type: string, nId: number) =>
-      el.dispatchEvent(new PointerEvent(type, { pointerId: nId, pointerType: "touch", isPrimary: nId === 31, button: 0, bubbles: true, cancelable: true, clientX: 150 + nId, clientY: 400 }));
-    fire("pointerdown", 31);
-    // Within the two-finger gap (250 ms), but after the old 200 ms arming time.
-    await new Promise((r) => setTimeout(r, 225));
-    fire("pointerdown", 32);
-    await new Promise((r) => setTimeout(r, 60));
-    fire("pointerup", 31);
-    fire("pointerup", 32);
+for (const nHoldMs of [500, 100, 0]) {
+  test(`a late second finger of a two-finger tap shows no hold flash (hold time ${nHoldMs} ms)`, async ({ page }) => {
+    if (nHoldMs !== 500) {
+      await page.evaluate((nHold) => {
+        const sKey = "timeroni.settings.v1";
+        localStorage.setItem(sKey, JSON.stringify({ ...JSON.parse(localStorage.getItem(sKey) ?? "{}"), nHoldMs: nHold }));
+      }, nHoldMs);
+      await openTimer(page);
+    }
+    await solve(page);
+    await page.evaluate(async () => {
+      const w = window as unknown as { aSeen: string[] };
+      w.aSeen = [];
+      const elRoot = document.querySelector("[data-testid=timer-root]");
+      const el = document.querySelector("[data-testid=timer-surface]");
+      if (!elRoot || !el) throw new Error("timer missing");
+      new MutationObserver(() => {
+        const sPhase = elRoot.getAttribute("data-phase") ?? "";
+        const bShown = ["holding", "ready"].includes(sPhase) && !elRoot.hasAttribute("data-arming");
+        if (bShown || document.documentElement.hasAttribute("data-solving")) w.aSeen.push(sPhase);
+      }).observe(elRoot, { attributes: true });
+      const fire = (type: string, nId: number) =>
+        el.dispatchEvent(new PointerEvent(type, { pointerId: nId, pointerType: "touch", isPrimary: nId === 31, button: 0, bubbles: true, cancelable: true, clientX: 150 + nId, clientY: 400 }));
+      fire("pointerdown", 31);
+      // Within the two-finger gap (250 ms), after the hold time and after the old 200 ms arming time.
+      await new Promise((r) => setTimeout(r, 225));
+      fire("pointerdown", 32);
+      await new Promise((r) => setTimeout(r, 60));
+      fire("pointerup", 31);
+      fire("pointerup", 32);
+    });
+    await expect(page.getByTestId("time")).toHaveText("DNF");
+    expect(await page.evaluate(() => (window as unknown as { aSeen: string[] }).aSeen)).toEqual([]);
   });
-  await expect(page.getByTestId("time")).toHaveText("DNF");
-  expect(await page.evaluate(() => (window as unknown as { aSeen: string[] }).aSeen)).toEqual([]);
-});
+}
 
 test("two-finger tap also works when the browser cancels both touches (iOS system gesture)", async ({ page }) => {
   await solve(page);

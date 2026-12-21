@@ -535,39 +535,43 @@ export function TimerScreen() {
 
     const onPhaseChange = (prev: TimerState, next: TimerState) => {
       elRootNode.dataset.phase = next.phase;
-      if (prev.phase === "holding") {
-        clearHoldTimeout();
-        clearArming();
-      }
+      const bHoldPhase = next.phase === "holding" || next.phase === "ready";
+      if (prev.phase === "holding") clearHoldTimeout();
+      if (!bHoldPhase) clearArming();
       // A hold from rest is "arming" for its first N_ARMING_MS (user request: a swipe for the penalty bar
       // made the UI flash red / 0.000 / hidden): the screen only changes once the press is clearly a hold.
-      const bArming = next.phase === "holding" && inspectionStartOf(next) === null && nArmingTimeout === null;
+      // This also covers "ready" (a hold time shorter than the arming, e.g. 0), so a two-finger tap never flashes.
+      const bStartArming =
+        bHoldPhase && inspectionStartOf(next) === null && (prev.phase === "idle" || prev.phase === "result");
+      const bArming = bStartArming || (bHoldPhase && nArmingTimeout !== null);
       if (A_ACTIVE_PHASES.includes(next.phase) && !bArming) {
         elHtml.dataset.solving = "";
         // An attempt always shows (and uses) the current scramble again.
         setHistoryBack(0);
       } else delete elHtml.dataset.solving;
+      if (bStartArming) {
+        elRootNode.dataset.arming = "";
+        nArmingTimeout = window.setTimeout(() => {
+          nArmingTimeout = null;
+          delete elRootNode.dataset.arming;
+          const phase = machineRef.current.phase;
+          if (phase !== "holding" && phase !== "ready") return;
+          elHtml.dataset.solving = "";
+          setHistoryBack(0);
+          setTimeText(formatMs(0, settingsRef.current.nTimesDp));
+        }, N_ARMING_MS);
+      }
 
       switch (next.phase) {
         case "holding":
-          if (bArming) {
-            elRootNode.dataset.arming = "";
-            nArmingTimeout = window.setTimeout(() => {
-              nArmingTimeout = null;
-              delete elRootNode.dataset.arming;
-              if (machineRef.current.phase !== "holding") return;
-              elHtml.dataset.solving = "";
-              setHistoryBack(0);
-              setTimeText(formatMs(0, settingsRef.current.nTimesDp));
-            }, N_ARMING_MS);
-          } else if (inspectionStartOf(next) === null) setTimeText(formatMs(0, settingsRef.current.nTimesDp));
+          if (!bArming && inspectionStartOf(next) === null) setTimeText(formatMs(0, settingsRef.current.nTimesDp));
           nHoldTimeout = window.setTimeout(() => {
             nHoldTimeout = null;
             dispatch({ type: "tick", t: performance.now() });
           }, timerConfig(sessionRef.current, settingsRef.current).nHoldMs);
           break;
         case "ready":
-          if (inspectionStartOf(next) === null) setTimeText(formatMs(0, settingsRef.current.nTimesDp));
+          if (!bArming && inspectionStartOf(next) === null) setTimeText(formatMs(0, settingsRef.current.nTimesDp));
           triggerHaptic("ready");
           break;
         case "countdown":
