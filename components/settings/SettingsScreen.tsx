@@ -32,6 +32,7 @@ import { BluetoothSettings } from "./BluetoothSettings";
 const TutorialsPage = dynamic(() => import("@/components/tutorials/TutorialsPage").then((m) => m.TutorialsPage));
 const GesturesPage = dynamic(() => import("@/components/tutorials/TutorialsPage").then((m) => m.GesturesPage));
 const StoryViewer = dynamic(() => import("@/components/tutorials/StoryViewer").then((m) => m.StoryViewer));
+const SetupViewer = dynamic(() => import("@/components/tutorials/SetupViewer").then((m) => m.SetupViewer));
 
 function Section({ sTitle, children }: { sTitle: string; children: ReactNode }) {
   return (
@@ -391,7 +392,8 @@ export function SettingsScreen() {
 
         {group === "bluetooth" && <BluetoothSettings bTypingMode={settings.timerMode === "typing"} />}
 
-        {(group === "tutorials" || group === "tutorial-basics" || group === "tutorial-advanced") && <TutorialsPage />}
+        {(group === "tutorials" || group === "tutorial-basics" || group === "tutorial-advanced" || group === "tutorial-setup") && <TutorialsPage />}
+        {group === "tutorial-setup" && <SetupViewer onClose={closeGroup} />}
         {group === "gestures" && <GesturesPage />}
         {(group === "tutorial-basics" || group === "tutorial-advanced") && (
           <StoryViewer id={group === "tutorial-basics" ? "basics" : "advanced"} onClose={closeGroup} />

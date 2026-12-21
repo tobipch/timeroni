@@ -129,3 +129,51 @@ test("Tutorials: Try it with the real timer, and the gestures page", async ({ pa
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByTestId("settings-groups")).toBeVisible();
 });
+
+test("Setup: options side by side apply at once, summary jumps back, WCA Sync is suggested last", async ({ page }) => {
+  // A sync server that is set up, with nobody signed in.
+  await page.route("**/api/account", (route) => route.fulfill({ json: { bConfigured: true, user: null } }));
+  await page.reload();
+  await openTutorials(page);
+  await page.getByTestId("tutorial-row-setup").click();
+  const setup = page.getByTestId("setup-viewer");
+  await expect(setup.getByRole("heading", { name: "How do you time?" })).toBeVisible();
+  await expect(page.getByTestId("setup-option-phone")).toHaveAttribute("aria-pressed", "true");
+  await setup.getByRole("button", { name: "Next" }).click();
+
+  await expect(setup.getByRole("heading", { name: "Inspection?" })).toBeVisible();
+  await expect(page.getByTestId("setup-option-off")).toHaveAttribute("aria-pressed", "true");
+  await page.getByTestId("setup-option-on").click();
+  await expect(page.getByTestId("setup-option-on")).toHaveAttribute("aria-pressed", "true");
+  for (let i = 0; i < 4; i++) await setup.getByRole("button", { name: "Next" }).click();
+  await expect(setup.getByRole("heading", { name: "Scramble picture" })).toBeVisible();
+  await page.getByTestId("setup-option-none").click();
+  await setup.getByRole("button", { name: "Next" }).click();
+  await setup.getByRole("button", { name: "Next" }).click();
+
+  const summary = page.getByTestId("setup-summary");
+  await expect(summary).toContainText("InspectionOn");
+  await expect(summary).toContainText("Scramble pictureNone");
+  await summary.getByRole("button", { name: /Hold before start/ }).click();
+  await expect(setup.getByRole("heading", { name: "Hold before start" })).toBeVisible();
+  await page.getByTestId("setup-option-0").click();
+  for (let i = 0; i < 5; i++) await setup.getByRole("button", { name: "Next" }).click();
+  await expect(summary).toContainText("Hold before startInstant");
+  await setup.getByRole("button", { name: "Next" }).click();
+
+  await expect(page.getByTestId("setup-sync")).toContainText("Keep your solves safe");
+  await setup.getByRole("button", { name: "Set up WCA Sync" }).click();
+  await expect(page).toHaveURL(/\/settings#sync$/);
+  await expect(page.getByRole("heading", { level: 1, name: "WCA Sync" })).toBeVisible();
+
+  // Back from WCA Sync returns to the Settings list (the setup was replaced). The answers are real settings.
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.getByTestId("settings-groups").getByRole("button", { name: "General", exact: true }).click();
+  await expect(page.getByLabel("Use Inspection", { exact: true })).toBeChecked();
+  await expect(page.getByLabel("Show draw scramble on timer", { exact: true })).not.toBeChecked();
+  await expect(page.getByText("Hold Down Time: 0.00 s")).toBeVisible();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByTestId("tutorials-row").click();
+  await expect(page.getByTestId("tutorial-row-setup").getByLabel("Seen")).toBeVisible();
+});

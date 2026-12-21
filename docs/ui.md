@@ -181,6 +181,17 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   done" confirms it; nothing is saved. Gestures (`#gestures`, back to Tutorials): one page with every gesture,
   grouped Timer / Scramble / Times / Sessions and Stats; no keyboard shortcuts (Tobi's decision). The tutorial
   code loads only when Tutorials is opened (`next/dynamic`). Tools tutorials may follow later.
+  **Setup** (user request 2026-12-21, Tobi chose variant "B" of two mockups; first row in Tutorials,
+  `#tutorial-setup`, `SetupViewer`, questions in `lib/tutorials/setup.ts`): 7 questions, one per card, the
+  options side by side as small timer screens (`aria-pressed`, check = the current setting); a tap applies the
+  setting at once (`updateSettings`). Timing (this phone / type times / GAN timer, GAN only where Bluetooth
+  works; GAN sets Timer mode and the summary links to Settings > Bluetooth), Inspection, Hold before start
+  (0 / 0.3 / 0.5 s), Time while solving (running / tenths / hidden), Decimals, Scramble picture (none / small
+  / medium / large; "none" on Tobi's request), Light or dark (dark / light / auto, theme tiles keep their own
+  colours). Then "Your setup" (each line jumps back to its question) and, when sync is set up but nobody is
+  signed in, "Keep your solves safe" with "Set up WCA Sync" (`replaceGroup("sync")`: the setup's history
+  entry is replaced, so Back from WCA Sync returns to the Settings list). Back / Next buttons instead of tap
+  zones (the tiles take the taps); swipe down, X or Escape close.
 - **Quick switch** (user request 2026-12-16, not in CubeTime; Tobi picked the compact tile variant "C"): a
   long press (or right click) on the Sessions tab opens a small menu right above the tab bar, centred on the
   tab with an arrow (next to the side bar on wide screens), screen dimmed and blurred, tab bar sharp

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { A_GESTURE_GROUPS, A_TUTORIALS, getTutorial } from "@/lib/tutorials/content";
+import { defaultSettings, type Settings } from "@/lib/settings/schema";
+import { A_SETUP, setupOptions } from "@/lib/tutorials/setup";
 import { getServerTutorialProgress, getTutorialProgress, markSeen, resetTutorialProgressCache, startCard, subscribeTutorialProgress } from "@/lib/tutorials/progress";
 
 function memoryStorage(sInitial: string | null = null) {
@@ -90,5 +92,48 @@ describe("tutorial progress", () => {
     expect(startCard(0, 8)).toBe(0);
     expect(startCard(3, 8)).toBe(3);
     expect(startCard(8, 8)).toBe(0);
+  });
+});
+
+describe("setup tutorial", () => {
+  const base = defaultSettings;
+  const current = (sId: string, patch: Partial<Settings>) => {
+    const question = A_SETUP.find((q) => q.id === sId);
+    if (!question) throw new Error(sId);
+    const nIndex = question.current({ ...base, ...patch });
+    return nIndex < 0 ? null : (question.aOptions[nIndex]?.id ?? null);
+  };
+
+  it("has the seven questions in order", () => {
+    expect(A_SETUP.map((q) => q.id)).toEqual(["timing", "inspection", "hold", "update", "decimals", "image", "look"]);
+  });
+
+  it("marks the option the settings match, and each option's patch selects it", () => {
+    expect(current("timing", {})).toBe("phone");
+    expect(current("timing", { timerMode: "typing" })).toBe("typing");
+    expect(current("inspection", { bInspection: true })).toBe("on");
+    expect(current("inspection", { bInspection: false })).toBe("off");
+    expect(current("hold", { nHoldMs: 500 })).toBe("500");
+    expect(current("hold", { nHoldMs: 700 })).toBeNull();
+    expect(current("update", { nTimerUpdate: -1 })).toBe("hidden");
+    expect(current("update", { nTimerUpdate: 2 })).toBeNull();
+    expect(current("decimals", { nTimesDp: 2 })).toBe("2");
+    expect(current("image", { bShowScrambleImage: false })).toBe("none");
+    expect(current("image", { bShowScrambleImage: true, scrambleImageSize: "large" })).toBe("large");
+    expect(current("look", { bOverrideAppearance: false })).toBe("auto");
+    expect(current("look", { bOverrideAppearance: true, bDarkMode: false })).toBe("light");
+    for (const question of A_SETUP) {
+      for (const option of question.aOptions) {
+        if (option.id === "gan") continue;
+        expect(question.aOptions[question.current({ ...base, ...option.patch })]?.id).toBe(option.id);
+      }
+    }
+  });
+
+  it("offers the GAN timer only with Bluetooth", () => {
+    const timing = A_SETUP[0];
+    if (!timing) throw new Error("timing");
+    expect(setupOptions(timing, false).map((o) => o.id)).toEqual(["phone", "typing"]);
+    expect(setupOptions(timing, true).map((o) => o.id)).toEqual(["phone", "typing", "gan"]);
   });
 });

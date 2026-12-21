@@ -3,7 +3,7 @@ import type { TutorialId } from "./content";
 
 /** How many cards of each tutorial were seen on this device (local only, not synced). */
 const S_KEY = "timeroni.tutorials";
-const progressSchema = z.partialRecord(z.enum(["basics", "advanced"]), z.number().check(z.int(), z.nonnegative()));
+const progressSchema = z.partialRecord(z.enum(["basics", "advanced", "setup"]), z.number().check(z.int(), z.nonnegative()));
 type Progress = z.infer<typeof progressSchema>;
 
 const EMPTY: Progress = {};
@@ -36,7 +36,7 @@ export function subscribeTutorialProgress(onChange: () => void): () => void {
 }
 
 /** Records that the first nSeen cards were seen; never lowers the count. */
-export function markSeen(id: TutorialId, nSeen: number) {
+export function markSeen(id: TutorialId | "setup", nSeen: number) {
   const current = getTutorialProgress();
   if ((current[id] ?? 0) >= nSeen) return;
   cache = { ...current, [id]: nSeen };

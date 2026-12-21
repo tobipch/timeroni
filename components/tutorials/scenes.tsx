@@ -129,7 +129,7 @@ export function Tabs({ nActive = 0 }: { nActive?: number }) {
 /** Centre x of tab i in a scene. */
 export const tabX = (i: number) => 8 + ((N_SCENE_W - 16) / 5) * (i + 0.5);
 
-function Screen({ children, sLabel }: { children: ReactNode; sLabel?: string }) {
+export function Screen({ children, sLabel }: { children: ReactNode; sLabel?: string }) {
   return (
     <div
       role={sLabel ? "img" : undefined}
