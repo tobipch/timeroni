@@ -1,6 +1,9 @@
 "use client";
-import { useSyncExternalStore, type ReactNode } from "react";
-import { BluetoothIcon, ChevronRightIcon, CloudUpIcon, ContrastIcon, InfoCircleIcon, SlidersIcon } from "@/components/Icons";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { BluetoothIcon, ChevronRightIcon, CloudUpIcon, ContrastIcon, DownloadIcon, InfoCircleIcon, SlidersIcon } from "@/components/Icons";
+import { InstallGuide } from "@/components/shell/InstallGuide";
+import { useInstallState, useInstallTarget } from "@/components/shell/InstallHint";
+import { promptInstall } from "@/lib/platform/install";
 import { getAccount, getServerAccount, getServerSyncStatus, getSyncStatus, subscribeAccount, subscribeSyncStatus } from "@/lib/sync/client";
 import type { SyncStatus } from "@/lib/sync/engine";
 import { openGroup, type Group } from "./settingsGroup";
@@ -60,6 +63,39 @@ function AccountRow() {
   );
 }
 
+/**
+ * "Install App" until Timeroni is installed: opens the browser's install dialog where it has one,
+ * otherwise the guide for this browser. Chrome / Edge show it only when they say they can install.
+ */
+function InstallRow() {
+  const target = useInstallTarget();
+  const install = useInstallState();
+  const [bGuide, setGuide] = useState(false);
+  const bPrompt = install.bCanPrompt && (target.kind === "android-chrome" || target.kind === "desktop-chromium");
+  const bShown = !install.bInstalledNow && (bPrompt || ["android-other", "ios-safari", "ios-browser", "ios-inapp", "mac-safari"].includes(target.kind));
+  if (!bShown) return null;
+  return (
+    <div className={S_LIST}>
+      <button
+        type="button"
+        className="flex min-h-[62px] w-full items-center gap-3.5 px-4 py-2.5 text-left"
+        data-testid="install-row"
+        onClick={() => (bPrompt ? void promptInstall() : setGuide(true))}
+      >
+        <Square sBg="bg-[#2a9d5b]">
+          <DownloadIcon />
+        </Square>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[17px]">Install App</span>
+          <span className="block truncate text-sm text-muted">Works offline, keeps your solves safe</span>
+        </span>
+        <ChevronRightIcon className="shrink-0 text-muted" />
+      </button>
+      <InstallGuide target={target} bOpen={bGuide} onClose={() => setGuide(false)} />
+    </div>
+  );
+}
+
 const S_LIST = "overflow-hidden rounded-[14px] bg-surface";
 const S_ROW = "min-h-[54px] py-2.5 text-[17px]";
 
@@ -67,6 +103,7 @@ const S_ROW = "min-h-[54px] py-2.5 text-[17px]";
 export function SettingsOverview() {
   return (
     <nav aria-label="Settings groups" className="flex flex-col gap-6" data-testid="settings-groups">
+      <InstallRow />
       <div className={S_LIST}>
         <AccountRow />
       </div>

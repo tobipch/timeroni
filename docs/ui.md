@@ -39,6 +39,19 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   installs are written to the error log. No service worker in dev (old ones are unregistered). The banner
   needs a real update (the worker is `registration.waiting` next to an older active one): WebKit reports
   a first install as "installed" after clients.claim() and would otherwise show it.
+- **Install guidance** (user choice 2026-12-21, replaces the iOS-only hint): `lib/platform/installTarget.ts`
+  picks the case from the user agent (installed, Android Chrome, other Android browser or in-app browser,
+  iPhone / iPad Safari with Share in the "..." menu from Safari 26 on iPhone, other iOS browser, iOS in-app
+  browser, computer). Banner on the timer screen only: Android Chrome shows it only after Chrome's own
+  `beforeinstallprompt` (no event = installed already or not installable), and "Install" opens Chrome's dialog;
+  Chrome refuses that dialog without a tap, so it cannot open by itself. Other Android browsers and in-app
+  browsers always go to Chrome ("Open in Chrome" = `intent://` link with package `com.android.chrome`; user
+  choice). iPhone / iPad: "Show how" opens the steps for this browser; in-app browsers first ask for Safari.
+  The guide notes that solves stay in the browser only when the session has solves (iOS Safari and the Home
+  Screen app have separate storage). X snoozes the banner 5 min, 1 h, 1 d, 3 d, 7 d, 30 d, then never (user
+  choice; `nInstallHintDismissals` / `nInstallHintHiddenUntil`, device-only settings). Settings show
+  "Install App" on top until installed (Chrome / Edge only with the install event). Mockups and plan:
+  project files `installationsanleitung/`.
 - **Home screen shortcuts and share target** (user choice 2026-12-07, Android only; iOS supports neither for
   PWAs): manifest `shortcuts` (Cube Battle, Manchester Prestige, Stats, Times; app icon) and `share_target`
   (POST multipart to `/import/share`, field `file`). The service worker answers that POST: it stores the file in
@@ -114,7 +127,7 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   (bug hunt 2026-12-17: a "Phase 2" filter showed every time of a normal session as DNF). PR ranks are
   counted oldest first (on equal times the earlier solve ranks higher, as in the Time Detail). "Empty trash"
   removes what the trash lists: the open session's deleted solves and the deleted sessions (trashed solves of
-  other sessions stay until their own session is open). The iOS install hint sits below the quick switch
+  other sessions stay until their own session is open). The install hint sits below the quick switch
   (z 28); the quick switch closes on every route change (Android back gesture). Fields are never below 16 px
   (iOS zooms the page otherwise; `tests/unit/iosFieldZoom.test.ts`).
 - **Time Detail** (redesign 2026-12-17): time (+2 / DNF with the raw time grey), event, middle dot, time or date,

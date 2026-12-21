@@ -19,7 +19,8 @@ describe("settings parsing", () => {
     expect(defaultSettings).toEqual({
       activeSessionId: null,
       aRecentSessionIds: [],
-      bInstallHintDismissed: false,
+      nInstallHintDismissals: 0,
+      nInstallHintHiddenUntil: 0,
       bSessionValuesMigrated: false,
       bInspection: false,
       bInspectionCountdown: false,
@@ -177,7 +178,7 @@ describe("settings with object values", () => {
     const { getSettings, updateSettings } = await import("@/lib/settings/settings");
     updateSettings({ bSettingsDirty: false }, { bRemote: true });
     const before = getSettings();
-    updateSettings({ bInstallHintDismissed: !before.bInstallHintDismissed });
+    updateSettings({ nInstallHintDismissals: before.nInstallHintDismissals + 1 });
     const after = getSettings();
     expect(after.bldScrambleSpec).toBe(before.bldScrambleSpec);
     expect(after.bSettingsDirty).toBe(false);

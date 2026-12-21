@@ -41,7 +41,7 @@ app/                  layout (AppShell, metadata, theme script), fonts.ts (Recur
 components/           ErrorBoundary, Modal (native <dialog>, portalled to body, close button), VirtualList (fixed row height), Icons (own SVGs),
                       PuzzleIcon (puzzle / session type icons), fitText (font size that fits long values), QrCode
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
-                      InstallHint (iOS), useServiceWorker, useAppearance, useSessionValuesMigration
+                      InstallHint (install banner per device) + InstallGuide (steps), useServiceWorker, useAppearance, useSessionValuesMigration
 components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PenaltyBar,
                       ManualEntry, UndoToast, CountEntry (FMC / MultiBLD entry, EventClock)
 components/session/   SessionsScreen (CubeTime list, cards, long-press menu, New Session / Customise),
@@ -103,7 +103,7 @@ lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, use
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator),
                       redo.ts ("Redo scramble" handoff to the timer)
 lib/share/            solveImage.ts ("Share Solve" PNG card)
-lib/platform/         haptics.ts (triggerHaptic), btTimer.ts (GAN timer over Web Bluetooth), smartCube.ts (GAN / MoYu smart cube connection + tracking store), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
+lib/platform/         installTarget.ts (install case per device, banner snooze; pure) + install.ts (install event), haptics.ts (triggerHaptic), btTimer.ts (GAN timer over Web Bluetooth), smartCube.ts (GAN / MoYu smart cube connection + tracking store), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
                       saveFiles.ts (share sheet on touch devices, downloads elsewhere)
 lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow),
                       shareTarget.ts (Android "Share to Timeroni" inbox)

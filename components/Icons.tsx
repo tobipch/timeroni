@@ -477,3 +477,53 @@ export function PinIcon(props: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+/** Install: arrow down onto a line. */
+export function DownloadIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="18" height="18" strokeWidth="2.2" {...props}>
+      <path d="M12 3.5v11.5M7 10l5 5 5-5M5 20.5h14" />
+    </Icon>
+  );
+}
+
+/** Three dots in a row (Safari's and other browsers' "more" button). */
+export function DotsHIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="16" height="16" fill="currentColor" stroke="none" {...props}>
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="19" cy="12" r="2" />
+    </Icon>
+  );
+}
+
+/** Three dots in a column (Chrome's menu on Android). */
+export function DotsVIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="16" height="16" fill="currentColor" stroke="none" {...props}>
+      <circle cx="12" cy="5" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="12" cy="19" r="2" />
+    </Icon>
+  );
+}
+
+/** Plus in a rounded square ("Add to Home Screen"). */
+export function PlusSquareIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="16" height="16" strokeWidth="2.2" {...props}>
+      <rect x="4" y="4" width="16" height="16" rx="4" />
+      <path d="M12 8.5v7M8.5 12h7" />
+    </Icon>
+  );
+}
+
+/** Arrow out of a box (open in another app). */
+export function ExternalIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="16" height="16" strokeWidth="2.2" {...props}>
+      <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+    </Icon>
+  );
+}
