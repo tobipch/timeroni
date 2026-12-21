@@ -4,7 +4,8 @@ import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } fro
 import { CheckIcon, ChevronRightIcon, CloseIcon } from "@/components/Icons";
 import { getTutorial, visibleCards, type TutorialId } from "@/lib/tutorials/content";
 import { getServerTutorialProgress, getTutorialProgress, markSeen, startCard, subscribeTutorialProgress } from "@/lib/tutorials/progress";
-import { DpContext, N_SCENE_H, Scene } from "./scenes";
+import { DpContext, N_SCENE_H } from "./scenes";
+import { AnyScene } from "./toolScenes";
 import { TryField, tryTask } from "./TryIt";
 import { useTutorialView } from "./useTutorialView";
 
@@ -110,7 +111,7 @@ export function StoryViewer({ id, onClose }: { id: TutorialId; onClose: () => vo
           <div className="flex justify-center pt-3" style={{ height: N_SCENE_H * nScale + 12 }}>
             <div style={{ transform: `scale(${nScale})`, transformOrigin: "top center" }}>
               <DpContext value={view.nDp}>
-                {bTry && card.tryIt ? <TryField key={`${nCard}`} id={card.tryIt} onDone={onTryDone} /> : <Scene key={nCard} scene={card.scene} />}
+                {bTry && card.tryIt ? <TryField key={`${nCard}`} id={card.tryIt} onDone={onTryDone} /> : <AnyScene key={nCard} scene={card.scene} />}
               </DpContext>
             </div>
           </div>

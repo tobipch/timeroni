@@ -1,5 +1,18 @@
 /** The groups of the top level (account row and list); the open one is the URL hash, so Back closes it. */
-export type Group = "sync" | "general" | "appearance" | "bluetooth" | "tutorials" | "gestures" | "tutorial-basics" | "tutorial-advanced" | "tutorial-setup" | "about";
+import { A_TOOL_KEYS, type ToolKey } from "@/lib/tutorials/toolIds";
+
+export type Group =
+  | "sync"
+  | "general"
+  | "appearance"
+  | "bluetooth"
+  | "tutorials"
+  | "gestures"
+  | "tutorial-basics"
+  | "tutorial-advanced"
+  | "tutorial-setup"
+  | `tutorial-tool-${ToolKey}`
+  | "about";
 
 /** parent: the page Back returns to (none = the Settings list). */
 export const A_GROUPS: readonly { id: Group; sTitle: string; parent?: Group }[] = [
@@ -12,6 +25,7 @@ export const A_GROUPS: readonly { id: Group; sTitle: string; parent?: Group }[] 
   { id: "tutorial-basics", sTitle: "Tutorials", parent: "tutorials" },
   { id: "tutorial-advanced", sTitle: "Tutorials", parent: "tutorials" },
   { id: "tutorial-setup", sTitle: "Tutorials", parent: "tutorials" },
+  ...A_TOOL_KEYS.map((sKey) => ({ id: `tutorial-tool-${sKey}` as const, sTitle: "Tutorials", parent: "tutorials" as const })),
   { id: "about", sTitle: "About" },
 ];
 

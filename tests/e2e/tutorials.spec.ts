@@ -228,3 +228,23 @@ test("Installed app: X snoozes the Setup banner; it never shows in the browser t
   const n = await page.evaluate(() => (JSON.parse(localStorage.getItem("timeroni.settings.v1") ?? "{}") as { nSetupHintDismissals: number }).nSetupHintDismissals);
   expect(n).toBe(1);
 });
+
+test("Tools: one tutorial per tool, each says where the tool is", async ({ page }) => {
+  await openTutorials(page);
+  const tools = page.getByTestId("tool-tutorials");
+  await expect(tools.getByRole("button")).toHaveCount(11);
+  await page.getByTestId("tutorial-row-tool-calculator").click();
+  const viewer = page.getByTestId("story-viewer");
+  await expect(viewer).toContainText("Calculator 1 of 1");
+  await expect(page.getByTestId("story-where")).toHaveText("SessionsToolsCalculator");
+  await viewer.getByRole("button", { name: "Finish", exact: true }).click();
+  await expect(page.getByTestId("tutorial-row-tool-calculator").getByLabel("Seen")).toBeVisible();
+
+  await page.getByTestId("tutorial-row-tool-algs").click();
+  await expect(viewer).toContainText("Alg Trainer 1 of 4");
+  await viewer.getByRole("button", { name: "Next card" }).click();
+  await expect(viewer.getByRole("heading", { name: "Train" })).toBeVisible();
+  await page.goBack();
+  await expect(viewer).toHaveCount(0);
+  await expect(page).toHaveURL(/\/settings#tutorials$/);
+});

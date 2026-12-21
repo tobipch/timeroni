@@ -5,6 +5,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ChevronLeftIcon } from "@/components/Icons";
 import { AccountCard } from "./AccountCard";
 import { SettingsOverview } from "./SettingsOverview";
+import type { TutorialId } from "@/lib/tutorials/content";
 import { A_GROUPS, closeGroup, forgetOpenedFromCards, getGroup, subscribeHash } from "./settingsGroup";
 import { FontPreview } from "./FontPreview";
 import { BackgroundSetting } from "./BackgroundSetting";
@@ -375,11 +376,11 @@ export function SettingsScreen() {
 
         {group === "bluetooth" && <BluetoothSettings bTypingMode={settings.timerMode === "typing"} />}
 
-        {(group === "tutorials" || group === "tutorial-basics" || group === "tutorial-advanced" || group === "tutorial-setup") && <TutorialsPage />}
+        {(group === "tutorials" || group?.startsWith("tutorial-")) && <TutorialsPage />}
         {group === "tutorial-setup" && <SetupViewer onClose={closeGroup} />}
         {group === "gestures" && <GesturesPage />}
-        {(group === "tutorial-basics" || group === "tutorial-advanced") && (
-          <StoryViewer id={group === "tutorial-basics" ? "basics" : "advanced"} onClose={closeGroup} />
+        {group?.startsWith("tutorial-") && group !== "tutorial-setup" && (
+          <StoryViewer key={group} id={group.slice("tutorial-".length) as TutorialId} onClose={closeGroup} />
         )}
 
         {group === "about" && (

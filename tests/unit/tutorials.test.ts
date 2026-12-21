@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { A_GESTURE_GROUPS, A_TUTORIALS, getTutorial, visibleCards } from "@/lib/tutorials/content";
+import { A_GESTURE_GROUPS, A_TOOL_TUTORIALS, A_TUTORIALS, getTutorial, visibleCards } from "@/lib/tutorials/content";
+import { A_TOOL_KEYS } from "@/lib/tutorials/toolIds";
 import { defaultSettings, type Settings } from "@/lib/settings/schema";
 import { A_SETUP, setupOptions } from "@/lib/tutorials/setup";
 import { getServerTutorialProgress, getTutorialProgress, markSeen, resetTutorialProgressCache, startCard, subscribeTutorialProgress } from "@/lib/tutorials/progress";
@@ -41,6 +42,14 @@ describe("tutorial content", () => {
     expect(scenes(true, true)).not.toContain("keep");
     expect(scenes(false, true)).toHaveLength(6);
     expect(visibleCards(getTutorial("advanced"), { bInspection: false, bSignedIn: true })).toHaveLength(9);
+  });
+
+  it("has one tutorial per tool, in the Tools list order, each opening with where to find it", () => {
+    expect(A_TOOL_TUTORIALS.map((t) => t.tool)).toEqual([...A_TOOL_KEYS]);
+    expect(A_TOOL_TUTORIALS.every((t) => t.id === `tool-${t.tool}` && t.aCards[0]?.sWhere)).toBe(true);
+    expect(getTutorial("tool-solver").sTitle).toBe("Solver");
+    const aScenes = A_TOOL_TUTORIALS.flatMap((t) => t.aCards.map((c) => c.scene));
+    expect(new Set(aScenes).size).toBe(aScenes.length);
   });
 
   it("says on every Advanced card where to find it", () => {

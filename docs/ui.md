@@ -187,6 +187,13 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   Displayed To" (`DpContext` / `useDp`: written with 3 decimals, cut to 2; the decimals question shows each
   option's own). Advanced cards say where to find the feature (`sWhere`, "Settings > General > Timer Mode >
   Typing", shown in accent colour with chevrons under the text).
+  **Tools** (user request 2026-12-21, "a section for Tools with a tutorial per tool"): last section of the
+  Tutorials page, one row per tool in the Tools list order (tool icon, card count, check when seen; no thumbnail),
+  `A_TOOL_TUTORIALS` (ids `tool-<key>`, keys in `lib/tutorials/toolIds.ts`, groups `#tutorial-tool-<key>`),
+  22 cards: Alg Trainer 4, Cube Battle 3, Manchester Prestige 3, Solver / Goals / Linear FMC / Versus 2, Timer
+  Only / Scramble Only / Scramble Generator / Calculator 1. The first card of each says where the tool is
+  ("Sessions > Tools > ..."). Scenes in `components/tutorials/toolScenes.tsx` (drawn after the real tool
+  screens, same loop / finger helpers; `AnyScene` picks timer or tool scenes). No "Try it" for tools.
   **Setup** (user request 2026-12-21, Tobi chose variant "B" of two mockups; first row in Tutorials,
   `#tutorial-setup`, `SetupViewer`, questions in `lib/tutorials/setup.ts`): 7 questions, one per card, the
   options side by side as small timer screens (`aria-pressed`, check = the current setting); a tap applies the
