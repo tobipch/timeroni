@@ -106,6 +106,8 @@ interface OverviewLine {
 
 /** At most this many average lines in the trend (user request 2026-12-21: "at least three"). */
 const N_TREND_LINES = 3;
+/** A window gets a line while the session has at most this many times its size. */
+const N_TREND_SPAN = 100;
 const N_TREND_DOTS = 700;
 const N_TREND_LINE = 400;
 /** Tick steps (ms): the first one that gives at most 5 steps over the range. */
@@ -121,8 +123,9 @@ function thin(aPoints: OverviewPoint[], nMax: number): OverviewPoint[] {
 }
 
 /**
- * Time trend of a whole session (values oldest first, DNF included): one line for each of the first
- * N_TREND_LINES windows of aWindows that has two non-DNF values (BLD passes none: singles only). The axis is cut
+ * Time trend of a whole session (values oldest first, DNF included): lines for the N_TREND_LINES largest
+ * windows of aWindows that suit the session's length and have two non-DNF values (BLD passes none:
+ * singles only). The axis is cut
  * at the 98th percentile so a few very slow early solves do not flatten the rest (dots above are drawn at
  * the top); the largest window's line always fits. Null with fewer than 2 non-DNF results.
  */
@@ -133,14 +136,20 @@ export function overviewTrend(aValues: readonly number[], aWindows: readonly Tre
   });
   if (aFinite.length < 2) return null;
   const aLines: OverviewLine[] = [];
-  for (const trendWindow of aWindows.slice(0, N_TREND_LINES)) {
+  // A window covering less than 1 % of the session is only noise there (user: hide short averages in long
+  // sessions); the largest window always stays.
+  const nLargest = Math.max(0, ...aWindows.map((w) => w.nSize));
+  const aShown = aWindows.filter((w) => w.nSize === nLargest || aValues.length <= w.nSize * N_TREND_SPAN);
+  for (const trendWindow of aShown) {
     const aPoints: OverviewPoint[] = [];
     (trendWindow.bMean ? rollingMean : rollingAverage)(aValues, trendWindow.nSize).forEach((nValue, nIndex) => {
       if (nValue !== null && nValue !== DNF) aPoints.push({ nIndex, nValue });
     });
     if (aPoints.length > 1) aLines.push({ sLabel: trendWindow.sLabel, nSize: trendWindow.nSize, aPoints: thin(aPoints, N_TREND_LINE) });
   }
-  aLines.sort((a, b) => a.nSize - b.nSize);
+  // The largest windows first (user: larger averages have priority), drawn smallest first.
+  aLines.sort((a, b) => b.nSize - a.nSize).splice(N_TREND_LINES);
+  aLines.reverse();
   const aSteps: OverviewPoint[] = [];
   let nBest = DNF;
   for (const point of aFinite) {

@@ -32,7 +32,8 @@ and conventions apply here too.
   Then AVERAGE PHASES (multiphase; each phase its own colour in bar and legend dots, blue / orange / green /
   purple / yellow / pink / teal / red, user request); TIME TREND (`TrendCard`, Trend | Spread pills):
   Trend = the whole session (`overviewTrend`): singles as thin dots (thinned to 700); one line for each of
-  the first three Ao / Mo stats of the session (user request 2026-12-21; drawn once it has two values,
+  the three largest Ao / Mo stats of the session (user request 2026-12-21: larger ones first; drawn once it has two values,
+  hidden while the session has more than 100 times the window's size, the largest window always stays,
   thinned to 400, gradient; the largest window strongest with optional glow / 1.2 s draw-in, smaller ones
   fainter); blindfolded events and comp sim: no lines, the singles / round results as accent dots (user:
   BLD shows the single successes); best-single staircase dashed in `--color-pb-step`; axis

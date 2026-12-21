@@ -72,15 +72,16 @@ describe("overview trend (Stats tab)", () => {
     // Range 10.5 .. 13 s: five 0.5 s steps.
     expect(result?.aTicks).toEqual([10500, 11000, 11500, 12000, 12500, 13000]);
   });
-  it("one line per chosen window with two values, smallest first, at most three; mo is a plain mean", () => {
+  it("one line per chosen window with two values, the three largest, drawn smallest first; mo is a plain mean", () => {
     const a24 = Array.from({ length: 24 }, (_, i) => 10000 + (i % 5) * 100);
     const result = overviewTrend(a24, A_DEFAULT);
     // ao100 has no value yet: only ao5 (20 points) and ao12 (13 points).
     expect(result?.aLines.map((l) => [l.sLabel, l.aPoints.length])).toEqual([["ao5", 20], ["ao12", 13]]);
     const aMo = overviewTrend([10000, 11000, 12000, 13000], [{ sLabel: "mo3", bMean: true, nSize: 3 }]);
     expect(aMo?.aLines[0]?.aPoints).toEqual([{ nIndex: 2, nValue: 11000 }, { nIndex: 3, nValue: 12000 }]);
-    const aFour = overviewTrend(a24, [ao(12), ao(3), ao(5), ao(10)]);
-    expect(aFour?.aLines.map((l) => l.sLabel)).toEqual(["ao3", "ao5", "ao12"]);
+    // The three largest windows win; a window without two values yet (ao100) leaves its place to a smaller one.
+    const aFour = overviewTrend(a24, [ao(3), ao(5), ao(10), ao(12), ao(100)]);
+    expect(aFour?.aLines.map((l) => l.sLabel)).toEqual(["ao5", "ao10", "ao12"]);
     // BLD: no windows, singles only.
     expect(overviewTrend(a24, [])?.aLines).toEqual([]);
   });
@@ -90,6 +91,11 @@ describe("overview trend (Stats tab)", () => {
     expect(result?.aDots.length).toBeLessThanOrEqual(701);
     expect(result?.aDots[result.aDots.length - 1]?.nIndex).toBe(1999);
     const main = result?.aLines[result.aLines.length - 1];
+    // 2000 solves: ao5 (up to 500) and ao12 (up to 1200) are hidden, ao100 stays.
+    expect(result?.aLines.map((l) => l.sLabel)).toEqual(["ao100"]);
+    // The largest window always stays, even when it is short.
+    expect(overviewTrend(aMany, [ao(5), ao(12)])?.aLines.map((l) => l.sLabel)).toEqual(["ao12"]);
+    expect(overviewTrend(aMany.slice(0, 1000), A_DEFAULT)?.aLines.map((l) => l.sLabel)).toEqual(["ao12", "ao100"]);
     expect(main?.sLabel).toBe("ao100");
     expect(main?.aPoints.length).toBeLessThanOrEqual(401);
     // The ten 10-minute outliers do not stretch the axis, but the ao100 line stays inside it.
