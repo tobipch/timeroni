@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { A_GESTURE_GROUPS, A_TUTORIALS, getTutorial } from "@/lib/tutorials/content";
+import { A_GESTURE_GROUPS, A_TUTORIALS, getTutorial, visibleCards } from "@/lib/tutorials/content";
 import { defaultSettings, type Settings } from "@/lib/settings/schema";
 import { A_SETUP, setupOptions } from "@/lib/tutorials/setup";
 import { getServerTutorialProgress, getTutorialProgress, markSeen, resetTutorialProgressCache, startCard, subscribeTutorialProgress } from "@/lib/tutorials/progress";
@@ -30,6 +30,21 @@ describe("tutorial content", () => {
     const aScenes = A_TUTORIALS.flatMap((t) => t.aCards.map((c) => c.scene));
     expect(new Set(aScenes).size).toBe(aScenes.length);
     expect(A_TUTORIALS.flatMap((t) => t.aCards.flatMap((c) => (c.tryIt ? [c.tryIt] : [])))).toEqual(["start", "swipe", "penalty", "quickSwitch", "multiphase"]);
+  });
+
+  it("shows the inspection card only with inspection on and the sync card only while signed out", () => {
+    const basics = getTutorial("basics");
+    const scenes = (bInspection: boolean, bSignedIn: boolean) => visibleCards(basics, { bInspection, bSignedIn }).map((c) => c.scene);
+    expect(scenes(false, false)).not.toContain("inspection");
+    expect(scenes(true, false)).toContain("inspection");
+    expect(scenes(true, false)).toContain("keep");
+    expect(scenes(true, true)).not.toContain("keep");
+    expect(scenes(false, true)).toHaveLength(6);
+    expect(visibleCards(getTutorial("advanced"), { bInspection: false, bSignedIn: true })).toHaveLength(9);
+  });
+
+  it("says on every Advanced card where to find it", () => {
+    expect(getTutorial("advanced").aCards.every((c) => c.sWhere)).toBe(true);
   });
 
   it("lists gestures only, no keyboard shortcuts (user decision)", () => {

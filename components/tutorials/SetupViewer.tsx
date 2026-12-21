@@ -6,10 +6,11 @@ import { useBtTimer } from "@/lib/platform/btTimer";
 import { getServerSettings, getSettings, subscribeSettings, updateSettings } from "@/lib/settings/settings";
 import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
 import { A_SETUP, setupOptions, type SetupOption, type SetupPreview } from "@/lib/tutorials/setup";
-import { getTutorial } from "@/lib/tutorials/content";
+import { getTutorial, visibleCards } from "@/lib/tutorials/content";
 import { getServerTutorialProgress, getTutorialProgress, markSeen, subscribeTutorialProgress } from "@/lib/tutorials/progress";
 import { replaceGroup } from "@/components/settings/settingsGroup";
-import { N_SCENE_H, N_SCENE_W, Pill, Scramble, Screen, Tabs, Time } from "./scenes";
+import { DpContext, N_SCENE_H, N_SCENE_W, Pill, Scramble, Screen, Tabs, Time, useDp } from "./scenes";
+import { useTutorialView } from "./useTutorialView";
 
 const N_SWIPE_CLOSE_PX = 80;
 
@@ -18,17 +19,18 @@ const DARK_VARS = { "--color-bg": "#000000", "--color-surface": "#1e1f21", "--co
 const LIGHT_VARS = { "--color-bg": "#f0f2fa", "--color-surface": "#ffffff", "--color-fg": "#000000", "--color-muted": "#656669" } as CSSProperties;
 
 function StatsCells({ bRow = false }: { bRow?: boolean }) {
+  const d = useDp();
   return (
     <div className={`grid gap-1 rounded-xl bg-surface p-2 ${bRow ? "grid-cols-4" : "flex-1 grid-cols-2"}`}>
       {[
-        ["ao5", "11.42"],
-        ["ao12", "11.87"],
-        ["ao100", "12.30"],
-        ["mean", "12.41"],
+        ["ao5", "11.421"],
+        ["ao12", "11.873"],
+        ["ao100", "12.302"],
+        ["mean", "12.414"],
       ].map(([sLabel, sValue]) => (
         <div key={sLabel} className="text-[9px] font-bold text-muted uppercase">
           {sLabel}
-          <b className="block font-mono text-[13px] text-fg">{sValue}</b>
+          <b className="block font-mono text-[13px] text-fg">{d(sValue ?? "")}</b>
         </div>
       ))}
     </div>
@@ -188,7 +190,8 @@ export function SetupViewer({ onClose }: { onClose: () => void }) {
   const start = useRef<{ nX: number; nY: number } | null>(null);
 
   const bOfferSync = account.status === "ready" && account.bConfigured && account.user === null;
-  const nBasicsCards = getTutorial("basics").aCards.length;
+  const view = useTutorialView();
+  const nBasicsCards = visibleCards(getTutorial("basics"), view).length;
   // Decided when the Setup opens, so the card does not vanish once Basics is watched elsewhere.
   const [bOfferBasics] = useState(() => (progress.basics ?? 0) < nBasicsCards);
   const nQuestions = A_SETUP.length;
@@ -231,7 +234,10 @@ export function SetupViewer({ onClose }: { onClose: () => void }) {
         </div>
         <div className="mt-6 grid justify-center gap-x-4 gap-y-5" style={{ gridTemplateColumns: `repeat(${aOptions.length === 3 ? 3 : 2}, ${nWidth}px)` }}>
           {aOptions.map((option) => (
-            <OptionTile key={option.id} option={option} nWidth={nWidth} bChosen={chosenId(question) === option.id} onPick={() => pick(option)} />
+            // Previews follow "Times Displayed To"; the decimals question shows each option's own.
+            <DpContext key={option.id} value={question.id === "decimals" ? (option.id === "2" ? 2 : 3) : view.nDp}>
+              <OptionTile option={option} nWidth={nWidth} bChosen={chosenId(question) === option.id} onPick={() => pick(option)} />
+            </DpContext>
           ))}
         </div>
       </>

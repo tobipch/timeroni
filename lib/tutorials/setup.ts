@@ -78,7 +78,7 @@ export const A_SETUP: readonly SetupQuestion[] = [
     sTitle: "Decimals",
     sText: "How times are shown everywhere.",
     aOptions: [
-      { id: "2", sLabel: "2 decimals", sSub: "11.48", patch: { nTimesDp: 2 }, preview: { kind: "timer", sTime: "11.48" } },
+      { id: "2", sLabel: "2 decimals", sSub: "11.48", patch: { nTimesDp: 2 }, preview: { kind: "timer", sTime: "11.482" } },
       { id: "3", sLabel: "3 decimals", sSub: "11.482", patch: { nTimesDp: 3 }, preview: { kind: "timer", sTime: "11.482" } },
     ],
     current: (s) => (s.nTimesDp === 2 ? 0 : 1),

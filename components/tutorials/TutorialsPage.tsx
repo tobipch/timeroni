@@ -2,10 +2,11 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { CheckIcon, ChevronRightIcon, SlidersIcon } from "@/components/Icons";
 import { openGroup } from "@/components/settings/settingsGroup";
-import { A_GESTURE_GROUPS, A_TUTORIALS, type GestureGlyph } from "@/lib/tutorials/content";
+import { A_GESTURE_GROUPS, A_TUTORIALS, visibleCards, type GestureGlyph } from "@/lib/tutorials/content";
 import { A_SETUP } from "@/lib/tutorials/setup";
 import { getServerTutorialProgress, getTutorialProgress, subscribeTutorialProgress } from "@/lib/tutorials/progress";
-import { Scene } from "./scenes";
+import { DpContext, Scene } from "./scenes";
+import { useTutorialView } from "./useTutorialView";
 
 const S_LIST = "overflow-hidden rounded-[14px] bg-surface";
 
@@ -59,6 +60,7 @@ function Thumb({ children }: { children: ReactNode }) {
 export function TutorialsPage() {
   const progress = useSyncExternalStore(subscribeTutorialProgress, getTutorialProgress, getServerTutorialProgress);
   const nSetupSeen = progress.setup ?? 0;
+  const view = useTutorialView();
   return (
     <div className="flex flex-col gap-6" data-testid="tutorials">
       <div className={S_LIST}>
@@ -77,7 +79,8 @@ export function TutorialsPage() {
       </div>
       <div className={`${S_LIST} divide-y divide-fg/10`}>
         {A_TUTORIALS.map((t) => {
-          const nCards = t.aCards.length;
+          const aCards = visibleCards(t, view);
+          const nCards = aCards.length;
           const nSeen = Math.min(nCards, progress[t.id] ?? 0);
           return (
             <button
@@ -88,7 +91,9 @@ export function TutorialsPage() {
               data-testid={`tutorial-row-${t.id}`}
             >
               <Thumb>
-                <Scene scene={t.aCards[0]?.scene ?? "start"} bStatic />
+                <DpContext value={view.nDp}>
+                  <Scene scene={aCards[0]?.scene ?? "start"} bStatic />
+                </DpContext>
               </Thumb>
               <span className="min-w-0 flex-1">
                 <span className="block text-[19px] font-bold">{t.sTitle}</span>
@@ -97,7 +102,7 @@ export function TutorialsPage() {
                   {nSeen > 0 && nSeen < nCards ? `, ${nSeen} seen` : ""}
                 </span>
                 <span className="mt-2 flex gap-[3px]" aria-hidden="true">
-                  {t.aCards.map((_, i) => (
+                  {aCards.map((_, i) => (
                     <span key={i} className={`h-[3px] flex-1 rounded-full ${i < nSeen ? "bg-accent-text" : "bg-muted/30"}`} />
                   ))}
                 </span>

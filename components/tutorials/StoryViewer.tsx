@@ -1,14 +1,15 @@
 "use client";
 import { createPortal } from "react-dom";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
-import { CheckIcon, CloseIcon } from "@/components/Icons";
-import { getTutorial, type TutorialId } from "@/lib/tutorials/content";
+import { CheckIcon, ChevronRightIcon, CloseIcon } from "@/components/Icons";
+import { getTutorial, visibleCards, type TutorialId } from "@/lib/tutorials/content";
 import { getServerTutorialProgress, getTutorialProgress, markSeen, startCard, subscribeTutorialProgress } from "@/lib/tutorials/progress";
-import { N_SCENE_H, Scene } from "./scenes";
+import { DpContext, N_SCENE_H, Scene } from "./scenes";
 import { TryField, tryTask } from "./TryIt";
+import { useTutorialView } from "./useTutorialView";
 
 /** Everything around the scene (header, text, buttons) in px, for the scene's scale on short screens. */
-const N_CHROME_PX = 400;
+const N_CHROME_PX = 430;
 const N_SWIPE_CLOSE_PX = 80;
 const N_TAP_SLOP_PX = 10;
 
@@ -22,7 +23,9 @@ function sceneScale(): number {
  */
 export function StoryViewer({ id, onClose }: { id: TutorialId; onClose: () => void }) {
   const tutorial = getTutorial(id);
-  const nCards = tutorial.aCards.length;
+  const view = useTutorialView();
+  const aCards = visibleCards(tutorial, view);
+  const nCards = aCards.length;
   const progress = useSyncExternalStore(subscribeTutorialProgress, getTutorialProgress, getServerTutorialProgress);
   const [nCard, setCard] = useState(() => startCard(progress[id] ?? 0, nCards));
   const [bTry, setTry] = useState(false);
@@ -30,7 +33,7 @@ export function StoryViewer({ id, onClose }: { id: TutorialId; onClose: () => vo
   const [nScale, setScale] = useState(1);
   const start = useRef<{ nX: number; nY: number } | null>(null);
   const bMoved = useRef(false);
-  const card = tutorial.aCards[nCard] ?? tutorial.aCards[0];
+  const card = aCards[nCard] ?? aCards[0];
 
   useEffect(() => markSeen(id, nCard + 1), [id, nCard]);
   useEffect(() => {
@@ -90,7 +93,7 @@ export function StoryViewer({ id, onClose }: { id: TutorialId; onClose: () => vo
     >
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
         <div className="flex gap-1 px-3.5 pt-1" aria-hidden="true">
-          {tutorial.aCards.map((_, i) => (
+          {aCards.map((_, i) => (
             <span key={i} className={`h-[3px] flex-1 rounded-full ${i <= nCard ? "bg-fg" : "bg-fg/25"}`} />
           ))}
         </div>
@@ -106,12 +109,24 @@ export function StoryViewer({ id, onClose }: { id: TutorialId; onClose: () => vo
         <div className="relative flex flex-1 flex-col">
           <div className="flex justify-center pt-3" style={{ height: N_SCENE_H * nScale + 12 }}>
             <div style={{ transform: `scale(${nScale})`, transformOrigin: "top center" }}>
-              {bTry && card.tryIt ? <TryField key={`${nCard}`} id={card.tryIt} onDone={onTryDone} /> : <Scene key={nCard} scene={card.scene} />}
+              <DpContext value={view.nDp}>
+                {bTry && card.tryIt ? <TryField key={`${nCard}`} id={card.tryIt} onDone={onTryDone} /> : <Scene key={nCard} scene={card.scene} />}
+              </DpContext>
             </div>
           </div>
           <div className="px-7 pt-5" aria-live="polite">
             <h2 className="text-[26px] leading-tight font-bold">{bTry ? "Your turn" : card.sTitle}</h2>
             <p className="mt-2 text-[17px] leading-snug text-fg/70">{bTry && card.tryIt ? tryTask(card.tryIt) : card.sText}</p>
+            {card.sWhere && !bTry && (
+              <p className="mt-2.5 flex flex-wrap items-center gap-x-1 text-[15px] font-semibold text-accent-text" data-testid="story-where">
+                {card.sWhere.split(" > ").map((sPart, i) => (
+                  <span key={i} className="flex items-center gap-1">
+                    {i > 0 && <ChevronRightIcon width="13" height="13" />}
+                    {sPart}
+                  </span>
+                ))}
+              </p>
+            )}
             {bTry && bTryDone && (
               <p className="mt-3 flex items-center gap-2 text-[15px] font-bold text-ready" data-testid="try-done">
                 <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-ready">

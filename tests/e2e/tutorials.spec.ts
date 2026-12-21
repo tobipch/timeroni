@@ -32,21 +32,21 @@ async function openTutorials(page: Page) {
 
 test("Tutorials: story cards move only on a tap, Try it practices the gesture, progress is kept", async ({ page }) => {
   await openTutorials(page);
-  await expect(page.getByTestId("tutorial-row-basics")).toContainText("8 cards, about 1 min");
+  // Inspection is off by default: no inspection card (user request 2026-12-21).
+  await expect(page.getByTestId("tutorial-row-basics")).toContainText("7 cards, about 1 min");
   await page.getByTestId("tutorial-row-basics").click();
   const viewer = page.getByTestId("story-viewer");
-  await expect(viewer).toContainText("Basics 1 of 8");
+  await expect(viewer).toContainText("Basics 1 of 7");
   await expect(viewer.getByRole("heading", { name: "Start and stop" })).toBeVisible();
   // Nothing moves on by itself.
   await page.waitForTimeout(1500);
-  await expect(viewer).toContainText("Basics 1 of 8");
+  await expect(viewer).toContainText("Basics 1 of 7");
 
   await viewer.getByRole("button", { name: "Next card" }).click();
   await viewer.getByRole("button", { name: "Next card" }).click();
-  await expect(viewer.getByRole("heading", { name: "Swipe on the timer" })).toBeVisible();
+  await expect(viewer.getByRole("heading", { name: "Penalties" })).toBeVisible();
   await viewer.getByRole("button", { name: "Previous card" }).click();
-  await expect(viewer.getByRole("heading", { name: "Inspection" })).toBeVisible();
-  await viewer.getByRole("button", { name: "Next card" }).click();
+  await expect(viewer.getByRole("heading", { name: "Swipe on the timer" })).toBeVisible();
 
   // Try it: swipe left and right on the practice field.
   await viewer.getByRole("button", { name: "Try it" }).click();
@@ -71,9 +71,9 @@ test("Tutorials: story cards move only on a tap, Try it practices the gesture, p
   // X closes; the list shows how far the tutorial got and the next open starts there.
   await viewer.getByRole("button", { name: "Close" }).click();
   await expect(viewer).toHaveCount(0);
-  await expect(page.getByTestId("tutorial-row-basics")).toContainText("4 seen");
+  await expect(page.getByTestId("tutorial-row-basics")).toContainText("3 seen");
   await page.getByTestId("tutorial-row-basics").click();
-  await expect(viewer).toContainText("Basics 5 of 8");
+  await expect(viewer).toContainText("Basics 4 of 7");
   // Android / browser Back closes the cards too.
   await page.goBack();
   await expect(viewer).toHaveCount(0);
@@ -82,6 +82,8 @@ test("Tutorials: story cards move only on a tap, Try it practices the gesture, p
   // The last card finishes the tutorial; a finished one shows a check.
   await page.reload();
   await page.getByTestId("tutorial-row-advanced").click();
+  // Each Advanced card says where to find it.
+  await expect(page.getByTestId("story-where")).toHaveText("SettingsGeneralTimer ModeTyping");
   for (let i = 0; i < 8; i++) await viewer.getByRole("button", { name: "Next card" }).click();
   await expect(viewer).toContainText("Advanced 9 of 9");
   await viewer.getByRole("button", { name: "Finish", exact: true }).click();
@@ -176,6 +178,8 @@ test("Setup: options side by side apply at once, summary jumps back, WCA Sync is
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByTestId("tutorials-row").click();
   await expect(page.getByTestId("tutorial-row-setup").getByLabel("Seen")).toBeVisible();
+  // With inspection on, Basics has its inspection card; signed out, it keeps the sync card.
+  await expect(page.getByTestId("tutorial-row-basics")).toContainText("8 cards");
 });
 
 /** Makes the page look like the installed app (Safari's flag; Chromium reads display-mode too). */
@@ -194,11 +198,17 @@ test("Installed app: the Setup banner opens the Setup, which ends with Basics; B
   const setup = page.getByTestId("setup-viewer");
   await expect(setup.getByRole("heading", { name: "How do you time?" })).toBeVisible();
   // 7 questions and the summary; no sync card without a sync server.
-  for (let i = 0; i < 8; i++) await setup.getByRole("button", { name: "Next" }).click();
+  for (let i = 0; i < 4; i++) await setup.getByRole("button", { name: "Next" }).click();
+  await expect(setup.getByRole("heading", { name: "Decimals" })).toBeVisible();
+  await page.getByTestId("setup-option-2").click();
+  for (let i = 0; i < 4; i++) await setup.getByRole("button", { name: "Next" }).click();
   await expect(page.getByTestId("setup-basics")).toContainText("Learn the basics");
   await setup.getByRole("button", { name: "Watch Basics" }).click();
   const viewer = page.getByTestId("story-viewer");
-  await expect(viewer).toContainText("Basics 1 of 8");
+  await expect(viewer).toContainText("Basics 1 of 7");
+  // Times follow "Times Displayed To" (2 decimals were picked).
+  await expect(viewer).toContainText("ao511.42");
+  await expect(viewer).not.toContainText(/\d\.\d{3}/);
   await viewer.getByRole("button", { name: "Close" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByTestId("scramble")).toBeVisible();
