@@ -9,11 +9,12 @@ import { getDataStore } from "@/lib/data/client";
 import { checkAlg } from "@/lib/algs/check";
 import { A_PUZZLES, caseSetup, getAlgSet, groupsOf, pickerPuzzleOf, setsOf, type AlgCase, type AlgSet, type PickerPuzzle } from "@/lib/algs/sets";
 import { trainSetName } from "@/lib/algs/setNames";
-import { addTime, loadTrainer, pickCase, recentMean, saveTrainer, selectedOf, timesKey, withSelected, type TrainerState } from "@/lib/algs/trainer";
+import { addTime, dropNewestTime, loadTrainer, newRound, openRound, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withSelected, type Round, type TrainerState } from "@/lib/algs/trainer";
 import { scrambleForCase } from "@/lib/scramble/cubing";
 import { CaseDiagram } from "./CaseDiagram";
 import { getSettings, subscribeSettings, updateSettings, usePrecision } from "@/lib/settings/settings";
 import { formatAverageMs, formatMs } from "@/lib/timer/time";
+import { triggerHaptic } from "@/lib/platform/haptics";
 import { onSmartCubeEvent, setSmartCubeScramble, useSmartCube } from "@/lib/platform/smartCube";
 import { algGoal } from "@/lib/smartcube/goals";
 import { SmartCubeLine, TrackedScramble } from "@/components/timer/SmartCubeLine";
@@ -202,10 +203,10 @@ function SetList({ puzzle, sCurrent, onPick }: { puzzle: PickerPuzzle; sCurrent:
   );
 }
 
-function Switch({ sLabel, bOn, onChange }: { sLabel: string; bOn: boolean; onChange: (b: boolean) => void }) {
+function Switch({ sLabel, bOn, bDisabled = false, onChange }: { sLabel: string; bOn: boolean; bDisabled?: boolean; onChange: (b: boolean) => void }) {
   return (
-    <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" role="switch" className="h-4 w-4 accent-[var(--color-accent)]" checked={bOn} onChange={(e) => onChange(e.target.checked)} />
+    <label className={`flex items-center gap-2 text-sm ${bDisabled ? "opacity-40" : ""}`}>
+      <input type="checkbox" role="switch" className="h-4 w-4 accent-[var(--color-accent)]" checked={bOn} disabled={bDisabled} onChange={(e) => onChange(e.target.checked)} />
       <span>{sLabel}</span>
     </label>
   );
@@ -241,6 +242,16 @@ function PickView({ set, aCases, state, onState, onStart }: { set: AlgSet; aCase
     setSelected(next);
   };
   const namesOf = (f: (c: AlgCase) => boolean) => aAll.filter(f).map((c) => c.sName);
+  const aSelectedNames = aAll.map((c) => c.sName).filter((s) => aSelected.has(s));
+  const round = aCases === null ? null : openRound(state, state.sSet);
+  /** Each case once: a new round of the chosen cases, or the stored one without cases that no longer exist. */
+  const startRound = (aLeft: readonly string[], kept?: Round) => {
+    const aKnown = aLeft.filter((s) => aAll.some((c) => c.sName === s));
+    const next = kept && aKnown.length > 0 ? { ...kept, aLeft: aKnown } : newRound(kept ? aSelectedNames : aKnown);
+    if (next.aLeft.length === 0) return;
+    onState(withRound(state, state.sSet, next));
+    onStart();
+  };
   // Sections: the subgroups (ZBLL: one per COLL case), else one grid.
   const aSections = [...new Set(aAll.map((c) => c.sSub ?? ""))];
 
@@ -322,11 +333,24 @@ function PickView({ set, aCases, state, onState, onStart }: { set: AlgSet; aCase
       <footer className="mx-auto flex w-full max-w-xl shrink-0 flex-col gap-2 border-t border-surface-2 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+12px)]">
         <div className="flex flex-wrap gap-x-5 gap-y-1">
           {set.puzzle !== "skewb" && <Switch sLabel={set.puzzle === "pyram" ? "Random top turn" : "Random AUF"} bOn={state.bAuf} onChange={(b) => onState({ ...state, bAuf: b })} />}
-          <Switch sLabel="Slower cases more often" bOn={state.bWeighted} onChange={(b) => onState({ ...state, bWeighted: b })} />
+          <Switch sLabel="Each case once" bOn={state.bOnce} onChange={(b) => onState({ ...state, bOnce: b })} />
+          {/* A round has no weighting: every case comes once. */}
+          <Switch sLabel="Slower cases more often" bOn={state.bWeighted} bDisabled={state.bOnce} onChange={(b) => onState({ ...state, bWeighted: b })} />
         </div>
-        <button type="button" disabled={aSelected.size === 0 || aCases === null} className="rounded-xl bg-accent py-3 text-lg font-semibold text-white disabled:opacity-40" onClick={onStart}>
-          Start &middot; {aSelected.size} {aSelected.size === 1 ? "case" : "cases"}
-        </button>
+        {state.bOnce && round ? (
+          <div className="flex gap-2">
+            <button type="button" className="flex-1 rounded-xl bg-surface-2 py-3 text-lg font-semibold" onClick={() => startRound(aSelectedNames)}>
+              Start over
+            </button>
+            <button type="button" className="flex-1 rounded-xl bg-accent py-3 text-lg font-semibold text-white" onClick={() => startRound(round.aLeft, round)}>
+              Continue &middot; {round.aDone.length + 1} / {round.aDone.length + round.aLeft.length}
+            </button>
+          </div>
+        ) : (
+          <button type="button" disabled={aSelected.size === 0 || aCases === null} className="rounded-xl bg-accent py-3 text-lg font-semibold text-white disabled:opacity-40" onClick={() => (state.bOnce ? startRound(aSelectedNames) : onStart())}>
+            Start &middot; {aSelected.size} {aSelected.size === 1 ? "case" : "cases"}
+          </button>
+        )}
       </footer>
     </>
   );
@@ -475,7 +499,10 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
   const stateRef = useRef(state);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const attemptRef = useRef<Attempt | null>(null);
-  const [last, setLast] = useState<{ sCase: string; nMs: number; sMoves: string | null } | null>(null);
+  const [last, setLast] = useState<{ sCase: string; nMs: number; sMoves: string | null; bRedone: boolean } | null>(null);
+  const [bConfirmDelete, setConfirmDelete] = useState(false);
+  /** Each case once: the round just finished (summary on screen). */
+  const [finished, setFinished] = useState<Round | null>(null);
   const nRequest = useRef(0);
   // Smart cube (3x3 sets): follows the case's scramble, the first turn starts, the case solved stops.
   const cube = useSmartCube();
@@ -491,7 +518,7 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
   const caseOf = (sName: string) => aCases.find((c) => c.sName === sName);
 
   const next = (trainer: TrainerState, sPrevious: string | null) => {
-    const sCase = pickCase(trainer, trainer.sSet, selectedOf(trainer, trainer.sSet, aCases), sPrevious);
+    const sCase = trainer.bOnce ? (trainer.mRounds[trainer.sSet]?.aLeft[0] ?? null) : pickCase(trainer, trainer.sSet, selectedOf(trainer, trainer.sSet, aCases), sPrevious);
     const c = sCase ? caseOf(sCase) : undefined;
     if (!sCase || !c) return;
     const nId = ++nRequest.current;
@@ -526,13 +553,33 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
       // Without inspection there is no penalty; a DNF cannot happen here, +2 is counted all the same.
       if (result.penalty === "dnf") return;
       const nMs = result.nTimeMs + (result.penalty === "plus2" ? 2000 : 0);
-      const updated = addTime(stateRef.current, timesKey(stateRef.current.sSet, current.sCase), nMs);
+      let updated = addTime(stateRef.current, timesKey(stateRef.current.sSet, current.sCase), nMs);
+      const round = updated.bOnce ? updated.mRounds[updated.sSet] : undefined;
+      if (round) {
+        const after = roundSolved(round, current.sCase, nMs);
+        updated = withRound(updated, updated.sSet, after.aLeft.length > 0 ? after : null);
+        if (after.aLeft.length === 0) setFinished(after);
+      }
       onState(updated);
-      setLast({ sCase: current.sCase, nMs, sMoves: cubeMovesRef.current ? cubeMovesRef.current.join(" ") : null });
+      setLast({ sCase: current.sCase, nMs, sMoves: cubeMovesRef.current ? cubeMovesRef.current.join(" ") : null, bRedone: false });
       cubeMovesRef.current = null;
-      nextRef.current(updated, current.sCase);
+      if (round && !updated.mRounds[updated.sSet]) {
+        // Round done: no next scramble, the summary shows.
+        nRequest.current++;
+        setAttempt(null);
+      } else nextRef.current(updated, current.sCase);
     },
     sRestText: last ? formatMs(last.nMs, nDp) : formatMs(0, nDp),
+    // As on the timer (user request): swipe left deletes the last attempt, after the deletion prompt.
+    onSwipe: (direction) => {
+      if (direction !== "left" || !last || last.bRedone) return;
+      triggerHaptic("stop");
+      if (getSettings().bPromptDelete) setConfirmDelete(true);
+      else redoLater();
+    },
+    onDeleteKey: () => {
+      if (last && !last.bRedone) redoLater();
+    },
   });
 
   useEffect(
@@ -553,6 +600,71 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
   const aLastTimes = last ? state.mTimes[timesKey(state.sSet, last.sCase)] : undefined;
   const nLastMean = recentMean(aLastTimes);
   const bOwn = lastCase !== undefined && editKey(set, lastCase) in edits;
+  const round = state.bOnce ? (state.mRounds[state.sSet] ?? null) : null;
+  const bInRound = round !== null || finished !== null;
+
+  /**
+   * Deletes the last attempt's time (user request). In a round it is "Redo later": the case also comes
+   * again at the end of the round.
+   */
+  const redoLater = () => {
+    if (!last) return;
+    const dropped = dropNewestTime(state, timesKey(state.sSet, last.sCase));
+    const from = finished ?? round;
+    const updated = from ? withRound(dropped, state.sSet, roundRedo(from)) : dropped;
+    onState(updated);
+    setLast({ ...last, bRedone: true });
+    if (finished) {
+      setFinished(null);
+      nextRef.current(updated, null);
+    }
+  };
+  const again = (aNames: readonly string[]) => {
+    const updated = withRound(state, state.sSet, newRound(aNames));
+    onState(updated);
+    setFinished(null);
+    setLast(null);
+    nextRef.current(updated, null);
+  };
+
+  const reveal =
+    lastCase && last ? (
+      <section className="hide-when-active flex items-center gap-3 rounded-xl bg-surface p-3" data-testid="alg-reveal">
+        <CaseDiagram set={set} c={lastCase} nSize={64} />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-baseline justify-between gap-2">
+            <span className="flex items-center gap-2">
+              <b className="text-lg" data-testid="alg-reveal-name">
+                {caseLabel(set, lastCase.sName)}
+              </b>
+              {bOwn && <span className="rounded bg-accent px-1 text-[11px] font-semibold text-white">YOUR ALG</span>}
+            </span>
+            <span className={`font-mono font-semibold ${last.bRedone ? "text-muted line-through" : ""}`}>{formatMs(last.nMs, nDp)}</span>
+          </p>
+          {lastCase.sNote && <p className="text-xs text-muted">{lastCase.sNote}</p>}
+          <p className="font-mono text-[15px] break-words [word-spacing:2px]" data-testid="alg-reveal-alg">
+            {algOf(edits, set, lastCase)}
+          </p>
+          {last.sMoves !== null && (
+            <p className="font-mono text-xs break-words text-muted" data-testid="alg-reveal-moves">
+              Your turns ({last.sMoves.split(" ").length}): {last.sMoves}
+            </p>
+          )}
+          <p className="flex items-center justify-between gap-2 text-xs text-muted">
+            <span>
+              Mean {nLastMean !== null ? formatAverageMs(nLastMean, nDp) : "-"} of the last {Math.min(12, aLastTimes?.length ?? 0)}
+            </span>
+            {last.bRedone ? (
+              <span data-testid="alg-redone">{bInRound ? "Comes again later" : "Deleted"}</span>
+            ) : (
+              <button type="button" className="pointer-events-auto rounded-full bg-surface-2 px-3 py-1 text-sm font-semibold text-accent-text" onClick={redoLater}>
+                {bInRound ? "Redo later" : "Delete"}
+              </button>
+            )}
+          </p>
+        </div>
+      </section>
+    ) : null;
 
   // Laid out as the timer tab (user request): scramble and the last case with its algorithm on top, the
   // rest of the screen is the start / stop area (the surface lies under everything, as on the timer).
@@ -569,40 +681,18 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
             {bCube && attempt?.sScramble && cube.view.aTokens.length > 0 ? <TrackedScramble view={cube.view} /> : (attempt?.sScramble ?? "Generating scramble...")}
           </p>
           <p className="text-center text-xs text-muted">{pickerPuzzleOf(state.sSet) === "oh" ? `One-handed. ${set.sHint}` : set.sHint}</p>
+          {round && (
+            <p className="text-[13px] font-semibold text-muted" data-testid="alg-progress">
+              {round.aDone.length + 1} / {round.aDone.length + round.aLeft.length}
+            </p>
+          )}
           {bCube && attempt?.sScramble && (
             <div className="pointer-events-auto">
               <SmartCubeLine view={cube.view} mode="timed" />
             </div>
           )}
         </div>
-        {lastCase && last ? (
-          <section className="hide-when-active flex items-center gap-3 rounded-xl bg-surface p-3" data-testid="alg-reveal">
-            <CaseDiagram set={set} c={lastCase} nSize={64} />
-            <div className="min-w-0 flex-1">
-              <p className="flex items-baseline justify-between gap-2">
-                <span className="flex items-center gap-2">
-                  <b className="text-lg" data-testid="alg-reveal-name">
-                    {caseLabel(set, lastCase.sName)}
-                  </b>
-                  {bOwn && <span className="rounded bg-accent px-1 text-[11px] font-semibold text-white">YOUR ALG</span>}
-                </span>
-                <span className="font-mono font-semibold">{formatMs(last.nMs, nDp)}</span>
-              </p>
-              {lastCase.sNote && <p className="text-xs text-muted">{lastCase.sNote}</p>}
-              <p className="font-mono text-[15px] break-words [word-spacing:2px]" data-testid="alg-reveal-alg">
-                {algOf(edits, set, lastCase)}
-              </p>
-              {last.sMoves !== null && (
-                <p className="font-mono text-xs break-words text-muted" data-testid="alg-reveal-moves">
-                  Your turns ({last.sMoves.split(" ").length}): {last.sMoves}
-                </p>
-              )}
-              <p className="text-xs text-muted">
-                Mean {nLastMean !== null ? formatAverageMs(nLastMean, nDp) : "-"} of the last {Math.min(12, aLastTimes?.length ?? 0)}
-              </p>
-            </div>
-          </section>
-        ) : (
+        {reveal ?? (
           <p className="hide-when-active px-1 text-center text-sm text-muted">Hold the screen, release to start, solve the case, tap to stop. The case and its algorithm show up here after the stop.</p>
         )}
         <div className="flex min-h-[180px] flex-1 flex-col items-center justify-center">
@@ -611,6 +701,70 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
           </div>
         </div>
       </div>
+      <Modal sTitle="Delete attempt?" bOpen={bConfirmDelete} onClose={() => setConfirmDelete(false)}>
+        <p className="mb-5 text-muted">{bInRound ? "Its time is deleted and the case comes again at the end of the round." : "Are you sure you want to delete this attempt?"}</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className="rounded-xl px-4 py-2 font-semibold" onClick={() => setConfirmDelete(false)}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="rounded-xl bg-holding px-4 py-2 font-semibold text-white"
+            onClick={() => {
+              setConfirmDelete(false);
+              redoLater();
+            }}
+          >
+            Delete
+          </button>
+        </div>
+      </Modal>
+      {finished && <RoundSummary set={set} aCases={aCases} round={finished} reveal={reveal} onAgain={again} onBack={onBack} />}
+    </div>
+  );
+}
+
+/** End of an "each case once" round: every case with its time, slowest first. */
+function RoundSummary({ set, aCases, round, reveal, onAgain, onBack }: { set: AlgSet; aCases: AlgCase[]; round: Round; reveal: ReactNode; onAgain: (aNames: readonly string[]) => void; onBack: () => void }) {
+  const nDp = usePrecision();
+  const aRows = roundSummary(round);
+  const nMean = aRows.reduce((n, r) => n + r.n, 0) / Math.max(1, aRows.length);
+  const N_SLOWEST = 5;
+  return (
+    <div className="absolute inset-0 z-10 flex flex-col bg-bg" data-testid="alg-summary">
+      <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col gap-2 overflow-y-auto px-4 pt-3 pb-4">
+        <h2 className="text-xl font-bold">Round done</h2>
+        <p className="text-sm text-muted">
+          {aRows.length} {aRows.length === 1 ? "case" : "cases"} &middot; mean {formatAverageMs(nMean, nDp)}
+        </p>
+        {reveal}
+        <p className="pt-2 text-[13px] font-medium text-muted">SLOWEST FIRST</p>
+        {aRows.map((r) => {
+          const c = aCases.find((x) => x.sName === r.s);
+          return (
+            <div key={r.s} className="flex items-center gap-3 rounded-xl bg-surface p-2" data-testid="alg-summary-row">
+              {c && <CaseDiagram set={set} c={c} nSize={40} />}
+              <b className="min-w-0 flex-1">{caseLabel(set, r.s)}</b>
+              <span className="font-mono font-semibold">{formatMs(r.n, nDp)}</span>
+            </div>
+          );
+        })}
+      </div>
+      <footer className="mx-auto flex w-full max-w-xl shrink-0 flex-col gap-2 border-t border-surface-2 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+12px)]">
+        <div className="flex gap-2">
+          <button type="button" className="flex-1 rounded-xl bg-surface-2 py-3 font-semibold" onClick={onBack}>
+            Cases
+          </button>
+          {aRows.length > N_SLOWEST && (
+            <button type="button" className="flex-1 rounded-xl bg-surface-2 py-3 font-semibold" onClick={() => onAgain(aRows.slice(0, N_SLOWEST).map((r) => r.s))}>
+              Slowest {N_SLOWEST} again
+            </button>
+          )}
+          <button type="button" className="flex-1 rounded-xl bg-accent py-3 font-semibold text-white" onClick={() => onAgain(aRows.map((r) => r.s))}>
+            Again
+          </button>
+        </div>
+      </footer>
     </div>
   );
 }

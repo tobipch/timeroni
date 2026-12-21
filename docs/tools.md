@@ -66,6 +66,17 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   time keys, other sets `mSelected` and "set:name" keys; 50 per case). Regenerate: `npx tsx
   scripts/gen-algs/gen.ts <set> [part parts]` (tables cached in /tmp/alg-tables, ZBLL ~30 min on 3 cores), then
   `npx tsx scripts/gen-algs/write.ts`. Recognition-only mode not built.
+- **Alg Trainer: each case once** (user request 2026-12-21, all six proposals approved): switch "Each case
+  once" next to Random AUF (greys out "Slower cases more often"). Start makes a round of the chosen cases in a
+  shuffled order (`newRound`); the training screen shows "3 / 7" under the hint. The round is kept per set key
+  in the trainer state (`mRounds`), so leaving and coming back offers "Start over" / "Continue . 3 / 7"
+  (cases that no longer exist are dropped). "Redo later" on the revealed case deletes its time and puts the
+  case at the end of the round. After the last case: "Round done" with the last case's reveal, every case
+  with its time slowest first, buttons Cases / "Slowest 5 again" (more than 5 cases) / Again (same cases,
+  reshuffled). **Delete the last attempt** (user request, same gesture as the timer): swipe left on the
+  training surface (`useToolTimer` `onSwipe`, same "Gesture Activation Distance"; a swipe never starts the
+  timer), with the "Delete attempt?" prompt when "Show Solve Deletion Prompt" is on; Backspace / Delete delete
+  at once; also a "Delete" button on the reveal. In a round deleting is "Redo later".
 - **Alg Trainer rebuild** (user request, approved prototype 2, 2026-12-10). Navigation: puzzle list (3x3, One Handed, 2x2,
   Pyraminx, Skewb, 5x5, FTO) -> set list (description, case count) -> cases. It opens on the puzzle list (user
   request 2026-12-20; before: the cases of the last set, which stays marked in its set list). The way back is a
