@@ -79,7 +79,11 @@ export class SwClient {
   /** Activates the waiting version; the page reloads once it has taken control. */
   applyUpdate(): void {
     const waiting = this.registration?.waiting;
-    if (!waiting) return;
+    if (!waiting) {
+      // Another tab accepted the update already: this page only has to load the new version.
+      if (this.state.bUpdateReady) this.deps.reload();
+      return;
+    }
     this.bReloadRequested = true;
     waiting.postMessage({ type: "SKIP_WAITING" });
   }

@@ -1128,7 +1128,12 @@ export function TimerScreen() {
                   live region in the footer announces it, so this copy is hidden from screen readers. */}
               {/* Not in comp sim: the session name needs the room there (the round shows below the time). */}
               {session && data.bSolvesComplete && !bCompsim && (
-                <span aria-hidden="true" className="text-[13px] whitespace-nowrap text-muted tabular-nums" data-testid="header-solve-count">
+                <span
+                  aria-hidden="true"
+                  // On narrow phones the pill with its extra control (phases, puzzle) needs the room.
+                  className={`text-[13px] whitespace-nowrap text-muted tabular-nums ${session.type === "multiphase" ? "max-[430px]:hidden" : session.type === "playground" ? "max-[359px]:hidden" : ""}`}
+                  data-testid="header-solve-count"
+                >
                   {data.solves.length} {data.solves.length === 1 ? "solve" : "solves"}
                 </span>
               )}

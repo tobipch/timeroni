@@ -101,7 +101,7 @@ export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
       {bTimer && session?.type === "multiphase" && (
         <>
           <Divider />
-          <span className="shrink-0 pr-2.5 text-[15px]">PHASES: {session.nPhases ?? 2}</span>
+          <span className="shrink-0 pr-2.5 text-[15px] max-[430px]:pr-1.5 max-[430px]:text-[13px]">PHASES: {session.nPhases ?? 2}</span>
         </>
       )}
       {bCompsim && session && (

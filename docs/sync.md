@@ -51,7 +51,10 @@ conventions apply here too.
     `ifAvailable`); backoff 2 s ... 5 min; 401 = signed out. Status in the Settings Account card (Synced /
     Changes waiting / Syncing / Offline / Sync failed) with Sync Now and Sign Out.
   - Without `AUTH_WCA_ID`, `AUTH_WCA_SECRET`, `AUTH_SECRET` and `DATABASE_URL` the API answers 503 and the
-    card says "Sign-in is not available yet." Empty trash stays local (tombstones remain on the server).
+    card says "Sign-in is not available yet." Empty trash stays local (tombstones remain on the server). With an
+    account, deletions not uploaded yet stay in the outbox as `tombstone` (the record itself), so a solve
+    deleted for good before the next sync also disappears on the server and the other devices. A 401 also
+    shows the sign-in again; a failed account check is repeated when the app comes back to the front.
   - Tests: `compactSolve.test.ts` (fast-check round trips), `syncMigration.test.ts` (old rows through
     migration 0001, both wire versions, tombstones), `syncStorage.test.ts` (size), PGlite unit tests (server rules, two simulated devices with skewed clocks, lost response +
     retry, double push, batches, edge cases); `tests/e2e/sync.spec.ts` with a real Postgres and a signed

@@ -94,6 +94,17 @@ describe("SwClient", () => {
     expect(client.getSnapshot().bUpdateReady).toBe(true);
   });
 
+  it("reloads when another tab has activated the update already", async () => {
+    const { container, client, reload } = setup(true);
+    container.registration.waiting = new FakeWorker();
+    await client.register();
+    container.registration.waiting = null;
+    container.dispatchEvent(new Event("controllerchange"));
+    expect(reload).not.toHaveBeenCalled();
+    client.applyUpdate();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it("applyUpdate without a waiting worker and updatefound without installing worker do nothing", async () => {
     const { container, client, reload } = setup(true);
     client.applyUpdate();

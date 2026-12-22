@@ -147,10 +147,11 @@ function odsDate(nMs: number): { sValue: string; sShown: string } {
   return { sValue, sShown };
 }
 
+/** A text cell; every line is its own paragraph (MultiBLD and relay scrambles have one line per cube). */
 function textCell(sValue: string): string {
   return sValue === ""
     ? '<table:table-cell office:value-type="string" calcext:value-type="string"/>'
-    : `<table:table-cell office:value-type="string" calcext:value-type="string"><text:p>${xmlEscape(sValue)}</text:p></table:table-cell>`;
+    : `<table:table-cell office:value-type="string" calcext:value-type="string">${sValue.split(/\r?\n/).map((sLine) => `<text:p>${xmlEscape(sLine)}</text:p>`).join("")}</table:table-cell>`;
 }
 
 /** Unique sheet names (spreadsheets reject duplicates and some characters; 31 characters max). */

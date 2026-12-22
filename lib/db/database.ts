@@ -34,6 +34,8 @@ export interface OutboxEntry {
   key: string;
   kind: "solve" | "session";
   id: string;
+  /** The deleted record itself, once the trash was emptied before its deletion was uploaded. */
+  tombstone?: Solve | Session;
 }
 
 export class TimeroniDb extends Dexie {

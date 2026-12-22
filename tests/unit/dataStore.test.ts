@@ -645,6 +645,45 @@ describe("solves across sessions", () => {
   });
 });
 
+describe("overlapping edits", () => {
+  it("a second edit before the first is saved keeps both", async () => {
+    const { store, db } = await ready();
+    const a = (await store.addSolve(input))?.solve as Solve;
+    await Promise.all([store.setPenalty(a.id, "plus2"), store.setComment(a.id, "lucky")]);
+    expect(store.getSnapshot().solves[0]).toMatchObject({ penalty: "plus2", comment: "lucky" });
+    expect(await db.solves.get(a.id)).toMatchObject({ penalty: "plus2", comment: "lucky" });
+  });
+
+  it("a failed write is not retried over a newer edit", async () => {
+    const { store, db, aScheduled } = await ready();
+    const a = (await store.addSolve(input))?.solve as Solve;
+    vi.spyOn(db, "transaction").mockRejectedValueOnce(new Error("disk full"));
+    await Promise.all([store.setPenalty(a.id, "dnf"), store.setPenalty(a.id, "plus2")]);
+    expect(store.getSnapshot().pending).toHaveLength(0);
+    for (const { fn } of aScheduled) fn();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect((await db.solves.get(a.id))?.penalty).toBe("plus2");
+  });
+
+  it("sets one penalty for many solves in one step", async () => {
+    const { store } = await ready();
+    const aIds: string[] = [];
+    for (let i = 0; i < 3; i++) aIds.push(((await store.addSolve(input))?.solve as Solve).id);
+    const listener = vi.fn();
+    store.subscribe(listener);
+    expect(await store.setPenalties(aIds, "dnf")).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.getSnapshot().solves.every((s) => s.penalty === "dnf")).toBe(true);
+  });
+});
+
+/** A store that listens to another tab's messages. */
+async function withChannel() {
+  const channel = Object.assign(new EventTarget(), { postMessage: () => undefined });
+  const ctx = await ready({ channel: channel as unknown as BroadcastChannel });
+  return { ...ctx, channel };
+}
+
 describe("start-up with a large session", () => {
   /** A store whose active session holds nExtra + 1 solves, reopened on the same database (not yet initialised). */
   async function largeSession(nExtra: number) {
@@ -705,6 +744,30 @@ describe("start-up with a large session", () => {
     expect(snap.bSolvesComplete).toBe(true);
     expect(snap.solves).toHaveLength(N_FIRST_SOLVES + 7);
     expect(snap.solves.some((s) => s.timeMs === 7777)).toBe(true);
+  });
+
+  it("keeps a solve and an edit saved while the whole session is read again (sync, other tab)", async () => {
+    const { store, db, channel } = await withChannel();
+    const a = (await store.addSolve(input))?.solve as Solve;
+    // The read starts before the writes, and its rows arrive after them.
+    const aStale = await db.solves.toArray();
+    const { added, edited } = await new Promise<{ added: Promise<unknown>; edited: Promise<unknown> }>((resolve) => {
+      vi.spyOn(db.sessions, "toArray").mockImplementationOnce((() => db.sessions.toCollection().toArray()) as never);
+      const real = db.solves.where.bind(db.solves);
+      vi.spyOn(db.solves, "where").mockImplementationOnce(((s: string) => {
+        const collection = real(s).between([a.sessionId, 0], [a.sessionId, Infinity]);
+        const writes = { added: store.addSolve({ ...input, timeMs: 7777 }), edited: store.setPenalty(a.id, "plus2") };
+        resolve(writes);
+        return { between: () => Object.assign(collection, { toArray: () => Promise.all([writes.added, writes.edited]).then(() => aStale) }) };
+      }) as never);
+      channel.dispatchEvent(new MessageEvent("message", { data: { type: "changed" } }));
+    });
+    await Promise.all([added, edited]);
+    await vi.waitFor(() => expect(store.getSnapshot().solves).toHaveLength(2));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const aNow = store.getSnapshot().solves;
+    expect(aNow.map((s) => s.timeMs).sort()).toEqual([12340, 7777].sort());
+    expect(aNow.find((s) => s.id === a.id)?.penalty).toBe("plus2");
   });
 
   it("counts today's solves from the database while incomplete", async () => {

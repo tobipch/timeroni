@@ -59,7 +59,7 @@ export function CustomStatsSheet({ session, bOpen, onClose }: { session: Session
           {aIds.map((sId, i) => (
             <li key={sId} className="flex min-h-[48px] items-center gap-2 border-b border-surface bg-surface-2 px-3 last:border-b-0">
               <span className="w-[5.5rem] shrink-0 font-mono font-bold">{statLabel(sId)}</span>
-              <span className="min-w-0 flex-1 truncate text-xs text-muted">{statNote(parseStat(sId) as StatSpec)}</span>
+              <span className="min-w-0 flex-1 text-xs leading-tight text-muted">{statNote(parseStat(sId) as StatSpec)}</span>
               <button type="button" aria-label={`Move ${statLabel(sId)} up`} className={S_ICON_BUTTON} disabled={i === 0} onClick={() => move(i, -1)}>
                 &#8593;
               </button>

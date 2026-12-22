@@ -428,7 +428,8 @@ export function TimesScreen() {
       return next;
     });
   const copySolves = async (aIds: readonly string[]) => {
-    const aChosen = data.solves.filter((s) => aIds.includes(s.id));
+    const chosen = new Set(aIds);
+    const aChosen = data.solves.filter((s) => chosen.has(s.id));
     try {
       await navigator.clipboard.writeText(
         solvesShareText(
@@ -444,9 +445,6 @@ export function TimesScreen() {
         `Copy failed: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-  };
-  const setPenalties = async (aIds: readonly string[], penalty: Penalty) => {
-    for (const sId of aIds) await getDataStore().setPenalty(sId, penalty);
   };
   const deleteIds = async (aIds: readonly string[]) => {
     if (aIds.length > 0 && (await getDataStore().deleteSolves(aIds)))
@@ -1009,7 +1007,7 @@ export function TimesScreen() {
               {!bMulti && (
               <MenuSection sTitle="Penalty">
                 {penaltyButtons(null, (p) => {
-                  void setPenalties([...mSelected], p);
+                  void getDataStore().setPenalties([...mSelected], p);
                   endSelection();
                 })}
               </MenuSection>

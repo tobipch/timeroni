@@ -4,6 +4,7 @@ import { getDataStore } from "@/lib/data/client";
 import type { Solve } from "@/lib/db/schema";
 import { dayBars, dayKey, heatLevel, heatmapKeys, practiceStreak, shiftKey, summarizeDays, type DailySolve, type DaySummary } from "@/lib/stats/daily";
 import { formatStat } from "@/lib/stats/format";
+import { A_MONTHS, A_WEEKDAYS } from "@/lib/stats/timeGroups";
 import { dayCsvFile } from "@/lib/export/formats";
 import { saveFiles } from "@/lib/platform/saveFiles";
 import { ShareIcon } from "@/components/Icons";
@@ -17,7 +18,11 @@ function keyDate(sKey: string): Date {
   const [nYear, nMonth, nDay] = sKey.split("-").map(Number) as [number, number, number];
   return new Date(nYear, nMonth - 1, nDay);
 }
-const dayLabel = (sKey: string) => keyDate(sKey).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+/** Fixed names as in the Times tab ("Sep"; the en-GB locale says "Sept"). */
+const dayLabel = (sKey: string) => {
+  const date = keyDate(sKey);
+  return `${A_WEEKDAYS[date.getDay()]} ${date.getDate()} ${A_MONTHS[date.getMonth()]}`;
+};
 const minutesText = (nMs: number) => `${Math.round(nMs / 60_000)} min`;
 
 /**
@@ -89,7 +94,7 @@ export function DailyBlock({
   const aMonths = [0, 4, 8, 12]
     .map((nCol) => {
       const sKey = aKeys[nCol * 7];
-      return sKey ? keyDate(sKey).toLocaleDateString("en-GB", { month: "short" }) : "";
+      return sKey ? (A_MONTHS[keyDate(sKey).getMonth()] ?? "") : "";
     })
     .map((sMonth, i, a) => (i > 0 && sMonth === a[i - 1] ? "" : sMonth));
   const fmt = (n: number | null) => formatStat(n, nDp);

@@ -95,7 +95,7 @@ and conventions apply here too.
   `/api/v0/records` (Next data cache, 1 day; no DB, no sign-in needed) and returns the three levels per event
   for one country (`buildRegionRecords`, WCA country table in `lib/records/countries.ts` from the WCA repo's
   countries.real.json). Device cache localStorage `timeroni.records.v1` (Zod), refreshed after a day or when
-  the source changes, retry after 10 min (`useRecords`). Settings (General, synced): "Record Crowns"
+  the source changes, retry of the same source after 10 min (`useRecords`). Settings (General, synced): "Record Crowns"
   (`bRecordCrowns`, default on), "Record Country" (`sRecordCountry`, "" = from the WCA profile), info line.
   E2E mocks /api/records (`tests/e2e/records.spec.ts`). Rate limit 30 / minute per IP (key `iprec:` + hashed IP,
   only with DATABASE_URL; security review 2026-12-07): each new WCA ID costs a request to the WCA.

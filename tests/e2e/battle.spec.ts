@@ -97,8 +97,9 @@ test("two devices battle: same scramble, winner, event switch for everyone", asy
   await expect(b.getByTestId("cb-players")).toContainText("done", { timeout: 10_000 });
 
   await sendRoomTime(b, "9.87");
+  // Both at once: the notice goes away after a few seconds.
+  await Promise.all([a, b].map((page) => expect(page.getByTestId("cb-notice")).toContainText("Ben won round 1", { timeout: 10_000 })));
   for (const page of [a, b]) {
-    await expect(page.getByTestId("cb-notice")).toContainText("Ben won round 1", { timeout: 10_000 });
     await page.getByRole("button", { name: "Standings" }).click();
     const result = page.getByTestId("cb-result");
     await expect(result).toContainText("Round 1", { timeout: 10_000 });

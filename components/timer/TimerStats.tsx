@@ -66,7 +66,7 @@ function StatCell({
       className={`@container flex min-w-0 flex-col items-center justify-center ${bWide ? "col-span-2" : ""} ${Tag === "button" ? "pointer-events-auto" : ""} ${sClassName}`}
       data-best={bBest ? "" : undefined}
     >
-      <span className={`relative text-[13px] font-medium whitespace-nowrap ${bLine ? "leading-4" : ""} ${bBest ? S_GRADIENT_TEXT : "text-muted"}`}>
+      <span className={`relative text-[13px] font-medium whitespace-nowrap max-[359px]:text-[11px] ${bLine ? "leading-4" : ""} ${bBest ? S_GRADIENT_TEXT : "text-muted"}`}>
         {tier && !bPlaceholder && (
           <RecordCrown key={cell.sValue} tier={tier} nWidth={15} nTagPx={7} bPop sClassName="absolute bottom-full left-1/2 mb-px -translate-x-1/2" sTestId={`record-crown-${cell.sTestId}`} />
         )}
@@ -175,7 +175,7 @@ export function TimerStats({ session, solves, records = null, bWide = false, onC
         <StatCell cell={{ sLabel: "BEST", sValue: summary.best ? formatMulti(summary.best) : "-", sTestId: "stat-multi-best" }} />
         <StatCell cell={{ sLabel: "LAST", sValue: summary.last ? formatMulti(summary.last) : "-", sTestId: "stat-multi-last" }} />
         {divider}
-        <StatCell cell={{ sLabel: "MEAN POINTS", sValue: sMean, sTestId: "stat-multi-mean" }} />
+        <StatCell cell={{ sLabel: "MEAN PTS", sValue: sMean, sTestId: "stat-multi-mean" }} />
         <StatCell cell={{ sLabel: "ACCURACY", sValue: sAccuracy, sTestId: "stat-multi-accuracy" }} />
       </div>
     );

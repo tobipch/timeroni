@@ -129,7 +129,8 @@ const A_NAVIGATION_NOISE = [
   /\?_rsc=\S+ due to access control checks\.$/, /\/vendor\/cubing\/\S+\.js due to access control checks\.$/, /^Unhandled Promise Rejection: TypeError: Importing a module script is canceled\.$/,
   // Newer WebKit words an aborted import of the vendor bundle like this.
   /^Unhandled Promise Rejection: TypeError: Cross-origin script load denied by Cross-Origin Resource Sharing policy\.$/,
-  /^Importing a module script failed\.$/,
+  // Also as the app's own error log prints it ("[app] ...") and with the error's name.
+  /^(\[app\] |TypeError: )?Importing a module script failed\.$/,
 ];
 
 export function consoleProblems(page: Page): string[] {

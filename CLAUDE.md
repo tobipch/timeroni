@@ -165,6 +165,8 @@ Core rules (read these before touching the timer, data layer or build):
     handler), then one Dexie transaction, then WAL entry removed and cache updated. The UI shows a
     solve as saved only after the commit. Failed writes stay in a pending queue (red banner, retry
     1 s / 3 s / 10 s / 30 s, "Retry now"); the WAL is replayed on the next start (newer updatedAt wins).
+  - Edits build on the newest known version of a solve (cache, pending, in flight); solves committed while the
+    session is being read are applied on top of the rows (`loadWrites`).
   - Other writes (sessions, trash) are applied only on success; failures show a dismissable banner.
   - Deletes are soft (`deleted: true`) with undo; "Empty trash" is the only hard delete.
   - Invalid stored records are skipped, listed as quarantine (banner) and logged; never deleted.

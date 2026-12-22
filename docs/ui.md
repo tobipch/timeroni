@@ -16,7 +16,8 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   (user decision). Session.settings keep only the comp sim target (edited in the timer header); the old
   per-session hold / inspection / manual entry values were copied to the global ones once
   (`useSessionValuesMigration`); Phase 1 values still go into the first session and from there here.
-  "Hide time while solving" became Timer Update: None ("..." while running).
+  "Hide time while solving" became Timer Update: None ("..." while running). A `storage` event (another tab,
+  or the installed app next to a tab) reloads the settings, so a tab never writes its old copy over newer ones.
 - **Settings groups** (user request 2026-12-07; CubeTime's groups, shown as a list like the iOS Settings app,
   user choice "variant C"): /settings shows an account row, then General and Appearance in one block and
   About in its own block (`SettingsOverview`, own icons on solid coloured squares, no gradients). The account
@@ -35,7 +36,7 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   worker answers with a network error at once, so Next.js falls back to a full page load, which the cache
   serves; after a timeout the network is skipped for 30 s (user report: tabs did not react without a proper
   connection, because on a hanging connection, e.g. weak signal or captive wifi, the request waited a minute). A new version
-  waits; the update banner (hidden during a solve) activates it and reloads only on click. Failed
+  waits; the update banner (hidden during a solve) activates it and reloads only on click (if another tab activated it already, the click only reloads). Failed
   installs are written to the error log. No service worker in dev (old ones are unregistered). The banner
   needs a real update (the worker is `registration.waiting` next to an older active one): WebKit reports
   a first install as "installed" after clients.claim() and would otherwise show it.
