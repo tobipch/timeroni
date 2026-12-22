@@ -157,8 +157,8 @@ export const A_TOOL_TUTORIALS: readonly (Tutorial & { tool: ToolKey })[] = [
     sMinutes: "about 1 min",
     aCards: [
       { scene: "battleRoom", sTitle: "Open a room", sText: "Enter your name and create a room, here KXPT. Friends type the code or scan the QR code under Invite.", sWhere: `${S_TOOLS}Cube Battle` },
-      { scene: "battleRound", sTitle: "Same scramble, fastest wins", sText: "Everyone solves on their own phone. Tobi won round 3 with 9.814, Anna was +0.609 behind. Standings count the wins." },
-      { scene: "battleTogether", sTitle: "Together", sText: "Tap Together and everyone's times add up to one sum: beat your best sum as a team. Your own times can also go into a session.", sWhere: "Cube Battle > room > Together" },
+      { scene: "battleRound", sTitle: "Same scramble, fastest wins", sText: "Everyone solves on their own phone. Tobi won round 3 with 9.814, Anna was +0.609 behind. Tap Standings for the last round, the wins and the averages." },
+      { scene: "battleTogether", sTitle: "Together", sText: "Tap Together and everyone's times add up to one sum: beat your best sum as a team. Turn on Add to my session to keep your own times too.", sWhere: "Cube Battle > room > Together" },
     ],
   },
   {
@@ -178,8 +178,8 @@ export const A_TOOL_TUTORIALS: readonly (Tutorial & { tool: ToolKey })[] = [
     sMinutes: "about 1 min",
     aCards: [
       { scene: "prestigeRoom", sTitle: "A game for the group", sText: "Everyone solves a 3x3 at the same time on their own phone. Create a room and share the code, here MPRS. Swiss German or English.", sWhere: `${S_TOOLS}Manchester Prestige` },
-      { scene: "prestigeRounding", sTitle: "Whole seconds", sText: "Times are rounded to whole seconds and the sum counts. 10.51 is a Wiise, 12.47 a Marokanner, and Mia's DNF sent everyone to West Sahara." },
-      { scene: "prestigeStory", sTitle: "Story mode", sText: "Tap Story mode and pick a level: every round is a stage on the way to the sea, like Quicksand: no DNF now." },
+      { scene: "prestigeRounding", sTitle: "Whole seconds", sText: "Times are rounded to whole seconds and the sum counts. 10.51 is a Wiise, 12.47 a Marokanner. Turn on Count it myself and you add up the sum before it shows." },
+      { scene: "prestigeStory", sTitle: "Story mode", sText: "Tap Start and pick a level: every round is a stage on the way to the sea, like Quicksand: no DNF now. A new story starts Root and PB over." },
     ],
   },
   {

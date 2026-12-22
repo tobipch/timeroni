@@ -1,12 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 import { consoleProblems, openTimer } from "./helpers";
 
+// The service worker would pass the faked /api/account on past page.route (WebKit).
+test.use({ serviceWorkers: "block" });
+
 test.beforeEach(async ({ page }) => {
   await openTimer(page);
 });
 
 test.afterEach(async ({ page }) => {
-  expect(consoleProblems(page)).toEqual([]);
+  // Blocked on purpose (above), so its registration fails.
+  expect(consoleProblems(page).filter((s) => !/service worker registration /i.test(s))).toEqual([]);
 });
 
 /** One-finger swipe on the practice field (down and up only; the field reads the distance at release). */

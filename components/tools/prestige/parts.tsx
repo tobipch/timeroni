@@ -19,15 +19,21 @@ export function LangToggle({ lang, onLang }: { lang: MpLang; onLang: (lang: MpLa
   );
 }
 
+export function RuleList({ t }: { t: MpTexts }) {
+  return (
+    <ul className="flex list-disc flex-col gap-2 pl-5 text-base leading-snug">
+      {t.rules.map((sRule) => (
+        <li key={sRule}>{sRule}</li>
+      ))}
+    </ul>
+  );
+}
+
 export function Rules({ t }: { t: MpTexts }) {
   return (
     <details className="rounded-xl bg-surface p-3.5 shadow-sm">
-      <summary className="cursor-pointer font-semibold">{t.rulesT}</summary>
-      <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-[15px]">
-        {t.rules.map((sRule) => (
-          <li key={sRule}>{sRule}</li>
-        ))}
-      </ul>
+      <summary className="mb-2 cursor-pointer font-semibold">{t.rulesT}</summary>
+      <RuleList t={t} />
     </details>
   );
 }

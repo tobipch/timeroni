@@ -151,8 +151,20 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   `timeroni.battle.save.v1`, session remembered per event, `lib/battle/saveTimes.ts`): every own result the
   room accepted is also saved as a solve (time, penalty, scramble) in a standard session of the room's event
   (the chosen one, else the active one when it fits, else the first that fits, else a new "Cube Battle
-  <event>"), via `DataStore.addSolve(input, sessionId)`. **Layout** ("too tight"): cards p-4 with 20 px gaps,
-  the room code in its own card, 44 px buttons, players as a list with a status pill, bigger rows.
+  <event>"), via `DataStore.addSolve(input, sessionId)`.
+  **One screen** (user request 2026-12-22, approved prototype "B + C mix"; replaces the card layouts above): no
+  tabs and no tool header. Top bar: back to the tools (the place in the room stays), code (tap copies), Invite,
+  menu. Then the event button and Battle / Together, one line with the round and "Standings" (Together:
+  "Results" and the last sum), the players as compact tiles (up to 4 in one row, else 4 columns; 64 / 56 / 42 px
+  for up to 4 / 8 / 12 players, more scroll inside) and the timer in all the height that is left. A tile shows the
+  name, wins (the leader's in gold) and the last round's time in grey, "done" on green once the player has sent
+  (the time stays secret until the round closes). The rest are bottom sheets (`Modal` with `bSheet`): results (podium of the last round, or the team
+  round and numbers; standings; 10 earlier rounds), event (pick, then "Switch everyone to X"), menu (session for
+  "Add to my session", remove players, leave). A closed round is announced by a short notice ("Anna won round
+  3"). The switch "Add to my session" sits under the timer. Shared with Prestige: `components/tools/RoomParts.tsx`
+  (page, bar, switch, segmented control, player list) and `RoomTimer` (fills its parent; "Enter time" opens
+  the typing field and keeps it open for the next rounds). `tests/e2e/rooms.spec.ts` (server faked) checks 3, 8
+  and 12 players on one phone screen without scrolling, and WCAG A/AA of rooms and sheets in both themes.
 - **Manchester Prestige** (Tools, user request, approved prototype v3, variant A: own API + Postgres with
   polling): several players on their own devices solve a 3x3 at the same time (own cubing.js scramble per
   device and round). Times are rounded half up to whole seconds (+2 included), the group's sum counts, the
@@ -193,6 +205,20 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   only; game names stay proper nouns. Non-ASCII letters in the texts are written as \u escapes (ASCII rule).
   Tests: `prestige.test.ts`, `prestigeServer.test.ts` (PGlite), `tests/e2e/prestige.spec.ts` (two devices,
   needs E2E_DATABASE_URL; without it only the "not available" lobby).
+  **One screen** (user request 2026-12-22, approved prototype; the same frame as Cube Battle): the story is the
+  big picture on top (`StoryHero`: scene, stage, water, this round's challenge on amber; a tap opens the story
+  sheet with the travel log, "New story", "End story"; without a story a banner invites to start one), then Root,
+  PB and the round, compact player tiles, the timer. History, new story (level, win rate), rules, players and
+  menu (language, sound, leave) are bottom sheets. When a round closes its result covers the room until "On to
+  round N" (`RoundResult`; not a `<dialog>`, because legends and finale must show above it): times, rounding,
+  sum, average, Root / PB, story stage. **Count it myself** ("essential, part of the beauty of the game"; switch
+  under the timer, per device, identity `bCount`): roundings are "?" until the player has typed the right sum on
+  the number pad (or keyboard; any number of tries) or tapped "Just show me"; until then everything that would
+  give it away waits too (Root, PB, story, history, popups, legends, the rounding under the own time). With it
+  off every sum shows at once. West Sahara has no sum, so nothing to count. **Root and PB start over with every
+  new story** (user request), as with a new line-up: the story json keeps the first rounds of all its stories
+  (`aStarts`, no migration; rooms from before only know the last start), `segment` / `roundInfo` stop there; ending
+  a story keeps Root and PB. The history marks where they started over.
 - **Alg Trainer with a smart cube** (user request 2026-12-15, basics of algfolded): 3x3 sets PLL, OLL, COLL,
   ZBLL, CMLL, when a smart cube is connected (docs/timer.md "Smart cube"). The case scramble is followed on the
   cube in the trainer's frame (yellow on top, green in front: the cube's U / D and R / L swap names; the store

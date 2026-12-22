@@ -13,11 +13,13 @@ const identitySchema = z.object({
   bSound: z.catch(z.boolean(), true),
   /** The secret journey is unlocked on this device (a won hard or extreme journey). */
   bSecret: z.catch(z.boolean(), false),
+  /** "Count it myself": the round's sum stays hidden until this player has added it up. */
+  bCount: z.catch(z.boolean(), false),
 });
 export type MpIdentity = z.infer<typeof identitySchema>;
 
 export const loadIdentity = (): MpIdentity =>
-  loadRoomIdentity(S_PRESTIGE_KEY, identitySchema, (pid, token) => ({ pid, token, name: "", lang: "de", room: null, bSound: true, bSecret: false }));
+  loadRoomIdentity(S_PRESTIGE_KEY, identitySchema, (pid, token) => ({ pid, token, name: "", lang: "de", room: null, bSound: true, bSecret: false, bCount: false }));
 export const saveIdentity = (identity: MpIdentity): void => saveRoomIdentity(S_PRESTIGE_KEY, identity);
 
 export type MpCallResult = RoomCallResult<MpResponse>;

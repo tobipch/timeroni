@@ -51,7 +51,7 @@ export type MpParsedRequest = z.output<typeof mpRequestSchema>;
 const entrySchema = z.object({ pid: z.string(), name: z.string(), ms: z.number().check(z.int()) });
 const roundSchema = z.object({ n: z.number().check(z.int()), roster: z.string(), entries: z.array(entrySchema) });
 const memberSchema = z.object({ pid: z.string(), name: z.string(), bActive: z.boolean(), nSince: z.number().check(z.int()) });
-const storySchema = z.object({ bOn: z.boolean(), nStart: z.number().check(z.int()), nSeed: z.number().check(z.int()), level: levelSchema });
+const storySchema = z.object({ bOn: z.boolean(), nStart: z.number().check(z.int()), nSeed: z.number().check(z.int()), level: levelSchema, aStarts: z.optional(z.array(z.number().check(z.int()))) });
 
 const roomStateSchema = z.object({
   code: z.string(),

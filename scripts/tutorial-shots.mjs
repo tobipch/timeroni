@@ -55,13 +55,6 @@ async function mark(locator) {
 }
 const round = (n) => Math.round(n * 1000) / 1000;
 
-/** Scrolls the tool's own scroller so the element sits at the top of the picture. */
-async function scrollTop(locator) {
-  await locator.waitFor({ timeout: 15_000 });
-  await locator.evaluate((el) => el.scrollIntoView({ block: "start" }));
-  await locator.page().waitForTimeout(800);
-}
-
 async function touch(page, sTestId, sType, nX = 195, nY = 420) {
   await page.evaluate(
     ([sTestId, sType, nX, nY]) => {
@@ -101,12 +94,15 @@ async function battleRoom(page, { mode = "battle", aTimes = [[9814, 10423, 11207
 }
 
 /** A Manchester Prestige room answered by a fake /api/prestige. */
-async function prestigeRoom(page, { aTimes = [], story = null } = {}) {
+async function prestigeRoom(page, { aTimes = [], story = null, nShown = aTimes.length } = {}) {
   const aMembers = PLAYERS.map((p) => ({ ...p, bActive: true, nSince: 1 }));
   const sRoster = aMembers.map((m) => m.pid).sort().join(",");
   const rounds = aTimes.map((aMs, i) => ({ n: i + 1, roster: sRoster, entries: aMembers.map((m, j) => ({ pid: m.pid, name: m.name, ms: aMs[j] })) }));
-  const state = { code: "MPRS", nVersion: 9, nRound: rounds.length + 1, story, members: aMembers, aSubmitted: [], nMyMs: null, rounds };
-  await page.route("**/api/prestige", (route) => route.fulfill({ json: { bUnchanged: false, state } }));
+  let n = nShown;
+  await page.route("**/api/prestige", (route) =>
+    route.fulfill({ json: { bUnchanged: false, state: { code: "MPRS", nVersion: 9 + n, nRound: n + 1, story, members: aMembers, aSubmitted: [], nMyMs: null, rounds: rounds.slice(0, n) } } }),
+  );
+  return { showAll: () => (n = rounds.length) };
 }
 
 const M_SEEDS = {
@@ -114,7 +110,7 @@ const M_SEEDS = {
   battleRound: { "timeroni.battle.v1": JSON.stringify({ pid: PID, token: TOKEN, name: "Tobi", room: "KXPT" }) },
   battleTogether: { "timeroni.battle.v1": JSON.stringify({ pid: PID, token: TOKEN, name: "Tobi", room: "KXPT" }) },
   prestigeRoom: { "timeroni.prestige.v1": JSON.stringify({ pid: PID, token: TOKEN, name: "Tobi", lang: "en", room: "MPRS", bSound: false, bSecret: false }) },
-  prestigeRounding: { "timeroni.prestige.v1": JSON.stringify({ pid: PID, token: TOKEN, name: "Tobi", lang: "en", room: "MPRS", bSound: false, bSecret: false }) },
+  prestigeRounding: { "timeroni.prestige.v1": JSON.stringify({ pid: PID, token: TOKEN, name: "Tobi", lang: "en", room: "MPRS", bSound: false, bSecret: false, bCount: true }) },
   prestigeStory: { "timeroni.prestige.v1": JSON.stringify({ pid: PID, token: TOKEN, name: "Tobi", lang: "en", room: "MPRS", bSound: false, bSecret: false }) },
   fmcSolve: {
     "timeroni.linearFmc.v1": JSON.stringify(
@@ -275,13 +271,14 @@ const M_SHOTS = {
   async battleRound(page) {
     await battleRoom(page, { aTimes: [[11020, 12310, 10950], [10480, 11870, 12020], [9814, 10423, 11207]] });
     await openTool(page, "battle");
-    await scrollTop(page.getByTestId("cb-result").first());
+    await page.getByRole("button", { name: "Standings" }).click();
+    await page.waitForTimeout(600);
     return [];
   },
   async battleTogether(page) {
     await battleRoom(page, { mode: "team", aTimes: [[10920, 11410, 11630], [9814, 10423, 11207]] });
     await openTool(page, "battle");
-    await scrollTop(page.getByTestId("cb-mode"));
+    await page.waitForTimeout(600);
     return [await mark(page.getByRole("button", { name: "Together" }))];
   },
   async versusSetup(page) {
@@ -321,9 +318,13 @@ const M_SHOTS = {
     return [await mark(page.getByTestId("mp-code"))];
   },
   async prestigeRounding(page) {
-    await prestigeRoom(page, { aTimes: [[12530, 11440, 9870, 13120], [10510, 12470, 11930, -1]] });
+    // The round closes while the room is open: its result slides in, the sum still to be counted.
+    const room = await prestigeRoom(page, { aTimes: [[12530, 11440, 9870, 13120], [10510, 12470, 11930, 9240]], nShown: 1 });
     await openTool(page, "prestige");
-    await scrollTop(page.getByTestId("mp-result").first());
+    await page.getByTestId("mp-room").waitFor();
+    room.showAll();
+    await page.getByTestId("mp-count").waitFor();
+    await page.waitForTimeout(600);
     return [];
   },
   async prestigeStory(page) {

@@ -1,6 +1,7 @@
 "use client";
 import { ScrambleText } from "@/components/ScrambleText";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { CloseIcon } from "@/components/Icons";
 import { useToolTimer } from "@/components/tools/useToolTimer";
 import { N_MP_DNF } from "@/lib/prestige/rules";
 import type { SolveResult } from "@/lib/timer/machine";
@@ -18,6 +19,8 @@ export interface RoomTimerTexts {
   send: string;
   typed: string;
   typedPh: string;
+  /** Back from typing to the timer. */
+  typedOff: string;
 }
 
 interface Props {
@@ -42,23 +45,40 @@ interface Props {
   onActive: (bActive: boolean) => void;
   /** An own result is known (after a stop or a typed time): the room shows its popup or legend. */
   onOwnResult: (nMs: number) => void;
+  /** A sheet covers the room: no new attempt from the keyboard. */
+  bBlocked?: boolean;
+  /** Right side of the row under the timer (the room's switch). */
+  footer?: ReactNode;
+  /** A line under the time that is not about this result (Cube Battle: where the last time was saved). */
+  note?: ReactNode;
 }
 
+/** Type size of the scramble by its length: a 7x7 has to fit above the time as well. */
+const scrambleSize = (sScramble: string): string => (sScramble.length <= 75 ? "text-[19px]" : sScramble.length <= 150 ? "text-base" : sScramble.length <= 230 ? "text-[15px]" : "text-[13px]");
+/** The first names, then "+N": twelve players would fill the timer. */
+const N_NAMES_MAX = 3;
+const shortNames = (aNames: readonly string[]): string => aNames.slice(0, N_NAMES_MAX).join(", ") + (aNames.length > N_NAMES_MAX ? ` +${aNames.length - N_NAMES_MAX}` : "");
+
 const effectiveMs = (nTimeMs: number, penalty: Penalty): number => (penalty === "dnf" ? N_MP_DNF : nTimeMs + (penalty === "plus2" ? 2000 : 0));
+/** The field opens on a tap on "Enter time": straight into typing. */
+const focusOnMount = (el: HTMLInputElement | null): void => el?.focus({ preventScroll: true });
 const A_ACTIVE = new Set(["inspecting", "holding", "ready", "running", "stopped"]);
 
 /**
  * The player's own timer in a rooms tool (Manchester Prestige, Cube Battle): the main timer's machine (hold time, inspection from the settings) on a
- * touch area, Space on a keyboard, or a typed time. A result is sent only on "Send" (penalty, redo).
+ * touch area, Space on a keyboard, or a typed time. A result is sent only on "Send" (penalty, redo). It
+ * fills the height its parent gives it (scramble, time, one row of controls).
  */
-export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanStart, nMyMs, aWaitingFor, nRound, onSubmit, onActive, onOwnResult }: Props) {
+export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanStart, nMyMs, aWaitingFor, nRound, onSubmit, onActive, onOwnResult, bBlocked = false, footer, note }: Props) {
   const elRoot = useRef<HTMLDivElement>(null);
   const elSurface = useRef<HTMLDivElement>(null);
   const elTime = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState<SolveResult | null>(null);
   const [bSending, setSending] = useState(false);
   const [sTyped, setTyped] = useState("");
-  const bStartable = bCanStart && pending === null && sScramble !== null && !bSending;
+  // Typing stays on from round to round once it was chosen.
+  const [bTyping, setTyping] = useState(false);
+  const bStartable = !bBlocked && bCanStart && pending === null && sScramble !== null && !bSending;
   const bStartableRef = useRef(bStartable);
   const phaseRef = useRef("idle");
   const onActiveRef = useRef(onActive);
@@ -113,33 +133,41 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
 
   const shownMs = nPendingMs ?? nMyMs;
 
+  const S_BUTTON = "h-11 flex-1 rounded-xl font-semibold";
+
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2.5">
       {/* While an attempt runs the box covers the whole screen (CSS on data-phase), so a stop can land anywhere. */}
-      <div ref={elRoot} className="mp-timer timer-root relative overflow-hidden rounded-xl bg-surface-2" style={{ padding: 0 }} data-phase="idle" data-testid={`${sTestPrefix}-timer`}>
+      <div ref={elRoot} className="mp-timer timer-root relative flex flex-1 flex-col overflow-hidden" style={{ padding: 0 }} data-phase="idle" data-testid={`${sTestPrefix}-timer`}>
         <div ref={elSurface} className="absolute inset-0" aria-hidden="true" data-testid={`${sTestPrefix}-surface`} />
-        <div className="mp-timer-body pointer-events-none relative flex min-h-[200px] flex-col items-center justify-center gap-2 px-4 py-4">
-          <p className="hide-when-active text-center font-mono text-[15px] leading-snug font-semibold whitespace-pre-line" data-testid={`${sTestPrefix}-scramble`}>
-            {sScramble ? <ScrambleText sScramble={sScramble} /> : t.scrambleLoading}
+        <div className="pointer-events-none relative flex flex-1 flex-col gap-2.5">
+          <p
+            className={`hide-when-active text-center font-mono leading-snug font-semibold text-balance whitespace-pre-line ${scrambleSize(sScramble ?? "")}`}
+            data-testid={`${sTestPrefix}-scramble`}
+          >
+            {sScramble ? <ScrambleText sScramble={sScramble} sWidth="(min(100vw, 36rem) - 4.25rem)" /> : t.scrambleLoading}
           </p>
-          <div ref={elTime} className="time-display leading-none" data-testid={`${sTestPrefix}-time`}>
-            {formatTime(0)}
+          <div className="mp-timer-body flex flex-1 flex-col items-center justify-center gap-2 rounded-[20px] bg-surface-2 px-2 py-3 text-center">
+            <div ref={elTime} className="time-display leading-none" style={{ "--time-chars": Math.max(5, sRest.length) } as CSSProperties} data-testid={`${sTestPrefix}-time`}>
+              {formatTime(0)}
+            </div>
+            <p className="mp-run-hint text-[15px] text-muted">{t.running}</p>
+            {shownMs !== null && hint && (
+              <p className="hide-when-active text-[15px] text-muted" data-testid={`${sTestPrefix}-time-hint`}>
+                {hint(shownMs)}
+              </p>
+            )}
+            {shownMs === null && bCanStart && <p className="hide-when-active text-[15px] text-muted">{t.tapStart}</p>}
+            {nMyMs !== null && pending === null && (
+              <p className="hide-when-active text-[15px] text-muted" data-testid={`${sTestPrefix}-sent`}>
+                {aWaitingFor.length ? t.waitingFor(shortNames(aWaitingFor)) : t.sent}
+              </p>
+            )}
+            {note && <div className="hide-when-active text-[13px] text-muted">{note}</div>}
           </div>
-          <p className="mp-run-hint text-[15px] text-muted">{t.running}</p>
-          {shownMs !== null && hint && (
-            <p className="hide-when-active text-sm text-muted" data-testid={`${sTestPrefix}-time-hint`}>
-              {hint(shownMs)}
-            </p>
-          )}
-          {shownMs === null && bCanStart && <p className="hide-when-active text-sm text-muted">{t.tapStart}</p>}
-          {nMyMs !== null && pending === null && (
-            <p className="hide-when-active text-sm text-muted" data-testid={`${sTestPrefix}-sent`}>
-              {aWaitingFor.length ? t.waitingFor(aWaitingFor.join(", ")) : t.sent}
-            </p>
-          )}
         </div>
       </div>
-      {pending !== null && (
+      {pending !== null ? (
         <div className="flex flex-col gap-2" data-testid={`${sTestPrefix}-pending`}>
           <div className="flex gap-2" role="group" aria-label="Penalty">
             {(["none", "plus2", "dnf"] as const).map((p) => (
@@ -149,25 +177,30 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
                 aria-pressed={pending.penalty === p}
                 // An inspection DNF has no time to fall back to.
                 disabled={pending.nTimeMs === 0 && p !== "dnf"}
-                className={`flex-1 rounded-lg py-2 font-mono font-bold disabled:opacity-40 ${pending.penalty === p ? "bg-accent text-white" : "bg-surface-2"}`} onClick={() => setPending({ ...pending, penalty: p })}>
+                className={`${S_BUTTON} font-mono disabled:opacity-40 ${pending.penalty === p ? "bg-fg text-bg" : "bg-surface-2"}`}
+                onClick={() => setPending({ ...pending, penalty: p })}
+              >
                 {p === "none" ? "OK" : p === "plus2" ? "+2" : "DNF"}
               </button>
             ))}
           </div>
           <div className="flex gap-2">
-            <button type="button" className="flex-1 rounded-lg bg-surface-2 py-2.5 font-semibold" onClick={() => setPending(null)}>
+            <button type="button" className={`${S_BUTTON} bg-surface-2`} onClick={() => setPending(null)}>
               {t.redo}
             </button>
-            <button type="button" disabled={bSending} className="flex-1 rounded-lg bg-accent py-2.5 font-semibold text-white disabled:opacity-60" onClick={() => void send({ nTimeMs: pending.nTimeMs, penalty: pending.penalty })}>
+            <button type="button" disabled={bSending} className={`${S_BUTTON} bg-accent text-white disabled:opacity-60`} onClick={() => void send({ nTimeMs: pending.nTimeMs, penalty: pending.penalty })}>
               {t.send}
             </button>
           </div>
         </div>
-      )}
-      {bCanStart && pending === null && (
+      ) : bCanStart && bTyping ? (
         <form className="flex gap-2" onSubmit={onTyped}>
+          <button type="button" aria-label={t.typedOff} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-surface-2 text-muted" onClick={() => setTyping(false)}>
+            <CloseIcon />
+          </button>
           <input
-            className="min-w-0 flex-1 rounded-lg bg-surface-2 px-3 py-2"
+            ref={focusOnMount}
+            className="h-11 min-w-0 flex-1 rounded-xl bg-surface-2 px-3"
             inputMode="decimal"
             autoComplete="off"
             placeholder={t.typedPh}
@@ -175,10 +208,21 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
             value={sTyped}
             onChange={(e) => setTyped(e.target.value)}
           />
-          <button type="submit" disabled={bSending || parseManualTime(sTyped) === null} className="rounded-lg bg-accent px-4 font-semibold text-white disabled:opacity-50">
+          <button type="submit" disabled={bSending || parseManualTime(sTyped) === null} className="h-11 rounded-xl bg-accent px-4 font-semibold text-white disabled:opacity-50">
             {t.send}
           </button>
         </form>
+      ) : (
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+          {bCanStart ? (
+            <button type="button" className="h-11 px-1 text-[15px] font-bold text-accent-text" onClick={() => setTyping(true)}>
+              {t.typed}
+            </button>
+          ) : (
+            <span />
+          )}
+          {footer}
+        </div>
       )}
     </div>
   );

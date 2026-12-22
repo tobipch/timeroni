@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { ChevronDownIcon, ChevronRightIcon } from "@/components/Icons";
+import { Modal } from "@/components/Modal";
 import { PuzzleIcon } from "@/components/PuzzleIcon";
+import { PlayerList, RoomBar, RoomSwitch, S_DANGER, S_PRIMARY, S_ROOM_CARD, S_ROOM_COLUMN, S_SHEET_CARD, Segmented } from "@/components/tools/RoomParts";
 import { RoomTimer, type RoomTimerTexts } from "@/components/tools/RoomTimer";
 import type { CbIdentity } from "@/lib/battle/client";
 import { lastRoundOf, type RoomProblem } from "@/lib/rooms/client";
@@ -21,26 +24,26 @@ import { useBattleRoom } from "./useBattleRoom";
 interface Props {
   identity: CbIdentity;
   initial: CbRoomState;
+  /** Back to the tools list; the place in the room stays. */
+  onClose: () => void;
   onExit: (problem: RoomProblem | null) => void;
 }
 
 const T: RoomTimerTexts = {
   scrambleLoading: "Generating scramble...",
   running: "Tap anywhere to stop",
-  tapStart: "Hold, release to start (Space on a keyboard)",
+  tapStart: "Hold and release to start",
   waitingFor: (sNames) => `Sent. Waiting for ${sNames}...`,
   sent: "Sent.",
   redo: "Redo",
   send: "Send",
   typed: "Enter time",
-  typedPh: "Or type a time: 9.52, 952, DNF",
+  typedPh: "9.52, 952 or DNF",
+  typedOff: "Back to the timer",
 };
 
 /** Other devices send the scramble only if the first player's did not arrive by then. */
 const N_SCRAMBLE_BACKUP_MS = 3000;
-// More room than before (user request: "too tight"): bigger cards, gaps and type.
-const S_CARD = "rounded-2xl bg-surface p-4 shadow-sm";
-const S_H2 = "mb-3 text-lg font-bold";
 const eventName = (sEvent: string): string => getEvent(sEvent as EventId).name;
 const A_COLORS = ["#365deb", "#d93f45", "#1f8a52", "#c45a10", "#7c43b0", "#0b7f94", "#b8327f", "#7f6151"];
 
@@ -50,148 +53,144 @@ function colorOf(sPid: string): string {
   return A_COLORS[nHash % A_COLORS.length] ?? "#365deb";
 }
 
-function Avatar({ sPid, sName }: { sPid: string; sName: string }) {
-  return (
-    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-extrabold text-white" style={{ background: colorOf(sPid) }} aria-hidden="true">
-      {sName.trim().charAt(0).toUpperCase() || "?"}
-    </span>
-  );
+const N_EARLIER_MAX = 10;
+
+/** The notice when a round closes: "Anna won round 3 - 9.814", or the team's sum. */
+function roundText(round: CbRound, format: (nMs: number) => string): string {
+  if (round.mode === "team") return `Round ${round.n}: sum ${format(teamSum(round.entries))}`;
+  const aWinners = ranking(round.entries).filter((e) => e.bWinner);
+  return aWinners[0] ? `${aWinners.map((e) => e.name).join(" & ")} won round ${round.n} \u00b7 ${format(aWinners[0].ms)}` : `Round ${round.n}: nobody won`;
 }
 
-/** The round winner's crown: gold, so it shows on the accent row. */
-function GoldCrown() {
-  return (
-    <svg viewBox="0 0 24 16" className="mx-auto h-4 w-6" aria-label="Winner" role="img">
-      <path d="M1.5 4.2 7 9 12 1.5 17 9l5.5-4.8L20.4 15H3.6Z" fill="#ffd84d" stroke="#b78400" strokeWidth="1.2" strokeLinejoin="round" />
-    </svg>
-  );
-}
+type SheetId = "event" | "results" | "menu";
+type Format = (nMs: number) => string;
 
-function RoundCard({ round, sMe, format }: { round: CbRound; sMe: string; format: (nMs: number) => string }) {
-  if (round.mode === "team") return <TeamRoundCard round={round} sMe={sMe} format={format} />;
+const M_STEP = ["h-16 bg-accent text-white", "h-11 bg-accent/25", "h-[30px] bg-muted/20"] as const;
+
+/** The round's first three on steps (second, first, third), everyone else in a list below. */
+function Podium({ round, format }: { round: CbRound; format: Format }) {
+  const aPlaced = ranking(round.entries);
+  const aTop = aPlaced.slice(0, 3);
   return (
-    <section className={S_CARD} data-testid="cb-result">
-      <h2 className={S_H2}>
+    <section className={`${S_SHEET_CARD} pb-0`} data-testid="cb-result">
+      <h3 className="mb-1 font-bold">
         Round {round.n} &middot; {eventName(round.event)}
-      </h2>
-      <ol className="flex flex-col gap-2">
-        {ranking(round.entries).map((e) => (
-          <li
-            key={e.pid}
-            className={`grid grid-cols-[28px_32px_minmax(0,1fr)_auto_3.5rem] items-center gap-2.5 rounded-xl px-3 py-2.5 ${e.bWinner ? "bg-accent text-white" : "bg-surface-2"}`}
-            data-winner={e.bWinner || undefined}
-          >
-            <span className="text-center font-mono font-extrabold">{e.bWinner ? <GoldCrown /> : (e.nPlace ?? "-")}</span>
-            <Avatar sPid={e.pid} sName={e.name} />
-            <span className="truncate font-semibold">
-              {e.name}
-              {e.pid === sMe && <small className="opacity-75"> (you)</small>}
-            </span>
-            <span className={`font-mono text-lg font-bold ${e.ms === N_CB_DNF && !e.bWinner ? "text-holding" : ""}`}>{format(e.ms)}</span>
-            <span className="text-right font-mono text-[13px] opacity-75">{e.nBehindMs === null ? "" : `+${format(e.nBehindMs)}`}</span>
+      </h3>
+      <ol className="grid grid-cols-3 items-end gap-2">
+        {aTop.map((e, i) => (
+          <li key={e.pid} className={`flex min-w-0 flex-col items-center ${["order-2", "order-1", "order-3"][i] ?? ""}`} data-winner={e.bWinner || undefined}>
+            <b className="max-w-full truncate text-[15px]">{e.name}</b>
+            <span className={`font-mono text-[15px] ${e.ms === N_CB_DNF ? "text-muted" : ""}`}>{format(e.ms)}</span>
+            {e.nBehindMs !== null && <span className="font-mono text-[13px] text-muted">+{format(e.nBehindMs)}</span>}
+            <span className={`mt-1 grid w-full place-items-center rounded-t-xl text-xl font-black ${M_STEP[i] ?? ""}`}>{e.nPlace ?? "\u2013"}</span>
           </li>
         ))}
       </ol>
+      {aPlaced.length > 3 && (
+        <ol className="border-t border-muted/20 py-1.5">
+          {aPlaced.slice(3).map((e) => (
+            <li key={e.pid} className="flex items-baseline gap-3 py-1 text-[15px]">
+              <span className="w-5 font-mono text-muted">{e.nPlace ?? "\u2013"}</span>
+              <span className="min-w-0 flex-1 truncate font-semibold">{e.name}</span>
+              {e.nBehindMs !== null && <span className="font-mono text-[13px] text-muted">+{format(e.nBehindMs)}</span>}
+              <span className="font-mono">{format(e.ms)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }
 
 /** A round played together: the sum of everyone's times, then each player's part. */
-function TeamRoundCard({ round, sMe, format }: { round: CbRound; sMe: string; format: (nMs: number) => string }) {
+function TeamRound({ round, format }: { round: CbRound; format: Format }) {
   const nSum = teamSum(round.entries);
   const aSorted = [...round.entries].sort((a, b) => (a.ms === N_CB_DNF ? 1 : b.ms === N_CB_DNF ? -1 : a.ms - b.ms));
   return (
-    <section className={S_CARD} data-testid="cb-result">
-      <h2 className="mb-1 text-lg font-bold">
-        Round {round.n} &middot; {eventName(round.event)} &middot; together
-      </h2>
-      <div className="mb-3 flex items-baseline justify-between gap-3 rounded-xl bg-accent px-4 py-3 text-white">
-        <span className="text-sm font-semibold opacity-90">Sum of {round.entries.length}</span>
-        <span className="font-mono text-3xl font-black" data-testid="cb-team-sum">
+    <section className={S_SHEET_CARD} data-testid="cb-result">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="font-bold">
+          Round {round.n} &middot; {eventName(round.event)} &middot; together
+        </h3>
+        <b className="font-mono text-[26px]" data-testid="cb-team-sum">
           {format(nSum)}
-        </span>
+        </b>
       </div>
-      <ol className="flex flex-col gap-2">
+      <ul>
         {aSorted.map((e) => (
-          <li key={e.pid} className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xl bg-surface-2 px-3 py-2.5">
-            <Avatar sPid={e.pid} sName={e.name} />
-            <span className="truncate font-semibold">
-              {e.name}
-              {e.pid === sMe && <small className="text-muted"> (you)</small>}
-            </span>
-            <span className={`font-mono text-lg font-bold ${e.ms === N_CB_DNF ? "text-holding" : ""}`}>{format(e.ms)}</span>
+          <li key={e.pid} className="flex justify-between gap-3 border-t border-muted/20 py-1.5 text-[15px]">
+            <span className="truncate font-semibold">{e.name}</span>
+            <span className="font-mono">{format(e.ms)}</span>
           </li>
         ))}
-      </ol>
-      {nSum === N_CB_DNF && <p className="mt-2 text-sm text-muted">One DNF makes the sum a DNF.</p>}
+      </ul>
+      {nSum === N_CB_DNF && <p className="pb-1 text-[13px] text-muted">One DNF makes the sum a DNF.</p>}
     </section>
-  );
-}
-
-/** Switch row (the real checkbox covers it invisibly, as in Settings). */
-function Toggle({ sLabel, bOn, onChange }: { sLabel: string; bOn: boolean; onChange: (b: boolean) => void }) {
-  return (
-    <label className="flex min-h-11 items-center justify-between gap-3">
-      <span className="font-semibold">{sLabel}</span>
-      <span className="relative inline-flex h-[31px] w-[51px] shrink-0">
-        <input type="checkbox" role="switch" className="peer absolute inset-0 z-10 m-0 cursor-pointer opacity-0" checked={bOn} onChange={(e) => onChange(e.target.checked)} />
-        <span aria-hidden="true" className="h-full w-full rounded-full bg-muted/40 transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent" />
-        <span aria-hidden="true" className="pointer-events-none absolute top-[2px] left-[2px] h-[27px] w-[27px] rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
-      </span>
-    </label>
   );
 }
 
 const S_NEW = "new";
 
-/**
- * "Add my times to a session" (user request): each own result that reached the room is also saved as a
- * solve (time, penalty, scramble) in a session of the room's event; per device, the session per event.
- */
-function SaveTimesCard({ sEvent, choice, onChoice, sStatus }: { sEvent: string; choice: SaveChoice; onChoice: (c: SaveChoice) => void; sStatus: string | null }) {
+/** Which session "Add to my session" saves this event's times to (per device and event). */
+function SessionPicker({ sEvent, choice, onChoice }: { sEvent: string; choice: SaveChoice; onChoice: (c: SaveChoice) => void }) {
   const data = useData();
-  const aFit = sessionsFor(data.sessions, sEvent);
   const target = targetSession(data.sessions, data.activeSession, sEvent, choice.mSessions[sEvent]);
   const sEventName = eventName(sEvent);
   return (
-    <section className={S_CARD} data-testid="cb-save">
-      <Toggle sLabel="Add my times to a session" bOn={choice.bOn} onChange={(bOn) => onChoice({ ...choice, bOn })} />
-      {choice.bOn && (
-        <label className="mt-2 flex items-center justify-between gap-3 text-[15px]">
-          <span className="text-muted">{sEventName} session</span>
-          <select
-            aria-label="Session for my times"
-            className="max-w-[60%] rounded-lg bg-surface-2 px-3 py-2"
-            value={target?.id ?? S_NEW}
-            onChange={(e) => onChoice({ ...choice, mSessions: { ...choice.mSessions, [sEvent]: e.target.value } })}
-          >
-            {aFit.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-            <option value={S_NEW}>New: Cube Battle {sEventName}</option>
-          </select>
-        </label>
-      )}
-      <p className="mt-2 text-[13px] text-muted" role="status" data-testid="cb-save-status">
-        {sStatus ?? (choice.bOn ? "Each time you send is saved there too, with its scramble." : "Your times stay in this room only.")}
-      </p>
-    </section>
+    <label className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface-2 px-4 text-base">
+      <span className="shrink-0">Save {sEventName} times to</span>
+      <select
+        aria-label="Session for my times"
+        className="h-11 min-w-0 rounded-lg bg-transparent text-right font-bold"
+        value={target?.id ?? S_NEW}
+        onChange={(e) => onChoice({ ...choice, mSessions: { ...choice.mSessions, [sEvent]: e.target.value } })}
+      >
+        {sessionsFor(data.sessions, sEvent).map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+        <option value={S_NEW}>New: Cube Battle {sEventName}</option>
+      </select>
+    </label>
   );
 }
 
-const A_MODES: readonly { mode: CbMode; sName: string; sHint: string }[] = [
-  { mode: "battle", sName: "Battle", sHint: "The fastest time wins the round." },
-  { mode: "team", sName: "Together", sHint: "Everyone's times add up to one sum: beat your best sum as a team." },
-];
+/** Pick the event for everyone; the round starts over, so it takes a second tap. */
+function EventSheet({ sEvent, onSwitch }: { sEvent: string; onSwitch: (event: EventId) => void }) {
+  const [picked, setPicked] = useState<EventId | null>(null);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Event" data-testid="cb-events">
+        {A_TIMED_EVENTS.map((e) => {
+          const bOn = e.id === (picked ?? sEvent);
+          return (
+            <button key={e.id} type="button" aria-pressed={bOn} className={`flex h-12 min-w-0 items-center gap-2.5 rounded-[14px] px-3 font-semibold ${bOn ? "bg-fg text-bg" : "bg-surface-2"}`} onClick={() => setPicked(e.id === sEvent ? null : e.id)}>
+              <PuzzleIcon event={e.id} nSize={22} />
+              <span className="truncate">{e.name}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="sticky bottom-0 -mx-4 bg-surface px-4 pt-2">
+        <p className="mb-2 text-center text-sm text-muted">{picked ? "The open round starts over with a new scramble." : "Anyone can switch the event, for everyone."}</p>
+        <button type="button" className={S_PRIMARY} disabled={!picked} onClick={() => picked && onSwitch(picked)}>
+          {picked ? `Switch everyone to ${eventName(picked)}` : "Pick an event"}
+        </button>
+      </div>
+    </div>
+  );
+}
 
-/** A joined Cube Battle room: mode, event chips, the shared scramble and timer, live status, results, table. */
-export function BattleRoom({ identity, initial, onExit }: Props) {
+/**
+ * A joined Cube Battle room on one screen (approved prototype): event and mode, the players as compact
+ * tiles, the shared scramble and timer; results, events and the rest are bottom sheets.
+ */
+export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
   const room = useBattleRoom(identity, initial, onExit);
   const { state } = room;
   const nDp = usePrecision();
-  const format = (nMs: number) => (nMs === N_CB_DNF ? "DNF" : formatMs(nMs, nDp));
+  const format: Format = (nMs) => (nMs === N_CB_DNF ? "DNF" : formatMs(nMs, nDp));
   const formatAverage = (n: number | null) => (n === null ? "-" : Number.isFinite(n) ? formatAverageMs(n, nDp) : "DNF");
   const bTeam = state.mode === "team";
 
@@ -255,10 +254,17 @@ export function BattleRoom({ identity, initial, onExit }: Props) {
     return () => window.clearTimeout(nTimeout);
   }, [toast]);
 
-  // A round this device won, or a new best sum together: confetti (not for rounds that were there on entry).
+  // A round closed: who won it (the standings sheet has the rest). Not for rounds that were there on entry.
   const nLast = lastRoundOf(state);
-  const nLastRef = useRef(nLast);
   const lastRound = state.rounds[state.rounds.length - 1];
+  const [nToldRound, setToldRound] = useState(nLast);
+  if (nLast > nToldRound) {
+    setToldRound(nLast);
+    if (lastRound) setToast({ nKey: -nLast, sText: roundText(lastRound, format) });
+  }
+
+  // A round this device won, or a new best sum together: confetti (not for rounds that were there on entry).
+  const nLastRef = useRef(nLast);
   useEffect(() => {
     if (nLast <= nLastRef.current) return;
     nLastRef.current = nLast;
@@ -270,11 +276,13 @@ export function BattleRoom({ identity, initial, onExit }: Props) {
     }
   }, [nLast, lastRound, state.rounds, identity.pid]);
 
-  const [askEvent, setAskEvent] = useState<EventId | null>(null);
   const [bInvite, setInvite] = useState(false);
-  const switchEvent = async (next: EventId) => {
-    setAskEvent(null);
-    await room.setEvent(next);
+  // One bottom sheet; the last one stays rendered while it slides out.
+  const [sheet, setOpenSheet] = useState<SheetId | null>(null);
+  const [shown, setShown] = useState<SheetId>("menu");
+  const setSheet = (next: SheetId | null) => {
+    setOpenSheet(next);
+    if (next) setShown(next);
   };
   const switchMode = (next: CbMode) => {
     if (next === state.mode) return;
@@ -330,73 +338,49 @@ export function BattleRoom({ identity, initial, onExit }: Props) {
   const sProblem = room.problem === "offline" ? "No connection. Retrying..." : room.problem === "rate" ? "Too many requests. Wait a moment." : room.problem ? "Something went wrong. Retrying..." : null;
   const sEventName = eventName(state.event);
   const nameOf = (sPid: string) => aActive.find((a) => a.pid === sPid)?.name ?? "";
+  const mWins = new Map(aTable.map((row) => [row.pid, row.nWins]));
+  const nMaxWins = Math.max(0, ...mWins.values());
+  const mLast = new Map((lastRound?.entries ?? []).map((e) => [e.pid, e.ms]));
+  const n = aActive.length;
+  const [sTile, sName, sSub] = n <= 4 ? ["h-16", "text-[15px]", "text-[17px]"] : n <= 8 ? ["h-14", "text-sm", "text-[15px]"] : ["h-[42px]", "text-[13px]", "text-[13px]"];
+  const bAo5 = aTable.some((row) => row.nAo5 !== null);
+  const sLastText = !lastRound ? null : lastRound.mode === "team" ? format(teamSum(lastRound.entries)) : null;
+  const M_TITLE: Record<SheetId, string> = { event: "Event", results: bTeam ? "Team results" : "Standings", menu: `Room ${state.code}` };
+  const S_TH = "pb-1 text-right text-xs font-medium text-muted";
 
   return (
-    <div className="flex flex-col gap-5" data-testid="cb-room">
-      <section className={`${S_CARD} flex items-center justify-between gap-3`}>
-        <button type="button" className="text-left" onClick={() => void copyCode()} aria-label={`Copy room code: ${state.code}`}>
-          <span className="block text-[13px] font-medium text-muted">ROOM</span>
-          <span className="font-mono text-[32px] leading-none font-black tracking-[0.12em]" data-testid="cb-code">
-            {state.code}
-          </span>
+    <div className={S_ROOM_COLUMN} data-testid="cb-room">
+      <RoomBar sCode={state.code} sRoom="Room" sCodeLabel="Copy the code" sCloseLabel="Back to the tools" sMenuLabel="Room menu" sTestId="cb-code" onCode={() => void copyCode()} onClose={onClose} onMenu={() => setSheet("menu")}>
+        <button type="button" className="h-11 rounded-[14px] bg-accent px-4 font-bold text-white" onClick={() => setInvite(true)}>
+          Invite
         </button>
-        <div className="flex gap-2">
-          <button type="button" className="h-11 rounded-xl bg-accent px-4 font-semibold text-white" onClick={() => setInvite(true)}>
-            Invite
-          </button>
-          <button type="button" className="h-11 rounded-xl bg-surface-2 px-4 font-semibold" onClick={() => void leave()}>
-            Leave
-          </button>
-        </div>
-      </section>
+      </RoomBar>
       <InviteSheet sCode={state.code} bOpen={bInvite} onClose={() => setInvite(false)} />
 
-      <section className="flex flex-col gap-2">
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface p-1 shadow-sm" role="group" aria-label="Mode" data-testid="cb-mode">
-          {A_MODES.map((m) => (
-            <button
-              key={m.mode}
-              type="button"
-              aria-pressed={state.mode === m.mode}
-              disabled={!bMeActive}
-              className={`h-10 rounded-lg font-semibold ${state.mode === m.mode ? "bg-accent text-white" : "text-muted"}`}
-              onClick={() => switchMode(m.mode)}
-            >
-              {m.sName}
-            </button>
-          ))}
-        </div>
-        <p className="px-1 text-[13px] text-muted">{A_MODES.find((m) => m.mode === state.mode)?.sHint} Anyone can switch, for everyone.</p>
-      </section>
-
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="group" aria-label="Event" data-testid="cb-events">
-        {A_TIMED_EVENTS.map((e) => (
-          <button
-            key={e.id}
-            type="button"
-            aria-pressed={e.id === state.event}
-            disabled={!bMeActive}
-            className={`flex h-10 shrink-0 items-center gap-2 rounded-full pr-4 pl-2.5 font-semibold ${e.id === state.event ? "bg-accent text-white" : "bg-surface shadow-sm"}`}
-            onClick={() => e.id !== state.event && setAskEvent(e.id)}
-          >
-            <PuzzleIcon event={e.id} nSize={22} />
-            {e.name}
-          </button>
-        ))}
+      <div className="flex shrink-0 gap-2">
+        <button
+          type="button"
+          disabled={!bMeActive}
+          className="flex h-11 items-center gap-1.5 rounded-[14px] bg-surface px-3.5 text-[15px] font-extrabold shadow-sm"
+          aria-label={`Event: ${sEventName}`}
+          onClick={() => setSheet("event")}
+          data-testid="cb-event"
+        >
+          <span className="max-w-[7.5rem] truncate">{sEventName}</span>
+          <ChevronDownIcon />
+        </button>
+        <Segmented
+          sLabel="Mode"
+          sTestId="cb-mode"
+          bDisabled={!bMeActive}
+          aOptions={[
+            ["battle", "Battle"],
+            ["team", "Together"],
+          ]}
+          value={state.mode}
+          onPick={switchMode}
+        />
       </div>
-      {askEvent && (
-        <div className={`rise-in ${S_CARD} flex flex-wrap items-center gap-3`} data-testid="cb-switch">
-          <p className="min-w-[12rem] flex-1">
-            Switch everyone to <b>{eventName(askEvent)}</b>? The open round starts over with a new scramble.
-          </p>
-          <button type="button" className="h-11 rounded-xl bg-accent px-5 font-semibold text-white" onClick={() => void switchEvent(askEvent)}>
-            Switch
-          </button>
-          <button type="button" className="h-11 rounded-xl bg-surface-2 px-5 font-semibold" onClick={() => setAskEvent(null)}>
-            Cancel
-          </button>
-        </div>
-      )}
 
       {sProblem && (
         <p className="rounded-xl bg-holding/15 px-4 py-3 text-sm" role="alert">
@@ -404,19 +388,61 @@ export function BattleRoom({ identity, initial, onExit }: Props) {
         </p>
       )}
       {!bMeActive && (
-        <section className={S_CARD} data-testid="cb-removed">
-          <p>You are no longer in this room.</p>
-          <button type="button" className="mt-3 h-11 rounded-xl bg-accent px-5 font-semibold text-white" onClick={() => void room.rejoin()}>
+        <section className={S_ROOM_CARD} data-testid="cb-removed">
+          <p className="mb-3">You are no longer in this room.</p>
+          <button type="button" className={S_PRIMARY} onClick={() => void room.rejoin()}>
             Join again
           </button>
         </section>
       )}
 
+      <section className="flex shrink-0 flex-col gap-1" aria-label="Players this round">
+        <div className="flex h-8 items-center gap-2 text-sm whitespace-nowrap">
+          <span className="min-w-0 flex-1 truncate text-muted" data-testid="cb-round">
+            <b className="text-fg">Round {state.nRound}</b> &middot; {aRequired.filter((m) => setSubmitted.has(m.pid)).length} of {aRequired.length} done
+            {bTeam && sLastText !== null && (
+              <>
+                {" "}
+                &middot; last sum <b className="font-mono text-fg">{sLastText}</b>
+              </>
+            )}
+          </span>
+          <button type="button" className="-my-1.5 flex h-11 items-center gap-0.5 font-bold text-accent-text" onClick={() => setSheet("results")}>
+            {bTeam ? "Results" : "Standings"}
+            <ChevronRightIcon />
+          </button>
+        </div>
+        <ul className={`grid max-h-[142px] gap-1.5 overflow-y-auto p-0.5 ${n > 4 ? "grid-cols-4" : ""}`} style={n > 4 ? undefined : { gridTemplateColumns: `repeat(${Math.max(1, n)}, minmax(0, 1fr))` }} data-testid="cb-players">
+          {aActive.map((m) => {
+            const bMe = m.pid === identity.pid;
+            const bDone = setSubmitted.has(m.pid);
+            const bNext = m.nSince > state.nRound;
+            const nLastMs = mLast.get(m.pid);
+            const nWins = mWins.get(m.pid) ?? 0;
+            return (
+              <li key={m.pid} className={`relative flex min-w-0 flex-col justify-center overflow-hidden rounded-[14px] pr-2 pl-3.5 leading-tight ${sTile} ${bDone ? "bg-ready/20" : "bg-surface shadow-sm"} ${bMe ? "outline-2 outline-accent" : ""}`}>
+                <i className="absolute inset-y-0 left-0 w-[5px]" style={{ background: colorOf(m.pid) }} aria-hidden="true" />
+                <span className={`flex items-center gap-1 font-extrabold ${sName}`}>
+                  <span className="min-w-0 flex-1 truncate">{m.name}</span>
+                  {!bTeam && (
+                    <span className={`rounded-md px-1 text-xs ${nWins > 0 && nWins === nMaxWins ? "bg-[#ffd84d] text-[#4a3600]" : "text-muted"}`} role="img" aria-label={`${nWins} ${nWins === 1 ? "win" : "wins"}`}>
+                      {nWins}
+                    </span>
+                  )}
+                </span>
+                {/* Others' times are secret until the round closes: until someone is done, the tile keeps their last one. */}
+                <span className={`truncate font-mono font-bold ${sSub} ${bDone ? "" : "text-muted"}`}>
+                  {bDone ? bMe && state.nMyMs !== null ? format(state.nMyMs) : "done" : bNext ? "next" : nLastMs === undefined ? "solving" : format(nLastMs)}
+                </span>
+                {(bDone ? bMe : nLastMs !== undefined) && <span className="sr-only">{bDone ? "done" : "last round, solving"}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
       {bMeActive && (
-        <section className={`${S_CARD} flex flex-col gap-3`}>
-          <p className="text-center text-sm font-medium text-muted" data-testid="cb-round">
-            Round {state.nRound} &middot; {sEventName} &middot; {bTeam ? "together" : "same scramble for everyone"}
-          </p>
+        <section className="flex min-h-[290px] flex-1 flex-col rounded-[26px] bg-surface p-3.5 shadow-sm">
           {bRequired ? (
             <RoomTimer
               t={T}
@@ -424,165 +450,137 @@ export function BattleRoom({ identity, initial, onExit }: Props) {
               sTestPrefix="cb"
               sScramble={state.sScramble}
               bCanStart={state.nMyMs === null}
+              bBlocked={sheet !== null || bInvite}
               nMyMs={state.nMyMs}
               aWaitingFor={aWaitingFor}
               nRound={state.nRound}
               onSubmit={submit}
               onActive={room.setPaused}
               onOwnResult={() => undefined}
+              footer={<RoomSwitch sLabel="Add to my session" bOn={saveChoice.bOn} onChange={(bOn) => changeSaveChoice({ ...saveChoice, bOn })} />}
+              note={
+                sSaveStatus && (
+                  <p role="status" data-testid="cb-save-status">
+                    {sSaveStatus}
+                  </p>
+                )
+              }
             />
           ) : (
-            <p>You join from the next round.</p>
+            <p className="m-auto">You join from the next round.</p>
           )}
         </section>
       )}
 
-      {bMeActive && (
-        <section className={S_CARD}>
-          <h2 className={S_H2}>Players</h2>
-          <ul className="flex flex-col gap-2" aria-label="Players this round" data-testid="cb-players">
-            {aActive.map((m) => {
-              const bDone = setSubmitted.has(m.pid);
-              return (
-                <li key={m.pid} className="flex min-h-12 items-center gap-3 rounded-xl bg-surface-2 py-2 pr-2 pl-3">
-                  <Avatar sPid={m.pid} sName={m.name} />
-                  <span className="min-w-0 flex-1 truncate font-semibold">
-                    {m.name}
-                    {m.pid === identity.pid && <small className="font-normal text-muted"> (you)</small>}
-                  </span>
-                  <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${bDone ? "bg-ready/15 text-ready" : "text-muted"}`}>{bDone ? "done" : "solving"}</span>
-                  {m.pid === identity.pid ? (
-                    <span className="w-9" />
-                  ) : (
-                    <button type="button" className="grid h-9 w-9 place-items-center rounded-full text-lg text-muted" aria-label={`Remove ${m.name}`} onClick={() => void room.kick(m.pid)}>
-                      {"\u00d7"}
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {bMeActive && <SaveTimesCard sEvent={state.event} choice={saveChoice} onChoice={changeSaveChoice} sStatus={sSaveStatus} />}
-
-      {lastRound ? (
-        <RoundCard round={lastRound} sMe={identity.pid} format={format} />
-      ) : (
-        <p className={`${S_CARD} text-[15px] text-muted`}>
-          {bTeam ? "Everyone solves the same scramble; the sum of all times counts." : "The fastest time wins the round; times show once everyone is done."} Tap Invite to share a link or QR code.
-        </p>
-      )}
-
-      {bTeam ? (
-        <section className={S_CARD} data-testid="cb-team">
-          <h2 className={S_H2}>Team &middot; {sEventName}</h2>
-          <dl className="grid grid-cols-3 gap-2 text-center">
-            {[
-              ["Best sum", team.nBest],
-              ["Ao5", team.nAo5],
-              ["Mean", team.nMean],
-            ].map(([sLabel, nValue]) => (
-              <div key={String(sLabel)} className="rounded-xl bg-surface-2 px-2 py-3">
-                <dt className="text-[13px] text-muted">{sLabel}</dt>
-                <dd className="font-mono text-lg font-bold" data-testid={`cb-team-${String(sLabel).toLowerCase().replace(" ", "-")}`}>
-                  {formatAverage(nValue as number | null)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-3 text-[13px] text-muted">
-            {team.nRounds} {team.nRounds === 1 ? "round" : "rounds"} together with these {aActive.length} players. A new line-up starts its own numbers.
-          </p>
-          <h3 className="mt-4 mb-1 text-[15px] font-bold">Players &middot; {sEventName}</h3>
-          <table className="w-full text-[15px]">
-            <thead>
-              <tr className="text-[13px] text-muted">
-                <th className="py-2 text-left font-medium">Player</th>
-                <th className="px-2 text-right font-medium">Ao5</th>
-                <th className="pl-2 text-right font-medium">Mean</th>
-              </tr>
-            </thead>
-            <tbody>
-              {aTable.map((row) => (
-                <tr key={row.pid} className="border-t border-muted/20">
-                  <td className="py-2.5">
-                    <span className="flex items-center gap-2.5 font-semibold">
-                      <Avatar sPid={row.pid} sName={nameOf(row.pid)} />
-                      <span className="truncate">{nameOf(row.pid)}</span>
-                    </span>
-                  </td>
-                  <td className="px-2 text-right font-mono">{formatAverage(row.nAo5)}</td>
-                  <td className="pl-2 text-right font-mono">{formatAverage(row.nMean)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      ) : (
-        <section className={S_CARD} data-testid="cb-standings">
-          <h2 className={S_H2}>Standings</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-[15px]">
-              <thead>
-                <tr className="text-[13px] text-muted">
-                  <th className="py-2 text-left font-medium">Player</th>
-                  <th className="px-2 text-right font-medium">Wins</th>
-                  <th className="px-2 text-right font-medium">{sEventName}</th>
-                  <th className="px-2 text-right font-medium">Ao5</th>
-                  <th className="pl-2 text-right font-medium">Mean</th>
-                </tr>
-              </thead>
-              <tbody>
-                {aTable.map((row) => (
-                  <tr key={row.pid} className="border-t border-muted/20">
-                    <td className="py-2.5">
-                      <span className="flex items-center gap-2.5 font-semibold">
-                        <Avatar sPid={row.pid} sName={nameOf(row.pid)} />
-                        <span className="truncate">{nameOf(row.pid)}</span>
-                      </span>
-                    </td>
-                    <td className="px-2 text-right font-mono font-extrabold text-accent-text">{row.nWins}</td>
-                    <td className="px-2 text-right font-mono">{row.nEventWins}</td>
-                    <td className="px-2 text-right font-mono">{formatAverage(row.nAo5)}</td>
-                    <td className="pl-2 text-right font-mono">{formatAverage(row.nMean)}</td>
-                  </tr>
+      <Modal sTitle={M_TITLE[shown]} bOpen={sheet !== null} onClose={() => setSheet(null)} bSheet>
+        {/* Fresh on every opening: nothing picked yet. */}
+        {shown === "event" && sheet === "event" && (
+          <EventSheet
+            sEvent={state.event}
+            onSwitch={(next) => {
+              setSheet(null);
+              void room.setEvent(next);
+            }}
+          />
+        )}
+        {shown === "results" && (
+          <div className="flex flex-col gap-2.5">
+            {lastRound ? (
+              lastRound.mode === "team" ? (
+                <TeamRound round={lastRound} format={format} />
+              ) : (
+                <Podium round={lastRound} format={format} />
+              )
+            ) : (
+              <p className={`${S_SHEET_CARD} text-[15px]`}>{bTeam ? "Everyone solves the same scramble; the sum of all times counts." : "The fastest time wins the round; times show once everyone is done."}</p>
+            )}
+            {bTeam && (
+              <dl className={`${S_SHEET_CARD} grid grid-cols-3 text-center`} data-testid="cb-team">
+                {(
+                  [
+                    ["Best sum", team.nBest],
+                    ["Ao5", team.nAo5],
+                    ["Mean", team.nMean],
+                  ] as const
+                ).map(([sLabel, nValue]) => (
+                  <div key={sLabel} className="flex flex-col-reverse">
+                    <dt className="text-[13px] text-muted">{sLabel}</dt>
+                    <dd className="font-mono text-xl font-bold" data-testid={`cb-team-${sLabel.toLowerCase().replace(" ", "-")}`}>
+                      {formatAverage(nValue)}
+                    </dd>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </dl>
+            )}
+            <section className={S_SHEET_CARD} data-testid={bTeam ? "cb-team-players" : "cb-standings"}>
+              <table className="w-full text-[15px]">
+                <thead>
+                  <tr>
+                    <th className={`${S_TH} !text-left`}>Player</th>
+                    {!bTeam && <th className={S_TH}>Wins</th>}
+                    {bAo5 && <th className={S_TH}>Ao5</th>}
+                    <th className={S_TH}>Mean</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {aTable.map((row) => (
+                    <tr key={row.pid} className="border-t border-muted/20">
+                      <td className="max-w-0 truncate py-1.5 font-bold" style={{ width: "40%" }}>
+                        {nameOf(row.pid)}
+                      </td>
+                      {!bTeam && <td className="text-right font-mono font-black text-accent-text">{row.nWins}</td>}
+                      {bAo5 && <td className="text-right font-mono">{formatAverage(row.nAo5)}</td>}
+                      <td className="text-right font-mono">{formatAverage(row.nMean)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-1.5 text-[13px] text-muted">
+                {bTeam
+                  ? `${team.nRounds} ${team.nRounds === 1 ? "round" : "rounds"} together with these ${n} players. A new line-up starts its own numbers.`
+                  : `Wins count over every event, averages are ${sEventName} only.`}
+              </p>
+            </section>
+            {state.rounds.length > 1 && (
+              <section className={S_SHEET_CARD}>
+                <h3 className="font-bold">Earlier rounds</h3>
+                <ul className="text-[15px]" data-testid="cb-history">
+                  {state.rounds
+                    .slice(-1 - N_EARLIER_MAX, -1)
+                    .reverse()
+                    .map((r) => {
+                      const aWinners = ranking(r.entries).filter((e) => e.bWinner);
+                      const bTogether = r.mode === "team";
+                      return (
+                        <li key={r.n} className="grid grid-cols-[2.4rem_4.5rem_minmax(0,1fr)_auto] gap-2 border-t border-muted/20 py-1.5 first:border-t-0">
+                          <span className="font-mono text-muted">#{r.n}</span>
+                          <span className="truncate text-muted">{eventName(r.event)}</span>
+                          <span className="truncate">{bTogether ? `Sum of ${r.entries.length}` : aWinners.map((e) => e.name).join(" & ") || "nobody"}</span>
+                          <b className="font-mono">{format(bTogether ? teamSum(r.entries) : (aWinners[0]?.ms ?? N_CB_DNF))}</b>
+                        </li>
+                      );
+                    })}
+                </ul>
+              </section>
+            )}
           </div>
-          <p className="mt-3 text-[13px] text-muted">Wins count over every event; the {sEventName} columns count {sEventName} rounds only.</p>
-        </section>
-      )}
-
-      {state.rounds.length > 0 && (
-        <section className={S_CARD}>
-          <h2 className={S_H2}>Rounds</h2>
-          <ul className="flex flex-col text-[15px]" data-testid="cb-history">
-            {state.rounds
-              .slice(-10)
-              .reverse()
-              .map((r) => {
-                const aWinners = ranking(r.entries).filter((e) => e.bWinner);
-                const bTogether = r.mode === "team";
-                return (
-                  <li key={r.n} className="grid grid-cols-[2.4rem_5rem_minmax(0,1fr)_auto] gap-2 border-t border-muted/20 py-2.5 first:border-t-0">
-                    <span className="font-mono text-muted">#{r.n}</span>
-                    <span className="truncate text-muted">{eventName(r.event)}</span>
-                    <span className="truncate">{bTogether ? `Sum of ${r.entries.length}` : aWinners.map((e) => e.name).join(" & ") || "nobody"}</span>
-                    <b className="font-mono">{format(bTogether ? teamSum(r.entries) : (aWinners[0]?.ms ?? N_CB_DNF))}</b>
-                  </li>
-                );
-              })}
-          </ul>
-        </section>
-      )}
+        )}
+        {shown === "menu" && (
+          <div className="flex flex-col gap-3">
+            <SessionPicker sEvent={state.event} choice={saveChoice} onChoice={changeSaveChoice} />
+            <p className="px-1 text-[13px] text-muted">{saveChoice.bOn ? "Each time you send is saved there too, with its scramble." : 'Turn on "Add to my session" under the timer to save your times there.'}</p>
+            {bMeActive && n > 1 && <PlayerList aPlayers={aActive.filter((m) => m.pid !== identity.pid)} sRemove="Remove" removeLabel={(sPlayer) => `Remove ${sPlayer}`} onRemove={(sPid) => void room.kick(sPid)} />}
+            <button type="button" className={S_DANGER} onClick={() => void leave()}>
+              Leave room
+            </button>
+          </div>
+        )}
+      </Modal>
 
       {toast && (
         <div
           key={toast.nKey}
-          className="rise-in fixed top-[calc(env(safe-area-inset-top)+12px)] left-1/2 z-50 -translate-x-1/2 rounded-full bg-fg px-4 py-2 text-sm font-bold whitespace-nowrap text-bg shadow-lg"
+          className="rise-in fixed top-[calc(env(safe-area-inset-top)+12px)] left-1/2 z-50 -translate-x-1/2 max-w-[92vw] truncate rounded-full bg-fg px-4 py-2 text-sm font-bold text-bg shadow-lg"
           role="status"
           data-testid="cb-notice"
         >

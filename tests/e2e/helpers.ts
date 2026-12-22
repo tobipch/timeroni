@@ -201,3 +201,11 @@ export async function seedSolves(page: Page, aTimesMs: number[], nTotal = aTimes
   await page.reload();
   await expect(page.getByTestId("solve-count")).toHaveText(`Solves: ${nTotal}`);
 }
+
+/** Sends a typed time in a room of Cube Battle or Manchester Prestige ("Enter time" stays open between rounds). */
+export async function sendRoomTime(page: Page, sTime: string): Promise<void> {
+  const field = page.getByRole("textbox", { name: "Enter time" });
+  if (!(await field.isVisible())) await page.getByRole("button", { name: "Enter time" }).click();
+  await field.fill(sTime);
+  await page.getByRole("button", { name: "Send" }).click();
+}
