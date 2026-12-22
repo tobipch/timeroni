@@ -250,6 +250,29 @@ for (const nHoldMs of [500, 100, 0]) {
   });
 }
 
+test("hold time 0: the press shows ready (green) at once, chrome and time stay until the arming ends", async ({ page }) => {
+  await page.evaluate(() => {
+    const sKey = "timeroni.settings.v1";
+    localStorage.setItem(sKey, JSON.stringify({ ...JSON.parse(localStorage.getItem(sKey) ?? "{}"), nHoldMs: 0 }));
+  });
+  await openTimer(page);
+  await solve(page);
+  const sTime = await page.getByTestId("time").textContent();
+  const aSeen = await page.evaluate(async () => {
+    const el = document.querySelector("[data-testid=timer-surface]");
+    const elTime = document.querySelector("[data-testid=time]");
+    const elScramble = document.querySelector("[data-testid=scramble]");
+    if (!el || !elTime || !elScramble) throw new Error("timer missing");
+    el.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 41, pointerType: "touch", isPrimary: true, button: 0, bubbles: true, cancelable: true, clientX: 150, clientY: 400 }));
+    // After the 100 ms colour transition, well inside the 250 ms arming.
+    await new Promise((r) => setTimeout(r, 150));
+    const aState = [getComputedStyle(elTime).color, elTime.textContent ?? "", getComputedStyle(elScramble).visibility];
+    el.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 41, pointerType: "touch", isPrimary: true, bubbles: true }));
+    return aState;
+  });
+  expect(aSeen).toEqual(["rgb(43, 199, 115)", sTime, "visible"]);
+});
+
 test("two-finger tap also works when the browser cancels both touches (iOS system gesture)", async ({ page }) => {
   await solve(page);
   await page.evaluate(async () => {
