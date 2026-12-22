@@ -69,6 +69,7 @@ jobs:
           CI: "true"
       # Second run: the app server with a database and auth settings, for the sync and Manchester Prestige tests.
       - run: npx playwright test tests/e2e/sync.spec.ts tests/e2e/prestige.spec.ts tests/e2e/battle.spec.ts --trace off
+        if: ${{ !cancelled() }}
         env:
           CI: "true"
           E2E_DATABASE_URL: mysql://root:test@127.0.0.1:3306/timeroni_e2e

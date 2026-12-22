@@ -114,6 +114,6 @@ conventions apply here too.
     `back` (MariaDB -> Neon). Every copy is verified per table (count + sha256 over normalized rows) and per
     account; it refuses to overwrite a side with newer sync records unless `force`. The log shows only
     counts and checksums (public repository). rate_limits is not copied.
-  - Cutover: `SYNC_PAUSED=1` + redeploy, wait a minute, workflow `copy` (green), switch Production
+  - Cutover (first the `SYNC_PAUSED` switch must be live on `main`, still on Postgres): `SYNC_PAUSED=1` + redeploy, wait a minute, workflow `copy` (green), switch Production
     `DATABASE_URL` to MariaDB, remove `SYNC_PAUSED`, merge the MariaDB code to `main`, check /admin and a sync.
     Neon stays untouched for 30 days (plus a Neon branch `vor-umzug`); the way back is `back` + the old code.
