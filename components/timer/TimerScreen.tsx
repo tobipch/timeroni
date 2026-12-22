@@ -1130,8 +1130,8 @@ export function TimerScreen() {
               {session && data.bSolvesComplete && !bCompsim && (
                 <span
                   aria-hidden="true"
-                  // On narrow phones the pill with its extra control (phases, puzzle) needs the room.
-                  className={`text-[13px] whitespace-nowrap text-muted tabular-nums ${session.type === "multiphase" ? "max-[430px]:hidden" : session.type === "playground" ? "max-[359px]:hidden" : ""}`}
+                  // On the narrowest phones the pill with its extra control (phases, puzzle) needs the room.
+                  className={`text-[13px] whitespace-nowrap text-muted tabular-nums ${session.type === "multiphase" || session.type === "playground" ? "max-[359px]:hidden" : ""}`}
                   data-testid="header-solve-count"
                 >
                   {data.solves.length} {data.solves.length === 1 ? "solve" : "solves"}

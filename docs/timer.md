@@ -25,10 +25,11 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   The time is anchored in the centre of the middle area; header and bottom cards have fixed heights (CLS).
   "0.000" is rendered in the static HTML; the effect takes over that Text node.
 - **Header pill** (`SessionPill`, CubeTime): icon square (tap shows the session type name), session name
-  (link to the Sessions tab, event in grey for standard sessions). On the timer: multiphase "PHASES: n";
+  (link to the Sessions tab, event in grey for standard sessions). On the timer: multiphase "PHASES: n" ("nP" up to 430 px wide);
   comp sim the target field (`TargetInput`, same value as in Settings; the attempt of the round is below the
   time, docs/events.md). Right of the pill (timer only, not in comp sim): the session's solve count, small and
-  grey ("n solves", user request); it never shrinks, a long session name is truncated instead.
+  grey ("n solves", user request); it never shrinks, a long session name is truncated instead
+  (hidden only below 360 px in multiphase and playground sessions).
 - **Scramble** (`ScrambleBar`, CubeTime): tap opens the "Scramble" sheet (text size -/+, drawing, Done);
   long press (500 ms, 10 px slop) or right click opens "Copy Scramble" / "Lock Scramble" ("Unlock
   Scramble"). A locked scramble is kept after solves; swipe right (or "+") asks "Unlock scramble?"
