@@ -9,7 +9,7 @@ import type { CbMode } from "@/lib/battle/rules";
 /** A joined Cube Battle room (polling and pause as in every rooms tool) and its actions. */
 export function useBattleRoom(identity: CbIdentity, initial: CbRoomState, onGone: (problem: RoomProblem) => void) {
   const room = useRoom(callBattle, identity, initial, onGone);
-  const { act } = room;
+  const { act, leaveWith } = room;
   return {
     ...room,
     submit: (nMs: number) => act((base, state) => ({ action: "submit", ...base, nRound: state.nRound, ms: nMs })),
@@ -17,6 +17,6 @@ export function useBattleRoom(identity: CbIdentity, initial: CbRoomState, onGone
     setEvent: (event: EventId) => act((base) => ({ action: "event", ...base, event })),
     setMode: (mode: CbMode) => act((base) => ({ action: "mode", ...base, mode })),
     kick: (sTarget: string) => act((base) => ({ action: "leave", ...base, target: sTarget })),
-    leave: () => act((base) => ({ action: "leave", ...base })),
+    leave: () => leaveWith((base) => ({ action: "leave", ...base })),
   };
 }
