@@ -119,7 +119,9 @@ const A_LICENSES: readonly [string, string][] = [
   ["RxJS (smart cubes)", "Apache-2.0"],
   ["Dexie, Drizzle ORM", "Apache-2.0"],
   ["Auth.js", "ISC"],
-  ["postgres.js, random-uint-below", "Unlicense"],
+  ["mysql2, aws-ssl-profiles, iconv-lite, lru.min, sql-escaper, generate-function (database driver)", "MIT"],
+  ["long (database driver)", "Apache-2.0"],
+  ["random-uint-below", "Unlicense"],
 ];
 
 function formatDate(nMs: number): string {
@@ -398,7 +400,7 @@ export function SettingsScreen() {
                 <ul className="flex list-disc flex-col gap-1 pl-5 text-muted" data-testid="privacy">
                   <li>Without sign-in, your sessions, times and settings stay on this device.</li>
                   <li>
-                    With &quot;Sign in with WCA&quot;, they are synced to Timeroni&apos;s server (in Frankfurt) together with your WCA
+                    With &quot;Sign in with WCA&quot;, they are synced to Timeroni&apos;s server (stored in Switzerland) together with your WCA
                     name, WCA ID and avatar, so your other devices get them. Sign Out keeps them on this device.
                   </li>
                   <li>

@@ -1,7 +1,5 @@
 import "fake-indexeddb/auto";
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
+import { testDb } from "./testDb";
 import { describe, expect, it, vi } from "vitest";
 import { DataStore } from "@/lib/data/dataStore";
 import { TimeroniDb } from "@/lib/db/database";
@@ -37,8 +35,7 @@ class MemoryStorage implements Storage {
 }
 
 async function serverDb(): Promise<Db> {
-  const db = drizzle(new PGlite(), { schema });
-  await migrate(db, { migrationsFolder: "drizzle" });
+  const { db } = await testDb();
   await upsertUser(db, { id: "u1", wcaId: null, name: "U", avatarUrl: null }, 0);
   return db as unknown as Db;
 }

@@ -1,6 +1,4 @@
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
+import { testDb } from "./testDb";
 import { describe, expect, it } from "vitest";
 import type { Session, Solve } from "@/lib/db/schema";
 import * as schema from "@/lib/server/db/schema";
@@ -8,8 +6,7 @@ import { ensureUser, handleSync, N_RATE_KEEP_MS, N_RATE_MAX, N_RATE_WINDOW_MS, p
 import { N_PULL_MAX, type WireRecord } from "@/lib/sync/protocol";
 
 async function serverDb(): Promise<Db> {
-  const db = drizzle(new PGlite(), { schema });
-  await migrate(db, { migrationsFolder: "drizzle" });
+  const { db } = await testDb();
   await upsertUser(db, { id: "1", wcaId: "2020TEST01", name: "A", avatarUrl: null }, 0);
   await upsertUser(db, { id: "2", wcaId: null, name: "B", avatarUrl: null }, 0);
   return db as unknown as Db;

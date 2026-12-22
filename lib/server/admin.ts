@@ -6,7 +6,7 @@ import { N_SYNC_RECORD_LIMIT } from "@/lib/sync/protocol";
 import { vitalsStats } from "@/lib/server/vitals";
 
 const N_DAY_MS = 86_400_000;
-/** Neon Free: 1 GB of storage per project (since October 2026). */
+/** Storage shown against this size on the admin page (Hostpoint: the database shares the hosting plan's space). */
 const N_DB_LIMIT_BYTES = 1e9;
 /** last_sync_at is written at most this often per user (one small update, not one per sync round). */
 export const N_LAST_SYNC_STEP_MS = 10 * 60_000;
@@ -46,26 +46,29 @@ export async function adminStats(db: Db, nNow: number, nRecordLimit: number = N_
   const [accounts] = await db
     .select({
       nTotal: sql<number>`count(*)`,
-      nNew7: sql<number>`count(*) filter (where ${u.createdAt} >= ${nNow - 7 * N_DAY_MS})`,
-      nNew30: sql<number>`count(*) filter (where ${u.createdAt} >= ${nNow - 30 * N_DAY_MS})`,
-      nActive1: sql<number>`count(*) filter (where ${u.lastSyncAt} >= ${nNow - N_DAY_MS})`,
-      nActive7: sql<number>`count(*) filter (where ${u.lastSyncAt} >= ${nNow - 7 * N_DAY_MS})`,
-      nActive30: sql<number>`count(*) filter (where ${u.lastSyncAt} >= ${nNow - 30 * N_DAY_MS})`,
+      nNew7: sql<number>`count(case when ${u.createdAt} >= ${nNow - 7 * N_DAY_MS} then 1 end)`,
+      nNew30: sql<number>`count(case when ${u.createdAt} >= ${nNow - 30 * N_DAY_MS} then 1 end)`,
+      nActive1: sql<number>`count(case when ${u.lastSyncAt} >= ${nNow - N_DAY_MS} then 1 end)`,
+      nActive7: sql<number>`count(case when ${u.lastSyncAt} >= ${nNow - 7 * N_DAY_MS} then 1 end)`,
+      nActive30: sql<number>`count(case when ${u.lastSyncAt} >= ${nNow - 30 * N_DAY_MS} then 1 end)`,
     })
     .from(u);
   const [data] = await db
     .select({
       nWithData: sql<number>`count(distinct ${r.userId})`,
-      nSolves: sql<number>`count(*) filter (where ${r.kind} = 'solve' and not ${r.deleted})`,
-      nDeletedSolves: sql<number>`count(*) filter (where ${r.kind} = 'solve' and ${r.deleted})`,
-      nSessions: sql<number>`count(*) filter (where ${r.kind} = 'session' and not ${r.deleted})`,
-      nSolvesChanged7: sql<number>`count(*) filter (where ${r.kind} = 'solve' and ${r.updatedAt} >= ${nNow - 7 * N_DAY_MS})`,
+      nSolves: sql<number>`count(case when ${r.kind} = 'solve' and not ${r.deleted} then 1 end)`,
+      nDeletedSolves: sql<number>`count(case when ${r.kind} = 'solve' and ${r.deleted} then 1 end)`,
+      nSessions: sql<number>`count(case when ${r.kind} = 'session' and not ${r.deleted} then 1 end)`,
+      nSolvesChanged7: sql<number>`count(case when ${r.kind} = 'solve' and ${r.updatedAt} >= ${nNow - 7 * N_DAY_MS} then 1 end)`,
     })
     .from(r);
-  const [storage] = await db.select({
-    nDatabaseBytes: sql<number>`pg_database_size(current_database())`,
-    nSyncBytes: sql<number>`pg_total_relation_size('sync_records')`,
-  }).from(sql`(select 1) as one`);
+  const [storage] = await db
+    .select({
+      nDatabaseBytes: sql<number>`sum(data_length + index_length)`,
+      nSyncBytes: sql<number>`sum(case when table_name = 'sync_records' then data_length + index_length else 0 end)`,
+    })
+    .from(sql`information_schema.tables`)
+    .where(sql`table_schema = database()`);
   const [prestige] = await db
     .select({ nRooms: sql<number>`count(distinct ${schema.mpMembers.room})`, nPlayers: sql<number>`count(*)` })
     .from(schema.mpMembers)

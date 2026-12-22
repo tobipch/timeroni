@@ -40,7 +40,7 @@ export const adminStatsSchema = z.object({
 });
 export type AdminStats = z.infer<typeof adminStatsSchema>;
 
-/** "1.2 MB", "340 kB", "512 B" (decimal units, as Neon shows them). */
+/** "1.2 MB", "340 kB", "512 B" (decimal units). */
 export function formatBytes(nBytes: number): string {
   if (nBytes >= 1e9) return `${(nBytes / 1e9).toFixed(2)} GB`;
   if (nBytes >= 1e6) return `${(nBytes / 1e6).toFixed(1)} MB`;

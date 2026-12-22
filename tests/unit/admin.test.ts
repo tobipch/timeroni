@@ -1,6 +1,4 @@
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
+import { testDb } from "./testDb";
 import { describe, expect, it } from "vitest";
 import { adminStatsSchema, formatBytes } from "@/lib/admin/stats";
 import { adminStats, adminWcaIds, isAdmin, N_LAST_SYNC_STEP_MS, touchLastSync } from "@/lib/server/admin";
@@ -11,8 +9,7 @@ const N_DAY = 86_400_000;
 const N_NOW = 100 * N_DAY;
 
 async function serverDb(): Promise<Db> {
-  const db = drizzle(new PGlite(), { schema });
-  await migrate(db, { migrationsFolder: "drizzle" });
+  const { db } = await testDb();
   return db as unknown as Db;
 }
 

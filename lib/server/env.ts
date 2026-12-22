@@ -13,3 +13,11 @@ export function isSyncConfigured(): boolean {
 export function isPrestigeConfigured(): boolean {
   return Boolean(process.env.DATABASE_URL);
 }
+
+/**
+ * Maintenance switch for a database move (Vercel variable SYNC_PAUSED=1; docs/sync.md): sync and the rooms
+ * answer 503 and nothing is written to the database. Devices keep their changes in the outbox and retry.
+ */
+export function isDbPaused(): boolean {
+  return process.env.SYNC_PAUSED === "1";
+}

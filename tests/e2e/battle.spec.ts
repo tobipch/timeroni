@@ -46,7 +46,7 @@ test("an invite link opens Cube Battle with the room code filled in", async ({ p
 });
 
 test("invite: QR code and link, the link joins the room", async ({ browser }) => {
-  test.skip(!bDb, "needs E2E_DATABASE_URL (Postgres) for the rooms");
+  test.skip(!bDb, "needs E2E_DATABASE_URL (MariaDB) for the rooms");
   const a = await device(browser, "Anna");
   await a.getByRole("button", { name: "Create room" }).click();
   const sCode = (await a.getByTestId("cb-code").textContent()) ?? "";
@@ -65,7 +65,7 @@ test("invite: QR code and link, the link joins the room", async ({ browser }) =>
 });
 
 test("two devices battle: same scramble, winner, event switch for everyone", async ({ browser }) => {
-  test.skip(!bDb, "needs E2E_DATABASE_URL (Postgres) for the rooms");
+  test.skip(!bDb, "needs E2E_DATABASE_URL (MariaDB) for the rooms");
   test.setTimeout(90_000);
   const a = await device(browser, "Anna");
   await a.getByRole("button", { name: "Create room" }).click();

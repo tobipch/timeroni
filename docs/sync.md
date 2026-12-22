@@ -6,9 +6,9 @@ conventions apply here too.
 - **WCA login and sync** (Phase 6, spec; CubeTime has none): optional; without sign-in nothing leaves the
   device. Auth.js v5 (pinned beta, the App Router version) with an own WCA OAuth provider (scope `public`,
   `checks: state`), JWT sessions; at sign-in the `users` row gets WCA user id, WCA ID, name and avatar URL
-  only. Postgres + Drizzle: one table `sync_records` (user, kind = session / solve / settings, id, data
-  jsonb, updatedAt, deleted, rev from the global sequence `sync_rev`), `users`, `rate_limits` (60
-  requests / minute / user, works across server instances).
+  only. MariaDB + Drizzle (`mysql2`; Neon Postgres until the move, see "Database move"): one table
+  `sync_records` (user, kind = session / solve / settings, id, data json, updatedAt, deleted, rev from the global
+  sequence `sync_rev`), `users`, `rate_limits` (60 requests / minute / user, works across server instances).
   - Client: Dexie v2 adds `outbox` (the spec's dirty flag, written in the same transaction as every local
     change) and meta `sync` ({sUserId, nLastRev}). A round pushes up to 499 outbox records + the settings
     record, the server merges them in one transaction under a per-user advisory lock (so a user's revs
@@ -27,8 +27,10 @@ conventions apply here too.
     anything not a single-space / line-break move list stays plain in x). Ids in the id column are packed
     too (`packUuid`; settings stays "settings"), data is `json` (text, smaller than jsonb here), 8-byte
     columns first. Sessions and settings keep their full data. Legacy rows (full object, "timeMs" key)
-    stay readable. The migration rewrites every row once in SQL (plpgsql, same output as the TS encoder,
-    tested with PGlite and a real Postgres 16), keeping revisions so no client pulls again.
+    stay readable. On Neon the migration rewrote every row once in SQL (plpgsql), keeping revisions so no
+    client pulled again; the MariaDB schema starts compact (one init migration). On MariaDB a solve needs
+    ~320 B incl. indexes (factor 2.2 against full objects; measured with 20k solves, smaller tables look
+    bigger because of InnoDB page allocation).
   - Wire version (`N_PROTOCOL_VERSION` 2): pushes always carry full data. A client sending `v: 2` gets
     solves as stored (compact or legacy) and expands them (`expandRecord`); without `v` (older app
     versions) the server expands them, so old devices keep working. IndexedDB and exports are unchanged.
@@ -52,10 +54,13 @@ conventions apply here too.
     Changes waiting / Syncing / Offline / Sync failed) with Sync Now and Sign Out.
   - Without `AUTH_WCA_ID`, `AUTH_WCA_SECRET`, `AUTH_SECRET` and `DATABASE_URL` the API answers 503 and the
     card says "Sign-in is not available yet." Empty trash stays local (tombstones remain on the server).
-  - Tests: `compactSolve.test.ts` (fast-check round trips), `syncMigration.test.ts` (old rows through
-    migration 0001, both wire versions, tombstones), `syncStorage.test.ts` (size), PGlite unit tests (server rules, two simulated devices with skewed clocks, lost response +
-    retry, double push, batches, edge cases); `tests/e2e/sync.spec.ts` with a real Postgres and a signed
-    test session cookie (CI: postgres service, second Playwright run).
+  - Tests: `compactSolve.test.ts` (fast-check round trips), `syncLegacy.test.ts` (full-object rows, both wire
+    versions, tombstones; MariaDB specifics: case-sensitive ids, CONCAT, strict mode), `syncStorage.test.ts`
+    (size), server unit tests against a real MariaDB (`tests/unit/testDb.ts`: a fresh database per test,
+    `TEST_DATABASE_URL`, default `mysql://test:test@127.0.0.1:3306`; locally `apt install mariadb-server`, CI a
+    `mariadb:10.11` service) for the server rules, two simulated devices with skewed clocks, lost response +
+    retry, double push, batches, edge cases; `tests/e2e/sync.spec.ts` with a real MariaDB and a signed test
+    session cookie (CI: the same service, second Playwright run).
 - **Sync nudge** (user request, approved mock-up "Sync Nudge"; `lib/sync/syncNudge.ts`, `components/timer/SyncNudge.tsx`):
   after a new best single (`isBestSingle`, the confetti case) a card at the top of the timer: "New best! Keep your
   solves safe." with Not now / Sync now. Only when sync is configured and nobody is signed in, online, no zen mode,
@@ -73,12 +78,12 @@ conventions apply here too.
   (401 / 403 / 503 otherwise): accounts total / with data / new 7 + 30 days / active 1, 7, 30 days (by
   `users.last_sync_at`, migration 0004, written by /api/sync at most every 10 minutes per user), solves,
   sessions, deleted solves (tombstones), solves new or changed in 7 days (by updatedAt), database and
-  sync_records size against Neon Free's 1 GB (`N_DB_LIMIT_BYTES`), active Prestige / Battle rooms and players,
+  sync_records size (InnoDB data + index length from information_schema) against 1 GB (`N_DB_LIMIT_BYTES`), active Prestige / Battle rooms and players,
   and the accounts near the sync record limit ("Sync limit" card).
   Only signed-in accounts are counted: devices without sign-in send nothing (no page-view analytics).
   Dropped by the user (2026-12-06): solves stored in blocks on the server, cleaning up old tombstones,
   not syncing scrambles (never), Vercel Web Analytics (not for now).
-  Tests: `admin.test.ts` (PGlite), `tests/e2e/admin.spec.ts` (mocked API).
+  Tests: `admin.test.ts` (MariaDB), `tests/e2e/admin.spec.ts` (mocked API).
 - **Speed of real visits** (speed proposal V7, user decision 2026-12-07: own measurement instead of Vercel
   Speed Insights, whose data cannot be read on the Hobby plan): `lib/vitals/collect.ts` measures LCP, FCP,
   TTFB, INP, CLS and the time to the first scramble (`performance.mark` in TimerScreen, only when the visit
@@ -88,3 +93,27 @@ conventions apply here too.
   Table `vitals` (migration 0005), rows older than 90 days are deleted. `/admin` shows p75 for 7 and 28
   days and per device, start page and session size (the last one answers whether V5 is worth it).
   Privacy text in Help & About says so ("No ads, no tracking across visits").
+- **Database move Neon -> Hostpoint MariaDB** (user decision 2026-12-21; plan doc "Timeroni: Datenbank-Umzug Neon ->
+  Hostpoint"): Neon's free space filled too fast, Hostpoint's is part of the hosting plan (as for algfolded).
+  - Connection: Vercel functions (fra1) -> `tobipch.mysql.db.hostpoint.ch:3306` (MariaDB 10.11), pool of 3 per
+    instance, TLS without certificate check (as algfolded), DB user with remote access from any host (`%`:
+    Vercel and GitHub have no fixed IPs; long random password). `DATABASE_URL` = `mysql://...`.
+  - MariaDB rules that differ from Postgres: every table `utf8mb4_bin` (packed ids are case-sensitive; the
+    default collation would merge "aB" and "Ab"), strict `sql_mode` set on every connection (values are never
+    cut), `CONCAT` instead of `||` (an OR in MariaDB), the per-user lock is `SELECT ... FOR UPDATE` on the
+    `users` row, `sync_rev` is a MariaDB sequence (`next value for`), no `RETURNING` (affected rows instead),
+    p75 of the vitals computed in TypeScript, ON DUPLICATE KEY assignments run in column order (rate_limits
+    has `count` before `window_start`). mysql2 parses MariaDB JSON columns itself; the json column type
+    accepts both.
+  - Maintenance switch `SYNC_PAUSED=1` (Vercel variable, `isDbPaused`): /api/sync and the rooms answer 503,
+    vitals and the record-crown rate limit write nothing, sign-in skips the users row (ensureUser creates it
+    on the next sync). Devices keep their outbox and retry with backoff, so nothing is lost.
+  - `scripts/move-db.mjs` via the manual GitHub workflow "Move database" (secrets `NEON_DATABASE_URL`,
+    `MARIADB_URL`): `check` (versions, limits, TLS, row counts), `copy` (Neon -> MariaDB in one transaction
+    from a repeatable-read snapshot, json as stored text, then the sequence above the source's), `verify`,
+    `back` (MariaDB -> Neon). Every copy is verified per table (count + sha256 over normalized rows) and per
+    account; it refuses to overwrite a side with newer sync records unless `force`. The log shows only
+    counts and checksums (public repository). rate_limits is not copied.
+  - Cutover: `SYNC_PAUSED=1` + redeploy, wait a minute, workflow `copy` (green), switch Production
+    `DATABASE_URL` to MariaDB, remove `SYNC_PAUSED`, merge the MariaDB code to `main`, check /admin and a sync.
+    Neon stays untouched for 30 days (plus a Neon branch `vor-umzug`); the way back is `back` + the old code.

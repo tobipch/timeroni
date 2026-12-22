@@ -1,0 +1,54 @@
+# Database move Neon (Postgres) -> Hostpoint (MariaDB), see docs/sync.md "Database move". Started by hand only.
+#
+# Repository secrets (Settings -> Secrets and variables -> Actions):
+#   NEON_DATABASE_URL  the Neon URL that Vercel uses today (postgres://...)
+#   MARIADB_URL        mysql://user:password@tobipch.mysql.db.hostpoint.ch:3306/tobipch_timeroni
+#
+# Run it from the branch with the MariaDB code ("Use workflow from"): until the move, main has no copy script.
+# The Hostpoint database user must allow remote access from any host (%): GitHub runners have changing IP addresses.
+# The log shows only table names, counts and checksums (this repository is public).
+name: Move database
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check = connection test, copy = Neon -> MariaDB (rehearsal and move), verify = compare, back = MariaDB -> Neon"
+        required: true
+        type: choice
+        options:
+          - check
+          - copy
+          - verify
+          - back
+      force:
+        description: "Overwrite the target even if it has newer sync records (only when you are sure)"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: move-db
+  cancel-in-progress: false
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Create or update the MariaDB tables
+        if: inputs.mode == 'copy'
+        run: node scripts/migrate.mjs
+        env:
+          DATABASE_URL: ${{ secrets.MARIADB_URL }}
+      - name: ${{ inputs.mode }}
+        run: node scripts/move-db.mjs ${{ inputs.mode }}
+        env:
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+          MARIADB_URL: ${{ secrets.MARIADB_URL }}
+          FORCE: ${{ inputs.force && '1' || '0' }}

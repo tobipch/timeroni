@@ -57,8 +57,8 @@ export async function handlePrestige(db: Db, request: MpParsedRequest, nNow: num
   if (request.action === "create") {
     const state = await db.transaction(async (tx) => {
       const sCode = await createRoom(tx, T, request, nNow, random, async (sNew) => {
-        const aInserted = await tx.insert(schema.mpRooms).values({ code: sNew, round: 1, version: 1, story: null, createdAt: nNow, updatedAt: nNow }).onConflictDoNothing().returning({ code: schema.mpRooms.code });
-        return aInserted.length > 0;
+        const [inserted] = await tx.insert(schema.mpRooms).ignore().values({ code: sNew, round: 1, version: 1, story: null, createdAt: nNow, updatedAt: nNow });
+        return inserted.affectedRows > 0;
       });
       return roomState(tx, sCode, request.pid, 0);
     });

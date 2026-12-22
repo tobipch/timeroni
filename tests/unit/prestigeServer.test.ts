@@ -1,6 +1,4 @@
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
+import { testDb } from "./testDb";
 import { describe, expect, it } from "vitest";
 import { mpRequestSchema, type MpRequest, type MpResponse, type MpRoomState } from "@/lib/prestige/protocol";
 import { N_MP_DNF } from "@/lib/prestige/rules";
@@ -10,8 +8,7 @@ import { hashToken, N_INACTIVE_MS, N_ROOM_IDLE_MS, N_SEEN_WRITE_MS, RoomError } 
 import { takeRateLimit, type Db } from "@/lib/server/sync";
 
 async function serverDb(): Promise<Db> {
-  const db = drizzle(new PGlite(), { schema });
-  await migrate(db, { migrationsFolder: "drizzle" });
+  const { db } = await testDb();
   return db as unknown as Db;
 }
 

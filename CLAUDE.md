@@ -26,7 +26,8 @@ the closest free icons; the Recursive font (SIL OFL) is allowed.
 | `node scripts/generate-icons.mjs` | Re-render the PNG icons from `scripts/icon.svg` |
 | `npm run db:generate` | New SQL migration in `drizzle/` after changing `lib/server/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations to `DATABASE_URL` (also runs before every `npm run build`; skipped without it) |
-| `E2E_DATABASE_URL=postgres://... npx playwright test tests/e2e/sync.spec.ts tests/e2e/prestige.spec.ts tests/e2e/battle.spec.ts` | Sync, Manchester Prestige and Cube Battle E2E against a real Postgres |
+| `E2E_DATABASE_URL=mysql://test:test@127.0.0.1:3306/e2e npx playwright test tests/e2e/sync.spec.ts tests/e2e/prestige.spec.ts tests/e2e/battle.spec.ts` | Sync, Manchester Prestige and Cube Battle E2E against a real MariaDB |
+| `node scripts/move-db.mjs check\|copy\|verify\|back` | Database move Neon <-> MariaDB (GitHub workflow "Move database"; docs/sync.md) |
 
 CI (`.github/workflows/ci.yml`): lint, typecheck, knip, unit tests with coverage, build, E2E (Chromium + WebKit) and
 Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update after phases 4 and 7).
@@ -102,7 +103,7 @@ lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, use
                       admin.ts (admin WCA IDs, touchLastSync, adminStats),
                       battle.ts (Cube Battle rooms), rooms.ts (shared room model: join, poll, leave, results,
                       round close, sweep), roomRoute.ts (shared POST handler of the rooms APIs), env.ts, clientIp.ts (hashed IP for rate limits), roomLimits.ts,
-                      db/schema.ts (Drizzle), db/client.ts (postgres.js); migrations in drizzle/
+                      db/schema.ts (Drizzle, MariaDB), db/client.ts (mysql2 pool, strict sql_mode); migrations in drizzle/
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator),
                       redo.ts ("Redo scramble" handoff to the timer)
 lib/share/            solveImage.ts ("Share Solve" PNG card)
@@ -113,9 +114,9 @@ lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSour
 lib/settings/         schema.ts (Zod model, no React; server-safe), settings.ts (localStorage store, reset
                       groups, migrations), storageKey.ts, themeScript.ts (pre-paint appearance override),
                       gradient.ts (static / dynamic gradient)
-scripts/              build-cubing.mjs + cubing entry files (smartcube-entry.ts: GAN / MoYu libraries), migrate.mjs (database migrations), tutorial-shots.mjs (tool tutorial screenshots), gen-algs/ (Alg
+scripts/              build-cubing.mjs + cubing entry files (smartcube-entry.ts: GAN / MoYu libraries), migrate.mjs (database migrations), move-db.mjs (Neon <-> MariaDB copy + verify), tutorial-shots.mjs (tool tutorial screenshots), gen-algs/ (Alg
                       Trainer generator: search3.ts IDA*, gen.ts, write.ts, oll.ts)
-tests/unit/           Vitest (fake-indexeddb for the data layer, PGlite = in-process Postgres for the server)
+tests/unit/           Vitest (fake-indexeddb for the data layer; server tests on a real MariaDB via testDb.ts, TEST_DATABASE_URL)
 tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents; load.spec = 20k solves)
 ```
 
@@ -199,9 +200,10 @@ there (not here) in the same style. Add a new file and a row below for a new are
   Production URL: https://timeroni.vercel.app. Production branch: `main` (every push to `main` deploys;
   other branches get protected preview URLs). Environment variables for sync (Production): `AUTH_WCA_ID`,
   `AUTH_WCA_SECRET` (WCA OAuth app, redirect URI https://timeroni.vercel.app/api/auth/callback/wca, scope
-  `public`), `AUTH_SECRET` (random, e.g. `openssl rand -base64 32`), `DATABASE_URL` (Neon via Vercel
-  Storage, Frankfurt, prefix `DATABASE`, Production only). Migrations run in the build when `DATABASE_URL`
-  is set. Functions run in Frankfurt too (`vercel.json` regions `fra1`), next to the database. `ADMIN_WCA_IDS`
+  `public`), `AUTH_SECRET` (random, e.g. `openssl rand -base64 32`), `DATABASE_URL` (MariaDB 10.11 on
+  Hostpoint, `mysql://...@tobipch.mysql.db.hostpoint.ch:3306/tobipch_timeroni`, Production only; moved from Neon,
+  docs/sync.md "Database move"). Migrations run in the build when `DATABASE_URL` is set. Functions run in
+  Frankfurt (`vercel.json` regions `fra1`). `SYNC_PAUSED=1` pauses every database write (maintenance). `ADMIN_WCA_IDS`
   (Production): WCA IDs that may open /admin.
 - PR #1 (phases 1-7) is merged: `main` is the source of production (every push deploys).
 - Development workflow (user decision): small changes go straight to `main` (also pushed to the work
@@ -217,7 +219,7 @@ there (not here) in the same style. Add a new file and a row below for a new are
 - Phase 3 (statistics): done.
 - Phase 4 (PWA and offline): done.
 - Phase 5 (import / export): done (export package 6e, import, backup reminder, round-trip tests).
-- Phase 6 (WCA login and sync): done and live (env variables set, Neon in Frankfurt, functions fra1).
+- Phase 6 (WCA login and sync): done and live (env variables set, functions fra1; database Neon, moving to Hostpoint MariaDB).
 - Phase 7 (settings and polish): done (2026-12-07). Gradient (accent) setting, font settings (preview,
   casualness, cursive), detailed time trend, no duplicate "Session 1" on new devices, accessibility
   check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`), Manchester Prestige tool, Cube Battle tool,

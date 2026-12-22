@@ -1,5 +1,4 @@
-import { gte, lt, sql } from "drizzle-orm";
-import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { gte, lt } from "drizzle-orm";
 import * as schema from "@/lib/server/db/schema";
 import type { Db } from "@/lib/server/sync";
 import { A_SOLVE_BUCKETS, type VitalsP75, type VitalsReport, type VitalsStats } from "@/lib/vitals/protocol";
@@ -15,46 +14,56 @@ export async function recordVitals(db: Db, report: VitalsReport, nNow: number): 
 }
 
 const v = schema.vitals;
-const p75 = (column: AnyPgColumn) => sql<number | null>`percentile_cont(0.75) within group (order by ${column})`;
-const P75_COLUMNS = {
-  nVisits: sql<number>`count(*)`,
-  lcp: p75(v.lcp),
-  fcp: p75(v.fcp),
-  ttfb: p75(v.ttfb),
-  inp: p75(v.inp),
-  cls: p75(v.cls),
-  scramble: p75(v.scramble),
-};
+const A_METRICS = ["lcp", "fcp", "ttfb", "inp", "cls", "scramble"] as const;
+type VitalsRow = Pick<typeof schema.vitals.$inferSelect, "at" | "route" | "device" | "solves" | (typeof A_METRICS)[number]>;
 
-type P75Row = { [K in keyof VitalsP75]: unknown };
-const num = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value));
-function toP75(row: P75Row | undefined): VitalsP75 {
-  return {
-    nVisits: Number(row?.nVisits ?? 0),
-    lcp: num(row?.lcp),
-    fcp: num(row?.fcp),
-    ttfb: num(row?.ttfb),
-    inp: num(row?.inp),
-    cls: num(row?.cls),
-    scramble: num(row?.scramble),
-  };
+/** The 75th percentile with linear interpolation (what Postgres' percentile_cont(0.75) gave); null without values. */
+function p75(aValues: readonly (number | null)[]): number | null {
+  const aSorted = aValues.filter((n): n is number => n !== null).sort((a, b) => a - b);
+  if (aSorted.length === 0) return null;
+  const nPos = 0.75 * (aSorted.length - 1);
+  const nLow = Math.floor(nPos);
+  const nLowValue = aSorted[nLow] as number;
+  const nHighValue = aSorted[Math.ceil(nPos)] as number;
+  return nLowValue + (nHighValue - nLowValue) * (nPos - nLow);
 }
 
-/** p75 of every value over 7 and 28 days, and over 28 days per device, start page and session size. */
+function toP75(aRows: readonly VitalsRow[]): VitalsP75 {
+  const result: VitalsP75 = { nVisits: aRows.length, lcp: null, fcp: null, ttfb: null, inp: null, cls: null, scramble: null };
+  for (const sMetric of A_METRICS) result[sMetric] = p75(aRows.map((row) => row[sMetric]));
+  return result;
+}
+
+function groupBy(aRows: readonly VitalsRow[], key: (row: VitalsRow) => string): Map<string, VitalsRow[]> {
+  const mGroups = new Map<string, VitalsRow[]>();
+  for (const row of aRows) {
+    const sKey = key(row);
+    const aGroup = mGroups.get(sKey);
+    if (aGroup) aGroup.push(row);
+    else mGroups.set(sKey, [row]);
+  }
+  return mGroups;
+}
+
+/**
+ * p75 of every value over 7 and 28 days, and over 28 days per device, start page and session size. Computed
+ * here from the rows of the last 28 days (MariaDB has percentile_cont only as a window function; a few
+ * thousand small rows).
+ */
 export async function vitalsStats(db: Db, nNow: number): Promise<VitalsStats> {
-  const since7 = gte(v.at, nNow - 7 * N_DAY_MS);
-  const since28 = gte(v.at, nNow - 28 * N_DAY_MS);
-  const [last7] = await db.select(P75_COLUMNS).from(v).where(since7);
-  const [last28] = await db.select(P75_COLUMNS).from(v).where(since28);
-  const aDevices = await db.select({ ...P75_COLUMNS, sDevice: v.device }).from(v).where(since28).groupBy(v.device).orderBy(v.device);
-  const aRoutes = await db.select({ ...P75_COLUMNS, sRoute: v.route }).from(v).where(since28).groupBy(v.route).orderBy(sql`count(*) desc`, v.route);
-  const aSolves = await db.select({ ...P75_COLUMNS, sSolves: v.solves }).from(v).where(since28).groupBy(v.solves);
+  const aRows: VitalsRow[] = await db
+    .select({ at: v.at, route: v.route, device: v.device, solves: v.solves, lcp: v.lcp, fcp: v.fcp, ttfb: v.ttfb, inp: v.inp, cls: v.cls, scramble: v.scramble })
+    .from(v)
+    .where(gte(v.at, nNow - 28 * N_DAY_MS));
+  const aLast7 = aRows.filter((row) => row.at >= nNow - 7 * N_DAY_MS);
   const nOrder = (s: string) => A_SOLVE_BUCKETS.indexOf(s as (typeof A_SOLVE_BUCKETS)[number]);
+  const aRoutes = [...groupBy(aRows, (row) => row.route)].map(([sRoute, aGroup]) => ({ ...toP75(aGroup), sRoute }));
+  aRoutes.sort((a, b) => b.nVisits - a.nVisits || (a.sRoute < b.sRoute ? -1 : a.sRoute > b.sRoute ? 1 : 0));
   return {
-    last7: toP75(last7),
-    last28: toP75(last28),
-    aDevices: aDevices.map((row) => ({ ...toP75(row), sDevice: row.sDevice })),
-    aRoutes: aRoutes.map((row) => ({ ...toP75(row), sRoute: row.sRoute })),
-    aSolves: aSolves.map((row) => ({ ...toP75(row), sSolves: row.sSolves })).sort((a, b) => nOrder(a.sSolves) - nOrder(b.sSolves)),
+    last7: toP75(aLast7),
+    last28: toP75(aRows),
+    aDevices: [...groupBy(aRows, (row) => row.device)].map(([sDevice, aGroup]) => ({ ...toP75(aGroup), sDevice })).sort((a, b) => (a.sDevice < b.sDevice ? -1 : 1)),
+    aRoutes,
+    aSolves: [...groupBy(aRows, (row) => row.solves)].map(([sSolves, aGroup]) => ({ ...toP75(aGroup), sSolves })).sort((a, b) => nOrder(a.sSolves) - nOrder(b.sSolves)),
   };
 }

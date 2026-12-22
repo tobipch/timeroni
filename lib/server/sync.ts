@@ -1,11 +1,12 @@
 import { and, asc, eq, gt, inArray, lt, sql } from "drizzle-orm";
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { MySql2Database } from "drizzle-orm/mysql2";
 import * as schema from "@/lib/server/db/schema";
+import { nextRev } from "@/lib/server/db/schema";
 import { decodeSolve, encodeSolve, isCompactSolve, packUuid, unpackUuid } from "@/lib/sync/compactSolve";
 import { incomingWins, N_PROTOCOL_VERSION, N_PULL_MAX, N_SYNC_RECORD_LIMIT, validRecord, type RecordKind, type SyncRequest, type SyncResponse, type WireRecord } from "@/lib/sync/protocol";
 import type { Solve } from "@/lib/db/schema";
 
-export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
+export type Db = MySql2Database<typeof schema>;
 
 type Row = typeof schema.syncRecords.$inferSelect;
 
@@ -66,7 +67,8 @@ export async function handleSync(db: Db, sUserId: string, request: SyncRequest, 
   const rejected: WireRecord[] = [];
   const aOverLimit: string[] = [];
   await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${sUserId}))`);
+    // The account row is the per-user lock (it exists: the route calls ensureUser first).
+    await tx.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.id, sUserId)).for("update");
     const aIncoming = [...mIncoming.values()];
     if (aIncoming.length === 0) return;
     const aExisting = await tx
@@ -76,7 +78,7 @@ export async function handleSync(db: Db, sUserId: string, request: SyncRequest, 
         and(
           eq(schema.syncRecords.userId, sUserId),
           inArray(
-            sql`(${schema.syncRecords.kind} || ':' || ${schema.syncRecords.id})`,
+            sql`concat(${schema.syncRecords.kind}, ':', ${schema.syncRecords.id})`,
             aIncoming.map((r) => `${r.kind}:${packUuid(r.id)}`),
           ),
         ),
@@ -95,13 +97,12 @@ export async function handleSync(db: Db, sUserId: string, request: SyncRequest, 
     await tx
       .insert(schema.syncRecords)
       .values(aStore.map((r) => ({ userId: sUserId, kind: r.kind, id: packUuid(r.id), data: storedData(r), updatedAt: r.updatedAt, deleted: r.deleted })))
-      .onConflictDoUpdate({
-        target: [schema.syncRecords.userId, schema.syncRecords.kind, schema.syncRecords.id],
+      .onDuplicateKeyUpdate({
         set: {
-          data: sql`excluded.data`,
-          updatedAt: sql`excluded.updated_at`,
-          deleted: sql`excluded.deleted`,
-          rev: sql`nextval('sync_rev')`,
+          data: sql.raw("values(`data`)"),
+          updatedAt: sql.raw("values(`updated_at`)"),
+          deleted: sql.raw("values(`deleted`)"),
+          rev: nextRev,
         },
       });
   });
@@ -121,15 +122,16 @@ export async function upsertUser(db: Db, user: { id: string; wcaId: string | nul
   await db
     .insert(schema.users)
     .values({ ...user, createdAt: nNow, updatedAt: nNow })
-    .onConflictDoUpdate({ target: schema.users.id, set: { wcaId: user.wcaId, name: user.name, avatarUrl: user.avatarUrl, updatedAt: nNow } });
+    .onDuplicateKeyUpdate({ set: { wcaId: user.wcaId, name: user.name, avatarUrl: user.avatarUrl, updatedAt: nNow } });
 }
 
 /** Makes sure the account row exists (it is created at sign-in; this covers a database reset since). */
 export async function ensureUser(db: Db, user: { id: string; wcaId: string | null; name: string; avatarUrl: string | null }, nNow: number): Promise<void> {
+  // A no-op update instead of INSERT IGNORE, which would turn errors (a too long value) into warnings.
   await db
     .insert(schema.users)
     .values({ ...user, createdAt: nNow, updatedAt: nNow })
-    .onConflictDoNothing({ target: schema.users.id });
+    .onDuplicateKeyUpdate({ set: { id: sql`${schema.users.id}` } });
 }
 
 export const N_RATE_WINDOW_MS = 60_000;
@@ -141,18 +143,18 @@ export const N_RATE_MAX = 60;
  */
 export async function takeRateLimit(db: Db, sKey: string, nNow: number, nMax: number = N_RATE_MAX, nWindowMs: number = N_RATE_WINDOW_MS): Promise<boolean> {
   const nWindow = nNow - (nNow % nWindowMs);
-  const aRows = await db
+  // count is assigned before window_start (column order in the schema), so it compares against the stored window.
+  await db
     .insert(schema.rateLimits)
     .values({ userId: sKey, windowStart: nWindow, count: 1 })
-    .onConflictDoUpdate({
-      target: schema.rateLimits.userId,
+    .onDuplicateKeyUpdate({
       set: {
         count: sql`case when ${schema.rateLimits.windowStart} = ${nWindow} then ${schema.rateLimits.count} + 1 else 1 end`,
         windowStart: nWindow,
       },
-    })
-    .returning({ count: schema.rateLimits.count });
-  return (aRows[0]?.count ?? 1) <= nMax;
+    });
+  const [row] = await db.select({ count: schema.rateLimits.count }).from(schema.rateLimits).where(eq(schema.rateLimits.userId, sKey));
+  return (row?.count ?? 1) <= nMax;
 }
 
 /** Rate limit rows older than this are deleted (longest window: one hour). */

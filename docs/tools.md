@@ -119,7 +119,7 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   face turns by search (net rotation must be identity). 5x5 (`nxn.ts`): general NxN model, SiGN (r = second
   layer on N>3), set-ups with rotations folded into the face names ("3R", "2L'").
 - **Cube Battle** (Tools, user request, approved prototype "Cube Battle"): Versus over rooms, each player on
-  their own device. Same model as Manchester Prestige (own API `/api/battle`, Postgres, 2 s polling, device id +
+  their own device. Same model as Manchester Prestige (own API `/api/battle`, MariaDB, 2 s polling, device id +
   token in localStorage `timeroni.battle.v1`, 4-letter codes, 90 s inactivity, empty rooms deleted (as Prestige), rate limits
   `cb:<pid>` and per IP as Prestige (`ipcb:`, `newcb:`), needs only DATABASE_URL). Tables `cb_rooms` (event, open round's scramble, last event-switch
   notice), `cb_members`, `cb_results`, `cb_rounds` (event, scramble, entries), migration 0003. Same scramble
@@ -132,7 +132,7 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   crown and gap to the winner, confetti for an own win; standings = wins over every event, then wins, Ao5
   (last five) and mean of the current event; last 10 rounds. Times in the "Times Displayed To" precision. The
   timer is `RoomTimer` (shared with Prestige: global hold / inspection, full screen while running, OK / +2 /
-  DNF, Redo, Send, typed time). English only. Tests: `battle.test.ts`, `battleServer.test.ts` (PGlite),
+  DNF, Redo, Send, typed time). English only. Tests: `battle.test.ts`, `battleServer.test.ts` (MariaDB),
   `tests/e2e/battle.spec.ts` (two devices, needs E2E_DATABASE_URL). Battle and Prestige share the room model:
   `lib/server/rooms.ts` (members, results, join / poll / leave, round close, sweep, version), `lib/server/roomRoute.ts`
   (POST: size, Zod, rate limits, errors), `lib/rooms/client.ts` (identity, call, merge) and `useRoom` (polling, pause).
@@ -153,7 +153,7 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   (the chosen one, else the active one when it fits, else the first that fits, else a new "Cube Battle
   <event>"), via `DataStore.addSolve(input, sessionId)`. **Layout** ("too tight"): cards p-4 with 20 px gaps,
   the room code in its own card, 44 px buttons, players as a list with a status pill, bigger rows.
-- **Manchester Prestige** (Tools, user request, approved prototype v3, variant A: own API + Postgres with
+- **Manchester Prestige** (Tools, user request, approved prototype v3, variant A: own API + database (MariaDB) with
   polling): several players on their own devices solve a 3x3 at the same time (own cubing.js scramble per
   device and round). Times are rounded half up to whole seconds (+2 included), the group's sum counts, the
   average is sum / players; x.50-x.59 "a Wiise" (x.50 "the wiisest"), x.40-x.49 "Marokanner" (x.49 "the
@@ -191,7 +191,7 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   (Lucas Hart, Skewb), oensinge (Karl Jenkins), gletsch (Ioannis Papadopoulos: brown beard, Greek flag,
   yoghurt), rhy, mellau; the others are drawn (at least one rest); ~17-29 % win rate. Texts Swiss German (default) / English, switched in the tool
   only; game names stay proper nouns. Non-ASCII letters in the texts are written as \u escapes (ASCII rule).
-  Tests: `prestige.test.ts`, `prestigeServer.test.ts` (PGlite), `tests/e2e/prestige.spec.ts` (two devices,
+  Tests: `prestige.test.ts`, `prestigeServer.test.ts` (MariaDB), `tests/e2e/prestige.spec.ts` (two devices,
   needs E2E_DATABASE_URL; without it only the "not available" lobby).
 - **Alg Trainer with a smart cube** (user request 2026-12-15, basics of algfolded): 3x3 sets PLL, OLL, COLL,
   ZBLL, CMLL, when a smart cube is connected (docs/timer.md "Smart cube"). The case scramble is followed on the

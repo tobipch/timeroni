@@ -1,13 +1,29 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, index, integer, json, pgSequence, pgTable, primaryKey, real, text } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, double, index, int, mysqlTable, primaryKey, text, varchar } from "drizzle-orm/mysql-core";
 
-/** Global revision counter: every write of a sync record takes the next value (pull cursor, spec). */
-export const syncRev = pgSequence("sync_rev");
+/**
+ * MariaDB on Hostpoint (moved from Neon Postgres, user decision 2026-12-21; docs/sync.md). Every table uses
+ * utf8mb4_bin (set in the migration): ids are case-sensitive (packed uuids are base64url), and the default
+ * utf8mb4_general_ci would treat "aB" and "Ab" as the same key.
+ */
+
+/**
+ * JSON stored as text. MariaDB's JSON type is LONGTEXT with a validity check and comes back from the driver as
+ * a string, so it is parsed here (drizzle's own mysql json column expects MySQL to parse it).
+ */
+const json = customType<{ data: unknown; driverData: string }>({
+  dataType: () => "json",
+  toDriver: (value) => JSON.stringify(value),
+  fromDriver: (value) => (typeof value === "string" ? JSON.parse(value) : value),
+});
+
+/** Revision of a sync record write: the global sequence sync_rev (created in the migration; pull cursor, spec). */
+export const nextRev = sql`next value for sync_rev`;
 
 /** WCA account: only WCA user id, WCA ID, name and avatar URL are stored (spec). */
-export const users = pgTable("users", {
-  id: text("id").primaryKey(),
-  wcaId: text("wca_id"),
+export const users = mysqlTable("users", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  wcaId: varchar("wca_id", { length: 16 }),
   name: text("name").notNull(),
   avatarUrl: text("avatar_url"),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
@@ -17,34 +33,33 @@ export const users = pgTable("users", {
 });
 
 /**
- * Sessions, solves and the settings of every user, one row per record. Stored compactly (migration 0001,
- * user request: more solves per GB): ids as packed uuids (22 characters, `packUuid`), solves in the
- * compact format of lib/sync/compactSolve.ts, data as json text (smaller than jsonb for short records;
- * nothing queries inside it), the 8-byte columns first so the row needs no alignment padding.
+ * Sessions, solves and the settings of every user, one row per record. Stored compactly (user request: more
+ * solves per GB): ids as packed uuids (22 characters, `packUuid`), solves in the compact format of
+ * lib/sync/compactSolve.ts, data as json text.
  */
-export const syncRecords = pgTable(
+export const syncRecords = mysqlTable(
   "sync_records",
   {
-    updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
-    rev: bigint("rev", { mode: "number" })
-      .notNull()
-      .default(sql`nextval('sync_rev')`),
-    userId: text("user_id")
+    userId: varchar("user_id", { length: 64 })
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    kind: text("kind").notNull(),
-    id: text("id").notNull(),
+    kind: varchar("kind", { length: 16 }).notNull(),
+    id: varchar("id", { length: 64 }).notNull(),
+    updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+    rev: bigint("rev", { mode: "number" }).notNull().default(nextRev),
     deleted: boolean("deleted").notNull(),
     data: json("data").notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.kind, t.id] }), index("sync_records_user_rev").on(t.userId, t.rev)],
 );
 
-/** Fixed-window request counter per user (rate limiting of /api/sync across server instances; Manchester Prestige devices as "mp:<pid>"). */
-export const rateLimits = pgTable("rate_limits", {
-  userId: text("user_id").primaryKey(),
+/** Fixed-window request counter per key (rate limiting across server instances; see takeRateLimit). */
+export const rateLimits = mysqlTable("rate_limits", {
+  userId: varchar("user_id", { length: 128 }).primaryKey(),
+  // count before window_start: drizzle writes ON DUPLICATE KEY assignments in column order and MariaDB applies
+  // them left to right, so takeRateLimit's count still compares against the stored window.
+  count: int("count").notNull(),
   windowStart: bigint("window_start", { mode: "number" }).notNull(),
-  count: integer("count").notNull(),
 });
 
 /**
@@ -52,55 +67,55 @@ export const rateLimits = pgTable("rate_limits", {
  * open round and the story settings; version grows with every change (polling clients skip unchanged
  * states). Empty rooms are deleted (with their members, results and rounds): see N_ROOM_IDLE_MS.
  */
-export const mpRooms = pgTable("mp_rooms", {
+export const mpRooms = mysqlTable("mp_rooms", {
+  code: varchar("code", { length: 8 }).primaryKey(),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
-  code: text("code").primaryKey(),
-  round: integer("round").notNull(),
-  version: integer("version").notNull(),
+  round: int("round").notNull(),
+  version: int("version").notNull(),
   story: json("story"),
 });
 
 /** Players of a room: a device's random id, its name and sha256 of its secret token. */
-export const mpMembers = pgTable(
+export const mpMembers = mysqlTable(
   "mp_members",
   {
-    lastSeen: bigint("last_seen", { mode: "number" }).notNull(),
-    joinedAt: bigint("joined_at", { mode: "number" }).notNull(),
-    room: text("room")
+    room: varchar("room", { length: 8 })
       .notNull()
       .references(() => mpRooms.code, { onDelete: "cascade" }),
-    pid: text("pid").notNull(),
+    pid: varchar("pid", { length: 64 }).notNull(),
+    lastSeen: bigint("last_seen", { mode: "number" }).notNull(),
+    joinedAt: bigint("joined_at", { mode: "number" }).notNull(),
     name: text("name").notNull(),
-    tokenHash: text("token_hash").notNull(),
-    since: integer("since").notNull(),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+    since: int("since").notNull(),
     active: boolean("active").notNull(),
   },
   (t) => [primaryKey({ columns: [t.room, t.pid] })],
 );
 
 /** Results of the open round (removed once the round is complete). */
-export const mpResults = pgTable(
+export const mpResults = mysqlTable(
   "mp_results",
   {
-    room: text("room")
+    room: varchar("room", { length: 8 })
       .notNull()
       .references(() => mpRooms.code, { onDelete: "cascade" }),
-    round: integer("round").notNull(),
-    pid: text("pid").notNull(),
-    ms: integer("ms").notNull(),
+    round: int("round").notNull(),
+    pid: varchar("pid", { length: 64 }).notNull(),
+    ms: int("ms").notNull(),
   },
   (t) => [primaryKey({ columns: [t.room, t.round, t.pid] })],
 );
 
 /** Finished rounds: the roster key and every player's name and time. */
-export const mpRounds = pgTable(
+export const mpRounds = mysqlTable(
   "mp_rounds",
   {
-    room: text("room")
+    room: varchar("room", { length: 8 })
       .notNull()
       .references(() => mpRooms.code, { onDelete: "cascade" }),
-    n: integer("n").notNull(),
+    n: int("n").notNull(),
     roster: text("roster").notNull(),
     entries: json("entries").notNull(),
   },
@@ -111,63 +126,63 @@ export const mpRounds = pgTable(
  * Cube Battle rooms (Tools, user request): like Manchester Prestige rooms, plus the room's event, the open
  * round's scramble (the first device to send one sets it) and the last event switch (notice).
  */
-export const cbRooms = pgTable("cb_rooms", {
+export const cbRooms = mysqlTable("cb_rooms", {
+  code: varchar("code", { length: 8 }).primaryKey(),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
-  code: text("code").primaryKey(),
-  round: integer("round").notNull(),
-  version: integer("version").notNull(),
-  event: text("event").notNull(),
+  round: int("round").notNull(),
+  version: int("version").notNull(),
+  event: varchar("event", { length: 16 }).notNull(),
   scramble: text("scramble"),
   notice: json("notice"),
   /** "battle" (fastest wins) or "team" (everyone together: the sum of all times counts). */
-  mode: text("mode").notNull().default("battle"),
+  mode: varchar("mode", { length: 16 }).notNull().default("battle"),
 });
 
-export const cbMembers = pgTable(
+export const cbMembers = mysqlTable(
   "cb_members",
   {
-    lastSeen: bigint("last_seen", { mode: "number" }).notNull(),
-    joinedAt: bigint("joined_at", { mode: "number" }).notNull(),
-    room: text("room")
+    room: varchar("room", { length: 8 })
       .notNull()
       .references(() => cbRooms.code, { onDelete: "cascade" }),
-    pid: text("pid").notNull(),
+    pid: varchar("pid", { length: 64 }).notNull(),
+    lastSeen: bigint("last_seen", { mode: "number" }).notNull(),
+    joinedAt: bigint("joined_at", { mode: "number" }).notNull(),
     name: text("name").notNull(),
-    tokenHash: text("token_hash").notNull(),
-    since: integer("since").notNull(),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+    since: int("since").notNull(),
     active: boolean("active").notNull(),
   },
   (t) => [primaryKey({ columns: [t.room, t.pid] })],
 );
 
 /** Results of the open round (removed once the round is complete or the event changes). */
-export const cbResults = pgTable(
+export const cbResults = mysqlTable(
   "cb_results",
   {
-    room: text("room")
+    room: varchar("room", { length: 8 })
       .notNull()
       .references(() => cbRooms.code, { onDelete: "cascade" }),
-    round: integer("round").notNull(),
-    pid: text("pid").notNull(),
-    ms: integer("ms").notNull(),
+    round: int("round").notNull(),
+    pid: varchar("pid", { length: 64 }).notNull(),
+    ms: int("ms").notNull(),
   },
   (t) => [primaryKey({ columns: [t.room, t.round, t.pid] })],
 );
 
 /** Finished rounds: event, scramble and every player's name and time. */
-export const cbRounds = pgTable(
+export const cbRounds = mysqlTable(
   "cb_rounds",
   {
-    room: text("room")
+    room: varchar("room", { length: 8 })
       .notNull()
       .references(() => cbRooms.code, { onDelete: "cascade" }),
-    n: integer("n").notNull(),
-    event: text("event").notNull(),
+    n: int("n").notNull(),
+    event: varchar("event", { length: 16 }).notNull(),
     scramble: text("scramble").notNull(),
     entries: json("entries").notNull(),
     /** The room's mode when the round closed. */
-    mode: text("mode").notNull().default("battle"),
+    mode: varchar("mode", { length: 16 }).notNull().default("battle"),
   },
   (t) => [primaryKey({ columns: [t.room, t.n] })],
 );
@@ -176,20 +191,20 @@ export const cbRounds = pgTable(
  * Speed of real page loads (speed proposal V7, user decision): one anonymous row per page visit, no
  * account, IP or device id. Rows older than N_VITALS_KEEP_MS are deleted (lib/server/vitals.ts).
  */
-export const vitals = pgTable(
+export const vitals = mysqlTable(
   "vitals",
   {
-    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
     at: bigint("at", { mode: "number" }).notNull(),
-    route: text("route").notNull(),
-    device: text("device").notNull(),
-    solves: text("solves").notNull(),
-    lcp: integer("lcp"),
-    fcp: integer("fcp"),
-    ttfb: integer("ttfb"),
-    inp: integer("inp"),
-    cls: real("cls"),
-    scramble: integer("scramble"),
+    route: varchar("route", { length: 32 }).notNull(),
+    device: varchar("device", { length: 16 }).notNull(),
+    solves: varchar("solves", { length: 16 }).notNull(),
+    lcp: int("lcp"),
+    fcp: int("fcp"),
+    ttfb: int("ttfb"),
+    inp: int("inp"),
+    cls: double("cls"),
+    scramble: int("scramble"),
   },
   (t) => [index("vitals_at").on(t.at)],
 );

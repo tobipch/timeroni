@@ -47,7 +47,7 @@ test("without the server the lobby says the game is not available", async ({ pag
 });
 
 test("two devices play a room: rounded sum, Root, story, leave", async ({ browser }) => {
-  test.skip(!bDb, "needs E2E_DATABASE_URL (Postgres) for the rooms");
+  test.skip(!bDb, "needs E2E_DATABASE_URL (MariaDB) for the rooms");
   test.setTimeout(90_000);
   const a = await device(browser, "Anna");
   await a.getByRole("button", { name: "Create room" }).click();

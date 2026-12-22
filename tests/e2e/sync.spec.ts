@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { consoleProblems, openSettings, openTimer, setSetting } from "./helpers";
 import { sessionCookie } from "./syncAuth";
 
-test.skip(!process.env.E2E_DATABASE_URL, "needs E2E_DATABASE_URL (Postgres) for the sync server");
+test.skip(!process.env.E2E_DATABASE_URL, "needs E2E_DATABASE_URL (MariaDB) for the sync server");
 
 async function device(browser: Browser, sUserId: string): Promise<Page> {
   const context = await browser.newContext();

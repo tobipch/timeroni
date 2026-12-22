@@ -1,6 +1,6 @@
 import { clientIpKey } from "@/lib/server/clientIp";
 import { getDb } from "@/lib/server/db/client";
-import { isPrestigeConfigured } from "@/lib/server/env";
+import { isDbPaused, isPrestigeConfigured } from "@/lib/server/env";
 import { takeRateLimit } from "@/lib/server/sync";
 import { recordVitals } from "@/lib/server/vitals";
 import { vitalsReportSchema } from "@/lib/vitals/protocol";
@@ -17,7 +17,7 @@ function empty(nStatus: number): Response {
 
 /** Speed of one visit (sent with sendBeacon when the page is hidden). Anonymous; the IP only as a hashed rate-limit key. */
 export async function POST(request: Request): Promise<Response> {
-  if (!isPrestigeConfigured()) return empty(204);
+  if (!isPrestigeConfigured() || isDbPaused()) return empty(204);
   const sBody = await request.text();
   if (sBody.length > N_BODY_MAX) return empty(413);
   let raw: unknown;

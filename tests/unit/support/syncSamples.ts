@@ -1,6 +1,3 @@
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { Solve } from "@/lib/db/schema";
 
 /** Deterministic pseudo random numbers (mulberry32), so measurements are reproducible. */
@@ -76,14 +73,5 @@ export function sampleSolves(nCount: number, nSeed = 1): Solve[] {
     else solve = { sessionId: aSessions[0] as string, event: "444", timeMs: 30_000 + Math.floor(rand() * 20_000), scramble: cubeScramble(rand, 40, 2) };
     return { ...base, ...solve, ...comment, updatedAt: nEdited };
   });
-}
-/** A migrations folder with only the first migration (the database as it was before 0001). */
-export function initOnlyFolder(): string {
-  const sDir = mkdtempSync(join(tmpdir(), "timeroni-mig-"));
-  cpSync("drizzle", sDir, { recursive: true });
-  const journal = JSON.parse(readFileSync(join(sDir, "meta/_journal.json"), "utf8")) as { entries: { tag: string }[] };
-  journal.entries = journal.entries.filter((e) => e.tag === "0000_init");
-  writeFileSync(join(sDir, "meta/_journal.json"), JSON.stringify(journal));
-  return sDir;
 }
 

@@ -11,6 +11,20 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      # MariaDB like production (Hostpoint, 10.11): server unit tests and the sync / rooms E2E.
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: test
+          MARIADB_DATABASE: timeroni_e2e
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,23 +36,26 @@ jobs:
       - run: npm run typecheck
       - run: npm run knip
       - run: npm run test:coverage
+        env:
+          TEST_DATABASE_URL: mysql://root:test@127.0.0.1:3306
       - run: npm run build
 
   e2e:
     runs-on: ubuntu-latest
     services:
-      # Database for the sync E2E test (Phase 6).
-      postgres:
-        image: postgres:16
+      # MariaDB like production (Hostpoint, 10.11): server unit tests and the sync / rooms E2E.
+      mariadb:
+        image: mariadb:10.11
         env:
-          POSTGRES_PASSWORD: postgres
+          MARIADB_ROOT_PASSWORD: test
+          MARIADB_DATABASE: timeroni_e2e
         ports:
-          - 5432:5432
+          - 3306:3306
         options: >-
-          --health-cmd "pg_isready -U postgres"
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
           --health-interval 5s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -54,7 +71,7 @@ jobs:
       - run: npx playwright test tests/e2e/sync.spec.ts tests/e2e/prestige.spec.ts tests/e2e/battle.spec.ts --trace off
         env:
           CI: "true"
-          E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+          E2E_DATABASE_URL: mysql://root:test@127.0.0.1:3306/timeroni_e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

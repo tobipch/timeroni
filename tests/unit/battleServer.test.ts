@@ -1,6 +1,4 @@
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
+import { testDb } from "./testDb";
 import { describe, expect, it } from "vitest";
 import { cbRequestSchema, type CbRequest, type CbResponse, type CbRoomState } from "@/lib/battle/protocol";
 import { N_CB_DNF } from "@/lib/battle/rules";
@@ -10,8 +8,7 @@ import { N_INACTIVE_MS, N_ROOM_IDLE_MS, N_SEEN_WRITE_MS, RoomError } from "@/lib
 import type { Db } from "@/lib/server/sync";
 
 async function serverDb(): Promise<Db> {
-  const db = drizzle(new PGlite(), { schema });
-  await migrate(db, { migrationsFolder: "drizzle" });
+  const { db } = await testDb();
   return db as unknown as Db;
 }
 

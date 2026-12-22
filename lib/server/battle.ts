@@ -64,12 +64,11 @@ export async function handleBattle(db: Db, request: CbParsedRequest, nNow: numbe
   if (request.action === "create") {
     const state = await db.transaction(async (tx) => {
       const sCode = await createRoom(tx, T, request, nNow, random, async (sNew) => {
-        const aInserted = await tx
+        const [inserted] = await tx
           .insert(schema.cbRooms)
-          .values({ code: sNew, round: 1, version: 1, event: request.event, mode: request.mode, scramble: null, notice: null, createdAt: nNow, updatedAt: nNow })
-          .onConflictDoNothing()
-          .returning({ code: schema.cbRooms.code });
-        return aInserted.length > 0;
+          .ignore()
+          .values({ code: sNew, round: 1, version: 1, event: request.event, mode: request.mode, scramble: null, notice: null, createdAt: nNow, updatedAt: nNow });
+        return inserted.affectedRows > 0;
       });
       return roomState(tx, sCode, request.pid, 0);
     });

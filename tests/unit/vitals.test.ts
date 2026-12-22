@@ -1,6 +1,4 @@
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
+import { testDb } from "./testDb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as schema from "@/lib/server/db/schema";
 import type { Db } from "@/lib/server/sync";
@@ -11,8 +9,7 @@ import { solveBucket, vitalsReportSchema, vitalsStatsSchema, type VitalsReport }
 const N_DAY = 86_400_000;
 
 async function serverDb(): Promise<Db> {
-  const db = drizzle(new PGlite(), { schema });
-  await migrate(db, { migrationsFolder: "drizzle" });
+  const { db } = await testDb();
   return db as unknown as Db;
 }
 

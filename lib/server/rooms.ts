@@ -5,7 +5,7 @@ import type { Db } from "@/lib/server/sync";
 import { S_CODE_ALPHABET, type MpErrorCode } from "@/lib/prestige/protocol";
 
 /**
- * The server side shared by the rooms tools (Manchester Prestige, Cube Battle; own API + Postgres, clients
+ * The server side shared by the rooms tools (Manchester Prestige, Cube Battle; own API + MariaDB, clients
  * poll). The server is authoritative: it closes a round once every required player (active, joined at or
  * before the round) has a result, drops players who stopped polling, and bumps the room version on every
  * change. Both tools have the same members / results tables; the rooms and rounds differ.
@@ -108,18 +108,17 @@ export async function pollRoom(tx: Tx, t: RoomTables, caller: Caller, nNow: numb
 /** The caller leaves, or (target) removes another player; true if someone left. */
 export async function leaveRoom(tx: Tx, t: RoomTables, caller: Caller & { target?: string | undefined }): Promise<boolean> {
   await authed(tx, t, caller, caller.target !== undefined && caller.target !== caller.pid);
-  const aLeft = await tx
+  const [left] = await tx
     .update(t.members)
     .set({ active: false })
-    .where(and(memberWhere(t, caller.code, caller.target ?? caller.pid), eq(t.members.active, true)))
-    .returning({ pid: t.members.pid });
-  return aLeft.length > 0;
+    .where(and(memberWhere(t, caller.code, caller.target ?? caller.pid), eq(t.members.active, true)));
+  return left.affectedRows > 0;
 }
 
 /** A result for the open round (once per player); true if it was new. */
 export async function addResult(tx: Tx, t: RoomTables, sCode: string, nRound: number, sPid: string, nMs: number): Promise<boolean> {
-  const aInserted = await tx.insert(t.results).values({ room: sCode, round: nRound, pid: sPid, ms: nMs }).onConflictDoNothing().returning({ pid: t.results.pid });
-  return aInserted.length > 0;
+  const [inserted] = await tx.insert(t.results).ignore().values({ room: sCode, round: nRound, pid: sPid, ms: nMs });
+  return inserted.affectedRows > 0;
 }
 
 /** The entries of the open round once every required player has a result (null before), results cleared. */
@@ -177,12 +176,11 @@ export async function finishRequest<S>(
   state: () => Promise<S>,
 ): Promise<Answer<S>> {
   const sCode = request.code;
-  const aGone = await tx
+  const [gone] = await tx
     .update(t.members)
     .set({ active: false })
-    .where(and(eq(t.members.room, sCode), eq(t.members.active, true), ne(t.members.pid, request.pid), lt(t.members.lastSeen, nNow - N_INACTIVE_MS)))
-    .returning({ pid: t.members.pid });
-  const bChanged = step.bChanged || aGone.length > 0;
+    .where(and(eq(t.members.room, sCode), eq(t.members.active, true), ne(t.members.pid, request.pid), lt(t.members.lastSeen, nNow - N_INACTIVE_MS)));
+  const bChanged = step.bChanged || gone.affectedRows > 0;
   if (request.action === "leave") {
     const aActive = await tx
       .select({ pid: t.members.pid })
