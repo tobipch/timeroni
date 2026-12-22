@@ -83,7 +83,7 @@ export function AdminScreen() {
           <Tile sTestId="admin-deleted" sLabel="Deleted solves" value={data.nDeletedSolves} sHint="kept as delete markers" />
         </Card>
         <Card sTitle="Storage">
-          <Tile sTestId="admin-db-size" sLabel="Database" value={formatBytes(storage.nDatabaseBytes)} sHint={`${nPercent.toFixed(1)} % of ${formatBytes(storage.nLimitBytes)}`} />
+          <Tile sTestId="admin-db-size" sLabel="Database" value={formatBytes(storage.nDatabaseBytes)} sHint={`${nPercent.toFixed(nPercent < 1 ? 2 : 1)} % of ${formatBytes(storage.nLimitBytes)}`} />
           <Tile sTestId="admin-sync-size" sLabel="Synced data" value={formatBytes(storage.nSyncBytes)} sHint={nRows > 0 ? `~${Math.round(storage.nSyncBytes / nRows)} B per record` : undefined} />
         </Card>
         <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="meter" aria-label="Database storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(nPercent)}>

@@ -30,6 +30,7 @@ describe("admin access", () => {
     expect(formatBytes(34_000)).toBe("34 kB");
     expect(formatBytes(1_234_567)).toBe("1.2 MB");
     expect(formatBytes(1e9)).toBe("1.00 GB");
+    expect(formatBytes(100e9)).toBe("100 GB");
   });
 });
 

@@ -27,7 +27,7 @@ the closest free icons; the Recursive font (SIL OFL) is allowed.
 | `npm run db:generate` | New SQL migration in `drizzle/` after changing `lib/server/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations to `MARIADB_URL`, else `DATABASE_URL` (also runs before every `npm run build`; skipped without it) |
 | `E2E_DATABASE_URL=mysql://test:test@127.0.0.1:3306/e2e npx playwright test tests/e2e/sync.spec.ts tests/e2e/prestige.spec.ts tests/e2e/battle.spec.ts` | Sync, Manchester Prestige and Cube Battle E2E against a real MariaDB |
-| `node scripts/move-db.mjs check\|copy\|verify\|back` | Database move Neon <-> MariaDB (GitHub workflow "Move database"; docs/sync.md) |
+| `node scripts/move-db.mjs check\|copy\|verify\|back` | Database move Neon <-> MariaDB (GitHub workflow "Move database"; docs/sync.md; to be removed with Neon, about 2027-01-21) |
 
 CI (`.github/workflows/ci.yml`): lint, typecheck, knip, unit tests with coverage, build, E2E (Chromium + WebKit) and
 Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update after phases 4 and 7).
@@ -203,7 +203,7 @@ there (not here) in the same style. Add a new file and a row below for a new are
   other branches get protected preview URLs). Environment variables for sync (Production): `AUTH_WCA_ID`,
   `AUTH_WCA_SECRET` (WCA OAuth app, redirect URI https://timeroni.vercel.app/api/auth/callback/wca, scope
   `public`), `AUTH_SECRET` (random, e.g. `openssl rand -base64 32`), `MARIADB_URL` (MariaDB 10.11 on
-  Hostpoint, `mysql://...@tobipch.mysql.db.hostpoint.ch:3306/tobipch_timeroni`, Production only; moved from Neon,
+  Hostpoint, `mysql://...@tobipch.mysql.db.hostpoint.ch:3306/tobipch_timeroni`, Production only; previews have no database; moved from Neon 2026-12-22,
   docs/sync.md "Database move"). Migrations run in the build when it is set. Functions run in
   Frankfurt (`vercel.json` regions `fra1`). `SYNC_PAUSED=1` pauses every database write (maintenance). `ADMIN_WCA_IDS`
   (Production): WCA IDs that may open /admin.
@@ -221,7 +221,7 @@ there (not here) in the same style. Add a new file and a row below for a new are
 - Phase 3 (statistics): done.
 - Phase 4 (PWA and offline): done.
 - Phase 5 (import / export): done (export package 6e, import, backup reminder, round-trip tests).
-- Phase 6 (WCA login and sync): done and live (env variables set, functions fra1; database Neon, moving to Hostpoint MariaDB).
+- Phase 6 (WCA login and sync): done and live (env variables set, functions fra1; database MariaDB on Hostpoint since 2026-12-22).
 - Phase 7 (settings and polish): done (2026-12-07). Gradient (accent) setting, font settings (preview,
   casualness, cursive), detailed time trend, no duplicate "Session 1" on new devices, accessibility
   check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`), Manchester Prestige tool, Cube Battle tool,

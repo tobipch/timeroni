@@ -40,9 +40,9 @@ export const adminStatsSchema = z.object({
 });
 export type AdminStats = z.infer<typeof adminStatsSchema>;
 
-/** "1.2 MB", "340 kB", "512 B" (decimal units). */
+/** "1.2 MB", "340 kB", "512 B" (decimal units; no decimals from 100 GB). */
 export function formatBytes(nBytes: number): string {
-  if (nBytes >= 1e9) return `${(nBytes / 1e9).toFixed(2)} GB`;
+  if (nBytes >= 1e9) return `${(nBytes / 1e9).toFixed(nBytes >= 100e9 ? 0 : 2)} GB`;
   if (nBytes >= 1e6) return `${(nBytes / 1e6).toFixed(1)} MB`;
   if (nBytes >= 1e3) return `${(nBytes / 1e3).toFixed(0)} kB`;
   return `${nBytes} B`;

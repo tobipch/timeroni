@@ -6,8 +6,8 @@ import { N_SYNC_RECORD_LIMIT } from "@/lib/sync/protocol";
 import { vitalsStats } from "@/lib/server/vitals";
 
 const N_DAY_MS = 86_400_000;
-/** Storage shown against this size on the admin page (Hostpoint: the database shares the hosting plan's space). */
-const N_DB_LIMIT_BYTES = 1e9;
+/** Storage shown against this size on the admin page (Hostpoint: 100 GB, user decision 2026-12-22). */
+const N_DB_LIMIT_BYTES = 100e9;
 /** last_sync_at is written at most this often per user (one small update, not one per sync round). */
 export const N_LAST_SYNC_STEP_MS = 10 * 60_000;
 

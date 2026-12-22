@@ -6,7 +6,7 @@ conventions apply here too.
 - **WCA login and sync** (Phase 6, spec; CubeTime has none): optional; without sign-in nothing leaves the
   device. Auth.js v5 (pinned beta, the App Router version) with an own WCA OAuth provider (scope `public`,
   `checks: state`), JWT sessions; at sign-in the `users` row gets WCA user id, WCA ID, name and avatar URL
-  only. MariaDB + Drizzle (`mysql2`; Neon Postgres until the move, see "Database move"): one table
+  only. MariaDB + Drizzle (`mysql2`; Neon Postgres until 2026-12-22, see "Database move"): one table
   `sync_records` (user, kind = session / solve / settings, id, data json, updatedAt, deleted, rev from the global
   sequence `sync_rev`), `users`, `rate_limits` (60 requests / minute / user, works across server instances).
   - Client: Dexie v2 adds `outbox` (the spec's dirty flag, written in the same transaction as every local
@@ -81,7 +81,7 @@ conventions apply here too.
   (401 / 403 / 503 otherwise): accounts total / with data / new 7 + 30 days / active 1, 7, 30 days (by
   `users.last_sync_at`, migration 0004, written by /api/sync at most every 10 minutes per user), solves,
   sessions, deleted solves (tombstones), solves new or changed in 7 days (by updatedAt), database and
-  sync_records size (InnoDB data + index length from information_schema) against 1 GB (`N_DB_LIMIT_BYTES`), active Prestige / Battle rooms and players,
+  sync_records size (InnoDB data + index length from information_schema) against 100 GB (`N_DB_LIMIT_BYTES`, user decision 2026-12-22), active Prestige / Battle rooms and players,
   and the accounts near the sync record limit ("Sync limit" card).
   Only signed-in accounts are counted: devices without sign-in send nothing (no page-view analytics).
   Dropped by the user (2026-12-06): solves stored in blocks on the server, cleaning up old tombstones,
@@ -97,7 +97,8 @@ conventions apply here too.
   days and per device, start page and session size (the last one answers whether V5 is worth it).
   Privacy text in Help & About says so ("No ads, no tracking across visits").
 - **Database move Neon -> Hostpoint MariaDB** (user decision 2026-12-21; plan doc "Timeroni: Datenbank-Umzug Neon ->
-  Hostpoint"): Neon's free space filled too fast, Hostpoint's is part of the hosting plan (as for algfolded).
+  Hostpoint"): done and live since 2026-12-22 (16 accounts, 55,218 sync records, every table equal after the copy).
+  Neon's free space filled too fast, Hostpoint's is part of the hosting plan (as for algfolded).
   - Connection: Vercel functions (fra1) -> `tobipch.mysql.db.hostpoint.ch:3306` (MariaDB 10.11), pool of 3 per
     instance, TLS without certificate check (as algfolded), DB user with remote access from any host (`%`:
     Vercel and GitHub have no fixed IPs; long random password). The URL is in `MARIADB_URL` (`mysql://...`); `DATABASE_URL`
@@ -120,7 +121,11 @@ conventions apply here too.
     `back` (MariaDB -> Neon). Every copy is verified per table (count + sha256 over normalized rows) and per
     account; it refuses to overwrite a side with newer sync records unless `force`. The log shows only
     counts and checksums (public repository). rate_limits is not copied.
-  - Cutover: before it, set `MARIADB_URL` for Production (the Postgres code ignores it; `SYNC_PAUSED` is known on
-    `main` since 2026-12-22). Then `SYNC_PAUSED=1` + redeploy, wait a minute, workflow `copy` (green), delete
-    `SYNC_PAUSED`, merge the MariaDB code to `main`, check /admin and a sync. Neon and its variables stay
-    untouched for 30 days (plus a Neon branch `vor-umzug`); the way back is `back` + the old code.
+  - Cutover as done: `MARIADB_URL` set for Production beforehand, `SYNC_PAUSED=1` + redeploy, Neon branch `vor-umzug`
+    (full copy, no auto-delete), workflow `copy` with `force` (the preview had left newer test data), `SYNC_PAUSED`
+    deleted, MariaDB code merged to `main`. The pause lasted about 8 minutes.
+  - Way back (until Neon is deleted, planned for about 2027-01-21): `SYNC_PAUSED=1` + redeploy, workflow `back`,
+    delete `SYNC_PAUSED`, revert the merge (`git revert -m 2 9390f90`); Production's `DATABASE_URL` still points to Neon. New data is only
+    on MariaDB, so never switch back without `back`.
+  - After that: delete the Neon project with its Vercel variables and the two GitHub secrets, then remove
+    `scripts/move-db.mjs`, the workflow, the `postgres` dev dependency and these notes. `SYNC_PAUSED` stays.
