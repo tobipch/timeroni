@@ -9,7 +9,7 @@ import { getDataStore } from "@/lib/data/client";
 import { checkAlg } from "@/lib/algs/check";
 import { A_PUZZLES, caseSetup, getAlgSet, groupsOf, pickerPuzzleOf, setsOf, type AlgCase, type AlgSet, type PickerPuzzle } from "@/lib/algs/sets";
 import { trainSetName } from "@/lib/algs/setNames";
-import { addTime, dropNewestTime, loadTrainer, newRound, openRound, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withSelected, type Round, type TrainerState } from "@/lib/algs/trainer";
+import { addAttempt, dropLastAttempt, isLastOfRound, lastAttempt, loadTrainer, newRound, openRound, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withSelected, type Round, type TrainerState } from "@/lib/algs/trainer";
 import { scrambleForCase } from "@/lib/scramble/cubing";
 import { CaseDiagram } from "./CaseDiagram";
 import { getSettings, subscribeSettings, updateSettings, usePrecision } from "@/lib/settings/settings";
@@ -499,7 +499,12 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
   const stateRef = useRef(state);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const attemptRef = useRef<Attempt | null>(null);
-  const [last, setLast] = useState<{ sCase: string; nMs: number; sMoves: string | null; bRedone: boolean } | null>(null);
+  // As on the timer: the newest attempt shows, also after coming back; once deleted, the one before it.
+  const last = lastAttempt(state);
+  /** Smart cube: the turns of the attempt just made. */
+  const [sLastMoves, setLastMoves] = useState<string | null>(null);
+  /** What became of the attempt just deleted. */
+  const [sDeleted, setDeleted] = useState<string | null>(null);
   const [bConfirmDelete, setConfirmDelete] = useState(false);
   /** Each case once: the round just finished (summary on screen). */
   const [finished, setFinished] = useState<Round | null>(null);
@@ -534,7 +539,8 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
     nextRef.current = next;
   });
   useEffect(() => {
-    nextRef.current(stateRef.current, null);
+    // Not the case that is still on screen with its algorithm.
+    nextRef.current(stateRef.current, lastAttempt(stateRef.current)?.sCase ?? null);
   }, []);
 
   const sCubeScramble = bCube ? (attempt?.sScramble ?? null) : null;
@@ -553,7 +559,7 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
       // Without inspection there is no penalty; a DNF cannot happen here, +2 is counted all the same.
       if (result.penalty === "dnf") return;
       const nMs = result.nTimeMs + (result.penalty === "plus2" ? 2000 : 0);
-      let updated = addTime(stateRef.current, timesKey(stateRef.current.sSet, current.sCase), nMs);
+      let updated = addAttempt(stateRef.current, current.sCase, nMs);
       const round = updated.bOnce ? updated.mRounds[updated.sSet] : undefined;
       if (round) {
         const after = roundSolved(round, current.sCase, nMs);
@@ -561,7 +567,8 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
         if (after.aLeft.length === 0) setFinished(after);
       }
       onState(updated);
-      setLast({ sCase: current.sCase, nMs, sMoves: cubeMovesRef.current ? cubeMovesRef.current.join(" ") : null, bRedone: false });
+      setLastMoves(cubeMovesRef.current ? cubeMovesRef.current.join(" ") : null);
+      setDeleted(null);
       cubeMovesRef.current = null;
       if (round && !updated.mRounds[updated.sSet]) {
         // Round done: no next scramble, the summary shows.
@@ -570,16 +577,15 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
       } else nextRef.current(updated, current.sCase);
     },
     sRestText: last ? formatMs(last.nMs, nDp) : formatMs(0, nDp),
-    // As on the timer (user request): swipe left deletes the last attempt, after the deletion prompt.
+    // As on the timer (user request): swipe left deletes the last attempt, after the deletion prompt. The
+    // one before it shows then, so more swipes delete more.
     onSwipe: (direction) => {
-      if (direction !== "left" || !last || last.bRedone) return;
+      if (direction !== "left" || !last) return;
       triggerHaptic("stop");
       if (getSettings().bPromptDelete) setConfirmDelete(true);
-      else redoLater();
+      else deleteLast();
     },
-    onDeleteKey: () => {
-      if (last && !last.bRedone) redoLater();
-    },
+    onDeleteKey: () => deleteLast(),
   });
 
   useEffect(
@@ -601,19 +607,21 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
   const nLastMean = recentMean(aLastTimes);
   const bOwn = lastCase !== undefined && editKey(set, lastCase) in edits;
   const round = state.bOnce ? (state.mRounds[state.sSet] ?? null) : null;
-  const bInRound = round !== null || finished !== null;
+  /** The last attempt belongs to the round: deleting it brings its case back. */
+  const bInRound = last !== null && isLastOfRound(finished ?? round, last);
 
   /**
    * Deletes the last attempt's time (user request). In a round it is "Redo later": the case also comes
    * again at the end of the round.
    */
-  const redoLater = () => {
+  const deleteLast = () => {
     if (!last) return;
-    const dropped = dropNewestTime(state, timesKey(state.sSet, last.sCase));
-    const from = finished ?? round;
+    const dropped = dropLastAttempt(state);
+    const from = bInRound ? (finished ?? round) : null;
     const updated = from ? withRound(dropped, state.sSet, roundRedo(from)) : dropped;
     onState(updated);
-    setLast({ ...last, bRedone: true });
+    setLastMoves(null);
+    setDeleted(`${caseLabel(set, last.sCase)} ${formatMs(last.nMs, nDp)} deleted${bInRound ? ", comes again later" : ""}`);
     if (finished) {
       setFinished(null);
       nextRef.current(updated, null);
@@ -623,7 +631,7 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
     const updated = withRound(state, state.sSet, newRound(aNames));
     onState(updated);
     setFinished(null);
-    setLast(null);
+    setDeleted(null);
     nextRef.current(updated, null);
   };
 
@@ -639,28 +647,24 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
               </b>
               {bOwn && <span className="rounded bg-accent px-1 text-[11px] font-semibold text-white">YOUR ALG</span>}
             </span>
-            <span className={`font-mono font-semibold ${last.bRedone ? "text-muted line-through" : ""}`}>{formatMs(last.nMs, nDp)}</span>
+            <span className="font-mono font-semibold" data-testid="alg-reveal-time">{formatMs(last.nMs, nDp)}</span>
           </p>
           {lastCase.sNote && <p className="text-xs text-muted">{lastCase.sNote}</p>}
           <p className="font-mono text-[15px] break-words [word-spacing:2px]" data-testid="alg-reveal-alg">
             {algOf(edits, set, lastCase)}
           </p>
-          {last.sMoves !== null && (
+          {sLastMoves !== null && (
             <p className="font-mono text-xs break-words text-muted" data-testid="alg-reveal-moves">
-              Your turns ({last.sMoves.split(" ").length}): {last.sMoves}
+              Your turns ({sLastMoves.split(" ").length}): {sLastMoves}
             </p>
           )}
           <p className="flex items-center justify-between gap-2 text-xs text-muted">
             <span>
               Mean {nLastMean !== null ? formatAverageMs(nLastMean, nDp) : "-"} of the last {Math.min(12, aLastTimes?.length ?? 0)}
             </span>
-            {last.bRedone ? (
-              <span data-testid="alg-redone">{bInRound ? "Comes again later" : "Deleted"}</span>
-            ) : (
-              <button type="button" className="pointer-events-auto rounded-full bg-surface-2 px-3 py-1 text-sm font-semibold text-accent-text" onClick={redoLater}>
-                {bInRound ? "Redo later" : "Delete"}
-              </button>
-            )}
+            <button type="button" className="pointer-events-auto rounded-full bg-surface-2 px-3 py-1 text-sm font-semibold text-accent-text" onClick={deleteLast}>
+              {bInRound ? "Redo later" : "Delete"}
+            </button>
           </p>
         </div>
       </section>
@@ -695,6 +699,11 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
         {reveal ?? (
           <p className="hide-when-active px-1 text-center text-sm text-muted">Hold the screen, release to start, solve the case, tap to stop. The case and its algorithm show up here after the stop.</p>
         )}
+        {sDeleted && (
+          <p className="hide-when-active text-center text-sm text-muted" role="status" data-testid="alg-redone">
+            {sDeleted}
+          </p>
+        )}
         <div className="flex min-h-[180px] flex-1 flex-col items-center justify-center">
           <div ref={elTime} className="time-display leading-none">
             {formatMs(0, nDp)}
@@ -712,7 +721,7 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
             className="rounded-xl bg-holding px-4 py-2 font-semibold text-white"
             onClick={() => {
               setConfirmDelete(false);
-              redoLater();
+              deleteLast();
             }}
           >
             Delete

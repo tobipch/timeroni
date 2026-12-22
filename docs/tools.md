@@ -77,6 +77,9 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   training surface (`useToolTimer` `onSwipe`, same "Gesture Activation Distance"; a swipe never starts the
   timer), with the "Delete attempt?" prompt when "Show Solve Deletion Prompt" is on; Backspace / Delete delete
   at once; also a "Delete" button on the reveal. In a round deleting is "Redo later".
+  Since 2026-12-22 (user request "as in the session") more than one can be deleted: the trainer state keeps the
+  order of the last 50 attempts per set (`mLog`), after a delete the attempt before it shows, also after leaving
+  and coming back. Older attempts than the round's own are only deleted, their case does not come again.
 - **Alg Trainer rebuild** (user request, approved prototype 2, 2026-12-10). Navigation: puzzle list (3x3, One Handed, 2x2,
   Pyraminx, Skewb, 5x5, FTO) -> set list (description, case count) -> cases. It opens on the puzzle list (user
   request 2026-12-20; before: the cases of the last set, which stays marked in its set list). The way back is a

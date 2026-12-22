@@ -3,7 +3,7 @@ import { KPattern } from "cubing/kpuzzle";
 import { cube3x3x3 } from "cubing/puzzles";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { A_PLL_CASES, A_PLL_NAMES, M_PLL_GROUPS, pllCaseState } from "@/lib/algs/pll";
-import { addTime, dropNewestTime, loadTrainer, N_TIMES_KEPT, newRound, openRound, parseTrainer, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withSelected } from "@/lib/algs/trainer";
+import { addAttempt, addTime, dropLastAttempt, dropNewestTime, isLastOfRound, lastAttempt, loadTrainer, N_TIMES_KEPT, newRound, openRound, parseTrainer, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withSelected } from "@/lib/algs/trainer";
 
 describe("PLL cases", () => {
   it("match the pattern cubing.js gets from each inverted algorithm", async () => {
@@ -48,11 +48,41 @@ describe("trainer state", () => {
   });
 
   it("parses with defaults and keeps valid parts", () => {
-    expect(parseTrainer(null)).toEqual({ sSet: "pll", aSelected: A_PLL_NAMES, mSelected: {}, bAuf: true, bWeighted: true, bOnce: false, mRounds: {}, mTimes: {} });
+    expect(parseTrainer(null)).toEqual({ sSet: "pll", aSelected: A_PLL_NAMES, mSelected: {}, bAuf: true, bWeighted: true, bOnce: false, mRounds: {}, mLog: {}, mTimes: {} });
     // State of the PLL-only version stays valid.
-    expect(parseTrainer({ aSelected: ["T"], bAuf: false, bWeighted: "x", mTimes: { T: [1000] } })).toEqual({ sSet: "pll", aSelected: ["T"], mSelected: {}, bAuf: false, bWeighted: true, bOnce: false, mRounds: {}, mTimes: { T: [1000] } });
+    expect(parseTrainer({ aSelected: ["T"], bAuf: false, bWeighted: "x", mTimes: { T: [1000] } })).toEqual({ sSet: "pll", aSelected: ["T"], mSelected: {}, bAuf: false, bWeighted: true, bOnce: false, mRounds: {}, mLog: {}, mTimes: { T: [1000] } });
     expect(parseTrainer({ sSet: "zbll", mSelected: { oll: ["OLL 1"] }, mTimes: { "oll:OLL 1": [900] } })).toMatchObject({ sSet: "zbll", mSelected: { oll: ["OLL 1"] }, mTimes: { "oll:OLL 1": [900] } });
     expect(parseTrainer({ sSet: "BAD SET", mSelected: "x" })).toMatchObject({ sSet: "pll", mSelected: {} });
+  });
+
+  it("deletes attempts one after the other, newest first, per set", () => {
+    let state = parseTrainer({ mTimes: { T: [900] } });
+    // Times from before the log cannot be put in order.
+    expect(lastAttempt(state)).toBeNull();
+    expect(dropLastAttempt(state)).toBe(state);
+    state = addAttempt(state, "T", 1000);
+    state = addAttempt(state, "Y", 2000);
+    state = addAttempt(state, "T", 1100);
+    state = addAttempt({ ...state, sSet: "oll" }, "OLL 1", 3000);
+    expect(lastAttempt(state)).toEqual({ sCase: "OLL 1", nMs: 3000 });
+    state = { ...state, sSet: "pll" };
+    const aSeen: number[] = [];
+    for (let last = lastAttempt(state); last; last = lastAttempt(state)) {
+      aSeen.push(last.nMs);
+      state = dropLastAttempt(state);
+    }
+    expect(aSeen).toEqual([1100, 2000, 1000]);
+    expect(state.mTimes).toEqual({ T: [900], "oll:OLL 1": [3000] });
+    for (let i = 0; i < N_TIMES_KEPT + 5; i++) state = addAttempt(state, "T", i);
+    expect(state.mLog.pll).toHaveLength(N_TIMES_KEPT);
+  });
+
+  it("knows whether the last attempt belongs to the round", () => {
+    const round = roundSolved({ aLeft: ["T", "Y"], aDone: [] }, "T", 1000);
+    expect(isLastOfRound(round, { sCase: "T", nMs: 1000 })).toBe(true);
+    expect(isLastOfRound(round, { sCase: "T", nMs: 1001 })).toBe(false);
+    expect(isLastOfRound({ aLeft: ["T"], aDone: [] }, { sCase: "T", nMs: 1000 })).toBe(false);
+    expect(isLastOfRound(null, { sCase: "T", nMs: 1000 })).toBe(false);
   });
 
   it("adds times newest first and means the recent ones", () => {

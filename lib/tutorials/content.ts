@@ -115,7 +115,7 @@ export const A_TOOL_TUTORIALS: readonly (Tutorial & { tool: ToolKey })[] = [
     sMinutes: "about 1 min",
     aCards: [
       { scene: "algsPick", sTitle: "Pick your cases", sText: "Example: 3x3 > PLL, tap None, then the 7 perms you want to drill (T, Y, Ua, Ub, Aa, Ab, Jb). Start shows how many.", sWhere: `${S_TOOLS}Alg Trainer` },
-      { scene: "algsTrain", sTitle: "Train", sText: "Apply the scramble (yellow top, green front), then hold, let go and solve the case. After the stop: T perm, its algorithm and your 1.885." },
+      { scene: "algsTrain", sTitle: "Train", sText: "Apply the scramble (yellow top, green front), then hold, let go and solve the case. After the stop: T perm, its algorithm and your 1.885. Swipe left deletes a time." },
       { scene: "algsOnce", sTitle: "Each case once", sText: "Every chosen case comes once per round: here 3 / 7. Messed one up? Redo later puts it at the end. After the last case you see your slowest.", sWhere: "Alg Trainer > Each case once" },
       { scene: "algsOwn", sTitle: "Your own algorithms", sText: "In Algs, tap a case: pick another algorithm or type your own. It is checked (Solves this case) before Save, and synced.", sWhere: "Alg Trainer > set > Algs" },
     ],
