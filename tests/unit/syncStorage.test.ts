@@ -12,7 +12,10 @@ const N_GB = 1024 ** 3;
 async function measure(pool: Pool): Promise<number> {
   await pool.query("optimize table sync_records");
   await pool.query("analyze table sync_records");
-  const [aRows] = await pool.query("select (data_length + index_length) / table_rows as n from information_schema.tables where table_schema = database() and table_name = 'sync_records'");
+  // Divided by the exact row count: information_schema's table_rows is only an estimate.
+  const [aRows] = await pool.query(
+    "select (t.data_length + t.index_length) / (select count(*) from sync_records) as n from information_schema.tables t where t.table_schema = database() and t.table_name = 'sync_records'",
+  );
   return Math.round(Number((aRows as { n: unknown }[])[0]?.n));
 }
 
