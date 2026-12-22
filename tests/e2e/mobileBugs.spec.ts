@@ -136,8 +136,11 @@ test("multiphase on a phone: the solve count stays beside a long session name", 
   await expect(count).toHaveText("0 solves");
   await expect(count).toBeInViewport({ ratio: 1 });
   const pill = page.getByTestId("session-pill");
-  const short = pill.getByText("2P", { exact: true });
+  const short = pill.getByText("2 Ph", { exact: true });
   await expect(short).toBeVisible();
+  // The count is always visible, also on the smallest phones.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(count).toBeInViewport({ ratio: 1 });
   // The widest phones are 430 px: still the short form only.
   await page.setViewportSize({ width: 430, height: 932 });
   await expect(short).toBeVisible();
