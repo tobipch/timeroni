@@ -15,6 +15,9 @@ async function solve(page: import("@playwright/test").Page) {
   await pointer(page, "pointerup");
   await expectPhase(page, "result");
   await expect(page.getByTestId("solve-count")).not.toHaveText("Solves: 0");
+  // These solves take milliseconds: right after the start cubing.js may still load (a prepared scramble is shown
+  // without it), and the timer does not start before the next scramble is there.
+  await expect(page.getByTestId("timer-root")).not.toHaveAttribute("data-loading", { timeout: 20_000 });
 }
 
 test("swipe right: new scramble, never starts the timer", async ({ page }) => {
@@ -223,8 +226,6 @@ for (const nHoldMs of [500, 100, 0]) {
       }, nHoldMs);
       await openTimer(page);
     }
-    // cubing.js loads after a prepared scramble is shown; its start-up would delay the timeouts below.
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("timeroni.nextScrambles.v1") ?? "[]"), { timeout: 20_000 }).not.toBe("[]");
     await solve(page);
     await page.evaluate(async () => {
       const w = window as unknown as { aSeen: string[] };
@@ -262,13 +263,18 @@ test("hold time 0: the press shows ready (green) at once, chrome and time stay u
   const sTime = await page.getByTestId("time").textContent();
   const aSeen = await page.evaluate(async () => {
     const el = document.querySelector("[data-testid=timer-surface]");
+    const elRoot = document.querySelector("[data-testid=timer-root]");
     const elTime = document.querySelector("[data-testid=time]");
     const elScramble = document.querySelector("[data-testid=scramble]");
-    if (!el || !elTime || !elScramble) throw new Error("timer missing");
+    if (!el || !elRoot || !elTime || !elScramble) throw new Error("timer missing");
     el.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 41, pointerType: "touch", isPrimary: true, button: 0, bubbles: true, cancelable: true, clientX: 150, clientY: 400 }));
-    // After the 100 ms colour transition, well inside the 250 ms arming.
-    await new Promise((r) => setTimeout(r, 150));
-    const aState = [getComputedStyle(elTime).color, elTime.textContent ?? "", getComputedStyle(elScramble).visibility];
+    const read = () => [getComputedStyle(elTime).color, elTime.textContent ?? "", getComputedStyle(elScramble).visibility];
+    // Green after the 100 ms colour transition (its frames come late on a busy machine), still inside the 250 ms arming.
+    let aState = read();
+    while (elRoot.hasAttribute("data-arming") && aState[0] !== "rgb(43, 199, 115)") {
+      await new Promise((r) => setTimeout(r, 10));
+      if (elRoot.hasAttribute("data-arming")) aState = read();
+    }
     el.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 41, pointerType: "touch", isPrimary: true, bubbles: true }));
     return aState;
   });
