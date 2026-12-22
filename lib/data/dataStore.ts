@@ -163,6 +163,8 @@ export class DataStore {
   private mPending = new Map<string, Solve>();
   /** Records handed to IndexedDB but not committed yet. */
   private mInFlight = new Map<string, Solve>();
+  /** Solves committed while a read of the active session is under way (one map per read). */
+  private loadWrites = new Set<Map<string, Solve>>();
   private quarantine: QuarantineEntry[] = [];
   private loggedQuarantine = new Set<string>();
   private sActiveId: string | null = null;
@@ -279,7 +281,12 @@ export class DataStore {
   }
 
   async setPenalty(sId: string, penalty: Penalty): Promise<boolean> {
-    return this.patchSolves([sId], () => ({ penalty }));
+    return this.setPenalties([sId], penalty);
+  }
+
+  /** One penalty for many solves, in one transaction. */
+  async setPenalties(aIds: readonly string[], penalty: Penalty): Promise<boolean> {
+    return this.patchSolves(aIds, () => ({ penalty }));
   }
 
   /** A resumed solve ends with a new time (user request: pause and resume a solve). */
@@ -309,14 +316,17 @@ export class DataStore {
   /**
    * Permanently removes what the trash shows: the active session's soft-deleted solves and the deleted
    * sessions (with their solves). Trashed solves of other sessions stay; they are only listed (and can only
-   * be restored) when their own session is open.
+   * be restored) when their own session is open. With a sync account, deletions not uploaded yet stay in
+   * the outbox as tombstones; otherwise the server and the other devices would keep these records.
    */
   async emptyTrash(): Promise<boolean> {
     const { db } = this.deps;
     const sActiveId = this.sActiveId;
     return this.write("Emptying the trash", async () => {
       const aDeletedSessionIds = [...this.mSessions.values()].filter((s) => s.deleted).map((s) => s.id);
-      await db.transaction("rw", db.solves, db.sessions, async () => {
+      const bSynced = (await this.getSyncState()).sUserId !== null;
+      await db.transaction("rw", db.solves, db.sessions, db.outbox, async () => {
+        if (bSynced) await this.keepTombstones(sActiveId, aDeletedSessionIds);
         if (sActiveId !== null) {
           await db.solves
             .where("[sessionId+createdAt]")
@@ -332,6 +342,23 @@ export class DataStore {
       for (const sId of aDeletedSessionIds) this.mSessions.delete(sId);
       for (const solve of [...this.mSolves.values()]) if (solve.deleted) this.mSolves.delete(solve.id);
     });
+  }
+
+  /** Puts the deleted records that still wait for their upload into their outbox entries (inside emptyTrash's transaction). */
+  private async keepTombstones(sActiveId: string | null, aDeletedSessionIds: readonly string[]): Promise<void> {
+    const { db } = this.deps;
+    const mDeleted = new Map<string, Solve | Session>();
+    for (const session of await db.sessions.bulkGet([...aDeletedSessionIds])) if (session?.deleted) mDeleted.set(`session:${session.id}`, session);
+    if (sActiveId !== null) {
+      const aSolves = await db.solves
+        .where("[sessionId+createdAt]")
+        .between([sActiveId, Dexie.minKey], [sActiveId, Dexie.maxKey])
+        .filter((row: unknown) => isRecordDeleted(row))
+        .toArray();
+      for (const solve of aSolves) mDeleted.set(`solve:${solve.id}`, solve);
+    }
+    const aEntries = await db.outbox.bulkGet([...mDeleted.keys()]);
+    await db.outbox.bulkPut(aEntries.flatMap((entry) => (entry ? [{ ...entry, tombstone: mDeleted.get(entry.key) }] : [])));
   }
 
   /** Retries pending writes now (button in the error banner). */
@@ -531,8 +558,10 @@ export class DataStore {
   async readOutbox(nMax: number): Promise<OutboxItem[]> {
     const { db } = this.deps;
     const aEntries = await db.outbox.limit(nMax).toArray();
-    const aSessionRows: unknown[] = await db.sessions.bulkGet(aEntries.filter((e) => e.kind === "session").map((e) => e.id));
-    const aSolveRows: unknown[] = await db.solves.bulkGet(aEntries.filter((e) => e.kind === "solve").map((e) => e.id));
+    // A tombstone stands in for a record that is gone; a stored record (imported again) comes later and wins.
+    const tombstones = (kind: OutboxEntry["kind"]): unknown[] => aEntries.flatMap((e) => (e.kind === kind && e.tombstone ? [e.tombstone] : []));
+    const aSessionRows: unknown[] = [...tombstones("session"), ...(await db.sessions.bulkGet(aEntries.filter((e) => e.kind === "session").map((e) => e.id)))];
+    const aSolveRows: unknown[] = [...tombstones("solve"), ...(await db.solves.bulkGet(aEntries.filter((e) => e.kind === "solve").map((e) => e.id)))];
     const mRecords = new Map<string, WireRecord>();
     for (const row of aSessionRows) {
       const parsed = sessionSchema.safeParse(row);
@@ -556,6 +585,8 @@ export class DataStore {
       const aSessions: unknown[] = await db.sessions.bulkGet(aSent.filter((x) => split(x).sKind === "session").map((x) => split(x).sId));
       const aSolves: unknown[] = await db.solves.bulkGet(aSent.filter((x) => split(x).sKind === "solve").map((x) => split(x).sId));
       const mUpdatedAt = new Map<string, unknown>();
+      // Deleted for good while the request was under way: the tombstone still has to be uploaded.
+      for (const entry of await db.outbox.bulkGet(aSent.map((x) => x.sKey))) if (entry?.tombstone) mUpdatedAt.set(entry.key, entry.tombstone.updatedAt);
       for (const [sKind, aRows] of [["session", aSessions], ["solve", aSolves]] as const) {
         for (const row of aRows) {
           if (typeof row === "object" && row !== null && "id" in row) mUpdatedAt.set(`${sKind}:${String((row as { id: unknown }).id)}`, (row as { updatedAt?: unknown }).updatedAt);
@@ -778,24 +809,31 @@ export class DataStore {
   }
 
   /**
-   * Reads the active session's solves (with nNewest: only the newest ones, if there are more).
-   * A complete read that follows a partial one keeps what this store wrote meanwhile.
+   * Reads the active session's solves (with nNewest: only the newest ones, if there are more). What this
+   * store commits while the read is under way is kept: the read may have started before it.
    */
   private async loadActiveSolves(nNewest?: number): Promise<void> {
+    const mWritten = new Map<string, Solve>();
+    this.loadWrites.add(mWritten);
+    try {
+      await this.readActiveSolves(mWritten, nNewest);
+    } finally {
+      this.loadWrites.delete(mWritten);
+    }
+  }
+
+  private async readActiveSolves(mWritten: ReadonlyMap<string, Solve>, nNewest?: number): Promise<void> {
     const sId = this.sActiveId;
     if (!sId) {
       this.mSolves.clear();
       this.bSolvesComplete = true;
       return;
     }
-    const bFollowsPartial = !this.bSolvesComplete && this.mSolves.size > 0 && nNewest === undefined;
-    const nReadStart = this.deps.now();
     const collection = this.deps.db.solves.where("[sessionId+createdAt]").between([sId, Dexie.minKey], [sId, Dexie.maxKey]);
     const aRows: unknown[] = nNewest === undefined ? await collection.toArray() : await collection.reverse().limit(nNewest + 1).toArray();
     // Another session was opened meanwhile: its own load is in charge.
     if (sId !== this.sActiveId) return;
     const bComplete = nNewest === undefined || aRows.length <= nNewest;
-    const aKept = bFollowsPartial ? [...this.mSolves.values()].filter((s) => s.sessionId === sId && s.updatedAt >= nReadStart) : [];
     this.mSolves.clear();
     this.quarantine = this.quarantine.filter((q) => q.sTable !== "solves");
     for (const row of bComplete ? aRows : aRows.slice(0, nNewest)) {
@@ -803,9 +841,11 @@ export class DataStore {
       if (parsed.success) this.mSolves.set(parsed.data.id, parsed.data);
       else this.addQuarantine("solves", row, issuesOf(parsed.error));
     }
-    for (const solve of aKept) {
+    for (const solve of mWritten.values()) {
       const stored = this.mSolves.get(solve.id);
-      if (!stored || stored.updatedAt < solve.updatedAt) this.mSolves.set(solve.id, solve);
+      if (stored && stored.updatedAt >= solve.updatedAt) continue;
+      if (solve.sessionId === sId) this.mSolves.set(solve.id, solve);
+      else this.mSolves.delete(solve.id);
     }
     this.bSolvesComplete = bComplete;
   }
@@ -844,7 +884,7 @@ export class DataStore {
     const nNow = this.now();
     const aRecords: Solve[] = [];
     for (const sId of aIds) {
-      const existing = this.mPending.get(sId) ?? this.mSolves.get(sId);
+      const existing = this.newestVersion(sId);
       if (!existing) continue;
       const next: Solve = { ...existing, ...patch(existing), updatedAt: nNow };
       if (next.comment === undefined) delete next.comment;
@@ -853,6 +893,15 @@ export class DataStore {
     }
     if (aRecords.length === 0) return false;
     return this.commitSolves(aRecords);
+  }
+
+  /** The latest known state of a solve: an edit still being written (or waiting for a retry) counts. */
+  private newestVersion(sId: string): Solve | undefined {
+    let newest: Solve | undefined;
+    for (const solve of [this.mSolves.get(sId), this.mPending.get(sId), this.mInFlight.get(sId)]) {
+      if (solve && (!newest || solve.updatedAt > newest.updatedAt)) newest = solve;
+    }
+    return newest;
   }
 
   /** WAL first, then one transaction; the cache changes only after the commit. */
@@ -875,7 +924,8 @@ export class DataStore {
       });
     } catch (error: unknown) {
       this.clearInFlight(aRecords);
-      for (const record of aRecords) this.mPending.set(record.id, record);
+      // A newer version written meanwhile includes this change: retrying this one would undo it.
+      for (const record of aRecords) if ((this.newestVersion(record.id)?.updatedAt ?? 0) <= record.updatedAt) this.mPending.set(record.id, record);
       this.reportWriteError(`Saving ${aRecords.length === 1 ? "a solve" : `${aRecords.length} solves`}`, error);
       this.scheduleRetry();
       return false;
@@ -883,7 +933,7 @@ export class DataStore {
     this.clearInFlight(aRecords);
     this.deps.wal.remove(aRecords);
     for (const record of aRecords) {
-      if (this.mPending.get(record.id)?.updatedAt === record.updatedAt) this.mPending.delete(record.id);
+      if ((this.mPending.get(record.id)?.updatedAt ?? Infinity) <= record.updatedAt) this.mPending.delete(record.id);
     }
     this.applyToCache(aRecords);
     this.deps.channel?.postMessage({ type: "changed" });
@@ -898,6 +948,7 @@ export class DataStore {
   }
 
   private applyToCache(aRecords: readonly Solve[]): void {
+    for (const mWritten of this.loadWrites) for (const record of aRecords) mWritten.set(record.id, record);
     for (const record of aRecords) {
       if (record.sessionId === this.sActiveId) this.mSolves.set(record.id, record);
       else this.mSolves.delete(record.id);

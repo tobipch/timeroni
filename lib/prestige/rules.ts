@@ -76,12 +76,21 @@ export function fastestMs(round: Pick<MpRound, "entries">): number | null {
 
 export const rosterKey = (aPids: readonly string[]): string => [...aPids].sort().join(",");
 
-/** Root and PB live in the trailing run of rounds with the same players: a join or a leave starts over. */
-export function segment<T extends Pick<MpRound, "roster">>(aRounds: readonly T[], sRoster: string): T[] {
+/**
+ * Root and PB live in the trailing run of rounds with the same players, from round nFrom on: a join, a
+ * leave and a new story (nFrom = its first round, user request) start over.
+ */
+export function segment<T extends Pick<MpRound, "roster" | "n">>(aRounds: readonly T[], sRoster: string, nFrom = 0): T[] {
   let i = aRounds.length;
-  while (i > 0 && aRounds[i - 1]?.roster === sRoster) i--;
+  for (; i > 0; i--) {
+    const round = aRounds[i - 1];
+    if (round?.roster !== sRoster || round.n < nFrom) break;
+  }
   return aRounds.slice(i);
 }
+
+/** The first round of the story stretch that round n belongs to (0 before any story). */
+export const stretchStart = (aStarts: readonly number[], n: number): number => Math.max(0, ...aStarts.filter((nStart) => nStart <= n));
 
 export interface SegmentStats {
   /** The first sum of the segment that is not West Sahara. */
@@ -113,11 +122,11 @@ export interface RoundInfo {
   after: SegmentStats;
 }
 
-/** The meaning of aRounds[nIndex] (rounds oldest first). */
-export function roundInfo(aRounds: readonly MpRound[], nIndex: number): RoundInfo | null {
+/** The meaning of aRounds[nIndex] (rounds oldest first; aStarts = the first rounds of the room's stories). */
+export function roundInfo(aRounds: readonly MpRound[], nIndex: number, aStarts: readonly number[] = []): RoundInfo | null {
   const round = aRounds[nIndex];
   if (!round) return null;
-  const aSegment = segment(aRounds.slice(0, nIndex + 1), round.roster);
+  const aSegment = segment(aRounds.slice(0, nIndex + 1), round.roster, stretchStart(aStarts, round.n));
   const before = segmentStats(aSegment.slice(0, -1));
   const after = segmentStats(aSegment);
   const nSum = sumOf(round.entries);

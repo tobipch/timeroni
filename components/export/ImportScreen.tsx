@@ -96,7 +96,7 @@ export function ImportScreen() {
             <ChevronLeftIcon />
             Sessions
           </Link>
-          <h1 className="text-[17px] font-semibold">Import Sessions</h1>
+          <h1 className="text-[17px] font-semibold max-[359px]:ml-20">Import Sessions</h1>
         </div>
 
         {preview ? (

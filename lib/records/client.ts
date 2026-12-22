@@ -20,7 +20,8 @@ const cacheSchema = z.object({ sQuery: z.string().check(z.maxLength(40)), nFetch
 type Cache = z.infer<typeof cacheSchema>;
 
 let cache: Cache | null | undefined;
-let nLastTry = 0;
+/** The last failed fetch; another country is asked for at once. */
+let failed: { sQuery: string; nAt: number } | null = null;
 let sInFlight: string | null = null;
 const listeners = new Set<() => void>();
 
@@ -57,16 +58,16 @@ function recordsQuery(sCountry: string, sWcaId: string | null | undefined): stri
 async function refresh(sQuery: string): Promise<void> {
   if (sInFlight === sQuery) return;
   sInFlight = sQuery;
-  nLastTry = Date.now();
   try {
     const response = await fetch(`/api/records?${sQuery}`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     writeCache({ sQuery, nFetchedAt: Date.now(), records: regionRecordsSchema.parse(await response.json()) });
   } catch (error: unknown) {
     // Offline or the WCA unreachable: keep the old records and try again later.
+    failed = { sQuery, nAt: Date.now() };
     if (navigator.onLine) getDataStore().logError("Records", String(error));
   } finally {
-    sInFlight = null;
+    if (sInFlight === sQuery) sInFlight = null;
   }
 }
 
@@ -91,7 +92,8 @@ export function useRecords(): RegionRecords | null {
   useEffect(() => {
     if (!sQuery || bWaiting) return;
     const bStale = !current || current.sQuery !== sQuery || Date.now() - current.nFetchedAt > N_MAX_AGE_MS;
-    if (bStale && Date.now() - nLastTry > N_RETRY_MS) void refresh(sQuery);
+    const bWait = failed !== null && failed.sQuery === sQuery && Date.now() - failed.nAt < N_RETRY_MS;
+    if (bStale && !bWait) void refresh(sQuery);
   }, [sQuery, bWaiting, current]);
 
   if (!settings.bRecordCrowns || !current) return null;

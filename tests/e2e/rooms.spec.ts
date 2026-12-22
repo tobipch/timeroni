@@ -1,0 +1,109 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { openTimer } from "./helpers";
+
+/* The one-screen rooms with a faked server: they fit with 3, 8 and 12 players, and pass WCAG A/AA. */
+
+// The service worker would pass the API calls on past page.route (WebKit).
+test.use({ serviceWorkers: "block" });
+
+const S_ME = "e2ePlayer00000000001";
+const A_NAMES = ["Tobi", "Anna", "Luca", "Mia", "Christoph", "Ben", "Noemi", "Jan", "Alexandra", "Sam", "Leon", "Zoe"];
+const A_TIMES = [9814, 10423, 11207, 12530, 8990, 13120, 14490, 10510, 11440, 15870, 12470, 9510];
+const S_SCRAMBLE = "R2 U' F2 D L2 B2 U2 R' F D2 L' U B2 R2 F' D";
+
+type Tool = "battle" | "prestige";
+
+function roomState(tool: Tool, nPlayers: number, nRounds: number) {
+  const members = A_NAMES.slice(0, nPlayers).map((name, i) => ({ pid: i === 0 ? S_ME : `p-${i}`, name, bActive: true, nSince: 1 }));
+  const roster = members
+    .map((m) => m.pid)
+    .sort()
+    .join(",");
+  const rounds = Array.from({ length: nRounds }, (_, r) => {
+    const entries = members.map((m, i) => ({ pid: m.pid, name: m.name, ms: A_TIMES[(i + r * 5) % 12] ?? 10000 }));
+    return tool === "battle" ? { n: r + 1, event: "333", scramble: S_SCRAMBLE, mode: "battle", entries } : { n: r + 1, roster, entries };
+  });
+  const own = tool === "battle" ? { event: "333", mode: "battle", sScramble: S_SCRAMBLE, notice: null } : { story: { bOn: true, nStart: 2, nSeed: 42, level: "medium", aStarts: [2] } };
+  return { code: "KXRT", nVersion: 9 + nRounds, nRound: nRounds + 1, members, aSubmitted: members.filter((_, i) => i % 2 === 1).map((m) => m.pid), nMyMs: null, rounds, ...own };
+}
+
+/** Opens the tool in a joined room; returns a switch to a later state. */
+async function openRoom(page: Page, tool: Tool, nPlayers: number, patch: object = {}): Promise<(nRounds: number) => void> {
+  let nRounds = 3;
+  await page.route(`**/api/${tool}`, (route) => route.fulfill({ json: { bUnchanged: false, state: roomState(tool, nPlayers, nRounds) } }));
+  await openTimer(page);
+  const identity = { pid: S_ME, token: "e2eToken000000000000000000000000000001", name: "Tobi", room: "KXRT", ...(tool === "prestige" ? { lang: "en", bSound: false, bSecret: false } : {}), ...patch };
+  await page.evaluate(([sKey, sValue]) => localStorage.setItem(sKey, sValue), [`timeroni.${tool}.v1`, JSON.stringify(identity)] as const);
+  await page.goto(`/tools?tool=${tool}`);
+  await expect(page.getByTestId(tool === "battle" ? "cb-room" : "mp-room")).toBeVisible();
+  return (n) => (nRounds = n);
+}
+
+for (const tool of ["battle", "prestige"] as const) {
+  for (const nPlayers of [3, 8, 12]) {
+    test(`${tool}: ${nPlayers} players and a big timer fit on one phone screen`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 780 });
+      await openRoom(page, tool, nPlayers);
+      const sPrefix = tool === "battle" ? "cb" : "mp";
+      await expect(page.getByTestId(`${sPrefix}-players`).getByRole("listitem")).toHaveCount(nPlayers);
+      await expect(page.getByTestId(`${sPrefix}-scramble`)).not.toHaveText(/Generating/, { timeout: 20_000 });
+      const size = await page.getByTestId(tool).evaluate((el) => ({ nOver: el.scrollHeight - el.clientHeight, nWide: el.scrollWidth - el.clientWidth }));
+      expect(size).toEqual({ nOver: 0, nWide: 0 });
+      const timer = await page.getByTestId(`${sPrefix}-timer`).boundingBox();
+      expect(timer?.height).toBeGreaterThan(220);
+    });
+  }
+}
+
+for (const colorScheme of ["dark", "light"] as const) {
+  test(`rooms and their sheets have no WCAG A/AA violations (${colorScheme})`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    const aReport: string[] = [];
+    const check = async (sWhere: string) => {
+      const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      for (const v of result.violations) aReport.push(`${sWhere}: ${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 4).join(" | ")}`);
+    };
+    const closeSheet = async () => {
+      await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    };
+
+    await openRoom(page, "battle", 8);
+    await check("battle");
+    for (const sButton of ["Event: 3x3", "Standings", "Room menu"]) {
+      await page.getByRole("button", { name: sButton }).click();
+      await check(`battle ${sButton}`);
+      await closeSheet();
+    }
+
+    await page.unrouteAll();
+    const showRounds = await openRoom(page, "prestige", 8, { bCount: true });
+    await check("prestige");
+    await page.getByTestId("mp-story").click();
+    await check("prestige story");
+    await page.getByRole("button", { name: "New story" }).click();
+    await check("prestige new story");
+    await closeSheet();
+    for (const sButton of ["History", "Menu"]) {
+      await page.getByRole("button", { name: sButton }).click();
+      await check(`prestige ${sButton}`);
+      await closeSheet();
+    }
+    showRounds(4);
+    await expect(page.getByTestId("mp-count")).toBeVisible({ timeout: 10_000 });
+    await check("prestige count");
+    // Typed on a keyboard as well: 13 + 14 + 11 + 11 + 16 + 12 + 10 + 10 is not 1.
+    await page.keyboard.press("1");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("mp-count")).toContainText("1 is not it");
+    await page.getByRole("button", { name: "Just show me" }).click();
+    await expect(page.getByTestId("mp-sum")).toHaveText(/^\d+$/);
+    // A legend or a Root / PB scene may follow; the sheet itself is under test.
+    for (let i = 0; i < 6 && (await page.getByTestId("mp-legend").isVisible()); i++) await page.getByTestId("mp-legend").click();
+    await expect(page.getByTestId("mp-fx")).toHaveCount(0, { timeout: 10_000 });
+    await check("prestige result");
+    expect(aReport).toEqual([]);
+  });
+}

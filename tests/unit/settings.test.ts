@@ -190,3 +190,35 @@ describe("settings with object values", () => {
     expect(getSettings().bSettingsDirty).toBe(true);
   });
 });
+
+describe("settings in two tabs", () => {
+  it("takes over what another tab saved, so a later change does not write the old values back", async () => {
+    const mStorage = new Map<string, string>();
+    const fakeWindow = Object.assign(new EventTarget(), {
+      localStorage: { getItem: (s: string) => mStorage.get(s) ?? null, setItem: (s: string, v: string) => void mStorage.set(s, v) },
+    });
+    vi.stubGlobal("window", fakeWindow);
+    vi.resetModules();
+    const { getSettings, subscribeSettings, updateSettings } = await import("@/lib/settings/settings");
+    const before = getSettings();
+    const listener = vi.fn();
+    subscribeSettings(listener);
+    const storageEvent = (key: string | null) => fakeWindow.dispatchEvent(Object.assign(new Event("storage"), { key }));
+
+    mStorage.set(S_SETTINGS_KEY, JSON.stringify({ ...before, nHoldMs: 200 }));
+    storageEvent("something.else");
+    expect(getSettings().nHoldMs).toBe(before.nHoldMs);
+    storageEvent(S_SETTINGS_KEY);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(getSettings().nHoldMs).toBe(200);
+    expect(getSettings().bldScrambleSpec).toBe(before.bldScrambleSpec);
+    updateSettings({ bInspection: true });
+    expect(JSON.parse(mStorage.get(S_SETTINGS_KEY) ?? "")).toMatchObject({ nHoldMs: 200, bInspection: true });
+
+    mStorage.clear();
+    storageEvent(null);
+    expect(getSettings().nHoldMs).toBe(defaultSettings.nHoldMs);
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+});

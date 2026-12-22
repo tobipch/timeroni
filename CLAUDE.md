@@ -39,7 +39,7 @@ app/                  layout (AppShell, metadata, theme script), fonts.ts (Recur
                       sw.js/route.ts (service worker, generated at build time), globals.css,
                       api/auth/[...nextauth] (Auth.js), api/account (configured? signed-in user), api/sync,
                       /admin + api/admin (basic numbers for admins)
-components/           ErrorBoundary, Modal (native <dialog>, portalled to body, close button), VirtualList (fixed row height), Icons (own SVGs),
+components/           ErrorBoundary, Modal (native <dialog>, portalled to body, close button; bSheet = bottom sheet), VirtualList (fixed row height), Icons (own SVGs),
                       PuzzleIcon (puzzle / session type icons), fitText (font size that fits long values), QrCode
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
                       InstallHint (install banner per device) + InstallGuide (steps), SetupHint (Setup banner in the installed app), useServiceWorker, useAppearance, useSessionValuesMigration
@@ -58,10 +58,10 @@ components/stats/     StatsScreen, StatsCards (BEST | CURRENT), CompsimBlocks, S
                       StatsDetail (average sheet), DailyBlock (heatmap, streak, day, last 7 days)
 components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, useToolTimer (timer machine of every tool),
                       TimerOnlyTool, ScrambleOnlyTool, ScrambleGeneratorTool, CalculatorTool, RoomTimer (timer of the rooms
-                      tools), useRoom (rooms polling, pause, actions); goals/ (GoalsTool),
+                      tools), useRoom (rooms polling, pause, actions), RoomParts (one-screen frame of the rooms tools); goals/ (GoalsTool),
                       solver/ (SolverTool), algs/ (AlgTrainerTool, CaseDiagram), LinearFmcTool (smart cube); versus/ (Versus),
                       battle/ (Cube Battle: BattleTool lobby, BattleRoom, InviteSheet, useBattleRoom actions), prestige/ (Manchester Prestige: PrestigeTool
-                      lobby, PrestigeRoom, StoryCard, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts /
+                      lobby, PrestigeRoom, StoryCard (hero, story sheets), RoundResult (count the sum), HistorySheet, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts /
                       fxArt.ts scenes, sound.ts, usePrestigeRoom actions)
 components/export/    ExportScreen (/export: pick sessions, pick formats, result), ImportScreen (/import: file,
                       preview, result), FlowResult (shared end screen)
@@ -166,6 +166,8 @@ Core rules (read these before touching the timer, data layer or build):
     handler), then one Dexie transaction, then WAL entry removed and cache updated. The UI shows a
     solve as saved only after the commit. Failed writes stay in a pending queue (red banner, retry
     1 s / 3 s / 10 s / 30 s, "Retry now"); the WAL is replayed on the next start (newer updatedAt wins).
+  - Edits build on the newest known version of a solve (cache, pending, in flight); solves committed while the
+    session is being read are applied on top of the rows (`loadWrites`).
   - Other writes (sessions, trash) are applied only on success; failures show a dismissable banner.
   - Deletes are soft (`deleted: true`) with undo; "Empty trash" is the only hard delete.
   - Invalid stored records are skipped, listed as quarantine (banner) and logged; never deleted.

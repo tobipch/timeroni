@@ -3,7 +3,7 @@ import * as schema from "@/lib/server/db/schema";
 import type { Db } from "@/lib/server/sync";
 import type { MpParsedRequest, MpResponse, MpRoomState } from "@/lib/prestige/protocol";
 import { rosterKey, type MpEntry, type MpRound } from "@/lib/prestige/rules";
-import type { MpStory } from "@/lib/prestige/story";
+import { storyStarts, type MpStory } from "@/lib/prestige/story";
 import { addResult, authed, completeRound, createRoom, finishRequest, joinRoom, leaveRoom, N_ROUNDS_MAX, pollRoom, RoomError, roomPeople, type RoomTables, type Tx } from "@/lib/server/rooms";
 
 /** Manchester Prestige rooms (the shared room model of lib/server/rooms.ts plus the story switch). */
@@ -95,7 +95,11 @@ export async function handlePrestige(db: Db, request: MpParsedRequest, nNow: num
         step.nSince = request.nSinceRound;
         const previous = room.story as MpStory | null;
         const level = request.level ?? previous?.level ?? "easy";
-        const story: MpStory = request.bOn ? { bOn: true, nStart: room.round, nSeed: Math.floor(random() * 2 ** 31), level } : { bOn: false, nStart: 0, nSeed: 0, level };
+        // Root and PB start over with every story; ending one keeps them (nStart and the list stay).
+        const aStarts = storyStarts(previous);
+        const story: MpStory = request.bOn
+          ? { bOn: true, nStart: room.round, nSeed: Math.floor(random() * 2 ** 31), level, aStarts: [...aStarts.filter((n) => n !== room.round), room.round].slice(-N_ROUNDS_MAX) }
+          : { bOn: false, nStart: previous?.nStart ?? 0, nSeed: 0, level, aStarts };
         await tx.update(schema.mpRooms).set({ story }).where(eq(schema.mpRooms.code, sCode));
         step.bChanged = true;
         break;

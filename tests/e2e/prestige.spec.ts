@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { consoleProblems, openTimer } from "./helpers";
+import { consoleProblems, openTimer, sendRoomTime } from "./helpers";
 
 const bDb = Boolean(process.env.E2E_DATABASE_URL);
 
@@ -75,16 +75,25 @@ test("two devices play a room: rounded sum, Root, story, leave", async ({ browse
   await a.getByRole("button", { name: "Redo" }).click();
   await expect(a.getByTestId("mp-pending")).toHaveCount(0);
   // Typed instead: 9.49 is a marokannest Marokanner, rounded 9.
-  await a.getByLabel("Enter time").fill("9.49");
-  await a.getByRole("button", { name: "Send" }).click();
+  await sendRoomTime(a, "9.49");
   await expect(a.getByTestId("mp-sent")).toHaveText("Waiting for Ben...");
   // x.49 on the own screen: the full-screen legend.
   await expect(a.getByTestId("mp-legend")).toHaveAttribute("data-kind", "m0");
   await a.getByTestId("mp-legend").click();
 
-  await b.getByLabel("Enter time").fill("10.50");
-  await b.getByRole("button", { name: "Send" }).click();
-  // 9 + 11: the first sum is the Root.
+  // Ben counts the sum himself: neither the rounding nor the legend may give it away before.
+  await b.getByRole("switch", { name: "Count it myself" }).check();
+  await sendRoomTime(b, "10.50");
+  await expect(b.getByTestId("mp-count")).toBeVisible({ timeout: 10_000 });
+  await expect(b.getByTestId("mp-result")).toContainText("?");
+  await expect(b.getByTestId("mp-sum")).toHaveCount(0);
+  await expect(b.getByTestId("mp-root")).toHaveText("\u2013");
+  await expect(b.getByTestId("mp-legend")).toHaveCount(0);
+  for (const s of ["1", "9", "Check"]) await b.getByRole("button", { name: s, exact: true }).click();
+  await expect(b.getByTestId("mp-count")).toContainText("19 is not it. Try again!");
+  for (const s of ["2", "0", "Check"]) await b.getByRole("button", { name: s, exact: true }).click();
+  await expect(b.getByTestId("mp-result")).toContainText("Correct!");
+  // 9 + 11: the first sum is the Root. Anna sees it at once.
   for (const page of [a, b]) {
     await expect(page.getByTestId("mp-sum")).toHaveText("20", { timeout: 10_000 });
     await expect(page.getByTestId("mp-root")).toHaveText("20");
@@ -100,22 +109,36 @@ test("two devices play a room: rounded sum, Root, story, leave", async ({ browse
   await b.getByTestId("mp-legend").click();
   await expect(b.getByTestId("mp-fx")).toHaveAttribute("data-kind", "rootPlanted");
   await closeLegends(a);
+  for (const page of [a, b]) {
+    await expect(page.getByTestId("mp-fx")).toHaveCount(0, { timeout: 10_000 });
+    await page.getByTestId("mp-next").click();
+    await expect(page.getByTestId("mp-result")).toHaveCount(0);
+  }
 
-  // Story mode for everyone, Swiss German on one device only.
-  await a.getByTestId("mp-story-toggle").click();
+  // Story mode for everyone: Root and PB start over. Swiss German on one device only.
+  await a.getByTestId("mp-story-start").click();
+  await expect(a.getByTestId("mp-new-story")).toContainText("Root and PB start over");
+  await a.getByRole("button", { name: "Start the story" }).click();
   await expect(a.getByTestId("mp-stage-title")).toHaveText("Setting off at dawn");
+  await expect(a.getByTestId("mp-root")).toHaveText("\u2013");
+  await a.getByRole("button", { name: "History" }).click();
+  await expect(a.getByTestId("mp-history")).toContainText("New story: Root and PB start over");
+  await a.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await b.getByRole("button", { name: "Menu" }).click();
   await b.getByRole("button", { name: "Schwiizerd\u00fctsch" }).click();
+  await b.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await expect(b.getByTestId("mp-stage-title")).toHaveText("Ufbruch i de D\u00e4mmerig", { timeout: 10_000 });
 
   // A leave is seen by the other device; Root and PB start over for the new line-up.
-  await b.getByRole("button", { name: "Verlah" }).click();
+  await expect(b.getByTestId("mp-root")).toHaveText("\u2013");
+  await b.getByRole("button", { name: "Men\u00fc" }).click();
+  await b.getByRole("button", { name: "Raum verlah" }).click();
   await expect(b.getByRole("button", { name: "Raum erstelle" })).toBeVisible();
   await expect(a.getByTestId("mp-players").getByRole("listitem")).toHaveCount(1, { timeout: 10_000 });
-  await expect(a.getByTestId("mp-root")).toHaveText("-");
+  await expect(a.getByTestId("mp-root")).toHaveText("\u2013");
   // A normal Wiise: a small popup on the own screen only (Anna is alone now).
   await expect(a.getByTestId("mp-scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
-  await a.getByLabel("Enter time").fill("9.53");
-  await a.getByRole("button", { name: "Send" }).click();
+  await sendRoomTime(a, "9.53");
   await expect(a.getByTestId("mp-toast")).toHaveAttribute("data-kind", "w");
 
   expect(consoleProblems(a)).toEqual([]);

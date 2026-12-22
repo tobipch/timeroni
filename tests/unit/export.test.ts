@@ -162,6 +162,10 @@ describe("ODS", () => {
     expect(sXml).toContain("<text:p>DNF</text:p>");
     expect(sXml).not.toContain("\u0001");
   });
+  it("keeps the lines of a scramble with one line per cube (MultiBLD, relay)", () => {
+    const sXml = odsContentXml([exported("Multi", [{ timeMs: 1000, patch: { scramble: "R U\nF2 D" } }])]);
+    expect(sXml).toContain("<text:p>R U</text:p><text:p>F2 D</text:p>");
+  });
 });
 
 describe("csTimer JSON", () => {

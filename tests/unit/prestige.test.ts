@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { langIndex, M_MP_TEXTS } from "@/lib/prestige/i18n";
 import { mpRequestSchema, mpResponseSchema, nameSchema } from "@/lib/prestige/protocol";
-import { averageOf, formatMpTime, isMarokanner, isWiise, kindOf, N_MP_DNF, roundedSeconds, roundInfo, rosterKey, segment, segmentStats, sumOf, type MpRound } from "@/lib/prestige/rules";
-import { A_MP_LEVELS, isUnlockLevel, journey, M_EVENTS, M_LEVELS, seededRandom, stageDef, stageParams, storyState, type EventKey, type MpLevel, type MpStory } from "@/lib/prestige/story";
+import { averageOf, formatMpTime, isMarokanner, isWiise, kindOf, N_MP_DNF, roundedSeconds, roundInfo, rosterKey, segment, segmentStats, stretchStart, sumOf, type MpRound } from "@/lib/prestige/rules";
+import { A_MP_LEVELS, isUnlockLevel, journey, M_EVENTS, M_LEVELS, seededRandom, stageDef, stageParams, storyStarts, storyState, type EventKey, type MpLevel, type MpStory } from "@/lib/prestige/story";
 import { M_SECRET_EVENTS, type SecretKey } from "@/lib/prestige/secret";
 import { sceneSvg } from "@/components/tools/prestige/art";
 
@@ -57,6 +57,23 @@ describe("rules", () => {
     expect(roundInfo(aRounds, 9)).toBeNull();
     // The first non-DNF sum is the Root, even after a West Sahara.
     expect(roundInfo([round(1, [N_MP_DNF]), round(2, [9000])], 1)?.event).toBe("rootPlanted");
+  });
+
+  it("starts Root and PB over with a new story", () => {
+    const aRounds = [round(1, [10000]), round(2, [9000]), round(3, [12000]), round(4, [11000])];
+    // Stories began in rounds 3 and 5: round 3 plants a new Root although the players stayed.
+    expect(aRounds.map((_, i) => roundInfo(aRounds, i, [3, 5])?.event)).toEqual(["rootPlanted", "pb", "rootPlanted", "pb"]);
+    expect(segmentStats(segment(aRounds, "x", 3))).toEqual({ nRoot: 12, nPb: 11 });
+    expect(segment(aRounds, "x", 5)).toEqual([]);
+    expect([1, 3, 4, 9].map((n) => stretchStart([3, 5], n))).toEqual([0, 3, 3, 5]);
+    // Rooms from before the list only know the last start.
+    const story: MpStory = { bOn: true, nStart: 3, nSeed: 1, level: "easy" };
+    expect(storyStarts(story)).toEqual([3]);
+    expect(storyStarts({ ...story, bOn: false, nStart: 0 })).toEqual([]);
+    expect(storyStarts({ ...story, aStarts: [1, 3] })).toEqual([1, 3]);
+    expect(storyStarts(null)).toEqual([]);
+    // The story's own Root is the first sum since it began, not the older 10.
+    expect(storyState(aRounds.slice(0, 3), story, 1)?.aLog).toHaveLength(1);
   });
 
   it("formats times with two decimals, truncated", () => {

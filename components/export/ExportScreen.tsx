@@ -95,7 +95,7 @@ export function ExportScreen() {
               Sessions
             </Link>
           )}
-          {!bFormats && <h1 className="text-[17px] font-semibold">Export Sessions</h1>}
+          {!bFormats && <h1 className="text-[17px] font-semibold max-[359px]:ml-20">Export Sessions</h1>}
         </div>
 
         <h2 className="mt-8 mb-2 font-semibold">{bFormats ? "Select Export Types" : "Select Sessions for Export"}</h2>

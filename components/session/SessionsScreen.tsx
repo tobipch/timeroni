@@ -269,16 +269,21 @@ export function SessionsScreen() {
         </ul>
       </div>
 
-      <button
-        type="button"
-        className="fixed bottom-[calc(50px+env(safe-area-inset-bottom)+12px)] left-4 z-20 flex h-[35px] items-center gap-1.5 rounded-lg bg-surface px-3 font-semibold text-accent-text shadow md:left-[calc(50px+2rem)]"
-        onClick={() => setTypePicker(true)}
-      >
-        <span aria-hidden="true" className="text-xl leading-none">
-          +
-        </span>
-        New Session
-      </button>
+      {/* Floats above the end of the list, on its left edge at every width (the page padding leaves out the side navigation). */}
+      <div className="page-pad pointer-events-none fixed inset-x-0 bottom-0 z-20">
+        <div className="mx-auto flex max-w-xl px-4 pb-3">
+          <button
+            type="button"
+            className="pointer-events-auto flex h-[35px] items-center gap-1.5 rounded-lg bg-surface px-3 font-semibold text-accent-text shadow ring-1 ring-muted/20"
+            onClick={() => setTypePicker(true)}
+          >
+            <span aria-hidden="true" className="text-xl leading-none">
+              +
+            </span>
+            New Session
+          </button>
+        </div>
+      </div>
 
       <Modal sTitle="Add New Session" bOpen={bTypePicker} onClose={() => setTypePicker(false)}>
         <div className="flex flex-col gap-3">

@@ -8,6 +8,10 @@ interface Props {
   bOpen: boolean;
   onClose: () => void;
   children: ReactNode;
+  /** A sheet at the bottom edge with bigger controls (the rooms tools) instead of a centred box. */
+  bSheet?: boolean;
+  /** Language of the content where it is not the app's (Manchester Prestige). */
+  sLang?: string;
 }
 
 const subscribeNever = () => () => undefined;
@@ -17,7 +21,7 @@ const subscribeNever = () => () => undefined;
  * portalled to <body>: inside the timer surface (stats card, scramble) the surface's pointer handling
  * and touch-action: none would otherwise swallow taps and scrolling in the dialog.
  */
-export function Modal({ sTitle, bOpen, onClose, children }: Props) {
+export function Modal({ sTitle, bOpen, onClose, children, bSheet = false, sLang }: Props) {
   const elDialog = useRef<HTMLDialogElement>(null);
   // Client only (the dialog starts closed, so the server renders nothing).
   const bClient = useSyncExternalStore(subscribeNever, () => true, () => false);
@@ -40,7 +44,8 @@ export function Modal({ sTitle, bOpen, onClose, children }: Props) {
       ref={elDialog}
       aria-label={sTitle}
       tabIndex={-1}
-      className="m-auto w-[min(92vw,28rem)] rounded-2xl bg-surface p-0 text-fg outline-none"
+      lang={sLang}
+      className={`bg-surface p-0 text-fg outline-none ${bSheet ? "mx-auto mt-auto mb-0 max-h-[94dvh] w-full max-w-xl rounded-t-3xl" : "m-auto w-[min(92vw,28rem)] rounded-2xl"}`}
       onClose={() => {
         // close() queues the event; if the dialog was reopened meanwhile (e.g. Cancel, then an
         // immediate swipe), this stale event must not close it again.
@@ -50,10 +55,15 @@ export function Modal({ sTitle, bOpen, onClose, children }: Props) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="p-5">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <h2 className="text-lg font-semibold">{sTitle}</h2>
-          <button type="button" aria-label="Close" className="-mt-1 -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted" onClick={onClose}>
+      <div className={bSheet ? "px-4 pt-3.5 pb-[max(20px,env(safe-area-inset-bottom))]" : "p-5"}>
+        <div className={bSheet ? "mb-3 flex items-center justify-between gap-3" : "mb-4 flex items-start justify-between gap-3"}>
+          <h2 className={bSheet ? "text-[22px] font-extrabold" : "text-lg font-semibold"}>{sTitle}</h2>
+          <button
+            type="button"
+            aria-label="Close"
+            className={`flex shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted ${bSheet ? "h-11 w-11" : "-mt-1 -mr-1 h-8 w-8"}`}
+            onClick={onClose}
+          >
             <CloseIcon />
           </button>
         </div>

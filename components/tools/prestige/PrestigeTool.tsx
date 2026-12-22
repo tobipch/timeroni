@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { CamelIcon } from "@/components/Icons";
+import { RoomPage } from "@/components/tools/RoomParts";
 import { ToolHeader } from "@/components/tools/ToolHeader";
 import { callPrestige, loadIdentity, type MpCallResult, saveIdentity, type MpIdentity } from "@/lib/prestige/client";
 import { M_MP_TEXTS, type MpLang, type MpTexts } from "@/lib/prestige/i18n";
@@ -95,62 +96,63 @@ export function PrestigeTool({ onClose }: { onClose: () => void }) {
   };
   const setLang = (lang: MpLang) => update({ lang });
 
+  if (joined) {
+    return (
+      <RoomPage sTestId="prestige" sLang={identity.lang === "de" ? "gsw" : "en"}>
+        <PrestigeRoom key={joined.code} identity={identity} initial={joined} t={t} lang={identity.lang} onLang={setLang} onIdentity={update} onClose={onClose} onExit={onExit} />
+      </RoomPage>
+    );
+  }
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-bg" lang={identity.lang === "de" ? "gsw" : "en"} data-testid="prestige">
       <ToolHeader sName="Manchester Prestige" icon={<CamelIcon className="text-accent-text" />} onClose={onClose} />
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+24px)]">
         <div className="mx-auto flex max-w-xl flex-col gap-3">
-          {joined ? (
-            <PrestigeRoom key={joined.code} identity={identity} initial={joined} t={t} lang={identity.lang} onLang={setLang} onIdentity={update} onExit={onExit} />
-          ) : (
-            <>
-              <div className="flex justify-end">
-                <LangToggle lang={identity.lang} onLang={setLang} />
-              </div>
-              <p className="text-muted">{t.intro}</p>
-              <form className="flex flex-col gap-2 rounded-xl bg-surface p-3.5 shadow-sm" onSubmit={(e) => onSubmit(e, true)}>
-                <label htmlFor="mp-name" className="text-sm font-semibold">
-                  {t.name}
-                </label>
-                <input
-                  id="mp-name"
-                  className="rounded-lg bg-surface-2 px-3 py-2"
-                  maxLength={N_NAME_MAX}
-                  autoComplete="nickname"
-                  placeholder={t.namePh}
-                  value={identity.name}
-                  onChange={(e) => update({ name: e.target.value })}
-                />
-                <button type="submit" disabled={bBusy} className="rounded-lg bg-accent py-2.5 font-semibold text-white disabled:opacity-60">
-                  {t.create}
-                </button>
-                <label htmlFor="mp-code" className="mt-2 text-sm font-semibold">
-                  {t.orCode}
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id="mp-code"
-                    className="min-w-0 flex-1 rounded-lg bg-surface-2 px-3 py-2 font-mono tracking-[0.2em] uppercase"
-                    maxLength={4}
-                    autoCapitalize="characters"
-                    autoComplete="off"
-                    placeholder="ABCD"
-                    value={sCode}
-                    onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  />
-                  <button type="button" disabled={bBusy} className="rounded-lg bg-surface-2 px-4 font-semibold disabled:opacity-60" onClick={(e) => onSubmit(e, false)}>
-                    {t.join}
-                  </button>
-                </div>
-                {problem && (
-                  <p className="rounded-lg bg-holding/15 px-3 py-2 text-sm" role="alert" data-testid="mp-problem">
-                    {problemText(t, problem)}
-                  </p>
-                )}
-              </form>
-              <Rules t={t} />
-            </>
-          )}
+          <div className="flex justify-end">
+            <LangToggle lang={identity.lang} onLang={setLang} />
+          </div>
+          <p className="text-muted">{t.intro}</p>
+          <form className="flex flex-col gap-2 rounded-xl bg-surface p-3.5 shadow-sm" onSubmit={(e) => onSubmit(e, true)}>
+            <label htmlFor="mp-name" className="text-sm font-semibold">
+              {t.name}
+            </label>
+            <input
+              id="mp-name"
+              className="rounded-lg bg-surface-2 px-3 py-2"
+              maxLength={N_NAME_MAX}
+              autoComplete="nickname"
+              placeholder={t.namePh}
+              value={identity.name}
+              onChange={(e) => update({ name: e.target.value })}
+            />
+            <button type="submit" disabled={bBusy} className="rounded-lg bg-accent py-2.5 font-semibold text-white disabled:opacity-60">
+              {t.create}
+            </button>
+            <label htmlFor="mp-code" className="mt-2 text-sm font-semibold">
+              {t.orCode}
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="mp-code"
+                className="min-w-0 flex-1 rounded-lg bg-surface-2 px-3 py-2 font-mono tracking-[0.2em] uppercase"
+                maxLength={4}
+                autoCapitalize="characters"
+                autoComplete="off"
+                placeholder="ABCD"
+                value={sCode}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+              />
+              <button type="button" disabled={bBusy} className="rounded-lg bg-surface-2 px-4 font-semibold disabled:opacity-60" onClick={(e) => onSubmit(e, false)}>
+                {t.join}
+              </button>
+            </div>
+            {problem && (
+              <p className="rounded-lg bg-holding/15 px-3 py-2 text-sm" role="alert" data-testid="mp-problem">
+                {problemText(t, problem)}
+              </p>
+            )}
+          </form>
+          <Rules t={t} />
         </div>
       </div>
     </div>

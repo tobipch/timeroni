@@ -335,19 +335,35 @@ test("alg trainer: each case once, redo later, summary, continue; swipe left del
     await expect(timer).toHaveAttribute("data-phase", "result");
   };
 
-  // Outside a round: swipe left asks, then deletes the last attempt's time (as on the timer).
+  const swipeDelete = async () => {
+    await surface("pointerdown", 300, 500);
+    await surface("pointermove", 250, 500);
+    await surface("pointerup", 150, 500);
+    // A swipe never starts the timer.
+    await expect(timer).not.toHaveAttribute("data-phase", /running|ready|holding/);
+    await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
+
+  // Outside a round: swipe left asks, then deletes the last attempt's time; the one before shows (as on the timer).
   await tool.getByRole("button", { name: /^Start/ }).click();
   await solveOnce();
-  const sFirst = await tool.getByTestId("alg-reveal-name").textContent();
-  await surface("pointerdown", 300, 500);
-  await surface("pointermove", 250, 500);
-  await surface("pointerup", 150, 500);
-  // A swipe never starts the timer.
-  await expect(timer).not.toHaveAttribute("data-phase", /running|ready|holding/);
-  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
-  await expect(tool.getByTestId("alg-redone")).toHaveText("Deleted");
+  const sFirst = (await tool.getByTestId("alg-reveal-name").textContent()) ?? "";
+  const sFirstTime = (await tool.getByTestId("alg-reveal-time").textContent()) ?? "";
+  await solveOnce();
+  await expect(tool.getByTestId("alg-reveal-name")).not.toHaveText(sFirst);
+  await swipeDelete();
+  await expect(tool.getByTestId("alg-redone")).toHaveText(/perm [\d.]+ deleted$/);
+  await expect(tool.getByTestId("alg-reveal-name")).toHaveText(sFirst);
+  await expect(tool.getByTestId("alg-reveal-time")).toHaveText(sFirstTime);
+  // Also after leaving the training and coming back.
   await tool.getByRole("button", { name: /Cases/ }).click();
-  await expect(tool.getByRole("button", { name: sFirst ?? "" })).not.toContainText("(1)");
+  await tool.getByRole("button", { name: /^Start/ }).click();
+  await expect(tool.getByTestId("alg-reveal-name")).toHaveText(sFirst);
+  await swipeDelete();
+  await expect(tool.getByTestId("alg-reveal")).toHaveCount(0);
+  await tool.getByRole("button", { name: /Cases/ }).click();
+  await expect(tool.getByRole("button", { name: sFirst })).not.toContainText("(1)");
 
   // Each case once: progress, "Redo later" puts the case back, then the summary.
   await tool.getByRole("switch", { name: "Each case once" }).check();
@@ -358,7 +374,7 @@ test("alg trainer: each case once, redo later, summary, continue; swipe left del
   await solveOnce();
   await expect(progress).toHaveText("2 / 2");
   await tool.getByRole("button", { name: "Redo later" }).click();
-  await expect(tool.getByTestId("alg-redone")).toHaveText("Comes again later");
+  await expect(tool.getByTestId("alg-redone")).toHaveText(/deleted, comes again later$/);
   await expect(progress).toHaveText("1 / 2");
   await solveOnce();
   // Leave mid-round: the round is kept.

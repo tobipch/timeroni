@@ -157,11 +157,12 @@ describe("Manchester Prestige server", () => {
     const db = await serverDb();
     const sCode = await room(db);
     const on = state(await send(db, { action: "story", ...A, code: sCode, bOn: true, level: "hard" }, 1000, () => 0.5));
-    expect(on.story).toEqual({ bOn: true, nStart: 1, nSeed: 2 ** 30, level: "hard" });
+    expect(on.story).toEqual({ bOn: true, nStart: 1, nSeed: 2 ** 30, level: "hard", aStarts: [1] });
     const again = state(await send(db, { action: "story", ...B, code: sCode, bOn: true }, 1000, () => 0.25));
-    expect(again.story).toEqual({ bOn: true, nStart: 1, nSeed: 2 ** 29, level: "hard" });
+    expect(again.story).toEqual({ bOn: true, nStart: 1, nSeed: 2 ** 29, level: "hard", aStarts: [1] });
     const off = state(await send(db, { action: "story", ...A, code: sCode, bOn: false }));
-    expect(off.story).toEqual({ bOn: false, nStart: 0, nSeed: 0, level: "hard" });
+    // The start stays: ending a story does not bring an older Root back.
+    expect(off.story).toEqual({ bOn: false, nStart: 1, nSeed: 0, level: "hard", aStarts: [1] });
     const sCode2 = state(await send(db, { action: "create", ...C, name: "C" })).code;
     expect(state(await send(db, { action: "story", ...C, code: sCode2, bOn: true })).story?.level).toBe("easy");
   });

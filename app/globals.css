@@ -38,6 +38,8 @@
   --color-warn-12: #ff8d49;
   /* Best-single steps in the Stats tab's time trend. */
   --color-pb-step: #ffd45c;
+  /* The Root in Manchester Prestige. */
+  --color-mp-root: #f2b25d;
   /* Theme presets (lib/settings/themes.ts) set --p-* on <html>; the original colours are the fallbacks. */
   --color-gradient-from: var(--p-g1, #91b0ff);
   --color-gradient-to: var(--p-g2, #365deb);
@@ -56,6 +58,7 @@
     --color-accent: var(--p-light-accent, #496ddf);
     --color-accent-text: var(--p-light-accent-text, #405fc3);
     --color-pb-step: #b88400;
+    --color-mp-root: #8a5200;
     color-scheme: light;
   }
 }
@@ -70,6 +73,7 @@
   --color-accent: var(--p-light-accent, #496ddf);
   --color-accent-text: var(--p-light-accent-text, #405fc3);
   --color-pb-step: #b88400;
+  --color-mp-root: #8a5200;
   color-scheme: light;
 }
 :root {
@@ -686,16 +690,10 @@ html[data-tool] :is(.app-nav, .app-banners) {
 }
 
 /* Manchester Prestige (Tools): desert scenes, name tags and the round effects (sand, roots, PB). */
-.mp-scene {
-  background: #1b2440;
-}
 .mp-scene-art svg {
   display: block;
   width: 100%;
-  height: 190px;
-}
-.mp-scene-text {
-  background: linear-gradient(#0000, #0008 30%), #1b2440;
+  height: 100%;
 }
 .mp-tag-w {
   background: #fbe0c8;
@@ -813,14 +811,24 @@ html[data-tool] :is(.app-nav, .app-banners) {
 .mp-run-hint {
   display: none;
 }
+/* Long times ("1:02.345") shrink so they fit the card; --time-chars comes from RoomTimer. */
+.mp-timer .time-display {
+  font-size: min(84px, calc((min(100vw, 36rem) - 5rem) / (0.6 * var(--time-chars, 5))));
+}
+@media (max-height: 700px) {
+  .mp-timer .time-display {
+    font-size: min(60px, calc((min(100vw, 36rem) - 5rem) / (0.6 * var(--time-chars, 5))));
+  }
+}
 .mp-timer:is([data-phase="inspecting"], [data-phase="running"], [data-phase="stopped"]) {
   position: fixed;
   inset: 0;
   z-index: 60;
   border-radius: 0;
+  background: var(--color-surface);
 }
 .mp-timer:is([data-phase="inspecting"], [data-phase="running"], [data-phase="stopped"]) .mp-timer-body {
-  height: 100%;
+  background: none;
 }
 .mp-timer:is([data-phase="running"], [data-phase="stopped"]) .time-display {
   font-size: clamp(76px, 24vw, 168px);
@@ -1038,14 +1046,7 @@ html[data-tool] :is(.app-nav, .app-banners) {
   background: linear-gradient(135deg, #1d3b2f, #2b2147);
   text-align: left;
 }
-.mp-scene-secret,
-.mp-scene-secret .mp-scene-text {
-  background-color: #17302a;
-}
-.mp-scene-secret .mp-scene-text {
-  background: linear-gradient(#0000, #0009 30%), #17302a;
-}
-.mp-level-secret[aria-pressed="false"] {
+.mp-level-secret {
   background: linear-gradient(135deg, #2c6b4f, #5a3d8a);
 }
 @media (prefers-reduced-motion: no-preference) {

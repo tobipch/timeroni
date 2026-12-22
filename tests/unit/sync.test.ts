@@ -115,6 +115,53 @@ describe("sync between two devices", () => {
     expect(await snapshot(a.store)).toEqual(await snapshot(b.store));
   });
 
+  it("solves and sessions deleted for good before the next sync are deleted on the other device too", async () => {
+    const server = await serverDb();
+    const a = await client(server, 0);
+    const b = await client(server, 0);
+    const s1 = (await a.store.addSolve(input))?.solve as Solve;
+    const s2 = (await a.store.addSolve({ ...input, timeMs: 9000 }))?.solve as Solve;
+    const other = await a.store.createSession({ name: "Gone soon", event: "222", type: "standard" });
+    for (const device of [a, b, a]) await device.engine.run();
+    await b.store.setActiveSession(s1.sessionId);
+    expect(b.store.getSnapshot().solves).toHaveLength(2);
+
+    await a.store.deleteSolves([s1.id]);
+    await a.store.deleteSession(other?.id ?? "");
+    await a.store.emptyTrash();
+    expect((await a.store.getSessionSolves(s1.sessionId)).map((s) => s.id)).toEqual([s2.id]);
+    await a.engine.run();
+    expect(await a.store.countOutbox()).toBe(0);
+    await b.engine.run();
+    expect(b.store.getSnapshot().solves.map((s) => s.id)).toEqual([s2.id]);
+    expect(b.store.getSnapshot().sessions.some((s) => s.id === other?.id)).toBe(false);
+    // The deletion does not come back to A.
+    await a.engine.run();
+    expect((await a.store.getSessionSolves(s1.sessionId)).map((s) => s.id)).toEqual([s2.id]);
+  });
+
+  it("a deletion made final while its solve is being uploaded still goes out", async () => {
+    const server = await serverDb();
+    let during: (() => Promise<unknown>) | null = null;
+    const a = await client(server, 0, async (req) => {
+      const run = during;
+      during = null;
+      await run?.();
+      return syncResponseSchema.parse(JSON.parse(JSON.stringify(await handleSync(server, "u1", JSON.parse(JSON.stringify(req)) as SyncRequest))));
+    });
+    const b = await client(server, 0);
+    const s1 = (await a.store.addSolve(input))?.solve as Solve;
+    during = async () => {
+      await a.store.deleteSolves([s1.id]);
+      await a.store.emptyTrash();
+    };
+    await a.engine.run();
+    await a.engine.run();
+    expect(await a.store.countOutbox()).toBe(0);
+    await b.engine.run();
+    expect(await b.store.getSessionSolves(s1.sessionId)).toEqual([]);
+  });
+
   it("a request that breaks off after the server stored it is consistent after the retry, without duplicates", async () => {
     const server = await serverDb();
     let bDrop = true;

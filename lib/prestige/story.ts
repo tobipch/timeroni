@@ -17,11 +17,16 @@ export const isUnlockLevel = (level: MpLevel): boolean => level === "hard" || le
 
 export interface MpStory {
   bOn: boolean;
-  /** First round of the journey. */
+  /** First round of the journey; kept after "End story", so Root and PB do not fall back to older rounds. */
   nStart: number;
   nSeed: number;
   level: MpLevel;
+  /** First rounds of every story of the room, oldest first (missing in rooms from before 2026-12-22). */
+  aStarts?: number[] | undefined;
 }
+
+/** Where Root and PB started over because of a new story (oldest first). */
+export const storyStarts = (story: MpStory | null): number[] => story?.aStarts ?? (story && story.nStart > 0 ? [story.nStart] : []);
 
 interface Level {
   /** Start water, percentile for "half of you under T", average margin, hazard / penalty / West Sahara costs,
@@ -357,6 +362,7 @@ export function storyState(aRounds: readonly MpRound[], story: MpStory | null, n
     const aSegment = segment(
       aRounds.filter((r) => r.n <= round.n),
       round.roster,
+      story.nStart,
     );
     const before = segmentStats(aSegment.slice(0, -1));
     const nSum = sumOf(round.entries);
@@ -387,7 +393,7 @@ export function storyState(aRounds: readonly MpRound[], story: MpStory | null, n
   }
   const stage = aStages[nIndex] ?? "end";
   const last = aRounds[aRounds.length - 1];
-  const nRootNow = last ? segmentStats(segment(aRounds, last.roster)).nRoot : null;
+  const nRootNow = last ? segmentStats(segment(aRounds, last.roster, story.nStart)).nRoot : null;
   return {
     level: story.level,
     aStages,

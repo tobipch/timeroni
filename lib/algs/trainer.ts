@@ -35,6 +35,8 @@ const trainerSchema = z.object({
   bOnce: z.catch(z.boolean(), false),
   /** The running "each case once" round per set (finished rounds are dropped). */
   mRounds: z.catch(z.record(setKey, roundSchema), {}),
+  /** The cases of the last attempts per set, newest first, so they can be deleted one after the other. */
+  mLog: z.catch(z.record(setKey, caseNames), {}),
   mTimes: z.catch(z.record(z.string().check(z.maxLength(48)), z.array(z.number().check(z.int(), z.gte(0), z.lte(3_600_000))).check(z.maxLength(N_TIMES_KEPT))), {}),
 });
 export type TrainerState = z.infer<typeof trainerSchema>;
@@ -85,6 +87,38 @@ export function withSelected(state: TrainerState, sSet: string, aNames: string[]
 /** Newest first; at most N_TIMES_KEPT. sCase is a times key (timesKey). */
 export function addTime(state: TrainerState, sCase: string, nMs: number): TrainerState {
   return { ...state, mTimes: { ...state.mTimes, [sCase]: [nMs, ...(state.mTimes[sCase] ?? [])].slice(0, N_TIMES_KEPT) } };
+}
+
+/** A finished attempt in the set in use: its time, and its place in the order of attempts. */
+export function addAttempt(state: TrainerState, sCase: string, nMs: number): TrainerState {
+  const { sSet } = state;
+  return { ...addTime(state, timesKey(sSet, sCase), nMs), mLog: { ...state.mLog, [sSet]: [sCase, ...(state.mLog[sSet] ?? [])].slice(0, N_TIMES_KEPT) } };
+}
+
+export interface LastAttempt {
+  sCase: string;
+  nMs: number;
+}
+
+/** The newest attempt of the set in use that is not deleted. */
+export function lastAttempt(state: TrainerState): LastAttempt | null {
+  const sCase = state.mLog[state.sSet]?.[0];
+  if (sCase === undefined) return null;
+  const nMs = state.mTimes[timesKey(state.sSet, sCase)]?.[0];
+  return nMs === undefined ? null : { sCase, nMs };
+}
+
+/** Was this attempt the round's last one? (Older attempts may be from before the round.) */
+export function isLastOfRound(round: Round | null, last: LastAttempt): boolean {
+  const done = round?.aDone.at(-1);
+  return done?.s === last.sCase && done.n === last.nMs;
+}
+
+/** Deletes the newest attempt; the one before it is the newest then. */
+export function dropLastAttempt(state: TrainerState): TrainerState {
+  const last = lastAttempt(state);
+  if (!last) return state;
+  return { ...dropNewestTime(state, timesKey(state.sSet, last.sCase)), mLog: { ...state.mLog, [state.sSet]: (state.mLog[state.sSet] ?? []).slice(1) } };
 }
 
 export function recentMean(aTimes: readonly number[] | undefined): number | null {

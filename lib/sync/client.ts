@@ -23,6 +23,8 @@ async function send(request: SyncRequest): Promise<SyncResponse> {
     credentials: "same-origin",
     cache: "no-store",
   });
+  // Signed out on the server (session expired): the account card must offer the sign-in again.
+  if (response.status === 401 && account.status === "ready") setAccount({ ...account, user: null });
   if (!response.ok) throw new SyncHttpError(response.status);
   return syncResponseSchema.parse(await response.json());
 }
@@ -115,7 +117,10 @@ export function startSync(): () => void {
     sync.request(0);
   };
   const onVisibility = () => {
-    if (document.visibilityState === "visible") sync.request(0);
+    if (document.visibilityState !== "visible") return;
+    // The first check may have failed while online (server error): without it nothing would sync.
+    if (account.status === "unknown") void loadAccount();
+    sync.request(0);
   };
   window.addEventListener("online", onOnline);
   document.addEventListener("visibilitychange", onVisibility);

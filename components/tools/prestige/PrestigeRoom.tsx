@@ -4,17 +4,22 @@ import type { MpIdentity } from "@/lib/prestige/client";
 import { lastRoundOf, type RoomProblem } from "@/lib/rooms/client";
 import type { MpLang, MpTexts } from "@/lib/prestige/i18n";
 import type { MpRoomState } from "@/lib/prestige/protocol";
-import { averageOf, formatMpTime, kindOf, roundedSeconds, roundInfo, rosterKey, segment, segmentStats, sumOf, type MpKind, type MpRound } from "@/lib/prestige/rules";
-import { isUnlockLevel, storyState, type MpLevel } from "@/lib/prestige/story";
+import { formatMpTime, kindOf, N_MP_DNF, roundedSeconds, roundInfo, rosterKey, segment, segmentStats, stretchStart, sumOf } from "@/lib/prestige/rules";
+import { isUnlockLevel, storyStarts, storyState, type MpLevel } from "@/lib/prestige/story";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { generateScramble } from "@/lib/scramble/cubing";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
+import { Modal } from "@/components/Modal";
+import { CheckIcon, ChevronRightIcon, DotsHIcon } from "@/components/Icons";
+import { PlayerList, RoomBar, RoomSwitch, S_DANGER, S_PRIMARY, S_ROOM_CARD, S_ROOM_COLUMN, Segmented } from "@/components/tools/RoomParts";
 import { MpFinale, MpLegend, MpToast } from "./PrestigeFx";
 import { RoomTimer } from "@/components/tools/RoomTimer";
 import { playSound } from "./sound";
-import { LangToggle, Rules } from "./parts";
-import { StoryCard } from "./StoryCard";
+import { HistorySheet } from "./HistorySheet";
+import { RuleList } from "./parts";
+import { RoundResult } from "./RoundResult";
+import { NewStorySheet, StoryBanner, StoryHero, StorySheet } from "./StoryCard";
 import { usePrestigeRoom } from "./usePrestigeRoom";
 
 interface Props {
@@ -23,8 +28,10 @@ interface Props {
   t: MpTexts;
   lang: MpLang;
   onLang: (lang: MpLang) => void;
-  /** Device settings of the tool (sound, the unlocked secret journey). */
-  onIdentity: (patch: Partial<Pick<MpIdentity, "bSound" | "bSecret">>) => void;
+  /** Device settings of the tool (sound, counting the sum, the unlocked secret journey). */
+  onIdentity: (patch: Partial<Pick<MpIdentity, "bSound" | "bSecret" | "bCount">>) => void;
+  /** Back to the tools list; the place in the room stays. */
+  onClose: () => void;
   /** The room is gone, the player left, or the device lost its place. */
   onExit: (problem: RoomProblem | null) => void;
 }
@@ -41,12 +48,8 @@ interface Fx {
 type Moment = { type: "legend"; nKey: number; kind: "w0" | "m0"; nMs: number; sName: string | null } | { type: "fx"; nKey: number; fx: Fx } | { type: "finale"; nKey: number };
 let nMomentKey = 0;
 
-const S_CARD = "rounded-xl bg-surface p-3.5 shadow-sm";
-const M_TAG: Record<MpKind, string> = { ws: "bg-holding text-white", w0: "mp-tag-w", w: "mp-tag-w", m0: "mp-tag-m", m: "mp-tag-m" };
-
-function Tag({ kind, sText }: { kind: MpKind; sText: string }) {
-  return <span className={`ml-1.5 inline-block rounded-full px-2 py-px align-[2px] text-xs font-extrabold whitespace-nowrap ${M_TAG[kind]}`}>{sText}</span>;
-}
+type SheetId = "story" | "new" | "history" | "menu" | "rules" | "players";
+const S_ROW = "flex min-h-[54px] w-full items-center gap-2 rounded-2xl bg-surface-2 px-4 text-left text-base font-semibold";
 
 /** The root animation: lines growing down from the top (CSS draws them in). */
 function Roots() {
@@ -74,56 +77,8 @@ function FxOverlay({ fx, t }: { fx: Fx; t: MpTexts }) {
   );
 }
 
-function ResultCard({ t, rounds, nIndex }: { t: MpTexts; rounds: MpRound[]; nIndex: number }) {
-  const round = rounds[nIndex];
-  const info = roundInfo(rounds, nIndex);
-  if (!round || !info) return null;
-  const sLabel = info.event === "ws" ? "West Sahara" : info.event === "rootPlanted" ? t.rootPlanted : info.event === "root" ? "ROOT!" : info.event === "pb" ? t.newPb : null;
-  const nAvg = averageOf(round.entries);
-  return (
-    <section className={S_CARD} data-testid="mp-result">
-      <h2 className="mb-2 text-[17px] font-bold">
-        {t.round} {round.n}
-        {sLabel && <Tag kind={info.event === "ws" ? "ws" : "m"} sText={sLabel} />}
-      </h2>
-      <ul className="flex flex-col gap-1">
-        {round.entries.map((entry) => {
-          const kind = kindOf(entry.ms);
-          return (
-            <li key={entry.pid} className="grid grid-cols-[1fr_auto_2.5rem] items-baseline gap-2">
-              <span className="min-w-0 truncate">
-                {entry.name}
-                {kind && <Tag kind={kind} sText={t.kinds[kind]} />}
-              </span>
-              <span className="font-mono text-sm text-muted">{formatMpTime(entry.ms)}</span>
-              <span className="text-right font-mono font-bold">{roundedSeconds(entry.ms) ?? "-"}</span>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="mt-3 grid grid-cols-4 gap-2 text-center">
-        <Stat sLabel={t.sum} sValue={info.nSum === null ? "DNF" : String(info.nSum)} sTestId="mp-sum" />
-        <Stat sLabel={t.average} sValue={nAvg === null ? "DNF" : nAvg.toFixed(2)} />
-        <Stat sLabel="Root" sValue={info.after.nRoot === null ? "-" : String(info.after.nRoot)} bHighlight />
-        <Stat sLabel="PB" sValue={info.after.nPb === null ? "-" : String(info.after.nPb)} bHighlight />
-      </div>
-    </section>
-  );
-}
-
-function Stat({ sLabel, sValue, bHighlight = false, sTestId }: { sLabel: string; sValue: string; bHighlight?: boolean; sTestId?: string }) {
-  return (
-    <div className={`rounded-lg px-1 py-1.5 ${bHighlight ? "bg-surface-2" : ""}`}>
-      <b className="block font-mono text-xl" data-testid={sTestId}>
-        {sValue}
-      </b>
-      <span className="text-xs text-muted">{sLabel}</span>
-    </div>
-  );
-}
-
 /** A joined Manchester Prestige room. */
-export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, onExit }: Props) {
+export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, onClose, onExit }: Props) {
   const room = usePrestigeRoom(identity, initial, onExit);
   const { state } = room;
   const [queue] = useState(() => new ScrambleQueue(generateScramble, "333"));
@@ -146,33 +101,48 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
   const setSubmitted = new Set(state.aSubmitted);
   const aWaitingFor = aRequired.filter((m) => !setSubmitted.has(m.pid) && m.pid !== identity.pid).map((m) => m.name);
   const sRoster = rosterKey(aRequired.map((m) => m.pid));
-  const aSegment = segment(state.rounds, sRoster);
+  const aStarts = storyStarts(state.story);
+
+  // The finished round lies over the room until "On to round N"; with "Count it myself" its sum, and
+  // everything that follows from it (Root, PB, story, history, popups), waits for the player's own sum.
+  const nLast = lastRoundOf(state);
+  const [result, setResult] = useState<{ nRound: number; bAsking: boolean; bRight: boolean } | null>(null);
+  const bAsking = result?.bAsking === true;
+  const aKnown = bAsking ? state.rounds.slice(0, -1) : state.rounds;
+  const aSegment = segment(aKnown, sRoster, stretchStart(aStarts, state.nRound));
   const stats = segmentStats(aSegment);
-  const story = storyState(state.rounds, state.story, aRequired.length);
+  const story = storyState(aKnown, state.story, aRequired.length);
 
   // A new round arrived: other players' legends, then West Sahara / Root / PB, then the finale once per
   // journey (not for rounds that were there on entry).
-  const nLast = lastRoundOf(state);
   const [nFxRound, setFxRound] = useState(nLast);
   const [aMoments, setMoments] = useState<Moment[]>([]);
   const [nFinaleSeed, setFinaleSeed] = useState<number | null>(story?.bWon ? (state.story?.nSeed ?? null) : null);
+  // The round whose own legend was shown at the stop (while counting it waits for the sum).
+  const [nLegendRound, setLegendRound] = useState(0);
   if (nLast > nFxRound) {
     setFxRound(nLast);
     const aNew: Moment[] = [];
     const round = state.rounds[state.rounds.length - 1];
-    for (const entry of round?.entries ?? []) {
+    // West Sahara has no sum to count.
+    const bCountNow = identity.bCount && round !== undefined && sumOf(round.entries) !== null;
+    setResult({ nRound: nLast, bAsking: bCountNow, bRight: false });
+    // The own legend first (it is still to come after counting), then the others'.
+    const aOwnFirst = [...(round?.entries ?? [])].sort((x, y) => Number(y.pid === identity.pid) - Number(x.pid === identity.pid));
+    for (const entry of aOwnFirst) {
       const kind = kindOf(entry.ms);
-      if (entry.pid !== identity.pid && (kind === "w0" || kind === "m0")) aNew.push({ type: "legend", nKey: ++nMomentKey, kind, nMs: entry.ms, sName: entry.name });
+      if ((entry.pid !== identity.pid || nLegendRound !== nLast) && (kind === "w0" || kind === "m0")) aNew.push({ type: "legend", nKey: ++nMomentKey, kind, nMs: entry.ms, sName: entry.pid === identity.pid ? null : entry.name });
     }
-    const info = roundInfo(state.rounds, state.rounds.length - 1);
+    const info = roundInfo(state.rounds, state.rounds.length - 1, aStarts);
     if (info?.event) aNew.push({ type: "fx", nKey: ++nMomentKey, fx: { kind: info.event, nRound: nLast, nSum: info.nSum, nBefore: info.before.nPb } });
-    if (story?.bWon && state.story && nFinaleSeed !== state.story.nSeed) {
+    // The full story, not the one held back while counting.
+    if (state.story && nFinaleSeed !== state.story.nSeed && storyState(state.rounds, state.story, aRequired.length)?.bWon) {
       setFinaleSeed(state.story.nSeed);
       aNew.push({ type: "finale", nKey: ++nMomentKey });
     }
     if (aNew.length) setMoments((a) => [...a, ...aNew]);
   }
-  const moment = aMoments[0] ?? null;
+  const moment = bAsking ? null : (aMoments[0] ?? null);
   const next = () => setMoments((a) => a.slice(1));
   const sound = (name: Parameters<typeof playSound>[0]) => {
     if (identity.bSound) playSound(name);
@@ -216,8 +186,12 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
   }, [toast]);
   const onOwnResult = (nMs: number) => {
     const kind = kindOf(nMs);
-    if (kind === "w0" || kind === "m0") setMoments((a) => [{ type: "legend", nKey: ++nMomentKey, kind, nMs, sName: null }, ...a]);
-    else if (kind === "w" || kind === "m") {
+    // While counting, the rounding is the player's: the popup and the legend would give it away.
+    if (identity.bCount) return;
+    if (kind === "w0" || kind === "m0") {
+      setLegendRound(state.nRound);
+      setMoments((a) => [{ type: "legend", nKey: ++nMomentKey, kind, nMs, sName: null }, ...a]);
+    } else if (kind === "w" || kind === "m") {
       sound(kind);
       setToast({ nKey: ++nMomentKey, kind, nMs });
     }
@@ -226,7 +200,18 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
     next();
     void room.setStory(true, "secret");
   };
-  const setLevel = (level: MpLevel) => void room.setStory(true, level);
+  const startStory = (level: MpLevel) => {
+    setSheet(null);
+    void room.setStory(true, level);
+  };
+
+  // One bottom sheet; the last one stays rendered while it slides out.
+  const [sheet, setOpenSheet] = useState<SheetId | null>(null);
+  const [shown, setShown] = useState<SheetId>("menu");
+  const setSheet = (next: SheetId | null) => {
+    setOpenSheet(next);
+    if (next) setShown(next);
+  };
 
   const copyCode = async () => {
     try {
@@ -244,136 +229,185 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
 
   const sProblem = room.problem === "offline" ? t.offline : room.problem === "rate" ? t.tooMany : room.problem ? t.failed : null;
   const nLastIndex = state.rounds.length - 1;
+  const lastRound = state.rounds[nLastIndex];
+  const lastInfo = roundInfo(state.rounds, nLastIndex, aStarts);
+  // The stage the last round decided: the newest log entry of the full story, if that round belongs to it.
+  const fullStory = bAsking ? storyState(state.rounds, state.story, aRequired.length) : story;
+  const bStoryRound = fullStory !== null && state.story !== null && lastRound !== undefined && fullStory.aLog.length === state.rounds.filter((r) => r.n >= (state.story?.nStart ?? 0)).length;
+  const lastEntry = bStoryRound ? (fullStory.aLog.at(-1) ?? null) : null;
+
+  const nAll = aRequired.length;
+  const sGrid = aActive.length <= 4 ? undefined : "grid-cols-4";
+  const sTile = aActive.length <= 4 ? "h-10 text-[15px]" : aActive.length <= 8 ? "h-9 text-[15px]" : "h-8 text-sm [@media(max-height:700px)]:h-7";
+  const M_TITLE: Record<SheetId, string> = { story: t.storyT, new: t.newStory, history: t.history, menu: `${t.room} ${state.code}`, rules: t.rulesT, players: t.playersT };
 
   return (
-    <div className="flex flex-col gap-3" data-testid="mp-room">
-      <div className="flex items-start justify-between gap-2">
-        <button type="button" className="text-left" onClick={() => void copyCode()} aria-label={`${t.copyCode}: ${state.code}`}>
-          <span className="block text-[13px] text-muted">{t.room}</span>
-          <span className="font-mono text-[28px] leading-none font-black tracking-[0.12em]" data-testid="mp-code">
-            {state.code}
-          </span>
-        </button>
-        <div className="flex flex-col items-end gap-1.5">
-          <LangToggle lang={lang} onLang={onLang} />
-          <div className="flex gap-1.5">
-            <button type="button" className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-semibold" aria-pressed={identity.bSound} onClick={() => onIdentity({ bSound: !identity.bSound })}>
-              {identity.bSound ? "\u{1F50A}" : "\u{1F507}"} {t.sound}
+    <div className={S_ROOM_COLUMN} data-testid="mp-room">
+      {/* The result lies over all of this: nothing under it takes focus or taps. */}
+      <div className="flex flex-1 flex-col gap-2.5" inert={result !== null}>
+        <RoomBar sCode={state.code} sRoom={t.room} sCodeLabel={t.copyCode} sCloseLabel={t.close} sMenuLabel={t.menu} sTestId="mp-code" onCode={() => void copyCode()} onClose={onClose} onMenu={() => setSheet("menu")}>
+          <button type="button" className="h-11 rounded-[14px] bg-surface px-3.5 text-[15px] font-bold text-accent-text shadow-sm" onClick={() => setSheet("history")}>
+            {t.history}
+          </button>
+        </RoomBar>
+        {sProblem && (
+          <p className="rounded-xl bg-holding/15 px-3 py-2 text-sm" role="alert">
+            {sProblem}
+          </p>
+        )}
+        {!bMeActive && (
+          <section className={S_ROOM_CARD} data-testid="mp-removed">
+            <p className="mb-3">{t.removed}</p>
+            <button type="button" className={S_PRIMARY} onClick={() => void room.rejoin()}>
+              {t.rejoin}
             </button>
-            {bMeActive && (
-              <button type="button" className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-semibold" onClick={() => void room.setStory(!state.story?.bOn)} data-testid="mp-story-toggle">
-                {state.story?.bOn ? t.storyOff : t.storyOn}
+          </section>
+        )}
+        {story ? (
+          <StoryHero t={t} lang={lang} story={story} nPlayers={aActive.length} onOpen={() => setSheet(bMeActive && (story.bOver || story.bWon) ? "new" : "story")} />
+        ) : (
+          bMeActive && <StoryBanner t={t} onStart={() => setSheet("new")} />
+        )}
+        <section className="flex shrink-0 flex-col gap-2" aria-label={t.players(aActive.length)}>
+          <div className="flex items-baseline gap-3.5 text-sm leading-none whitespace-nowrap">
+            <span className="font-bold text-muted">
+              Root{" "}
+              <b className="font-mono text-[26px] font-extrabold text-mp-root" data-testid="mp-root">
+                {stats.nRoot ?? "\u2013"}
+              </b>
+            </span>
+            <span className="font-bold text-muted">
+              PB{" "}
+              <b className="font-mono text-[26px] font-extrabold text-accent-text" data-testid="mp-pb">
+                {stats.nPb ?? "\u2013"}
+              </b>
+            </span>
+            <span className="min-w-0 flex-1 truncate text-right text-muted" data-testid="mp-round">
+              <b className="text-fg">
+                {t.round} {state.nRound}
+              </b>{" "}
+              &middot; {t.inRound(aRequired.filter((m) => setSubmitted.has(m.pid)).length, nAll)}
+            </span>
+          </div>
+          <ul className={`grid gap-1.5 p-0.5 ${sGrid ?? ""} max-h-[120px] overflow-y-auto`} style={sGrid ? undefined : { gridTemplateColumns: `repeat(${aActive.length}, minmax(0, 1fr))` }} data-testid="mp-players">
+            {aActive.map((m) => {
+              const bDone = setSubmitted.has(m.pid);
+              const bNext = m.nSince > state.nRound;
+              return (
+                <li key={m.pid} className={`flex min-w-0 items-center gap-1 rounded-xl pr-2 pl-2.5 font-bold ${sTile} ${bDone ? "bg-ready/20" : "bg-surface shadow-sm"} ${bNext ? "opacity-60" : ""} ${m.pid === identity.pid ? "outline-2 outline-accent" : ""}`}>
+                  <span className="min-w-0 flex-1 truncate">{m.name}</span>
+                  <span className="sr-only">{bDone ? t.done : bNext ? t.nextR : t.solving}</span>
+                  {bDone ? <CheckIcon className="h-4 w-4 shrink-0" /> : <DotsHIcon className="h-4 w-4 shrink-0 text-mp-root" />}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+        {bMeActive && (
+          <section className="flex min-h-[290px] flex-1 flex-col rounded-[26px] bg-surface p-3.5 shadow-sm">
+            {bRequired ? (
+              <RoomTimer
+                t={t}
+                formatTime={formatMpTime}
+                hint={(nMs) => {
+                  const nRounded = roundedSeconds(nMs);
+                  const kind = kindOf(nMs);
+                  if (nMs === N_MP_DNF || nRounded === null) return "West Sahara";
+                  return [identity.bCount ? null : t.rounded(nRounded), kind ? t.kinds[kind] : null].filter(Boolean).join(" \u00b7 ");
+                }}
+                sTestPrefix="mp"
+                sScramble={slot.status === "ready" ? slot.scramble : null}
+                bCanStart={state.nMyMs === null}
+                bBlocked={result !== null || sheet !== null}
+                nMyMs={state.nMyMs}
+                aWaitingFor={aWaitingFor}
+                nRound={state.nRound}
+                onSubmit={room.submit}
+                onActive={room.setPaused}
+                onOwnResult={onOwnResult}
+                footer={<RoomSwitch sLabel={t.countT} bOn={identity.bCount} onChange={(bCount) => onIdentity({ bCount })} />}
+              />
+            ) : (
+              <p className="m-auto">{t.nextRound}</p>
+            )}
+          </section>
+        )}
+      </div>
+
+      {result && lastRound && lastInfo && (
+        <RoundResult
+          key={lastRound.n}
+          t={t}
+          lang={lang}
+          round={lastRound}
+          info={lastInfo}
+          entry={lastEntry}
+          nNext={state.nRound}
+          bAsking={bAsking}
+          bRight={result.bRight}
+          onRight={() => {
+            setResult({ ...result, bAsking: false, bRight: true });
+            triggerHaptic("success");
+          }}
+          onShow={() => setResult({ ...result, bAsking: false })}
+          onNext={() => setResult(null)}
+        />
+      )}
+
+      <Modal sTitle={M_TITLE[shown]} bOpen={sheet !== null} onClose={() => setSheet(null)} bSheet sLang={lang === "de" ? "gsw" : "en"}>
+        {shown === "story" && story && (
+          <StorySheet
+            t={t}
+            lang={lang}
+            story={story}
+            bCanChange={bMeActive}
+            onNew={() => setSheet("new")}
+            onEnd={() => {
+              setSheet(null);
+              void room.setStory(false);
+            }}
+          />
+        )}
+        {/* Fresh on every opening: the level of the last story is picked. */}
+        {shown === "new" && sheet === "new" && <NewStorySheet t={t} first={state.story?.level ?? "easy"} bSecretOpen={identity.bSecret} onStart={startStory} />}
+        {shown === "history" && <HistorySheet t={t} rounds={aKnown} aStarts={aStarts} stats={stats} nRounds={aSegment.length} />}
+        {shown === "rules" && <RuleList t={t} />}
+        {shown === "players" && (
+          <div className="flex flex-col gap-3">
+            <PlayerList aPlayers={aActive.filter((m) => m.pid !== identity.pid)} sRemove={t.removeB} removeLabel={t.remove} onRemove={(sPid) => void room.kick(sPid)} />
+            <p className="text-sm text-muted">{t.resetHint}</p>
+          </div>
+        )}
+        {shown === "menu" && (
+          <div className="flex flex-col gap-3">
+            <Segmented
+              sLabel="Language"
+              aOptions={[
+                ["de", "Schwiizerd\u00fctsch"],
+                ["en", "English"],
+              ]}
+              value={lang}
+              onPick={onLang}
+              sClassName="bg-surface-2"
+            />
+            <RoomSwitch bRow sLabel={t.sound} bOn={identity.bSound} onChange={(bSound) => onIdentity({ bSound })} />
+            <button type="button" className={S_ROW} onClick={() => setSheet("rules")}>
+              <span className="flex-1">{t.rulesT}</span>
+              <ChevronRightIcon />
+            </button>
+            {bMeActive && aActive.length > 1 && (
+              <button type="button" className={S_ROW} onClick={() => setSheet("players")}>
+                <span className="flex-1">{t.playersT}</span>
+                <span className="text-muted">{aActive.length}</span>
+                <ChevronRightIcon />
               </button>
             )}
-            <button type="button" className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-semibold" onClick={() => void leave()}>
+            <button type="button" className={S_DANGER} onClick={() => void leave()}>
               {t.leave}
             </button>
           </div>
-        </div>
-      </div>
-      {sProblem && (
-        <p className="rounded-lg bg-holding/15 px-3 py-2 text-sm" role="alert">
-          {sProblem}
-        </p>
-      )}
-      {!bMeActive && (
-        <section className={S_CARD} data-testid="mp-removed">
-          <p>{t.removed}</p>
-          <button type="button" className="mt-2 rounded-lg bg-accent px-4 py-2 font-semibold text-white" onClick={() => void room.rejoin()}>
-            {t.rejoin}
-          </button>
-        </section>
-      )}
-      {story && <StoryCard t={t} lang={lang} story={story} bSecretOpen={identity.bSecret} onLevel={setLevel} onRestart={() => void room.setStory(true)} />}
-      {bMeActive && (
-        <section className={S_CARD}>
-          <p className="mb-2 text-[13px] text-muted" data-testid="mp-round">
-            {t.roundScr(state.nRound)}
-          </p>
-          {bRequired ? (
-            <RoomTimer
-              t={t}
-              formatTime={formatMpTime}
-              hint={(nMs) => {
-                const nRounded = roundedSeconds(nMs);
-                const kind = kindOf(nMs);
-                return `${nRounded === null ? "West Sahara" : t.rounded(nRounded)}${kind && kind !== "ws" ? ` \u00b7 ${t.kinds[kind]}` : ""}`;
-              }}
-              sTestPrefix="mp"
-              sScramble={slot.status === "ready" ? slot.scramble : null}
-              bCanStart={state.nMyMs === null}
-              nMyMs={state.nMyMs}
-              aWaitingFor={aWaitingFor}
-              nRound={state.nRound}
-              onSubmit={room.submit}
-              onActive={room.setPaused}
-              onOwnResult={onOwnResult}
-            />
-          ) : (
-            <p>{t.nextRound}</p>
-          )}
-        </section>
-      )}
-      <section className={S_CARD}>
-        <h2 className="mb-2 text-[17px] font-bold">{t.players(aActive.length)}</h2>
-        <ul className="flex flex-col gap-1.5" data-testid="mp-players">
-          {aActive.map((m) => {
-            const bDone = setSubmitted.has(m.pid);
-            const bNext = m.nSince > state.nRound;
-            return (
-              <li key={m.pid} className="grid grid-cols-[12px_1fr_auto_32px] items-center gap-2">
-                <span className={`h-2.5 w-2.5 rounded-full ${bDone ? "bg-ready" : "bg-muted/40"}`} aria-hidden="true" />
-                <span className="min-w-0 truncate">
-                  {m.name}
-                  {m.pid === identity.pid && <small className="text-muted"> ({t.you})</small>}
-                  {bNext && <small className="text-muted"> {t.nextR}</small>}
-                </span>
-                <span className="text-[13px] text-muted">{bDone ? t.done : bNext ? "" : t.solving}</span>
-                {m.pid === identity.pid || !bMeActive ? (
-                  <span />
-                ) : (
-                  <button type="button" className="h-8 w-8 rounded-full bg-surface-2 text-muted" aria-label={t.remove(m.name)} onClick={() => void room.kick(m.pid)}>
-                    {"\u00d7"}
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        <p className="mt-2 text-[13px] text-muted">{t.resetHint}</p>
-      </section>
-      {nLastIndex >= 0 && <ResultCard t={t} rounds={state.rounds} nIndex={nLastIndex} />}
-      <section className={S_CARD} data-testid="mp-rootpb">
-        <h2 className="mb-2 text-[17px] font-bold">{t.rootPb}</h2>
-        <div className="grid grid-cols-4 gap-2 text-center">
-          <Stat sLabel="Root" sValue={stats.nRoot === null ? "-" : String(stats.nRoot)} bHighlight sTestId="mp-root" />
-          <Stat sLabel={t.pbSum} sValue={stats.nPb === null ? "-" : String(stats.nPb)} bHighlight sTestId="mp-pb" />
-          <Stat sLabel={t.rounds} sValue={String(aSegment.length)} />
-          <Stat sLabel={t.playersS} sValue={String(aRequired.length)} />
-        </div>
-        {aSegment.length === 0 && state.rounds.length > 0 && <p className="mt-2 text-[13px] text-muted">{t.newLineup}</p>}
-      </section>
-      {state.rounds.length > 0 && (
-        <section className={S_CARD}>
-          <h2 className="mb-2 text-[17px] font-bold">{t.history}</h2>
-          <ul className="flex flex-col gap-1 text-sm" data-testid="mp-history">
-            {state.rounds
-              .slice(-12)
-              .reverse()
-              .map((r) => {
-                const nSum = sumOf(r.entries);
-                return (
-                  <li key={r.n} className="grid grid-cols-[2rem_1fr_auto] gap-2">
-                    <span className="font-mono text-muted">{r.n}</span>
-                    <span className="min-w-0 truncate">{r.entries.map((e) => e.name).join(", ")}</span>
-                    <b className="font-mono">{nSum ?? "West Sahara"}</b>
-                  </li>
-                );
-              })}
-          </ul>
-        </section>
-      )}
-      <Rules t={t} />
+        )}
+      </Modal>
       {moment?.type === "fx" && <FxOverlay key={moment.nKey} fx={moment.fx} t={t} />}
       {moment?.type === "legend" && <MpLegend key={moment.nKey} kind={moment.kind} nMs={moment.nMs} sName={moment.sName} t={t} onClose={next} />}
       {moment?.type === "finale" && story && <MpFinale key={moment.nKey} t={t} story={story} nRoot={stats.nRoot} nPb={stats.nPb} onSecret={startSecret} onClose={next} />}

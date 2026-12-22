@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { consoleProblems, openTimer } from "./helpers";
+import { consoleProblems, openTimer, sendRoomTime } from "./helpers";
 
 const bDb = Boolean(process.env.E2E_DATABASE_URL);
 
@@ -92,28 +92,31 @@ test("two devices battle: same scramble, winner, event switch for everyone", asy
   await touch(a, "pointerup");
   await expect(a.getByTestId("cb-pending")).toBeVisible();
   await a.getByRole("button", { name: "Redo" }).click();
-  await a.getByLabel("Enter time").fill("12.50");
-  await a.getByRole("button", { name: "Send" }).click();
+  await sendRoomTime(a, "12.50");
   await expect(a.getByTestId("cb-sent")).toHaveText("Sent. Waiting for Ben...");
   await expect(b.getByTestId("cb-players")).toContainText("done", { timeout: 10_000 });
 
-  await b.getByLabel("Enter time").fill("9.87");
-  await b.getByRole("button", { name: "Send" }).click();
+  await sendRoomTime(b, "9.87");
+  // Both at once: the notice goes away after a few seconds.
+  await Promise.all([a, b].map((page) => expect(page.getByTestId("cb-notice")).toContainText("Ben won round 1", { timeout: 10_000 })));
   for (const page of [a, b]) {
+    await page.getByRole("button", { name: "Standings" }).click();
     const result = page.getByTestId("cb-result");
     await expect(result).toContainText("Round 1", { timeout: 10_000 });
     await expect(result.locator("[data-winner]")).toContainText("Ben");
     await expect(result).toContainText("+2.630");
+    await expect(page.getByTestId("cb-standings").locator("tbody tr").first()).toContainText("Ben");
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
     await expect(page.getByTestId("cb-round")).toHaveText(/Round 2/);
   }
-  await expect(a.getByTestId("cb-standings").locator("tbody tr").first()).toContainText("Ben");
 
   // Ben switches everyone to 2x2: Anna sees a notice and the new round with a 2x2 scramble.
+  await b.getByTestId("cb-event").click();
   await b.getByTestId("cb-events").getByRole("button", { name: "2x2" }).click();
-  await b.getByRole("button", { name: "Switch", exact: true }).click();
-  await expect(b.getByTestId("cb-round")).toHaveText(/Round 3 . 2x2/);
+  await b.getByRole("button", { name: "Switch everyone to 2x2" }).click();
+  await expect(b.getByTestId("cb-round")).toHaveText(/Round 3/);
   await expect(a.getByTestId("cb-notice")).toHaveText("Ben switched to 2x2", { timeout: 10_000 });
-  await expect(a.getByTestId("cb-events").getByRole("button", { name: "2x2" })).toHaveAttribute("aria-pressed", "true");
+  await expect(a.getByTestId("cb-event")).toHaveText("2x2");
   await expect(a.getByTestId("cb-scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
   const s2x2 = (await a.getByTestId("cb-scramble").textContent()) ?? "";
   // A 2x2 scramble: short, no wide moves or D / B turns as in the 3x3 one.
@@ -122,7 +125,8 @@ test("two devices battle: same scramble, winner, event switch for everyone", asy
   await expect(b.getByTestId("cb-scramble")).toHaveText(s2x2, { timeout: 10_000 });
 
   // A leave is seen by the other device.
-  await b.getByRole("button", { name: "Leave" }).click();
+  await b.getByRole("button", { name: "Room menu" }).click();
+  await b.getByRole("button", { name: "Leave room" }).click();
   await expect(b.getByRole("button", { name: "Create room" })).toBeVisible();
   await expect(a.getByTestId("cb-players").getByRole("listitem")).toHaveCount(1, { timeout: 10_000 });
 
@@ -167,22 +171,30 @@ test.describe("server mocked", () => {
     await openBattle(page);
     await page.getByLabel("Your name").fill("Tobi");
     await page.getByRole("button", { name: "Create room" }).click();
-    await expect(page.getByTestId("cb-standings")).toBeVisible();
+    await expect(page.getByTestId("cb-players").getByRole("listitem")).toHaveCount(2);
 
     // Times into the active 3x3 session (the default "Session 1").
-    await page.getByRole("switch", { name: "Add my times to a session" }).check();
+    await page.getByRole("switch", { name: "Add to my session" }).check();
+    await page.getByRole("button", { name: "Room menu" }).click();
     await expect(page.getByLabel("Session for my times")).toHaveValue(/.+/);
-    await page.getByLabel("Enter time").fill("12.34");
-    await page.getByLabel("Enter time").press("Enter");
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Enter time" }).click();
+    // Straight into typing, Enter sends.
+    await expect(page.getByRole("textbox", { name: "Enter time" })).toBeFocused();
+    await page.getByRole("textbox", { name: "Enter time" }).fill("12.34");
+    await page.getByRole("textbox", { name: "Enter time" }).press("Enter");
     await expect(page.getByTestId("cb-save-status")).toHaveText("Saved to Session 1.");
 
-    // Together: the round shows the sum, the team card its numbers.
+    // Together: the last sum on the room screen, the round and the team numbers in the sheet.
     await page.getByTestId("cb-mode").getByRole("button", { name: "Together" }).click();
+    await expect(page.getByTestId("cb-round")).toContainText("last sum 21.600");
+    await page.getByRole("button", { name: "Results" }).click();
     await expect(page.getByTestId("cb-team-sum")).toHaveText("21.600");
     await expect(page.getByTestId("cb-team-best-sum")).toHaveText("21.300");
     await expect(page.getByTestId("cb-standings")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Back to the tools" }).click();
     await page.goto("/sessions");
     await expect(page.getByRole("button", { name: /^Session 1,.*1 solve/ })).toBeVisible();
   });
