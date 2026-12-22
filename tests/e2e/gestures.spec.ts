@@ -223,6 +223,8 @@ for (const nHoldMs of [500, 100, 0]) {
       }, nHoldMs);
       await openTimer(page);
     }
+    // cubing.js loads after a prepared scramble is shown; its start-up would delay the timeouts below.
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("timeroni.nextScrambles.v1") ?? "[]"), { timeout: 20_000 }).not.toBe("[]");
     await solve(page);
     await page.evaluate(async () => {
       const w = window as unknown as { aSeen: string[] };

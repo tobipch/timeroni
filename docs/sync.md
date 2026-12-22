@@ -13,7 +13,11 @@ conventions apply here too.
     change) and meta `sync` ({sUserId, nLastRev}). A round pushes up to 499 outbox records + the settings
     record, the server merges them in one transaction under a per-user advisory lock (so a user's revs
     grow in commit order), returns rejected (winning server) versions and everything after lastRev
-    (pages of 1000). The outbox entry is removed only if the record did not change meanwhile; pulled
+    (pages of 1000). The server returns every upload once more as a record after lastRev; records the
+    device already has with the same content change nothing (no write, no re-render, no reload), and other
+    pulled solves are patched into the open session instead of reading it again (`applyRemote`; before
+    2026-12-22 the whole session was read ~5 s after every solve, 460 ms blocked with 12k solves at 4x CPU).
+    The outbox entry is removed only if the record did not change meanwhile; pulled
     records are not applied over dirty local ones; deleted records this device never had are not added;
     a new account on a device uploads everything first (markAllDirty). After that first sync the device's
     own default "Session 1" (meta `defaultSessionId`) is soft-deleted if it is untouched (no solves,
@@ -49,7 +53,7 @@ conventions apply here too.
   - Settings: General + Appearance keys (`A_SYNCED_KEYS`) as one record, stamped `nSettingsUpdatedAt`,
     `bSettingsDirty` until uploaded; device state (active session, hints, backup reminder) stays local.
   - Triggers (`startSync` in AppShell): start, every data / settings change (5 s debounce), `online`,
-    `visibilitychange`; never while a solve runs (`isPaused`); one sync across tabs (Web Locks,
+    `visibilitychange`; never while a solve runs (`isPaused`; an answer arriving during a solve is dropped and the round repeated); one sync across tabs (Web Locks,
     `ifAvailable`); backoff 2 s ... 5 min; 401 = signed out. Status in the Settings Account card (Synced /
     Changes waiting / Syncing / Offline / Sync failed) with Sync Now and Sign Out.
   - Without `AUTH_WCA_ID`, `AUTH_WCA_SECRET`, `AUTH_SECRET` and a database URL the API answers 503 and the

@@ -32,7 +32,10 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   that runs at build time, lists `.next/static`, `public/vendor`, `public/icons`, the manifest and the
   app pages (`A_APP_PAGES`), and embeds them with a content hash as version. App-shell model: everything precached on
   install (all or nothing), pages and assets served cache-first, other requests untouched. Tab switches
-  (Next.js RSC requests, header `RSC: 1`) go to the network with a 3 s limit; on a failure or timeout the
+  to app pages (Next.js RSC requests, header `RSC: 1`) are answered from the same cache: the worker stores each
+  page's RSC answer (whole page and the prefetch parts `_tree`, `_index`, `__PAGE__`) at install, best effort.
+  Reasons: Next.js forgets prefetched pages after 5 minutes, so every tab tap after a few solves waited for the
+  network, and after a deploy the server's answers belong to another build (full page load per tap). Other RSC requests go to the network with a 3 s limit; on a failure or timeout the
   worker answers with a network error at once, so Next.js falls back to a full page load, which the cache
   serves; after a timeout the network is skipped for 30 s (user report: tabs did not react without a proper
   connection, because on a hanging connection, e.g. weak signal or captive wifi, the request waited a minute). A new version

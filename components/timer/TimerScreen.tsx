@@ -36,6 +36,7 @@ import { generateScramble } from "@/lib/scramble/cubing";
 import { countKindOf, getEvent } from "@/lib/scramble/events";
 import { subscribeRedo, takeRedo } from "@/lib/scramble/redo";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
+import { scrambleStash } from "@/lib/scramble/scrambleStash";
 import { parseScrambleKey, scrambleKey } from "@/lib/scramble/scrambleTypes";
 import { getServerSettings, getSettings, subscribeSettings, type Settings } from "@/lib/settings/settings";
 import { buildRounds } from "@/lib/stats/compsim";
@@ -135,7 +136,7 @@ export function TimerScreen() {
   const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
   const data = useData();
   const session = data.activeSession;
-  const [queue] = useState(() => new ScrambleQueue(generateScramble, "333"));
+  const [queue] = useState(() => new ScrambleQueue(generateScramble, "333", undefined, scrambleStash));
   const scrambleSlot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
   // The Solver tool starts from the scramble shown here.
   useEffect(() => {

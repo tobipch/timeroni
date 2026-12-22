@@ -56,3 +56,20 @@ test("Phase 1 settings keep their event, hold time and inspection", async ({ pag
   await expect(page.getByLabel("Use Inspection", { exact: true })).toBeChecked();
   await expect(page.getByText("Hold Down Time: 0.30 s")).toBeVisible();
 });
+
+test.describe("prepared scramble", () => {
+  // The route below must see the request (the worker would answer it from its cache).
+  test.use({ serviceWorkers: "block" });
+
+  test("the next start shows the prepared scramble without waiting for cubing.js", async ({ page, context }) => {
+    await openTimer(page);
+    const stored = () => page.evaluate(() => localStorage.getItem("timeroni.nextScrambles.v1") ?? "");
+    await expect.poll(stored, { timeout: 20_000 }).toMatch(/333/);
+    const sNext = (JSON.parse(await stored()) as [string, string][])[0]?.[1] ?? "";
+    // cubing.js never arrives: the scramble can only come from the store.
+    await context.route("**/vendor/cubing/scramble.js", () => undefined);
+    await page.reload();
+    await expect(page.getByTestId("scramble")).toHaveText(sNext);
+    expect(await stored()).not.toContain(sNext);
+  });
+});

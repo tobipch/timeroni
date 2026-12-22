@@ -104,7 +104,7 @@ lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, use
                       battle.ts (Cube Battle rooms), rooms.ts (shared room model: join, poll, leave, results,
                       round close, sweep), roomRoute.ts (shared POST handler of the rooms APIs), env.ts, clientIp.ts (hashed IP for rate limits), roomLimits.ts,
                       db/schema.ts (Drizzle, MariaDB), db/client.ts (mysql2 pool, strict sql_mode); migrations in drizzle/
-lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), batch.ts (generator),
+lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), scrambleStash.ts (next scramble kept for the next start), batch.ts (generator),
                       redo.ts ("Redo scramble" handoff to the timer)
 lib/share/            solveImage.ts ("Share Solve" PNG card)
 lib/platform/         installTarget.ts (install case per device, banner snooze; pure) + install.ts (install event), haptics.ts (triggerHaptic), btTimer.ts (GAN timer over Web Bluetooth), smartCube.ts (GAN / MoYu smart cube connection + tracking store), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
@@ -159,7 +159,7 @@ Core rules (read these before touching the timer, data layer or build):
 - **Data layer** (`lib/data/dataStore.ts`): IndexedDB via Dexie is the source of truth. The active
   session's solves are cached in memory (validated once on load) and patched after each commit;
   `liveQuery` is not used because it would re-read 20k solves after every solve.
-    At start-up the newest `N_FIRST_SOLVES` (200) are read first and the timer starts with them
+    At start-up and on a session switch the newest `N_FIRST_SOLVES` (200) are read first and the timer starts with them
     (`bSolvesComplete: false`); the rest follows. Whole-session values (counts, bests, PB confetti,
     Stats / Times use `useCompleteData()`: no solves until complete, empty-session layout meanwhile, no CLS) wait for `bSolvesComplete`.
   - Every solve write: record into the localStorage write-ahead log (synchronously, inside the stop

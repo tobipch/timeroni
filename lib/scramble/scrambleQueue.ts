@@ -1,6 +1,9 @@
+import type { ScrambleStash } from "./scrambleStash";
+
 /**
  * Holds the current scramble and one prefetched next scramble per event.
  * Generation can be paused (during a solve); prefetching resumes afterwards.
+ * With a stash the prefetched scramble also survives the page: the next start (or event) shows it at once.
  * Failures are shown and retried automatically with growing delays.
  */
 
@@ -14,6 +17,10 @@ type Generate = (eventId: string) => Promise<string>;
 interface Prefetch {
   promise: Promise<string>;
   value: string | null;
+  /** advance() waits for it already: it is shown next and must not go into the stash. */
+  bTaken: boolean;
+  /** The stash holds the value (another tab may have taken it since). */
+  bStashed: boolean;
 }
 
 export const A_RETRY_DELAYS_MS = [1000, 3000, 10000] as const;
@@ -21,6 +28,7 @@ export const A_RETRY_DELAYS_MS = [1000, 3000, 10000] as const;
 export class ScrambleQueue {
   private generate: Generate;
   private schedule: (fn: () => void, nMs: number) => unknown;
+  private stash: ScrambleStash | null;
   private eventId: string;
   private current: ScrambleSlot;
   private prefetch: Prefetch | null = null;
@@ -30,8 +38,9 @@ export class ScrambleQueue {
   private listeners = new Set<() => void>();
 
   // Wrapped: called as this.schedule(), a bare setTimeout would get the queue as `this`, which Safari rejects.
-  constructor(generate: Generate, eventId: string, schedule: (fn: () => void, nMs: number) => unknown = (fn, nMs) => setTimeout(fn, nMs)) {
+  constructor(generate: Generate, eventId: string, schedule: (fn: () => void, nMs: number) => unknown = (fn, nMs) => setTimeout(fn, nMs), stash: ScrambleStash | null = null) {
     this.generate = generate;
+    this.stash = stash;
     this.schedule = schedule;
     this.eventId = eventId;
     this.current = { status: "loading", eventId };
@@ -96,14 +105,18 @@ export class ScrambleQueue {
   private load(prefetch: Prefetch | null): void {
     const nToken = ++this.nToken;
     const sEventId = this.eventId;
-    if (prefetch?.value != null) {
+    const bPending = prefetch !== null && prefetch.value === null;
+    // From the stash even when the value is known here: another tab may have used it since.
+    const sReady = bPending ? null : prefetch && !prefetch.bStashed ? prefetch.value : (this.stash?.take(sEventId) ?? null);
+    if (sReady !== null) {
       this.nRetry = 0;
-      this.setCurrent({ status: "ready", eventId: sEventId, scramble: prefetch.value });
+      this.setCurrent({ status: "ready", eventId: sEventId, scramble: sReady });
       this.maybePrefetch();
       return;
     }
     this.setCurrent({ status: "loading", eventId: sEventId });
-    const promise = prefetch ? prefetch.promise : this.generate(sEventId);
+    if (bPending) prefetch.bTaken = true;
+    const promise = bPending ? prefetch.promise : this.generate(sEventId);
     promise.then(
       (sScramble) => {
         if (nToken !== this.nToken) return;
@@ -128,11 +141,13 @@ export class ScrambleQueue {
   private maybePrefetch(): void {
     if (this.bPaused || this.prefetch || this.current.status !== "ready") return;
     const sEventId = this.eventId;
-    const prefetch: Prefetch = { promise: this.generate(sEventId), value: null };
+    const prefetch: Prefetch = { promise: this.generate(sEventId), value: null, bTaken: false, bStashed: false };
     this.prefetch = prefetch;
     prefetch.promise.then(
       (sScramble) => {
         prefetch.value = sScramble;
+        // Also after a switch to another event: it is ready when the user comes back.
+        if (!prefetch.bTaken && this.stash) prefetch.bStashed = this.stash.put(sEventId, sScramble);
       },
       () => {
         // A failed prefetch is dropped; advance() then generates (and reports) afresh.

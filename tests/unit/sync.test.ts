@@ -115,6 +115,45 @@ describe("sync between two devices", () => {
     expect(await snapshot(a.store)).toEqual(await snapshot(b.store));
   });
 
+  it("an uploaded solve coming back from the server changes nothing on the device", async () => {
+    const server = await serverDb();
+    const a = await client(server, 0);
+    await a.engine.run();
+    await a.store.addSolve({ ...input, comment: "x", phasesMs: [5000, 12340] });
+    const before = a.store.getSnapshot();
+    const listener = vi.fn();
+    a.store.subscribe(listener);
+    await a.engine.run();
+    expect(await a.store.countOutbox()).toBe(0);
+    expect(listener).not.toHaveBeenCalled();
+    expect(a.store.getSnapshot()).toBe(before);
+  });
+
+  it("solves from another device join the open session without reading it again; counts follow", async () => {
+    const server = await serverDb();
+    const a = await client(server, 0);
+    const b = await client(server, 0);
+    const s1 = (await a.store.addSolve(input))?.solve as Solve;
+    const other = await a.store.createSession({ name: "Other", event: "222", type: "standard" });
+    for (const device of [a, b, a]) await device.engine.run();
+    await b.store.setActiveSession(s1.sessionId);
+    expect((await b.store.getSolveCounts())[other?.id ?? ""]).toBe(0);
+    await a.store.addSolve({ ...input, timeMs: 9000 });
+    await a.store.addSolve({ ...input, timeMs: 8000 }, other?.id);
+    await a.store.setPenalty(s1.id, "plus2");
+    await a.engine.run();
+    await b.engine.run();
+    expect(b.store.getSnapshot().solves.map((s) => [s.timeMs, s.penalty])).toEqual([[9000, "none"], [12340, "plus2"]]);
+    expect((await b.store.getSolveCounts())[other?.id ?? ""]).toBe(1);
+    // Moved to the other session on A: it leaves the open session on B, both counts change.
+    await a.store.moveSolves([s1.id], other?.id ?? "");
+    await a.engine.run();
+    await b.engine.run();
+    expect(b.store.getSnapshot().solves.map((s) => s.timeMs)).toEqual([9000]);
+    expect((await b.store.getSolveCounts())[other?.id ?? ""]).toBe(2);
+    expect(await snapshot(a.store)).toEqual(await snapshot(b.store));
+  });
+
   it("solves and sessions deleted for good before the next sync are deleted on the other device too", async () => {
     const server = await serverDb();
     const a = await client(server, 0);
@@ -440,17 +479,49 @@ describe("SyncEngine scheduling and settings", () => {
     release();
   });
 
+  it("applies nothing when a solve starts while the request is under way", async () => {
+    let bPaused = false;
+    let nSent = 0;
+    const applyRemote = vi.fn(() => Promise.resolve(true));
+    const clearOutbox = vi.fn(() => Promise.resolve());
+    const aTimers: (() => void)[] = [];
+    const engine = new SyncEngine({
+      store: fakeStore({ isPaused: () => bPaused, applyRemote, clearOutbox }),
+      settings: noSettings,
+      send: () => {
+        bPaused = nSent++ === 0;
+        return Promise.resolve(okResponse);
+      },
+      lock: (fn) => fn(),
+      schedule: (fn) => (aTimers.push(fn), () => undefined),
+      isOnline: () => true,
+    });
+    engine.setUser("u1");
+    aTimers[0]?.();
+    // Asked for again; after the solve the same round runs in full.
+    await vi.waitFor(() => expect(aTimers).toHaveLength(2));
+    expect(clearOutbox).not.toHaveBeenCalled();
+    expect(applyRemote).not.toHaveBeenCalled();
+    bPaused = false;
+    aTimers[1]?.();
+    await vi.waitFor(() => expect(applyRemote).toHaveBeenCalledTimes(1));
+  });
+
   it("stops mid-way when a solve starts, reports invalid records and failed local writes", async () => {
     let bPaused = false;
     const onError = vi.fn();
     const big = Array.from({ length: N_PUSH_MAX - 1 }, (_, i) => ({ sKey: `solve:${i}`, record: null }));
     const engine = new SyncEngine({
-      store: fakeStore({ isPaused: () => bPaused, readOutbox: () => Promise.resolve(big) }),
+      store: fakeStore({
+        isPaused: () => bPaused,
+        readOutbox: () => Promise.resolve(big),
+        applyRemote: () => {
+          bPaused = true;
+          return Promise.resolve(true);
+        },
+      }),
       settings: noSettings,
-      send: () => {
-        bPaused = true;
-        return Promise.resolve({ ...okResponse, nInvalid: 2 });
-      },
+      send: () => Promise.resolve({ ...okResponse, nInvalid: 2 }),
       lock: (fn) => fn(),
       schedule: () => () => undefined,
       isOnline: () => true,

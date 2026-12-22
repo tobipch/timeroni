@@ -67,15 +67,20 @@ test("tab switches do not hang on a connection that hangs (weak signal, captive 
   await context.route((url) => url.searchParams.has("_rsc"), () => undefined);
   await page.reload();
   await expect(page.getByTestId("session-picker")).not.toHaveText("Loading...");
-  // The service worker gives up after 3 s, Next.js then loads the cached page; later switches skip the wait.
-  await page.getByRole("link", { name: "Times" }).click();
-  await expect(page).toHaveURL(/\/times$/, { timeout: 8000 });
-  for (const [sName, re] of [["Stats", /\/stats$/], ["Sessions", /\/sessions$/]] as const) {
+  // The tabs come from the service worker's cache, also after Next.js forgot its prefetched pages (5 minutes),
+  // and the app is not loaded again.
+  await page.evaluate(() => {
+    const now = Date.now.bind(Date);
+    Date.now = () => now() + 6 * 60_000;
+    (window as { bSameLoad?: boolean }).bSameLoad = true;
+  });
+  for (const [sName, re] of [["Times", /\/times$/], ["Stats", /\/stats$/], ["Sessions", /\/sessions$/]] as const) {
     const nStart = Date.now();
     await page.getByRole("link", { name: sName }).click();
     await expect(page).toHaveURL(re);
     expect(Date.now() - nStart).toBeLessThan(2500);
   }
+  expect(await page.evaluate(() => (window as { bSameLoad?: boolean }).bSameLoad)).toBe(true);
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 });
 

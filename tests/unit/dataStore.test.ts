@@ -722,6 +722,33 @@ describe("start-up with a large session", () => {
     expect((await store.getSolveCounts())[newest.sessionId]).toBe(N_FIRST_SOLVES + 51);
   });
 
+  it("switching to a large session shows its newest solves first; the counts stay right", async () => {
+    const { store, newest } = await largeSession(N_FIRST_SOLVES + 5);
+    await store.init();
+    const other = await store.createSession({ name: "Other", event: "333", type: "standard" });
+    await store.setActiveSession(other?.id ?? "");
+    expect((await store.getSolveCounts())[newest.sessionId]).toBe(N_FIRST_SOLVES + 6);
+    const aSeen: [string | undefined, number, boolean][] = [];
+    store.subscribe(() => {
+      const snap = store.getSnapshot();
+      aSeen.push([snap.activeSession?.id, snap.solves.length, snap.bSolvesComplete]);
+    });
+    await store.setActiveSession(newest.sessionId);
+    expect(aSeen).toEqual([
+      [newest.sessionId, N_FIRST_SOLVES, false],
+      [newest.sessionId, N_FIRST_SOLVES + 6, true],
+    ]);
+    // A delete, then another session: the remembered count must not be the old one.
+    await store.deleteSolves([newest.id]);
+    await store.addSolve({ ...input }, other?.id);
+    await store.setActiveSession(other?.id ?? "");
+    expect(await store.getSolveCounts()).toEqual({ [newest.sessionId]: N_FIRST_SOLVES + 5, [other?.id ?? ""]: 1 });
+    // Two quick switches: the last one wins.
+    await Promise.all([store.setActiveSession(newest.sessionId), store.setActiveSession(other?.id ?? "")]);
+    expect(store.getSnapshot().activeSession?.id).toBe(other?.id);
+    expect(store.getSnapshot().solves).toHaveLength(1);
+  });
+
   it("is complete at once for a small session", async () => {
     const { store } = await largeSession(10);
     const aComplete: boolean[] = [];

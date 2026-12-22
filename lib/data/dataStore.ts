@@ -154,6 +154,39 @@ function byCreatedDesc(a: Solve, b: Solve): number {
   return b.createdAt - a.createdAt;
 }
 
+/** Validating many stored solves gives way to input and rendering after this long at a time. */
+const N_PARSE_SLICE_MS = 12;
+const N_PARSE_CHECK_ROWS = 50;
+
+function nextTask(): Promise<void> {
+  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  return scheduler?.yield ? scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/** Validates stored solves in short slices, so a large session never blocks the main thread. */
+async function parseSolves(aRows: readonly unknown[], onInvalid?: (row: unknown, sIssue: string) => void): Promise<Solve[]> {
+  const aSolves: Solve[] = [];
+  let nSliceStart = performance.now();
+  for (const [i, row] of aRows.entries()) {
+    if (i % N_PARSE_CHECK_ROWS === 0 && performance.now() - nSliceStart > N_PARSE_SLICE_MS) {
+      await nextTask();
+      nSliceStart = performance.now();
+    }
+    const parsed = solveSchema.safeParse(row);
+    if (parsed.success) aSolves.push(parsed.data);
+    else onInvalid?.(row, issuesOf(parsed.error));
+  }
+  return aSolves;
+}
+
+/** Equal content of two records (plain JSON data; a missing key and undefined count as equal). */
+function sameRecord(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) return false;
+  const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((sKey) => sameRecord(x[sKey], y[sKey]));
+}
+
 export class DataStore {
   private deps: Required<Omit<DataStoreDeps, "channel">> & { channel: BroadcastChannel | null };
   private snapshot: DataSnapshot = emptySnapshot;
@@ -165,6 +198,12 @@ export class DataStore {
   private mInFlight = new Map<string, Solve>();
   /** Solves committed while a read of the active session is under way (one map per read). */
   private loadWrites = new Set<Map<string, Solve>>();
+  /** Known solve counts of sessions (without the trash); an entry is dropped when its session's solves change. */
+  private mCounts = new Map<string, number>();
+  /** Grows with every dropped count, so a count read before the change is not kept. */
+  private nCountsVersion = 0;
+  private nLoads = 0;
+  private nLoadApplied = 0;
   private quarantine: QuarantineEntry[] = [];
   private loggedQuarantine = new Set<string>();
   private sActiveId: string | null = null;
@@ -380,11 +419,17 @@ export class DataStore {
     this.sActiveId = sId;
     this.deps.writeActiveSessionId(sId);
     try {
-      await this.loadActiveSolves();
+      // The newest solves first (as at start-up): the switch shows at once, however large the session is.
+      await this.loadActiveSolves(N_FIRST_SOLVES);
+      if (this.sActiveId !== sId) return;
+      if (!this.bSolvesComplete) {
+        this.emit();
+        await this.loadActiveSolves();
+      }
     } catch (error: unknown) {
       this.reportWriteError("Loading the session", error);
     }
-    this.emit();
+    if (this.sActiveId === sId) this.emit();
   }
 
   async createSession(input: NewSessionInput): Promise<Session | null> {
@@ -419,21 +464,27 @@ export class DataStore {
     return this.putSessions([parsed.data], "Updating the session");
   }
 
-  /** Number of non-deleted solves per session (Sessions tab cards); the active one comes from memory. */
+  /** Number of non-deleted solves per session (Sessions tab cards); the active one comes from memory, the others are counted once. */
   async getSolveCounts(): Promise<Record<string, number>> {
-    const mCounts: Record<string, number> = {};
-    for (const session of this.mSessions.values()) {
-      if (session.deleted) continue;
-      mCounts[session.id] =
-        session.id === this.sActiveId && this.bSolvesComplete
-          ? this.snapshot.solves.length
-          : await this.deps.db.solves
-              .where("[sessionId+createdAt]")
-              .between([session.id, Dexie.minKey], [session.id, Dexie.maxKey])
-              .filter((row: { deleted?: unknown }) => row.deleted !== true)
-              .count();
-    }
-    return mCounts;
+    const aEntries = [...this.mSessions.values()].filter((s) => !s.deleted).map(async ({ id }): Promise<[string, number]> => {
+      if (id === this.sActiveId && this.bSolvesComplete) return [id, this.snapshot.solves.length];
+      const nKnown = this.mCounts.get(id);
+      if (nKnown !== undefined) return [id, nKnown];
+      const nVersion = this.nCountsVersion;
+      // One bulk read per session: a filtered count steps through the rows one by one, several times slower.
+      const aRows: unknown[] = await this.deps.db.solves.where("[sessionId+createdAt]").between([id, Dexie.minKey], [id, Dexie.maxKey]).toArray();
+      const nCount = aRows.reduce<number>((n, row) => (isRecordDeleted(row) ? n : n + 1), 0);
+      if (nVersion === this.nCountsVersion) this.mCounts.set(id, nCount);
+      return [id, nCount];
+    });
+    return Object.fromEntries(await Promise.all(aEntries));
+  }
+
+  /** Solves of these sessions changed (none given: of any session). */
+  private dropCounts(aSessionIds?: readonly (string | null)[]): void {
+    this.nCountsVersion++;
+    if (!aSessionIds) this.mCounts.clear();
+    else for (const sId of aSessionIds) if (sId !== null) this.mCounts.delete(sId);
   }
 
   /** createdAt of each session's newest solve (not in the trash); sessions without solves are left out. */
@@ -461,12 +512,7 @@ export class DataStore {
       .where("[sessionId+createdAt]")
       .between([sSessionId, Dexie.minKey], [sSessionId, Dexie.maxKey])
       .toArray();
-    const aSolves: Solve[] = [];
-    for (const row of aRows) {
-      const parsed = solveSchema.safeParse(row);
-      if (parsed.success) aSolves.push(parsed.data);
-    }
-    return aSolves;
+    return parseSolves(aRows);
   }
 
   /**
@@ -483,10 +529,7 @@ export class DataStore {
         continue;
       }
       const aRows: unknown[] = await this.deps.db.solves.where("[sessionId+createdAt]").between([sId, nSince], [sId, Dexie.maxKey]).toArray();
-      for (const row of aRows) {
-        const parsed = solveSchema.safeParse(row);
-        if (parsed.success && !parsed.data.deleted) aOut.push(parsed.data);
-      }
+      for (const solve of await parseSolves(aRows)) if (!solve.deleted) aOut.push(solve);
     }
     return aOut;
   }
@@ -518,6 +561,7 @@ export class DataStore {
         await db.solves.bulkPut(plan.solves);
         await db.outbox.bulkPut([...outboxEntries("session", plan.sessions), ...outboxEntries("solve", plan.solves)]);
       });
+      this.dropCounts();
       await this.loadSessions();
       await this.loadActiveSolves();
     });
@@ -601,7 +645,9 @@ export class DataStore {
 
   /**
    * Applies records from the server. Records with a local change not uploaded yet are skipped (the
-   * server decides when they are pushed); deleted records that do not exist here are not added.
+   * server decides when they are pushed); deleted records that do not exist here are not added. Records
+   * stored here with the same content (the server returns every upload) change nothing: no write, no
+   * re-render, no reload of the session (that blocked the timer a few seconds after every solve).
    * Returns false if writing failed.
    */
   async applyRemote(aRecords: readonly WireRecord[]): Promise<boolean> {
@@ -618,25 +664,48 @@ export class DataStore {
       else aSolves.push(record.data as Solve);
     }
     if (aSessions.length === 0 && aSolves.length === 0) return true;
+    let aPutSessions: Session[] = [];
+    let aPutSolves: Solve[] = [];
+    const setCountIds = new Set<string>();
+    // What this store commits meanwhile is newer than the records from the server.
+    const mWritten = new Map<string, Solve>();
+    this.loadWrites.add(mWritten);
     const { db } = this.deps;
-    return this.write("Applying synced changes", async () => {
-      await db.transaction("rw", db.sessions, db.solves, db.outbox, async () => {
+    const store = () =>
+      db.transaction("rw", db.sessions, db.solves, db.outbox, async () => {
         // Bulk reads only: many single awaits inside one transaction let IndexedDB commit it early.
         const aDirty = await db.outbox.bulkGet([...aSessions.map((x) => `session:${x.id}`), ...aSolves.map((x) => `solve:${x.id}`)]);
         const dirty = new Set(aDirty.flatMap((e) => (e ? [e.key] : [])));
         const aLocalSessions = await db.sessions.bulkGet(aSessions.map((x) => x.id));
         const aLocalSolves = await db.solves.bulkGet(aSolves.map((x) => x.id));
         // Skipped: records with a local change not uploaded yet, and deletions of records this device never had.
-        const aPutSessions = aSessions.filter((x, i) => !dirty.has(`session:${x.id}`) && (!x.deleted || aLocalSessions[i] !== undefined));
-        const aPutSolves = aSolves.filter((x, i) => !dirty.has(`solve:${x.id}`) && (!x.deleted || aLocalSolves[i] !== undefined));
+        aPutSessions = aSessions.filter((x, i) => !dirty.has(`session:${x.id}`) && (!x.deleted || aLocalSessions[i] !== undefined) && !sameRecord(x, aLocalSessions[i]));
+        aPutSolves = aSolves.filter((x, i) => !dirty.has(`solve:${x.id}`) && (!x.deleted || aLocalSolves[i] !== undefined) && !sameRecord(x, aLocalSolves[i]));
+        for (const solve of [...aPutSolves, ...aLocalSolves]) if (solve) setCountIds.add(solve.sessionId);
         await db.sessions.bulkPut(aPutSessions);
         await db.solves.bulkPut(aPutSolves);
       });
-      await this.loadSessions();
-      if (this.mSessions.size === 0 || this.visibleSessions().length === 0) await this.createDefaultSession();
-      this.sActiveId = this.pickActiveSessionId(this.sActiveId);
-      await this.loadActiveSolves();
-    });
+    try {
+      await store();
+      if (aPutSessions.length === 0 && aPutSolves.length === 0) return true;
+      return await this.write("Applying synced changes", async () => {
+        this.dropCounts([...setCountIds]);
+        const sActiveId = this.sActiveId;
+        if (aPutSessions.length > 0) {
+          await this.loadSessions();
+          if (this.mSessions.size === 0 || this.visibleSessions().length === 0) await this.createDefaultSession();
+          this.sActiveId = this.pickActiveSessionId(this.sActiveId);
+        }
+        // A repaired record has to leave the quarantine list: only a full read knows.
+        if (this.sActiveId !== sActiveId || this.quarantine.length > 0) await this.loadActiveSolves();
+        else this.applyToCache(aPutSolves.filter((solve) => !mWritten.has(solve.id)));
+      });
+    } catch (error: unknown) {
+      this.reportWriteError("Applying synced changes", error);
+      return false;
+    } finally {
+      this.loadWrites.delete(mWritten);
+    }
   }
 
   /**
@@ -815,14 +884,15 @@ export class DataStore {
   private async loadActiveSolves(nNewest?: number): Promise<void> {
     const mWritten = new Map<string, Solve>();
     this.loadWrites.add(mWritten);
+    const nLoad = ++this.nLoads;
     try {
-      await this.readActiveSolves(mWritten, nNewest);
+      await this.readActiveSolves(mWritten, nLoad, nNewest);
     } finally {
       this.loadWrites.delete(mWritten);
     }
   }
 
-  private async readActiveSolves(mWritten: ReadonlyMap<string, Solve>, nNewest?: number): Promise<void> {
+  private async readActiveSolves(mWritten: ReadonlyMap<string, Solve>, nLoad: number, nNewest?: number): Promise<void> {
     const sId = this.sActiveId;
     if (!sId) {
       this.mSolves.clear();
@@ -831,16 +901,16 @@ export class DataStore {
     }
     const collection = this.deps.db.solves.where("[sessionId+createdAt]").between([sId, Dexie.minKey], [sId, Dexie.maxKey]);
     const aRows: unknown[] = nNewest === undefined ? await collection.toArray() : await collection.reverse().limit(nNewest + 1).toArray();
-    // Another session was opened meanwhile: its own load is in charge.
-    if (sId !== this.sActiveId) return;
     const bComplete = nNewest === undefined || aRows.length <= nNewest;
+    const aInvalid: { row: unknown; sIssue: string }[] = [];
+    const aSolves = await parseSolves(bComplete ? aRows : aRows.slice(0, nNewest), (row, sIssue) => aInvalid.push({ row, sIssue }));
+    // Another session was opened meanwhile, or a later read is already shown: that one is in charge.
+    if (sId !== this.sActiveId || nLoad < this.nLoadApplied) return;
+    this.nLoadApplied = nLoad;
     this.mSolves.clear();
     this.quarantine = this.quarantine.filter((q) => q.sTable !== "solves");
-    for (const row of bComplete ? aRows : aRows.slice(0, nNewest)) {
-      const parsed = solveSchema.safeParse(row);
-      if (parsed.success) this.mSolves.set(parsed.data.id, parsed.data);
-      else this.addQuarantine("solves", row, issuesOf(parsed.error));
-    }
+    for (const solve of aSolves) this.mSolves.set(solve.id, solve);
+    for (const { row, sIssue } of aInvalid) this.addQuarantine("solves", row, sIssue);
     for (const solve of mWritten.values()) {
       const stored = this.mSolves.get(solve.id);
       if (stored && stored.updatedAt >= solve.updatedAt) continue;
@@ -935,6 +1005,8 @@ export class DataStore {
     for (const record of aRecords) {
       if ((this.mPending.get(record.id)?.updatedAt ?? Infinity) <= record.updatedAt) this.mPending.delete(record.id);
     }
+    // Also the open session: moved solves leave it, and its count is asked for once another one is open.
+    this.dropCounts([...aRecords.map((r) => r.sessionId), this.sActiveId]);
     this.applyToCache(aRecords);
     this.deps.channel?.postMessage({ type: "changed" });
     this.emit();
@@ -1022,6 +1094,7 @@ export class DataStore {
 
   private async reloadFromDb(): Promise<void> {
     try {
+      this.dropCounts();
       await this.loadSessions();
       this.sActiveId = this.pickActiveSessionId(this.sActiveId);
       await this.loadActiveSolves();

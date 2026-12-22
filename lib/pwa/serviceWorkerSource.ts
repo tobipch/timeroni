@@ -8,7 +8,10 @@ import { S_SHARE_ACTION, S_SHARE_CACHE, S_SHARE_ENTRY, S_SHARE_FIELD, S_SHARE_PA
  * - activate: drop caches of older versions, take control of open pages
  * - fetch: precached URLs and app pages come from the cache (offline start);
  *   everything else goes to the network untouched (e.g. future sync API calls)
- * - tab switches (Next.js RSC requests): network with a time limit; on a failure or timeout the
+ * - tab switches (Next.js RSC requests) of the app pages: from the cache too (stored at install next to the
+ *   pages, so they always fit this build). Next.js forgets its prefetched pages after 5 minutes; without
+ *   this every tab tap after a few solves would wait for the network
+ * - other RSC requests: network with a time limit; on a failure or timeout the
  *   request fails at once, so Next.js loads the page itself (from the cache) instead of waiting on a
  *   connection that hangs (weak signal, captive wifi); after a timeout the network is skipped for a while
  * - share target: a POST to the share action keeps the file in its own cache for /import
@@ -24,13 +27,51 @@ const CACHE = ${JSON.stringify(`timeroni-${sVersion}`)};
 const PRECACHE = ${JSON.stringify(aUrls)};
 const PAGES = ${JSON.stringify(A_APP_PAGES)};
 const PRECACHED = new Set(PRECACHE);
+const RSC_PARTS = ["", "/_tree", "/_index", "/__PAGE__"];
 const SHARE = ${JSON.stringify({ sAction: S_SHARE_ACTION, sField: S_SHARE_FIELD, sCache: S_SHARE_CACHE, sEntry: S_SHARE_ENTRY, sParam: S_SHARE_PARAM })};
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE.map((url) => new Request(url, { cache: "reload" })))),
+    caches.open(CACHE).then(async (cache) => {
+      await cache.addAll(PRECACHE.map((url) => new Request(url, { cache: "reload" })));
+      await Promise.all(PAGES.flatMap((page) => RSC_PARTS.map((part) => storeRsc(cache, page, part))));
+    }),
   );
 });
+
+/** Cache key of an app page's RSC answer: "" = the whole page, else the prefetched part. */
+const rscKey = (page, part) => "/__rsc" + page + "?part=" + part;
+
+/** The part as Next.js names it in the request header. */
+const segmentOf = (page, part) => (part === "/__PAGE__" && page !== "/" ? page + part : part);
+
+async function storeRsc(cache, page, part) {
+  try {
+    const headers = { RSC: "1" };
+    if (part) Object.assign(headers, { "Next-Router-Prefetch": "1", "Next-Router-Segment-Prefetch": segmentOf(page, part) });
+    // no-store: the same URL gives different answers per header. Without the "_rsc" hash the Next.js server
+    // redirects once to the right one.
+    const response = await fetch(page, { headers, cache: "no-store" });
+    if (response.status !== 200 || !(response.headers.get("content-type") || "").startsWith("text/x-component")) return;
+    // Stored as a new response: no redirect mark, and the body is already decoded.
+    const stored = new Headers(response.headers);
+    for (const name of ["content-encoding", "content-length", "vary"]) stored.delete(name);
+    await cache.put(rscKey(page, part), new Response(await response.blob(), { headers: stored }));
+  } catch (error) {
+    // Not required for the app to work: this request then goes to the network as before.
+    console.info("Page data not stored:", page, part, error);
+  }
+}
+
+async function storedRsc(request, url) {
+  const page = url.pathname.length > 1 ? url.pathname.replace(/\\/$/, "") : url.pathname;
+  if (!PAGES.includes(page) || [...url.searchParams.keys()].some((key) => key !== "_rsc")) return undefined;
+  const segment = request.headers.get("Next-Router-Segment-Prefetch") || "";
+  if (!segment && request.headers.get("Next-Router-Prefetch")) return undefined;
+  const part = RSC_PARTS.find((p) => segmentOf(page, p) === segment);
+  if (part === undefined) return undefined;
+  return (await caches.open(CACHE)).match(rscKey(page, part));
+}
 
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
@@ -71,7 +112,9 @@ const RSC_TIMEOUT_MS = ${N_RSC_TIMEOUT_MS};
 const RSC_PAUSE_MS = ${N_RSC_PAUSE_MS};
 let nRscSkipUntil = 0;
 
-async function rsc(request) {
+async function rsc(request, url) {
+  const stored = await storedRsc(request, url);
+  if (stored) return stored;
   if (Date.now() < nRscSkipUntil) return Response.error();
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -118,7 +161,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (request.headers.get("RSC") === "1") {
-    event.respondWith(rsc(request));
+    event.respondWith(rsc(request, url));
     return;
   }
   if (!url.search && PRECACHED.has(url.pathname)) event.respondWith(fromCache(request));

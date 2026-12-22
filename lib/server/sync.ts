@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import * as schema from "@/lib/server/db/schema";
 import { nextRev } from "@/lib/server/db/schema";
@@ -77,10 +77,8 @@ export async function handleSync(db: Db, sUserId: string, request: SyncRequest, 
       .where(
         and(
           eq(schema.syncRecords.userId, sUserId),
-          inArray(
-            sql`concat(${schema.syncRecords.kind}, ':', ${schema.syncRecords.id})`,
-            aIncoming.map((r) => `${r.kind}:${packUuid(r.id)}`),
-          ),
+          // Per kind with plain columns, so the primary key is used (an expression would read every record of the user).
+          or(...[...Map.groupBy(aIncoming, (r) => r.kind)].map(([sKind, aOfKind]) => and(eq(schema.syncRecords.kind, sKind), inArray(schema.syncRecords.id, aOfKind.map((r) => packUuid(r.id)))))),
         ),
       );
     const mExisting = new Map(aExisting.map((row) => [`${row.kind}:${unpackUuid(row.id)}`, row]));

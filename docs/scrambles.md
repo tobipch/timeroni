@@ -187,3 +187,10 @@ with 4 has no CLL or EG1 layer in 3).
 - Generation gives up after a bounded number of tries and throws; the queue retries (only seen for counts the
   sheet does not offer). Tests: `tests/unit/stepScrambles.test.ts` (every offered top count, exact counts,
   plain-search cross-check for Pyraminx), E2E in `sessions.spec.ts`.
+
+## Prepared scramble (start-up speed)
+
+- The timer's prefetched next scramble is also kept in localStorage per queue key (`lib/scramble/scrambleStash.ts`,
+  `timeroni.nextScrambles.v1`, the 20 keys used last). The next app start, tab return or session switch shows it at
+  once; cubing.js loads and searches the one after it in the background (before: 1.6 s for 3x3, 4.4 s for 4x4 at
+  4x CPU). Taking a scramble removes it, also for other tabs, so none is shown twice.

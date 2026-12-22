@@ -161,6 +161,12 @@ export class SyncEngine {
       const aRecords = aItems.flatMap((item) => (item.record ? [item.record] : []));
       if (settingsRecord) aRecords.push(settingsRecord);
       const response = await this.deps.send({ v: N_PROTOCOL_VERSION, lastRev: state.nLastRev, records: aRecords });
+      // A solve started while the request was under way: nothing is applied now. The next round sends the
+      // same again (the server takes a repeated push without changes).
+      if (store.isPaused()) {
+        this.request(N_PAUSED_RETRY_MS);
+        return "done";
+      }
       const setOver = new Set(response.aOverLimit ?? []);
       await store.clearOutbox(aItems.filter((item) => !setOver.has(item.sKey)));
       if (settingsRecord && !setOver.has(`settings:${settingsRecord.id}`)) settings.clearDirty(settingsRecord.updatedAt);
