@@ -33,6 +33,7 @@ export function useRoom<S extends RoomStateBase, Req>(
   const [state, setState] = useState<S>(initial);
   const [problem, setProblem] = useState<RoomProblem | null>(null);
   const pausedRef = useRef(false);
+  const leftRef = useRef(false);
   const onGoneRef = useRef(onGone);
   const callRef = useRef(call);
   useEffect(() => {
@@ -41,6 +42,8 @@ export function useRoom<S extends RoomStateBase, Req>(
   });
 
   const handle = useCallback((result: RoomCallResult<RoomResponse<S>>): boolean => {
+    // Left on purpose: a poll still on its way may find the empty room deleted, which is no problem to show.
+    if (leftRef.current) return false;
     if (!result.bOk) {
       if (result.code === "room" || result.code === "auth") onGoneRef.current(result.code);
       else setProblem(result.code);
@@ -96,10 +99,19 @@ export function useRoom<S extends RoomStateBase, Req>(
     if (!bPaused) setState(stateRef.current);
   }, []);
 
+  /** The own leaving: from here on answers are ignored (the screen closes whatever the server says). */
+  const leaveWith = useCallback(
+    (build: (base: RoomRequestBase) => Req) => {
+      leftRef.current = true;
+      return act(build);
+    },
+    [act],
+  );
+
   const rejoin = useCallback(
     async () => handle(await callRef.current({ action: "join", pid: identity.pid, token: identity.token, code: initial.code, name: identity.name })),
     [identity.pid, identity.token, identity.name, initial.code, handle],
   );
 
-  return { state, problem, setPaused, act, rejoin };
+  return { state, problem, setPaused, act, leaveWith, rejoin };
 }

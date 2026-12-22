@@ -198,4 +198,31 @@ test.describe("server mocked", () => {
     await page.goto("/sessions");
     await expect(page.getByRole("button", { name: /^Session 1,.*1 solve/ })).toBeVisible();
   });
+
+  test("leaving while a poll is on its way shows no wrong message in the lobby (server mocked)", async ({ page }) => {
+    let answerPoll: (() => void) | null = null;
+    await page.route("**/api/battle", async (route) => {
+      const request = route.request().postDataJSON() as { action: string; pid: string };
+      const members = [{ pid: request.pid, name: "Tobi", bActive: true, nSince: 1 }];
+      const state = { code: "KXRT", nVersion: 1, nRound: 1, event: "333", mode: "battle", sScramble: "R U2 F'", notice: null, members, aSubmitted: [], nMyMs: null, rounds: [] };
+      if (request.action === "poll") {
+        // Answered only after the leave: the empty room is deleted by then.
+        await new Promise<void>((resolve) => (answerPoll = resolve));
+        return route.fulfill({ status: 404, json: { error: "room" } });
+      }
+      await route.fulfill({ json: request.action === "leave" ? { bUnchanged: true, nVersion: 2 } : { bUnchanged: false, state } });
+    });
+    await openBattle(page);
+    await page.getByLabel("Your name").fill("Tobi");
+    await page.getByRole("button", { name: "Create room" }).click();
+    await page.getByRole("button", { name: "Room menu" }).click();
+    await expect.poll(() => answerPoll !== null).toBe(true);
+    await page.getByRole("button", { name: "Leave room" }).click();
+    await expect(page.getByRole("button", { name: "Create room" })).toBeVisible();
+    const answered = page.waitForResponse((res) => res.url().includes("/api/battle") && res.status() === 404);
+    answerPoll!();
+    await answered;
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    await expect(page.getByText("This room does not exist (any more).")).toHaveCount(0);
+  });
 });

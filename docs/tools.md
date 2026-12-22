@@ -138,7 +138,8 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   DNF, Redo, Send, typed time). English only. Tests: `battle.test.ts`, `battleServer.test.ts` (MariaDB),
   `tests/e2e/battle.spec.ts` (two devices, needs E2E_DATABASE_URL). Battle and Prestige share the room model:
   `lib/server/rooms.ts` (members, results, join / poll / leave, round close, sweep, version), `lib/server/roomRoute.ts`
-  (POST: size, Zod, rate limits, errors), `lib/rooms/client.ts` (identity, call, merge) and `useRoom` (polling, pause).
+  (POST: size, Zod, rate limits, errors), `lib/rooms/client.ts` (identity, call, merge) and `useRoom` (polling, pause; after the
+  own leave late answers are ignored, else a poll on its way reports the deleted empty room in the lobby).
   Invite (user choice 2026-12-07, mobile quick access): "Invite" in the room opens a sheet with a QR code (`components/QrCode.tsx`,
   uqr, dark on white for cameras) and the link `/tools?tool=battle&room=CODE` (Copy Link / Share Link). The link
   opens Cube Battle with the code filled in and joins at once when this device has a name (else the name field
