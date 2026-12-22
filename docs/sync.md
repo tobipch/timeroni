@@ -52,7 +52,7 @@ conventions apply here too.
     `visibilitychange`; never while a solve runs (`isPaused`); one sync across tabs (Web Locks,
     `ifAvailable`); backoff 2 s ... 5 min; 401 = signed out. Status in the Settings Account card (Synced /
     Changes waiting / Syncing / Offline / Sync failed) with Sync Now and Sign Out.
-  - Without `AUTH_WCA_ID`, `AUTH_WCA_SECRET`, `AUTH_SECRET` and `DATABASE_URL` the API answers 503 and the
+  - Without `AUTH_WCA_ID`, `AUTH_WCA_SECRET`, `AUTH_SECRET` and a database URL the API answers 503 and the
     card says "Sign-in is not available yet." Empty trash stays local (tombstones remain on the server).
   - Tests: `compactSolve.test.ts` (fast-check round trips), `syncLegacy.test.ts` (full-object rows, both wire
     versions, tombstones; MariaDB specifics: case-sensitive ids, CONCAT, strict mode), `syncStorage.test.ts`
@@ -97,7 +97,10 @@ conventions apply here too.
   Hostpoint"): Neon's free space filled too fast, Hostpoint's is part of the hosting plan (as for algfolded).
   - Connection: Vercel functions (fra1) -> `tobipch.mysql.db.hostpoint.ch:3306` (MariaDB 10.11), pool of 3 per
     instance, TLS without certificate check (as algfolded), DB user with remote access from any host (`%`:
-    Vercel and GitHub have no fixed IPs; long random password). `DATABASE_URL` = `mysql://...`.
+    Vercel and GitHub have no fixed IPs; long random password). The URL is in `MARIADB_URL` (`mysql://...`); `DATABASE_URL`
+    is only the fallback for tests. In Production `DATABASE_URL` is managed by Vercel's Neon integration and
+    keeps the old Postgres URL: a URL that is not `mysql://` counts as no database, and the build then fails
+    (`scripts/migrate.mjs`), so the running deployment stays live.
   - MariaDB rules that differ from Postgres: every table `utf8mb4_bin` (packed ids are case-sensitive; the
     default collation would merge "aB" and "Ab"), strict `sql_mode` set on every connection (values are never
     cut), `CONCAT` instead of `||` (an OR in MariaDB), the per-user lock is `SELECT ... FOR UPDATE` on the
@@ -114,6 +117,7 @@ conventions apply here too.
     `back` (MariaDB -> Neon). Every copy is verified per table (count + sha256 over normalized rows) and per
     account; it refuses to overwrite a side with newer sync records unless `force`. The log shows only
     counts and checksums (public repository). rate_limits is not copied.
-  - Cutover (first the `SYNC_PAUSED` switch must be live on `main`, still on Postgres): `SYNC_PAUSED=1` + redeploy, wait a minute, workflow `copy` (green), switch Production
-    `DATABASE_URL` to MariaDB, remove `SYNC_PAUSED`, merge the MariaDB code to `main`, check /admin and a sync.
-    Neon stays untouched for 30 days (plus a Neon branch `vor-umzug`); the way back is `back` + the old code.
+  - Cutover: before it, set `MARIADB_URL` for Production (the Postgres code ignores it; `SYNC_PAUSED` is known on
+    `main` since 2026-12-22). Then `SYNC_PAUSED=1` + redeploy, wait a minute, workflow `copy` (green), delete
+    `SYNC_PAUSED`, merge the MariaDB code to `main`, check /admin and a sync. Neon and its variables stay
+    untouched for 30 days (plus a Neon branch `vor-umzug`); the way back is `back` + the old code.

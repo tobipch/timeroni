@@ -25,7 +25,7 @@ the closest free icons; the Recursive font (SIL OFL) is allowed.
 | `npm run lighthouse -- <url>` | Lighthouse mobile performance, median of 3 must be >= 0.9 (needs a running prod server) |
 | `node scripts/generate-icons.mjs` | Re-render the PNG icons from `scripts/icon.svg` |
 | `npm run db:generate` | New SQL migration in `drizzle/` after changing `lib/server/db/schema.ts` |
-| `npm run db:migrate` | Apply migrations to `DATABASE_URL` (also runs before every `npm run build`; skipped without it) |
+| `npm run db:migrate` | Apply migrations to `MARIADB_URL`, else `DATABASE_URL` (also runs before every `npm run build`; skipped without it) |
 | `E2E_DATABASE_URL=mysql://test:test@127.0.0.1:3306/e2e npx playwright test tests/e2e/sync.spec.ts tests/e2e/prestige.spec.ts tests/e2e/battle.spec.ts` | Sync, Manchester Prestige and Cube Battle E2E against a real MariaDB |
 | `node scripts/move-db.mjs check\|copy\|verify\|back` | Database move Neon <-> MariaDB (GitHub workflow "Move database"; docs/sync.md) |
 
@@ -200,9 +200,9 @@ there (not here) in the same style. Add a new file and a row below for a new are
   Production URL: https://timeroni.vercel.app. Production branch: `main` (every push to `main` deploys;
   other branches get protected preview URLs). Environment variables for sync (Production): `AUTH_WCA_ID`,
   `AUTH_WCA_SECRET` (WCA OAuth app, redirect URI https://timeroni.vercel.app/api/auth/callback/wca, scope
-  `public`), `AUTH_SECRET` (random, e.g. `openssl rand -base64 32`), `DATABASE_URL` (MariaDB 10.11 on
+  `public`), `AUTH_SECRET` (random, e.g. `openssl rand -base64 32`), `MARIADB_URL` (MariaDB 10.11 on
   Hostpoint, `mysql://...@tobipch.mysql.db.hostpoint.ch:3306/tobipch_timeroni`, Production only; moved from Neon,
-  docs/sync.md "Database move"). Migrations run in the build when `DATABASE_URL` is set. Functions run in
+  docs/sync.md "Database move"). Migrations run in the build when it is set. Functions run in
   Frankfurt (`vercel.json` regions `fra1`). `SYNC_PAUSED=1` pauses every database write (maintenance). `ADMIN_WCA_IDS`
   (Production): WCA IDs that may open /admin.
 - PR #1 (phases 1-7) is merged: `main` is the source of production (every push deploys).

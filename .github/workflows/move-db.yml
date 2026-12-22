@@ -45,7 +45,7 @@ jobs:
         if: inputs.mode == 'copy'
         run: node scripts/migrate.mjs
         env:
-          DATABASE_URL: ${{ secrets.MARIADB_URL }}
+          MARIADB_URL: ${{ secrets.MARIADB_URL }}
       - name: ${{ inputs.mode }}
         run: node scripts/move-db.mjs ${{ inputs.mode }}
         env:

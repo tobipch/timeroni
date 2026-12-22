@@ -121,7 +121,7 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
 - **Cube Battle** (Tools, user request, approved prototype "Cube Battle"): Versus over rooms, each player on
   their own device. Same model as Manchester Prestige (own API `/api/battle`, MariaDB, 2 s polling, device id +
   token in localStorage `timeroni.battle.v1`, 4-letter codes, 90 s inactivity, empty rooms deleted (as Prestige), rate limits
-  `cb:<pid>` and per IP as Prestige (`ipcb:`, `newcb:`), needs only DATABASE_URL). Tables `cb_rooms` (event, open round's scramble, last event-switch
+  `cb:<pid>` and per IP as Prestige (`ipcb:`, `newcb:`), needs only the database). Tables `cb_rooms` (event, open round's scramble, last event-switch
   notice), `cb_members`, `cb_results`, `cb_rounds` (event, scramble, entries), migration 0003. Same scramble
   for everyone: while the open round has none, the first active player's device generates a WCA random-state
   scramble (cubing.js) and sends it (action `scramble`); the others step in after 3 s; the server keeps the
@@ -165,7 +165,7 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   round joined, active, last_seen), `mp_results` (open round only), `mp_rounds` (roster, entries), migration
   0002; empty rooms are deleted (user request): the last active player leaving deletes the room at once (cascade),
   and every create deletes rooms with no active member seen within `N_ROOM_IDLE_MS` (30 min; replaced the
-  7-day TTL; same in Cube Battle). `/api/prestige` (needs only DATABASE_URL,
+  7-day TTL; same in Cube Battle). `/api/prestige` (needs only the database,
   else 503 and the lobby says so): one POST with a Zod action union (create, join, poll, submit, leave =
   also kick, story), each in a transaction with the room row locked; a round closes once every active
   member with since <= round has a result (first answer counts); players silent for 90 s are set

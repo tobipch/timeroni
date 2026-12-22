@@ -23,7 +23,7 @@ export const POOL_OPTIONS = { charset: "utf8mb4", supportBigNumbers: true, timez
 export function getDb(): Db {
   if (db) return db;
   const sUrl = databaseUrl();
-  if (!sUrl) throw new Error("DATABASE_URL is not set.");
+  if (!sUrl) throw new Error("MARIADB_URL is not set (mysql://...).");
   const pool = createPool({ uri: sUrl, connectionLimit: 3, ...POOL_OPTIONS, ...(isLocalUrl(sUrl) ? {} : { ssl: { rejectUnauthorized: false } }) });
   pool.pool.on("connection", (connection) => {
     connection.query(S_SQL_MODE);

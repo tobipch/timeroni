@@ -1,12 +1,15 @@
-// Applies the database migrations in ./drizzle to the MariaDB in DATABASE_URL (run before `next build`).
-// Without DATABASE_URL (local builds, CI) there is no database to migrate: nothing happens.
+// Applies the database migrations in ./drizzle to the MariaDB in MARIADB_URL, else DATABASE_URL (run before `next build`;
+// same choice as lib/server/env.ts). Without them (local builds, CI) there is no database to migrate: nothing happens.
 import { drizzle } from "drizzle-orm/mysql2";
 import { migrate } from "drizzle-orm/mysql2/migrator";
 import { createConnection } from "mysql2/promise";
 
-const sUrl = process.env.DATABASE_URL;
+const sUrl = process.env.MARIADB_URL || process.env.DATABASE_URL;
 if (!sUrl) {
-  console.log("migrate: DATABASE_URL is not set, skipping.");
+  console.log("migrate: no database URL is set, skipping.");
+} else if (!sUrl.startsWith("mysql://")) {
+  // Only the old Neon URL is there: fail the build, so the running deployment stays live.
+  throw new Error("migrate: the database URL is not a mysql:// URL. Set MARIADB_URL.");
 } else {
   // Local databases (tests, CI) have no TLS; Hostpoint does (certificate not checked, as in lib/server/db/client.ts).
   const bLocal = /@(localhost|127\.0\.0\.1)(:|\/)/.test(sUrl);
