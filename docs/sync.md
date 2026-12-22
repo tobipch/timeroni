@@ -94,6 +94,19 @@ conventions apply here too.
   Dropped by the user (2026-12-06): solves stored in blocks on the server, cleaning up old tombstones,
   not syncing scrambles (never), Vercel Web Analytics (not for now).
   Tests: `admin.test.ts` (MariaDB), `tests/e2e/admin.spec.ts` (mocked API).
+- **Feedback** (user request 2026-12-22; Tobi picked variant "B" of three banner mock-ups): plain text, no sign-in.
+  - Send: Settings > "Send Feedback" (`FeedbackSheet`) and the banner on the timer screen with the text field in it
+    (`FeedbackHint`); both use `FeedbackForm` (unsent text is kept until a reload). `POST /api/feedback` stores text,
+    device type, installed or not and the time in the table `feedback` (migration 0001); no name, account, IP or device
+    id. At most 1000 characters; per UTC day 5 per device (random id in localStorage) and 20 per IP address (competition
+    Wi-Fi), counted in `rate_limits` under keys starting with `day-`, which `pruneRateLimits` keeps for a day.
+  - Banner rules (`lib/feedback/hint.ts`): decided when the app is opened or comes back to the front, from 7 days after
+    the first use (oldest session) and 100 solves in all sessions, online, no zen mode; gone with the next solve, so it
+    never follows a solve. X or sent feedback pauses it for 90 days, the second X ends it for good. Never together with
+    another banner (`.app-banners ~ .feedback-hint`). State in localStorage `timeroni.feedback.v1` (device only).
+  - Read: first card of the admin page (`FeedbackCard`, `GET / POST /api/admin/feedback`, admins only): newest first,
+    at most 200, mark as done / reopen / delete (for good, asks first).
+  Tests: `feedback.test.ts` (rules, MariaDB), `tests/e2e/feedback.spec.ts` (mocked API).
 - **Speed of real visits** (speed proposal V7, user decision 2026-12-07: own measurement instead of Vercel
   Speed Insights, whose data cannot be read on the Hobby plan): `lib/vitals/collect.ts` measures LCP, FCP,
   TTFB, INP, CLS and the time to the first scramble (`performance.mark` in TimerScreen, only when the visit

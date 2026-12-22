@@ -1,6 +1,7 @@
 "use client";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { BluetoothIcon, ChevronRightIcon, CloudUpIcon, ContrastIcon, DownloadIcon, InfoCircleIcon, PlayCardIcon, SlidersIcon } from "@/components/Icons";
+import { BluetoothIcon, BubbleIcon, ChevronRightIcon, CloudUpIcon, ContrastIcon, DownloadIcon, InfoCircleIcon, PlayCardIcon, SlidersIcon } from "@/components/Icons";
+import { FeedbackSheet } from "@/components/feedback/FeedbackSheet";
 import { InstallGuide } from "@/components/shell/InstallGuide";
 import { useInstallState, useInstallTarget } from "@/components/shell/InstallHint";
 import { promptInstall } from "@/lib/platform/install";
@@ -96,10 +97,27 @@ function InstallRow() {
   );
 }
 
+/** "Send Feedback": a sheet with a text field, no sign-in. */
+function FeedbackRow() {
+  const [bOpen, setOpen] = useState(false);
+  return (
+    <div className={S_LIST}>
+      <button type="button" className={`flex w-full items-center gap-3.5 px-4 text-left ${S_ROW}`} data-testid="feedback-row" onClick={() => setOpen(true)}>
+        <Square sBg="bg-[#8a4fa3]">
+          <BubbleIcon />
+        </Square>
+        <span className="min-w-0 flex-1">Send Feedback</span>
+        <ChevronRightIcon className="shrink-0 text-muted" />
+      </button>
+      <FeedbackSheet bOpen={bOpen} onClose={() => setOpen(false)} />
+    </div>
+  );
+}
+
 const S_LIST = "overflow-hidden rounded-[14px] bg-surface";
 const S_ROW = "min-h-[54px] py-2.5 text-[17px]";
 
-/** Top level of Settings (CubeTime's groups as a list): account row, General / Appearance / Bluetooth, Tutorials, About. */
+/** Top level of Settings (CubeTime's groups as a list): account row, General / Appearance / Bluetooth, Tutorials, Send Feedback, About. */
 export function SettingsOverview() {
   return (
     <nav aria-label="Settings groups" className="flex flex-col gap-6" data-testid="settings-groups">
@@ -123,6 +141,7 @@ export function SettingsOverview() {
           Tutorials
         </Row>
       </div>
+      <FeedbackRow />
       <div className={S_LIST}>
         <Row group="about" sClassName={S_ROW} icon={<Square sBg="bg-[#6b6d72]"><InfoCircleIcon /></Square>}>
           About

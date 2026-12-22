@@ -9,12 +9,12 @@ test.afterEach(async ({ page }) => {
   expect(consoleProblems(page)).toEqual([]);
 });
 
-test("Settings: the list opens the groups WCA Sync, General, Appearance, Bluetooth, Tutorials and About", async ({ page, browserName, isMobile }) => {
+test("Settings: the list opens the groups WCA Sync, General, Appearance, Bluetooth, Tutorials, Send Feedback and About", async ({ page, browserName, isMobile }) => {
   await page.getByRole("link", { name: "Settings" }).click();
   const cards = page.getByTestId("settings-groups");
   // iPhone Safari (not installed) gets "Install App" on top; the browsers in the other projects send no install offer.
   const aInstall = browserName === "webkit" && isMobile ? ["Install AppWorks offline, keeps your solves safe"] : [];
-  await expect(cards.getByRole("button")).toHaveText([...aInstall, "WCA SyncBack up your solves", "General", "Appearance", "Bluetooth", "Tutorials", "About"]);
+  await expect(cards.getByRole("button")).toHaveText([...aInstall, "WCA SyncBack up your solves", "General", "Appearance", "Bluetooth", "Tutorials", "Send Feedback", "About"]);
   await expect(page.getByTestId("account-card")).toHaveCount(0);
 
   await cards.getByRole("button", { name: "Appearance" }).click();

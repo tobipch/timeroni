@@ -430,6 +430,15 @@ export function ContrastIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Settings list "Send Feedback": a speech bubble. */
+export function BubbleIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" strokeWidth="2" {...props}>
+      <path d="M4 5h16v11H11l-5 4v-4H4z" />
+    </Icon>
+  );
+}
+
 /** Settings list "Tutorials": a card with a play triangle. */
 export function PlayCardIcon(props: SVGProps<SVGSVGElement>) {
   return (

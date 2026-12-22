@@ -208,3 +208,17 @@ export const vitals = mysqlTable(
   },
   (t) => [index("vitals_at").on(t.at)],
 );
+
+/** User feedback (user request 2026-12-22): text and device type only; no account, IP or device id. */
+export const feedback = mysqlTable(
+  "feedback",
+  {
+    id: bigint("id", { mode: "number" }).autoincrement().primaryKey(),
+    at: bigint("at", { mode: "number" }).notNull(),
+    text: text("text").notNull(),
+    device: varchar("device", { length: 16 }).notNull(),
+    installed: boolean("installed").notNull(),
+    done: boolean("done").notNull(),
+  },
+  (t) => [index("feedback_at").on(t.at)],
+);

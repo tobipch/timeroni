@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { FeedbackCard } from "./FeedbackCard";
 import { CountTrend } from "./CountTrend";
 import { VitalsCard } from "./VitalsCard";
 import { useCallback, useEffect, useState } from "react";
@@ -69,6 +70,7 @@ export function AdminScreen() {
     const nRows = data.nSolves + data.nDeletedSolves + data.nSessions;
     body = (
       <>
+        <FeedbackCard />
         <Card sTitle="Accounts (WCA sign-in)">
           <Tile sTestId="admin-accounts" sLabel="Accounts" value={accounts.nTotal} sHint={`${nf.format(accounts.nWithData)} with synced data`} />
           <Tile sTestId="admin-active-1" sLabel="Active today" value={accounts.nActive1} sHint="synced in the last 24 h" />

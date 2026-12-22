@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from "react";
 import { getDataStore } from "@/lib/data/client";
 import { startSync } from "@/lib/sync/client";
 import { startVitals } from "@/lib/vitals/collect";
+import { FeedbackHint } from "@/components/feedback/FeedbackHint";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppNav } from "./AppNav";
 import { BackgroundLayer } from "./BackgroundLayer";
@@ -34,6 +35,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <DataBanners />
         <InstallHint />
         <SetupHint />
+        <FeedbackHint />
       </ErrorBoundary>
       <PageTransition>{children}</PageTransition>
       <AppNav />

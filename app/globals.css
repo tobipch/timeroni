@@ -325,6 +325,11 @@ html[data-solving] :is(.app-nav, .app-banners) {
   visibility: hidden;
 }
 
+/* The feedback banner never shows together with another banner (they come before it in the shell). */
+.app-banners ~ .feedback-hint {
+  display: none;
+}
+
 /* Zen mode: everything but the time (and its close button) is hidden; the close button also hides
    during an attempt. */
 .timer-root[data-zen] .hide-when-active,

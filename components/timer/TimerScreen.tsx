@@ -25,6 +25,7 @@ import { historyLabel, scrambleHistory } from "@/lib/scramble/history";
 import { GoalToast } from "./GoalToast";
 import { SyncNudge } from "./SyncNudge";
 import { getAccount } from "@/lib/sync/client";
+import { setFeedbackHint } from "@/lib/feedback/hint";
 import { isSyncNudgeDue, markNudgeDismissed, markNudgeShown, N_NUDGE_DELAY_MS, N_NUDGE_MIN_SOLVES, readNudgeState } from "@/lib/sync/syncNudge";
 import { FmcEntry, MultiEntry } from "./CountEntry";
 import { RecordCrown, RecordToast, type RecordNews } from "./RecordCrown";
@@ -370,6 +371,7 @@ export function TimerScreen() {
       setActionsVisible(false);
       // The next attempt removes an open or waiting sync nudge silently (not a "Not now").
       setSyncNudge(false);
+      setFeedbackHint(false);
       if (nudgeTimeoutRef.current !== null) window.clearTimeout(nudgeTimeoutRef.current);
       nudgeTimeoutRef.current = null;
       // Until the new solve is committed, nothing (penalty, delete) may act on the previous one.

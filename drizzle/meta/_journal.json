@@ -8,6 +8,13 @@
       "when": 1797934173905,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1797972642776,
+      "tag": "0001_little_tarantula",
+      "breakpoints": true
     }
   ]
 }

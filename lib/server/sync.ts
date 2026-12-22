@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import type { MySql2Database } from "drizzle-orm/mysql2";
 import * as schema from "@/lib/server/db/schema";
 import { nextRev } from "@/lib/server/db/schema";
@@ -155,10 +155,14 @@ export async function takeRateLimit(db: Db, sKey: string, nNow: number, nMax: nu
   return (row?.count ?? 1) <= nMax;
 }
 
-/** Rate limit rows older than this are deleted (longest window: one hour). */
+/** Rate limit rows older than this are deleted (longest window: one hour, except the daily ones). */
 export const N_RATE_KEEP_MS = 2 * 3_600_000;
 
-/** Deletes old rate limit rows (made-up player ids would otherwise stay forever). Run when a room is created. */
+/** Keys of daily limits (feedback) start with this; their rows are kept for a day. */
+export const S_DAY_LIMIT_PREFIX = "day-";
+
+/** Deletes old rate limit rows (made-up player ids would otherwise stay forever). Run when a room is created or feedback is sent. */
 export async function pruneRateLimits(db: Db, nNow: number): Promise<void> {
-  await db.delete(schema.rateLimits).where(lt(schema.rateLimits.windowStart, nNow - N_RATE_KEEP_MS));
+  const { userId, windowStart } = schema.rateLimits;
+  await db.delete(schema.rateLimits).where(sql`${windowStart} < ${nNow - N_RATE_KEEP_MS} and (${userId} not like ${`${S_DAY_LIMIT_PREFIX}%`} or ${windowStart} <= ${nNow - 86_400_000})`);
 }
