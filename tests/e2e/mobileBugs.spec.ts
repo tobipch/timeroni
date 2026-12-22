@@ -127,3 +127,25 @@ test("typing mode: a long scramble starts at the top, below the header", async (
   const box = await scramble.boundingBox();
   expect((box?.y ?? 0) + 1).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0));
 });
+
+test("multiphase on a phone: the solve count stays beside a long session name", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openTimer(page);
+  await createSession(page, "3BLD v7.3 Super long name", "Multiphase", "3BLD");
+  const count = page.getByTestId("header-solve-count");
+  await expect(count).toHaveText("0 solves");
+  await expect(count).toBeInViewport({ ratio: 1 });
+  const pill = page.getByTestId("session-pill");
+  const short = pill.getByText("2 Ph", { exact: true });
+  await expect(short).toBeVisible();
+  // The count is always visible, also on the smallest phones.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(count).toBeInViewport({ ratio: 1 });
+  // The widest phones are 430 px: still the short form only.
+  await page.setViewportSize({ width: 430, height: 932 });
+  await expect(short).toBeVisible();
+  expect((await pill.getByText("PHASES: 2").boundingBox())?.width).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(short).toBeHidden();
+  await expect(count).toBeInViewport({ ratio: 1 });
+});

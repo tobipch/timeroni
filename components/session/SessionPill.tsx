@@ -101,7 +101,11 @@ export function SessionPill({ bTimer = false }: { bTimer?: boolean }) {
       {bTimer && session?.type === "multiphase" && (
         <>
           <Divider />
-          <span className="shrink-0 pr-2.5 text-[15px] max-[430px]:pr-1.5 max-[430px]:text-[13px]">PHASES: {session.nPhases ?? 2}</span>
+          {/* Phones: "2 Ph" leaves the room to the session name and the solve count (user request). */}
+          <span className="shrink-0 pr-2.5 text-[15px] max-[431px]:sr-only">PHASES: {session.nPhases ?? 2}</span>
+          <span aria-hidden="true" className="shrink-0 pr-2 pl-0.5 text-[13px] whitespace-nowrap min-[431px]:hidden">
+            {session.nPhases ?? 2} Ph
+          </span>
         </>
       )}
       {bCompsim && session && (
