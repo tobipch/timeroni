@@ -29,8 +29,9 @@ import {
 import { PageMain } from "@/components/shell/PageMain";
 import { BluetoothSettings } from "./BluetoothSettings";
 
-// The tutorials (scenes, practice fields) load only when Tutorials is opened.
+// The tutorials (scenes, practice fields) and the updates list load only when they are opened.
 const TutorialsPage = dynamic(() => import("@/components/tutorials/TutorialsPage").then((m) => m.TutorialsPage));
+const UpdatesPage = dynamic(() => import("@/components/updates/UpdatesPage").then((m) => m.UpdatesPage));
 const GesturesPage = dynamic(() => import("@/components/tutorials/TutorialsPage").then((m) => m.GesturesPage));
 const StoryViewer = dynamic(() => import("@/components/tutorials/StoryViewer").then((m) => m.StoryViewer));
 const SetupViewer = dynamic(() => import("@/components/tutorials/SetupViewer").then((m) => m.SetupViewer));
@@ -186,6 +187,12 @@ export function SettingsScreen() {
         {group === "sync" && (
           <ErrorBoundary name="Account" bCompact>
             <AccountCard />
+          </ErrorBoundary>
+        )}
+
+        {group === "updates" && (
+          <ErrorBoundary name="Updates" bCompact>
+            <UpdatesPage />
           </ErrorBoundary>
         )}
 

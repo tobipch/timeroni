@@ -439,6 +439,17 @@ export function BubbleIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Settings list "Updates": a megaphone. */
+export function MegaphoneIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" strokeWidth="2" {...props}>
+      <path d="M4 9.5v5a1 1 0 0 0 1 1h3.2l7.8 4v-15l-7.8 4H5a1 1 0 0 0-1 1z" />
+      <path d="M8.5 15.8l1 4h2.6l-.9-2.800" />
+      <path d="M19.5 9.2a4 4 0 0 1 0 5.6" />
+    </Icon>
+  );
+}
+
 /** Settings list "Tutorials": a card with a play triangle. */
 export function PlayCardIcon(props: SVGProps<SVGSVGElement>) {
   return (

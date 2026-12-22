@@ -63,6 +63,7 @@ components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, u
                       battle/ (Cube Battle: BattleTool lobby, BattleRoom, InviteSheet, useBattleRoom actions), prestige/ (Manchester Prestige: PrestigeTool
                       lobby, PrestigeRoom, StoryCard (hero, story sheets), RoundResult (count the sum), HistorySheet, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts /
                       fxArt.ts scenes, sound.ts, usePrestigeRoom actions)
+components/updates/   UpdatesPage (Settings > Updates), useUnseenUpdate (red dot)
 components/feedback/  FeedbackForm (text field + Send), FeedbackSheet (Settings), FeedbackHint (banner on the timer)
 components/export/    ExportScreen (/export: pick sessions, pick formats, result), ImportScreen (/import: file,
                       preview, result), FlowResult (shared end screen)
@@ -99,6 +100,7 @@ lib/rooms/            client.ts (rooms tools in the browser: device identity, po
 lib/smartcube/        tracker.ts (scramble -> cube-frame face turns, scramble progress, solved detection; pure), link.ts (bundle interface),
                       goals.ts (Alg Trainer goals), linearFmc.ts (Linear FMC counting, results)
 lib/tutorials/        content.ts (tutorial cards incl. tools, gestures list), toolIds.ts, shots.json (tap marks of public/tutorials screenshots), setup.ts (Setup questions), progress.ts (seen cards per tutorial, local)
+lib/updates/          updates.ts (list of new features by day, Settings > Updates), seen.ts (newest date, red dot, local)
 lib/feedback/         User feedback: protocol.ts (Zod wire format, limits), hint.ts (banner rules, device state), client.ts (send)
 lib/admin/            stats.ts (Zod model of the admin numbers, formatBytes)
 lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (Prestige rooms),
@@ -139,6 +141,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   (`formatMs`), averages rounded half up (`formatAverageMs` / `roundToPrecision`). No 10-minute special case.
 - No `catch` without handling: show the error, log it, or explain in a comment why it is expected.
 - ASCII only in code and docs.
+- Every new feature users can see gets an entry in `lib/updates/updates.ts` plus `S_LATEST_UPDATE` in
+  `lib/updates/seen.ts` (Settings > Updates; not for bug fixes, security, speed or internal work).
 
 ## Key decisions
 

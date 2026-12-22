@@ -170,6 +170,16 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   Create). Types: `playground` changes its event from the timer pill (each solve keeps its event);
   `timeronly` generates no scrambles (no scramble text or image; the timer starts without waiting).
   Deviation: the event of standard sessions stays editable (earlier user decision).
+- **Updates** (user request 2026-12-22, approved prototype "Updates tab", place "In Settings"): Settings > Updates
+  (`#updates`, above Tutorials; `components/updates/UpdatesPage.tsx`, loaded when opened) lists the new features by
+  day, newest first, each with icon, name and one or two short sentences. **Only new features**: no bug fixes,
+  security, speed or internal work (user request). The newest 10 days show, the rest behind "Show older updates".
+  Every new feature adds an entry to `lib/updates/updates.ts` (its live date) and moves `S_LATEST_UPDATE` in
+  `lib/updates/seen.ts` (a test keeps the two equal; the tab bar loads only that date, not the list). A red dot on
+  the Settings tab and the Updates row shows until the page is opened (localStorage `timeroni.updates.v1`, device
+  only); the days since the last visit are marked "New" during the visit. Before the first visit only the newest
+  day counts, and never for people whose oldest session is not older than it. Tests: `updates.test.ts`,
+  `tests/e2e/updates.spec.ts`.
 - **Tutorials** (user request 2026-12-21, not in CubeTime; mockups in project files `tutorials/`, Tobi chose
   story cards with "Try it"): Settings list has its own "Tutorials" block (between Bluetooth and About). Nothing
   ever pops up or changes pages by itself (Tobi's rule). Settings > Tutorials (`#tutorials`) lists Basics (8 cards)

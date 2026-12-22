@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useState, type ComponentType } from "react";
 import { closeGroup } from "@/components/settings/settingsGroup";
 import { SessionQuickSwitch } from "@/components/session/SessionQuickSwitch";
+import { useUnseenUpdate } from "@/components/updates/useUnseenUpdate";
 import { useLongPress } from "@/components/useLongPress";
 import { ChartIcon, GearIcon, HourglassIcon, ListIcon, TimerIcon, type TabIconProps } from "@/components/Icons";
 
@@ -19,11 +20,13 @@ const A_ITEMS: { sHref: string; sLabel: string; Icon: ComponentType<TabIconProps
  * Icon tab bar as in CubeTime: a 50 px rounded bar (16 px from the sides) above the home indicator,
  * base colour on the timer and card colour elsewhere; the selected tab shows the filled icon and a
  * capsule below it (gradient on the timer). Left side bar on wide screens. Hidden during a solve.
+ * A red dot on Settings: new features under Settings > Updates.
  * A long press on the Sessions tab opens the quick switch and stays on the current screen.
  */
 export function AppNav() {
   const sPath = usePathname();
   const bTimer = sPath === "/";
+  const bUnseenUpdate = useUnseenUpdate();
   const [bQuickSwitch, setQuickSwitch] = useState(false);
   // A route change (Android back gesture, a link) closes the quick switch; it would stay open over the new page.
   const [sQuickSwitchPath, setQuickSwitchPath] = useState(sPath);
@@ -47,7 +50,7 @@ export function AppNav() {
             <Link
               key={sHref}
               href={sHref}
-              aria-label={sLabel}
+              aria-label={sHref === "/settings" && bUnseenUpdate ? "Settings, new updates" : sLabel}
               title={sLabel}
               aria-current={bActive ? "page" : undefined}
               className="relative flex flex-1 items-center justify-center text-fg [-webkit-touch-callout:none] select-none md:h-16 md:flex-none"
@@ -61,6 +64,12 @@ export function AppNav() {
               }}
             >
               <Icon bFilled={bActive} />
+              {sHref === "/settings" && bUnseenUpdate && (
+                <span
+                  data-testid="nav-updates-dot"
+                  className={`absolute top-[calc(50%-16px)] left-[calc(50%+8px)] h-2.5 w-2.5 rounded-full bg-holding ring-2 ${bTimer ? "ring-bg" : "ring-surface"}`}
+                />
+              )}
               {bActive && (
                 <span
                   aria-hidden="true"

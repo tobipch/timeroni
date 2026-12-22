@@ -9,7 +9,7 @@ for (const colorScheme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await openTimer(page);
     const aReport: string[] = [];
-    for (const sPath of ["/", "/times", "/stats", "/sessions", "/settings", "/settings#sync", "/settings#general", "/settings#appearance", "/settings#bluetooth", "/settings#tutorials", "/settings#gestures", "/settings#tutorial-basics", "/settings#tutorial-setup", "/settings#tutorial-tool-prestige", "/settings#tutorial-tool-battle", "/settings#about", "/tools", "/export", "/import"]) {
+    for (const sPath of ["/", "/times", "/stats", "/sessions", "/settings", "/settings#sync", "/settings#general", "/settings#appearance", "/settings#bluetooth", "/settings#updates", "/settings#tutorials", "/settings#gestures", "/settings#tutorial-basics", "/settings#tutorial-setup", "/settings#tutorial-tool-prestige", "/settings#tutorial-tool-battle", "/settings#about", "/tools", "/export", "/import"]) {
       if (sPath !== "/") await page.goto(sPath);
       await page.waitForLoadState("networkidle");
       const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();

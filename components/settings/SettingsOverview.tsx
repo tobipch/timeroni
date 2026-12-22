@@ -1,8 +1,9 @@
 "use client";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { BluetoothIcon, BubbleIcon, ChevronRightIcon, CloudUpIcon, ContrastIcon, DownloadIcon, InfoCircleIcon, PlayCardIcon, SlidersIcon } from "@/components/Icons";
+import { BluetoothIcon, BubbleIcon, ChevronRightIcon, CloudUpIcon, ContrastIcon, DownloadIcon, InfoCircleIcon, MegaphoneIcon, PlayCardIcon, SlidersIcon } from "@/components/Icons";
 import { FeedbackSheet } from "@/components/feedback/FeedbackSheet";
 import { InstallGuide } from "@/components/shell/InstallGuide";
+import { useUnseenUpdate } from "@/components/updates/useUnseenUpdate";
 import { useInstallState, useInstallTarget } from "@/components/shell/InstallHint";
 import { promptInstall } from "@/lib/platform/install";
 import { getAccount, getServerAccount, getServerSyncStatus, getSyncStatus, subscribeAccount, subscribeSyncStatus } from "@/lib/sync/client";
@@ -117,8 +118,9 @@ function FeedbackRow() {
 const S_LIST = "overflow-hidden rounded-[14px] bg-surface";
 const S_ROW = "min-h-[54px] py-2.5 text-[17px]";
 
-/** Top level of Settings (CubeTime's groups as a list): account row, General / Appearance / Bluetooth, Tutorials, Send Feedback, About. */
+/** Top level of Settings (CubeTime's groups as a list): account row, General / Appearance / Bluetooth, Updates / Tutorials, Send Feedback, About. */
 export function SettingsOverview() {
+  const bUnseen = useUnseenUpdate();
   return (
     <nav aria-label="Settings groups" className="flex flex-col gap-6" data-testid="settings-groups">
       <InstallRow />
@@ -136,7 +138,17 @@ export function SettingsOverview() {
           Bluetooth
         </Row>
       </div>
-      <div className={S_LIST}>
+      <div className={`${S_LIST} divide-y divide-surface-2`}>
+        <Row group="updates" sClassName={S_ROW} icon={<Square sBg="bg-[#b8345a]"><MegaphoneIcon /></Square>} sTestId="updates-row">
+          <span className="flex items-center justify-between gap-2">
+            Updates
+            {bUnseen && (
+              <span className="h-2.5 w-2.5 rounded-full bg-holding" data-testid="updates-dot">
+                <span className="sr-only">New</span>
+              </span>
+            )}
+          </span>
+        </Row>
         <Row group="tutorials" sClassName={S_ROW} icon={<Square sBg="bg-[#1f9a6a]"><PlayCardIcon /></Square>} sTestId="tutorials-row">
           Tutorials
         </Row>

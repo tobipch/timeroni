@@ -1,0 +1,167 @@
+/*
+ * Settings > Updates: the new features people can see, newest day first (user request 2026-12-22). Only new
+ * features: no bug fixes, security, speed or internal work. Every new feature adds an entry here (a short name,
+ * one or two short sentences: what it does and where it is) and moves S_LATEST_UPDATE in seen.ts.
+ */
+
+export type UpdateIcon =
+  | "bubble"
+  | "camel"
+  | "trash"
+  | "card"
+  | "sliders"
+  | "cube"
+  | "chart"
+  | "download"
+  | "target"
+  | "stack"
+  | "battle"
+  | "plus"
+  | "grid"
+  | "play"
+  | "hourglass"
+  | "list"
+  | "share"
+  | "smartCube"
+  | "bluetooth"
+  | "history"
+  | "crown"
+  | "pencil"
+  | "timer"
+  | "solver"
+  | "contrast";
+
+/** Part of the app; decides the colour of the icon. */
+export type UpdateArea = "timer" | "scrambles" | "stats" | "tools" | "bluetooth" | "app";
+
+interface UpdateItem {
+  sName: string;
+  sText: string;
+  icon: UpdateIcon;
+  area: UpdateArea;
+}
+
+export interface UpdateDay {
+  /** YYYY-MM-DD, the day it went live. */
+  sDate: string;
+  aItems: readonly UpdateItem[];
+}
+
+/** So many days show at once; older ones wait behind "Show older updates". */
+export const N_RECENT_DAYS = 10;
+
+export const A_UPDATES: readonly UpdateDay[] = [
+  {
+    sDate: "2026-12-22",
+    aItems: [
+      { icon: "bubble", area: "app", sName: "Send Feedback", sText: "Tell us what you like or miss. In Settings, no sign-in needed." },
+      { icon: "camel", area: "tools", sName: "Count the sum yourself", sText: "In Manchester Prestige, add up each round yourself before the app shows the result." },
+      { icon: "trash", area: "tools", sName: "Delete times in the Alg Trainer", sText: "Swipe left to delete your last times, one after the other." },
+    ],
+  },
+  {
+    sDate: "2026-12-21",
+    aItems: [
+      { icon: "card", area: "app", sName: "Tutorials", sText: "Short cards explain the basics, the advanced features and every tool. In Settings." },
+      { icon: "sliders", area: "app", sName: "Setup", sText: "Pick the main settings by comparing them side by side. In Settings, under Tutorials." },
+      { icon: "cube", area: "tools", sName: "Each case once", sText: "The Alg Trainer can go through all your chosen cases, each one once per round." },
+      { icon: "chart", area: "stats", sName: "Averages in the time trend", sText: "The trend in Stats draws lines for up to three of your averages." },
+      { icon: "download", area: "app", sName: "Install guide", sText: "Shows how to install Timeroni on your phone or in your browser." },
+    ],
+  },
+  {
+    sDate: "2026-12-20",
+    aItems: [
+      { icon: "target", area: "scrambles", sName: "X moves to a step", sText: "Scrambles that are a chosen number of moves away from a step, such as the cross. For 2x2, 3x3, 4x4, Pyraminx and Skewb." },
+      { icon: "stack", area: "scrambles", sName: "Relay", sText: "Several puzzles in one solve: 2-4 up to 2-7, Mini Guildford, Minx relay, several 3x3s and more." },
+      { icon: "battle", area: "tools", sName: "Together mode", sText: "Solve as a team in Cube Battle. The times of all players are added up." },
+      { icon: "plus", area: "tools", sName: "Battle times in your session", sText: 'Turn on "Add to my session" to keep your Cube Battle times.' },
+      { icon: "cube", area: "tools", sName: "One Handed in the Alg Trainer", sText: "All 3x3 sets for one-handed solving, with their own times." },
+      { icon: "grid", area: "scrambles", sName: "Scramble image size", sText: "Choose small, medium or large. In Settings, under Appearance." },
+    ],
+  },
+  {
+    sDate: "2026-12-19",
+    aItems: [
+      { icon: "play", area: "timer", sName: "Resume a solve", sText: "Stopped too early? Tap the play button and the same solve continues after a short countdown." },
+    ],
+  },
+  {
+    sDate: "2026-12-17",
+    aItems: [
+      { icon: "hourglass", area: "stats", sName: "New Times tab", sText: "Times are grouped by day, your best ones show their PR rank, and a bar at the edge jumps through long sessions." },
+    ],
+  },
+  {
+    sDate: "2026-12-16",
+    aItems: [
+      { icon: "list", area: "timer", sName: "Quick switch", sText: "Hold the Sessions tab to change your session from any screen." },
+      { icon: "share", area: "stats", sName: "Export a day", sText: "Save all solves of one day as a CSV file. In the daily stats." },
+    ],
+  },
+  {
+    sDate: "2026-12-15",
+    aItems: [
+      { icon: "smartCube", area: "bluetooth", sName: "Smart cubes", sText: "Connect a GAN or MoYu cube. The timer starts with your first turn and stops when the cube is solved." },
+      { icon: "bluetooth", area: "bluetooth", sName: "GAN Bluetooth timer", sText: "Connect a GAN Smart Timer or Halo and your times are saved by themselves." },
+      { icon: "target", area: "tools", sName: "Linear FMC", sText: "Solve a smart cube in as few turns as you can. Every turn counts." },
+    ],
+  },
+  {
+    sDate: "2026-12-13",
+    aItems: [
+      { icon: "history", area: "scrambles", sName: "Scramble history", sText: "Swipe the scramble to see the scrambles of your last 12 solves." },
+      { icon: "crown", area: "stats", sName: "PB badges for averages", sText: "Averages of up to 12 solves get a badge when they are among your ten best." },
+    ],
+  },
+  {
+    sDate: "2026-12-11",
+    aItems: [
+      { icon: "grid", area: "scrambles", sName: "Big cube methods", sText: "Scrambles for single steps of Yau, Redux and Hoya. For 5x5, 6x6 and 7x7." },
+    ],
+  },
+  {
+    sDate: "2026-12-10",
+    aItems: [
+      { icon: "pencil", area: "tools", sName: "Your own algorithms", sText: "Add your own algorithm to any case in the Alg Trainer. New sets for Skewb, 5x5 and FTO." },
+      { icon: "crown", area: "stats", sName: "PB badges", sText: "Your 2nd to 10th best singles get a badge once a session has 300 solves." },
+    ],
+  },
+  {
+    sDate: "2026-12-07",
+    aItems: [
+      { icon: "share", area: "tools", sName: "Invite to Cube Battle", sText: "Invite friends to your room with a link or a QR code." },
+      { icon: "timer", area: "app", sName: "Home screen shortcuts", sText: "Hold the app icon on Android to open Cube Battle, Stats and more." },
+    ],
+  },
+  {
+    sDate: "2026-12-05",
+    aItems: [
+      { icon: "crown", area: "stats", sName: "Record crowns", sText: "A solve at or under a national, continental or world record gets a crown." },
+      { icon: "pencil", area: "timer", sName: "FMC and MultiBLD", sText: "Enter your results for both events, with an event clock." },
+      { icon: "cube", area: "tools", sName: "More Alg Trainer sets", sText: "OLL, COLL, ZBLL, CMLL, CLL, EG-1, EG-2 and L4E." },
+    ],
+  },
+  {
+    sDate: "2026-12-04",
+    aItems: [
+      { icon: "target", area: "tools", sName: "Goals", sText: "Set daily goals, such as a number of solves or an average to beat." },
+      { icon: "solver", area: "tools", sName: "Solver", sText: "Shows the shortest cross, first block and other first steps for a scramble." },
+      { icon: "cube", area: "tools", sName: "Alg Trainer", sText: "Practice PLL cases with a timer." },
+      { icon: "chart", area: "stats", sName: "Daily stats", sText: "Your days in a calendar, your streak and the last 7 days." },
+      { icon: "contrast", area: "app", sName: "Themes and background image", sText: "Pick a colour theme or use your own picture. In Settings, under Appearance." },
+    ],
+  },
+  {
+    sDate: "2026-12-03",
+    aItems: [
+      { icon: "battle", area: "tools", sName: "Cube Battle", sText: "Race friends online with the same scramble for everyone." },
+    ],
+  },
+  {
+    sDate: "2026-12-02",
+    aItems: [
+      { icon: "camel", area: "tools", sName: "Manchester Prestige", sText: "A group game with rounded times and a story, played together online." },
+    ],
+  },
+];
