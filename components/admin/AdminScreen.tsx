@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { CountTrend } from "./CountTrend";
 import { VitalsCard } from "./VitalsCard";
 import { useCallback, useEffect, useState } from "react";
 import { adminStatsSchema, formatBytes, type AdminStats } from "@/lib/admin/stats";
@@ -63,7 +64,7 @@ export function AdminScreen() {
       </p>
     );
   else {
-    const { accounts, data, storage, rooms, limit } = state.stats;
+    const { accounts, data, trend, storage, rooms, limit } = state.stats;
     const nPercent = (storage.nDatabaseBytes / storage.nLimitBytes) * 100;
     const nRows = data.nSolves + data.nDeletedSolves + data.nSessions;
     body = (
@@ -76,12 +77,21 @@ export function AdminScreen() {
           <Tile sTestId="admin-new-7" sLabel="New 7 days" value={accounts.nNew7} />
           <Tile sTestId="admin-new-30" sLabel="New 30 days" value={accounts.nNew30} />
         </Card>
+        <CountTrend sTitle="Accounts since release" sTestId="admin-trend-accounts" nStart={trend.nStart} aTotals={trend.aAccounts} />
         <Card sTitle="Synced data">
           <Tile sTestId="admin-solves" sLabel="Solves" value={data.nSolves} />
-          <Tile sTestId="admin-solves-7" sLabel="Solves 7 days" value={data.nSolvesChanged7} sHint="new or changed" />
           <Tile sTestId="admin-sessions" sLabel="Sessions" value={data.nSessions} />
+          <Tile sTestId="admin-solves-1" sLabel="Solves 24 hours" value={data.nSolves1} />
+          <Tile sTestId="admin-solves-7" sLabel="Solves 7 days" value={data.nSolves7} />
           <Tile sTestId="admin-deleted" sLabel="Deleted solves" value={data.nDeletedSolves} sHint="kept as delete markers" />
         </Card>
+        <CountTrend
+          sTitle="Solves since release"
+          sTestId="admin-trend-solves"
+          nStart={trend.nStart}
+          aTotals={trend.aSolves}
+          sNote={trend.nSolvesBefore > 0 ? `Without ${nf.format(trend.nSolvesBefore)} imported solves from before the release.` : undefined}
+        />
         <Card sTitle="Storage">
           <Tile sTestId="admin-db-size" sLabel="Database" value={formatBytes(storage.nDatabaseBytes)} sHint={`${nPercent.toFixed(nPercent < 1 ? 2 : 1)} % of ${formatBytes(storage.nLimitBytes)}`} />
           <Tile sTestId="admin-sync-size" sLabel="Synced data" value={formatBytes(storage.nSyncBytes)} sHint={nRows > 0 ? `~${Math.round(storage.nSyncBytes / nRows)} B per record` : undefined} />

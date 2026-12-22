@@ -11,7 +11,8 @@ test.afterEach(async ({ page }) => {
 const STATS = {
   nGeneratedAt: Date.UTC(2026, 11, 6, 12),
   accounts: { nTotal: 1234, nWithData: 1000, nNew7: 12, nNew30: 40, nActive1: 55, nActive7: 210, nActive30: 480 },
-  data: { nSolves: 2_500_000, nDeletedSolves: 3000, nSessions: 4200, nSolvesChanged7: 81_000 },
+  data: { nSolves: 2_500_000, nDeletedSolves: 3000, nSessions: 4200, nSolves1: 9_400, nSolves7: 81_000 },
+  trend: { nStart: Date.UTC(2026, 10, 29), aAccounts: [1, 5, 9, 9, 14, 15, 16, 16], aSolves: [120, 900, 2400, 4100, 7300, 9000, 12_500, 14_200], nSolvesBefore: 40_000 },
   storage: { nDatabaseBytes: 850_000_000, nSyncBytes: 830_000_000, nLimitBytes: 1e9 },
   rooms: { nPrestigeRooms: 2, nPrestigePlayers: 7, nBattleRooms: 1, nBattlePlayers: 2 },
   vitals: {
@@ -34,6 +35,16 @@ test("admin page: link in the account card for admins, basic numbers, storage me
   await expect(page.getByTestId("admin-accounts")).toContainText("1,234");
   await expect(page.getByTestId("admin-active-7")).toContainText("210");
   await expect(page.getByTestId("admin-solves")).toContainText("2,500,000");
+  await expect(page.getByTestId("admin-solves-1")).toContainText("9,400");
+  await expect(page.getByTestId("admin-solves-7")).toContainText("81,000");
+  // Trends: the total today; a tap or the mouse on the line shows that day.
+  await expect(page.getByTestId("admin-trend-accounts").getByRole("status")).toHaveText("16");
+  const solveTrend = page.getByTestId("admin-trend-solves");
+  await expect(solveTrend).toContainText("Without 40,000 imported solves");
+  const chart = solveTrend.getByRole("img");
+  await chart.scrollIntoViewIfNeeded();
+  await chart.hover({ position: { x: 1, y: 40 } });
+  await expect(solveTrend.getByRole("status")).toHaveText("120 (+120)");
   await expect(page.getByTestId("admin-db-size")).toContainText("850.0 MB");
   await expect(page.getByTestId("admin-db-size")).toContainText("85.0 % of 1.00 GB");
   await expect(page.getByRole("meter", { name: "Database storage used" })).toHaveAttribute("aria-valuenow", "85");

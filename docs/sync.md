@@ -84,7 +84,10 @@ conventions apply here too.
   `isAdmin`, also `bAdmin` in /api/account, which shows an "Admin" link in the Account card). `GET /api/admin`
   (401 / 403 / 503 otherwise): accounts total / with data / new 7 + 30 days / active 1, 7, 30 days (by
   `users.last_sync_at`, migration 0004, written by /api/sync at most every 10 minutes per user), solves,
-  sessions, deleted solves (tombstones), solves new or changed in 7 days (by updatedAt), database and
+  sessions, deleted solves (tombstones), solves of the last 24 hours and 7 days, trends of accounts and solves
+  since the release (user request 2026-12-22; `CountTrend`, running totals per UTC day from `N_RELEASE_MS`
+  = 2026-11-29; solves count at the time they were done, so edits and imports of old solves do not distort them;
+  imported solves from before the release are left out and named below the chart; deleted ones never count), database and
   sync_records size (InnoDB data + index length from information_schema) against 100 GB (`N_DB_LIMIT_BYTES`, user decision 2026-12-22), active Prestige / Battle rooms and players,
   and the accounts near the sync record limit ("Sync limit" card).
   Only signed-in accounts are counted: devices without sign-in send nothing (no page-view analytics).

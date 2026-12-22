@@ -17,7 +17,17 @@ export const adminStatsSchema = z.object({
     nSolves: z.number(),
     nDeletedSolves: z.number(),
     nSessions: z.number(),
-    nSolvesChanged7: z.number(),
+    /** By the time of the solve, not of its upload (imports of old solves do not count). */
+    nSolves1: z.number(),
+    nSolves7: z.number(),
+  }),
+  /** Running totals at the end of each UTC day since the release; the last entry is today. */
+  trend: z.object({
+    nStart: z.number(),
+    aAccounts: z.array(z.number()),
+    aSolves: z.array(z.number()),
+    /** Solves done before the release (imported from other timers), not part of aSolves. */
+    nSolvesBefore: z.number(),
   }),
   storage: z.object({
     nDatabaseBytes: z.number(),
@@ -39,6 +49,17 @@ export const adminStatsSchema = z.object({
   }),
 });
 export type AdminStats = z.infer<typeof adminStatsSchema>;
+
+/** First day the app was online (UTC): start of the trends on the admin page. */
+export const N_RELEASE_MS = Date.UTC(2026, 10, 29);
+
+/** Axis values from 0 to at least nMax in whole steps of 1, 2 or 5 times a power of ten (at most 5 values). */
+export function countTicks(nMax: number): number[] {
+  let nStep = 1;
+  for (let i = 0; nStep * 4 < nMax; i++) nStep *= i % 3 === 1 ? 2.5 : 2;
+  const nSteps = Math.max(1, Math.ceil(nMax / nStep));
+  return Array.from({ length: nSteps + 1 }, (_, i) => i * nStep);
+}
 
 /** "1.2 MB", "340 kB", "512 B" (decimal units; no decimals from 100 GB). */
 export function formatBytes(nBytes: number): string {
