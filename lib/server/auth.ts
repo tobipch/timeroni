@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 import type { OAuthConfig } from "next-auth/providers";
 import { getDb } from "@/lib/server/db/client";
+import { isDbPaused } from "@/lib/server/env";
 import { upsertUser } from "@/lib/server/sync";
 
 /** The part of the WCA profile ("/api/v0/me", scope "public") that Timeroni keeps. */
@@ -39,7 +40,8 @@ export const { handlers, auth } = NextAuth({
       if (profile) {
         const me = (profile as unknown as WcaProfile).me;
         const user = { id: String(me.id), wcaId: me.wca_id ?? null, name: me.name, avatarUrl: me.avatar?.thumb_url ?? null };
-        await upsertUser(getDb(), user, Date.now());
+        // During a database move nothing is written; the first sync after it creates the row (ensureUser).
+        if (!isDbPaused()) await upsertUser(getDb(), user, Date.now());
         token.sub = user.id;
         token.name = user.name;
         token.picture = user.avatarUrl;

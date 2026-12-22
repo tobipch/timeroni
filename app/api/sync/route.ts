@@ -1,6 +1,6 @@
 import { auth } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db/client";
-import { isSyncConfigured } from "@/lib/server/env";
+import { isDbPaused, isSyncConfigured } from "@/lib/server/env";
 import { touchLastSync } from "@/lib/server/admin";
 import { ensureUser, handleSync, takeRateLimit } from "@/lib/server/sync";
 import { N_BODY_MAX_BYTES, syncRequestSchema } from "@/lib/sync/protocol";
@@ -14,6 +14,7 @@ function error(nStatus: number, sMessage: string): Response {
 /** One sync round (spec): signed-in users only, rate limited, size limited, validated with Zod. */
 export async function POST(request: Request): Promise<Response> {
   if (!isSyncConfigured()) return error(503, "Sync is not set up on this server.");
+  if (isDbPaused()) return error(503, "Sync is paused for maintenance.");
   const session = await auth();
   const sUserId = session?.user?.id;
   if (!sUserId) return error(401, "Not signed in.");

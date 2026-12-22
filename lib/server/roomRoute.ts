@@ -1,6 +1,6 @@
 import type * as z from "zod/mini";
 import { getDb } from "@/lib/server/db/client";
-import { isPrestigeConfigured } from "@/lib/server/env";
+import { isDbPaused, isPrestigeConfigured } from "@/lib/server/env";
 import { clientIpKey } from "@/lib/server/clientIp";
 import { takeRoomLimits } from "@/lib/server/roomLimits";
 import { RoomError } from "@/lib/server/rooms";
@@ -25,7 +25,7 @@ interface RoomApi<Req extends { action: string; pid: string }> {
  * body size checked, rate limited per IP address and device. Rooms need only the database.
  */
 export async function postRoom<Req extends { action: string; pid: string }>(request: Request, api: RoomApi<Req>): Promise<Response> {
-  if (!isPrestigeConfigured()) return error(503, "unavailable");
+  if (!isPrestigeConfigured() || isDbPaused()) return error(503, "unavailable");
   if (Number(request.headers.get("content-length") ?? 0) > api.nBodyMaxBytes) return error(413, "invalid");
   const sBody = await request.text();
   if (sBody.length > api.nBodyMaxBytes) return error(413, "invalid");

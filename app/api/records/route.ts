@@ -3,7 +3,7 @@ import { countryByIso2 } from "@/lib/records/countries";
 import { buildRegionRecords, wcaRecordsSchema } from "@/lib/records/records";
 import { clientIpKey } from "@/lib/server/clientIp";
 import { getDb } from "@/lib/server/db/client";
-import { isPrestigeConfigured } from "@/lib/server/env";
+import { isDbPaused, isPrestigeConfigured } from "@/lib/server/env";
 import { takeRateLimit } from "@/lib/server/sync";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export async function GET(request: Request): Promise<Response> {
   if (!RE_WCA_ID.test(sWcaId) && !countryByIso2(sIso2)) return Response.json({ sError: "Give a WCA ID or a country." }, { status: 400 });
   try {
     // Every new WCA ID costs a request to the WCA: limited per IP address (needs the database; without it, no limit).
-    if (isPrestigeConfigured() && !(await takeRateLimit(getDb(), `iprec:${clientIpKey(request)}`, Date.now(), N_RECORDS_IP_RATE_MAX))) {
+    if (isPrestigeConfigured() && !isDbPaused() && !(await takeRateLimit(getDb(), `iprec:${clientIpKey(request)}`, Date.now(), N_RECORDS_IP_RATE_MAX))) {
       return Response.json({ sError: "Too many requests. Try again in a minute." }, { status: 429, headers: { "Cache-Control": "no-store" } });
     }
     if (RE_WCA_ID.test(sWcaId)) {
