@@ -368,6 +368,17 @@ html[data-solving] :is(.app-nav, .app-banners) {
   }
 }
 
+/* The round's times stand there in a comp sim: on a phone browser's low screen the banner stays over the cards. */
+@media (max-height: 720px) {
+  body:has(.round-progress) .timer-banner {
+    bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+}
+/* Buttons below the time (penalty bar, "Too fast?") win: in a phone browser the banner would cover them. */
+body:has(.timer-actions) .timer-banner {
+  visibility: hidden;
+}
+
 /* The feedback banner never shows together with another banner (they come before it in the shell). */
 .app-banners ~ .feedback-hint {
   display: none;
@@ -519,8 +530,12 @@ html[data-tool] :is(.app-nav, .app-banners) {
   --flame-a: #ff5b1f;
   --flame-b: #ffcc33;
 }
-/* A banner stands where the badge is: no half covered badge. */
-body:has(.timer-banner) .streak { visibility: hidden; }
+/* A raised banner stands where the badge is: no half covered badge. */
+@media (min-height: 620.1px) and (max-width: 47.99rem) {
+  body:has(.timer-banner) .streak {
+    visibility: hidden;
+  }
+}
 .streak-t1 { color: #ff8d49; background: rgb(255 141 73 / 0.16); }
 .streak-t2 { color: #ff9a4d; background: rgb(255 120 40 / 0.2); box-shadow: 0 0 8px rgb(255 140 40 / 0.35); }
 .streak-t3 { color: #ffa04d; background: rgb(255 110 30 / 0.25); box-shadow: 0 0 14px rgb(255 140 40 / 0.55); }

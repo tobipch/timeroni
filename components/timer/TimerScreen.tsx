@@ -1138,7 +1138,7 @@ export function TimerScreen() {
         </p>
       )}
       {bMisstart && (
-        <p className="hide-when-active flex items-center gap-1 text-[15px] text-muted" data-testid="misstart">
+        <p className="timer-actions hide-when-active flex items-center gap-1 text-[15px] text-muted" data-testid="misstart">
           Too fast?
           <button
             type="button"

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consoleProblems, openTimer } from "./helpers";
+import { consoleProblems, openTimer, swipe } from "./helpers";
 
 // The API is mocked (the server rules are covered by tests/unit/feedback.test.ts).
 test.use({ serviceWorkers: "block" });
@@ -108,6 +108,22 @@ test("banner: writing and sending in place never starts the timer", async ({ pag
   await expect(hint).toContainText("Thank you!");
   await expect(hint).toHaveCount(0, { timeout: 8000 });
   expect((await state(page)).nAnsweredAt).toBeGreaterThan(0);
+});
+
+test("banner: gives way to the penalty bar on the low screen of a phone browser", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "phones only");
+  await page.setViewportSize({ width: 390, height: 664 });
+  await openTimer(page);
+  await seedRegularUser(page);
+  await page.reload();
+  const hint = page.getByTestId("feedback-hint");
+  await expect(hint).toBeVisible();
+  await swipe(page, "down");
+  await expect(hint).toBeHidden();
+  await page.getByTestId("post-solve").getByRole("button", { name: "+2" }).click();
+  await expect(page.getByTestId("time")).toHaveText(/\+$/);
+  await swipe(page, "up");
+  await expect(hint).toBeVisible();
 });
 
 test("banner: never together with another banner", async ({ page }) => {

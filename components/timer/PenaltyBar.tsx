@@ -39,7 +39,7 @@ export function PenaltyBar({ penalty, bShowAdd, onPenalty, onAddTime, onResume }
   };
 
   return (
-    <div className="hide-when-active rise-in flex flex-col items-center gap-1">
+    <div className="timer-actions hide-when-active rise-in flex flex-col items-center gap-1">
       <div className="flex h-[35px] items-center rounded-md bg-surface-2 px-1" data-testid="post-solve">
         {penalty !== null && (
           <>

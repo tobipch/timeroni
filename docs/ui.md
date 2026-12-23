@@ -48,7 +48,9 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   iPhone / iPad Safari with Share in the "..." menu from Safari 26 on iPhone, other iOS browser, iOS in-app
   browser, computer). Banner on the timer screen only, in the free space above the
   bottom cards (`.timer-banner`, user request 2026-12-23: it covered the averages; in typing mode and on screens up to 620 px
-  high still over the cards, on wide screens between them): Android Chrome shows it only after Chrome's own
+  high still over the cards, on wide screens between them; hidden while the penalty bar or "Too fast?" shows,
+  `.timer-actions`, which it would cover in a phone browser, and
+  over the cards in a comp sim up to 720 px high): Android Chrome shows it only after Chrome's own
   `beforeinstallprompt` (no event = installed already or not installable), and "Install" opens Chrome's dialog;
   Chrome refuses that dialog without a tap, so it cannot open by itself. Other Android browsers and in-app
   browsers always go to Chrome ("Open in Chrome" = `intent://` link with package `com.android.chrome`; user

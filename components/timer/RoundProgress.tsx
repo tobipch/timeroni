@@ -22,7 +22,7 @@ export function RoundProgress({ round, sEvent, nDp }: { round: Round | null; sEv
   const nSize = bRunning || bFinished ? round.nSize : roundSize(sEvent);
   const aTrimmed = bFinished ? windowEntries(aShown.map(effectiveMs), aShown.length - 1, aShown.length, round.format !== "ao5").map((e) => e.bTrimmed) : [];
   return (
-    <div className="hide-when-active flex w-full max-w-sm flex-col items-center gap-2" data-testid="round-progress">
+    <div className="round-progress hide-when-active flex w-full max-w-sm flex-col items-center gap-2" data-testid="round-progress">
       <p className="text-xl font-semibold" data-testid="round-info">
         {bFinished ? (
           <>
