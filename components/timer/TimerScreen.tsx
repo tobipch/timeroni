@@ -931,6 +931,13 @@ export function TimerScreen() {
     };
   }, [bManual, idleText, queue, saveSolve, saveResumed, setTimeText]);
 
+  // Away from the timer no further scrambles are prepared: the tools need the search for themselves. (After the
+  // engine's effect, whose cleanup may resume the queue.)
+  useEffect(() => {
+    queue.resume();
+    return () => queue.pause();
+  }, [queue]);
+
   const setPenalty = (penalty: Penalty) => {
     const sId = lastSolveIdRef.current;
     if (sId && !bAwaitingSaveRef.current) void getDataStore().setPenalty(sId, penalty);

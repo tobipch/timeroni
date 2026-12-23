@@ -1,6 +1,6 @@
 /**
- * The prefetched next scramble per queue key, kept across app starts and tab switches (localStorage, device
- * state): the timer shows it at once instead of loading cubing.js and searching first (4x4x4: seconds).
+ * The prefetched next scrambles per queue key, kept across app starts and tab switches (localStorage, device
+ * state): the timer shows one at once instead of loading cubing.js and searching first (4x4x4: seconds).
  * Every scramble is used once: taking it removes it, also for other tabs.
  */
 const S_KEY = "timeroni.nextScrambles.v1";
@@ -9,12 +9,16 @@ const S_KEY = "timeroni.nextScrambles.v1";
  * app in the background must not swap it for another one while the cube is being scrambled with it.
  */
 const S_SHOWN_KEY = "timeroni.shownScrambles.v1";
+/** Scrambles kept ready per key. */
+export const N_STOCK = 3;
 /** Keys kept (events and scramble types used last). */
 const N_MAX_KEYS = 20;
 
 export interface ScrambleStash {
   take(sQueueKey: string): string | null;
-  /** False when it could not be stored (storage full or blocked). */
+  /** Scrambles in stock for the key. */
+  count(sQueueKey: string): number;
+  /** Adds one to the stock unless it is full; false when it could not be stored (storage full or blocked). */
   put(sQueueKey: string, sScramble: string): boolean;
   /** The scramble shown last for this key and not used yet; reading keeps it. */
   shown(sQueueKey: string): string | null;
@@ -42,6 +46,15 @@ export const scrambleStash: ScrambleStash = {
       return null;
     }
   },
+  count(sQueueKey) {
+    try {
+      return read().filter((e) => e[0] === sQueueKey).length;
+    } catch (error) {
+      // As in take(): the next put replaces what is broken.
+      console.warn("Prepared scrambles not readable", error);
+      return 0;
+    }
+  },
   put(sQueueKey, sScramble) {
     let aEntries: [string, string][] = [];
     try {
@@ -50,7 +63,11 @@ export const scrambleStash: ScrambleStash = {
       console.warn("Prepared scrambles replaced", error);
     }
     try {
-      localStorage.setItem(S_KEY, JSON.stringify([[sQueueKey, sScramble], ...aEntries.filter((e) => e[0] !== sQueueKey)].slice(0, N_MAX_KEYS)));
+      // The key used last comes first; the oldest keys drop out.
+      // A full stock stays as it is: every start searches one more, also when it shows the kept scramble.
+      const aOwn = [...aEntries.filter((e) => e[0] === sQueueKey), [sQueueKey, sScramble]].slice(0, N_STOCK);
+      const setKeys = new Set([...new Set(aEntries.map((e) => e[0]).filter((s) => s !== sQueueKey))].slice(0, N_MAX_KEYS - 1));
+      localStorage.setItem(S_KEY, JSON.stringify([...aOwn, ...aEntries.filter((e) => setKeys.has(e[0]))]));
       return true;
     } catch (error) {
       // The prefetched scramble then stays in memory only.

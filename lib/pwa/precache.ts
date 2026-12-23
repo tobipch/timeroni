@@ -8,6 +8,8 @@ export const A_APP_PAGES = ["/", "/times", "/stats", "/sessions", "/settings", "
 export interface PrecacheManifest {
   sVersion: string;
   aUrls: string[];
+  /** Content hash per asset (pages have none): an update takes unchanged files from the installed version. */
+  M_hashes: Record<string, string>;
 }
 
 function listFiles(sDir: string): string[] {
@@ -32,6 +34,7 @@ function listFiles(sDir: string): string[] {
  */
 export function collectPrecache(sRoot: string): PrecacheManifest {
   const hash = createHash("sha256");
+  const M_hashes: Record<string, string> = {};
   const aAssets: { sUrl: string; sFile: string }[] = [
     ...listFiles(path.join(sRoot, ".next", "static")).map((sFile) => ({
       sFile,
@@ -48,11 +51,14 @@ export function collectPrecache(sRoot: string): PrecacheManifest {
     .sort((a, b) => a.sUrl.localeCompare(b.sUrl));
 
   for (const asset of aAssets) {
+    const content = readFileSync(asset.sFile);
     hash.update(asset.sUrl);
-    hash.update(readFileSync(asset.sFile));
+    hash.update(content);
+    M_hashes[asset.sUrl] = createHash("sha256").update(content).digest("hex").slice(0, 12);
   }
   return {
     sVersion: hash.digest("hex").slice(0, 16),
     aUrls: [...A_APP_PAGES, "/manifest.webmanifest", ...aAssets.map((a) => a.sUrl)],
+    M_hashes,
   };
 }

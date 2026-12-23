@@ -225,4 +225,33 @@ test.describe("server mocked", () => {
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)));
     await expect(page.getByText("This room does not exist (any more).")).toHaveCount(0);
   });
+
+  test("asks every second while only the others are missing (server mocked)", async ({ page }) => {
+    const aPollsWaiting: number[] = [];
+    let nMyMs: number | null = null;
+    let nVersion = 1;
+    await page.route("**/api/battle", async (route) => {
+      const request = route.request().postDataJSON() as { action: string; pid: string; ms?: number };
+      if (request.action === "submit") {
+        nMyMs = request.ms ?? null;
+        nVersion++;
+      }
+      if (request.action === "poll") {
+        if (nMyMs !== null) aPollsWaiting.push(Date.now());
+        return route.fulfill({ json: { bUnchanged: true, nVersion } });
+      }
+      const members = [request.pid, "p-anna"].map((pid) => ({ pid, name: pid === "p-anna" ? "Anna" : "Tobi", bActive: true, nSince: 1 }));
+      const state = { code: "KXRT", nVersion, nRound: 1, event: "333", mode: "battle", sScramble: "R U2 F'", notice: null, members, aSubmitted: nMyMs === null ? [] : [request.pid], nMyMs, rounds: [] };
+      await route.fulfill({ json: { bUnchanged: false, state } });
+    });
+    await openBattle(page);
+    await page.getByLabel("Your name").fill("Tobi");
+    await page.getByRole("button", { name: "Create room" }).click();
+    await page.getByRole("button", { name: "Enter time" }).click();
+    await page.getByRole("textbox", { name: "Enter time" }).fill("12.34");
+    await page.getByRole("textbox", { name: "Enter time" }).press("Enter");
+    await expect.poll(() => aPollsWaiting.length, { timeout: 15_000 }).toBeGreaterThanOrEqual(5);
+    // Four intervals of 1 s (at the normal 2 s they would take 8 s).
+    expect((aPollsWaiting[4] ?? Infinity) - (aPollsWaiting[0] ?? 0)).toBeLessThan(7000);
+  });
 });
