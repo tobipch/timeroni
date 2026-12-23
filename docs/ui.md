@@ -50,7 +50,8 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   first 3x3 scramble and its image at once (`preload.json`, written by `scripts/build-cubing.mjs`) instead of one
   import level per round trip; `/vendor/cubing/chunk-*` is immutable (hash in the name), so the search worker and
   the service worker do not fetch it again; the service worker registers only 3 s after the first scramble (10 s at
-  most), because storing the whole app competed with it. three.js (cubing.js 3D view, 0.5 MB) is not bundled.
+  most), because storing the whole app competed with it. Files that only the search worker imports are fetched into
+  the HTTP cache, not module-preloaded: WebKit warns about preloads the page itself does not use. three.js (cubing.js 3D view, 0.5 MB) is not bundled.
 - **Install guidance** (user choice 2026-12-21, replaces the iOS-only hint): `lib/platform/installTarget.ts`
   picks the case from the user agent (installed, Android Chrome, other Android browser or in-app browser,
   iPhone / iPad Safari with Share in the "..." menu from Safari 26 on iPhone, other iOS browser, iOS in-app

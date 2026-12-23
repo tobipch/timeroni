@@ -34,14 +34,19 @@ const { metafile } = await build({
 // What a first visit needs for a 3x3x3 scramble and its image. The files import each other several levels
 // deep; the page asks for all of them at once instead of one level per round trip (lib/pwa/firstVisit.ts).
 const M_outputs = metafile.outputs;
-const aNeeded = [/\/cubing-scramble-entry/, /\/cubing-twisty-entry/, /\/search-worker-entry/, /\/inside-/, /\/search-dynamic-solve-3x3x3/, /\/puzzles-dynamic-3x3x3/];
-const setFiles = new Set(
-  aNeeded.map((re) => {
-    const sFile = Object.keys(M_outputs).find((s) => re.test(`/${M_outputs[s].entryPoint ?? ""}`));
-    if (!sFile) throw new Error(`cubing.js changed: no output for ${re}`);
-    return sFile;
-  }),
-);
-for (const sFile of setFiles) for (const i of M_outputs[sFile].imports) if (i.kind === "import-statement") setFiles.add(i.path);
-const aPreload = [...setFiles].filter((s) => M_outputs[s].bytes > 0).map((s) => s.replace(/^public/, ""));
-await writeFile(`${sOutDir}/preload.json`, JSON.stringify(aPreload));
+/** The outputs of these entry points and everything they import statically. */
+function filesOf(aEntries) {
+  const setFiles = new Set(
+    aEntries.map((re) => {
+      const sFile = Object.keys(M_outputs).find((s) => re.test(`/${M_outputs[s].entryPoint ?? ""}`));
+      if (!sFile) throw new Error(`cubing.js changed: no output for ${re}`);
+      return sFile;
+    }),
+  );
+  for (const sFile of setFiles) for (const i of M_outputs[sFile].imports) if (i.kind === "import-statement") setFiles.add(i.path);
+  return [...setFiles].filter((s) => M_outputs[s].bytes > 0).map((s) => s.replace(/^public/, ""));
+}
+const aPage = filesOf([/\/cubing-scramble-entry/, /\/cubing-twisty-entry/, /\/search-worker-entry/, /\/puzzles-dynamic-3x3x3/]);
+// Only the search worker imports these; the page must not preload them as its own modules (WebKit warns).
+const aWorker = filesOf([/\/inside-/, /\/search-dynamic-solve-3x3x3/]).filter((s) => !aPage.includes(s));
+await writeFile(`${sOutDir}/preload.json`, JSON.stringify({ aPage, aWorker }));
