@@ -54,7 +54,7 @@ components/tutorials/ TutorialsPage (+ GesturesPage), StoryViewer (story cards),
 components/settings/  SettingsScreen (Account card, CubeTime cards General / Appearance / Help & About Us, then
                       storage status and error log), AccountCard (WCA sign-in, sync status)
 components/stats/     StatsScreen, StatsCards (BEST | CURRENT), CompsimBlocks, StatsBlock, TrendCard (Trend | Spread) + DistributionChart (SVG/CSS),
-                      TrendDetail (sheet: all solves, zoom, DNF marks, selectable points),
+                      TrendView (big trend sheet: periods, readout, list) + TrendPlot (its chart),
                       StatsDetail (average sheet), DailyBlock (heatmap, streak, day, last 7 days)
 components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, useToolTimer (timer machine of every tool),
                       TimerOnlyTool, ScrambleOnlyTool, ScrambleGeneratorTool, CalculatorTool, RoomTimer (timer of the rooms
@@ -70,9 +70,9 @@ components/export/    ExportScreen (/export: pick sessions, pick formats, result
 lib/timer/            machine.ts (pure state machine incl. multiphase, Bluetooth timer events), ganProtocol.ts (GAN timer packets), time.ts, inspection.ts, manualEntry.ts,
                       gesture.ts (swipe recognition), eventClock.ts (FMC / MultiBLD clock)
 lib/stats/            average.ts (aoN, mean, trimming), rolling.ts (all windows, best), format.ts (formatStat),
-                      charts.ts also has the detailed-trend helpers (trendScale, trendY, visible range, zoom),
+                      trendView.ts (big time trend: periods, list, lines, axes, zoom),
                       summary.ts (session stats, quick stats, BLD, phases, isBestSingle), prediction.ts
-                      (BPA/WPA, target), charts.ts (window trimming, distribution, overview trend, smooth path),
+                      (BPA/WPA, target), charts.ts (window trimming, distribution, overview trend),
                       shareText.ts (Copy Average text), compsim.ts (rounds, compsimStats), calculator.ts (Tools),
                       timeGroups.ts (Times tab groups, PR ranks, scrubber marks), daily.ts (day keys with day start, day summaries, streak, heatmap), multi.ts (MultiBLD
                       points, ranking, limit, summary)

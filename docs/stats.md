@@ -39,11 +39,7 @@ and conventions apply here too.
   BLD shows the single successes); best-single staircase dashed in `--color-pb-step`; axis
   min..max(p98, largest line max), "nice" ticks; x labels
   years (closer than 12 % of the width -> earlier one dropped) or "first" / "now". "Time Trend Show"
-  setting removed from Settings (field kept in the schema for stored / synced settings). Tap = "Time Trend" sheet: `TrendDetail`, CubeTime's detailed trend over every solve
-  (comp sim: every finished round), scrolled sideways, magnifier zoom 2-100 px per solve, DNFs as grey
-  crosses with grey segments, gradient area under the accent line, 6 axis values with 2 d.p.; press and
-  hold (touch) / click (mouse) / arrow keys select the nearest solve and show its card, the card or Enter
-  opens Time Detail (comp sim: the round's Stats Detail); only the visible range +-100 solves is drawn).
+  setting removed from Settings (field kept in the schema for stored / synced settings). Tap = the big trend (own entry below).
   Spread = TIME DISTRIBUTION (10 % per end as "<" / ">" buckets, up to 8 bins, median line; needs 4
   solves; bin labels with one decimal when bins are narrower than 1 s, `formatBin`, so no repeated
   "11+"). Tappable blocks overlay0, others overlay1.
@@ -64,6 +60,26 @@ and conventions apply here too.
   end of the Stats tab, "<time> spent solving in this session" (`totalSolveMs` + `formatDuration` in
   `lib/stats/format.ts`): the sum of the session's clock times, DNFs included, +2 left out (a penalty, not time);
   floored, "42 s" / "6 min 56 s" / "23 h 44 min". Hidden for an empty session and for FMC (move counts).
+- **Big time trend** (`TrendView`, chart `TrendPlot`, pure helpers `lib/stats/trendView.ts`; user choice "E" of five
+  mock-ups, 2026-12-23; replaces CubeTime's detailed trend, which the user found neither clear nor useful):
+  `Modal bFull` (whole screen on phones, a box up to 1180 px on big screens; variant `wide:` puts the list beside
+  the chart). Period chips `100 solves | 30 days | 3 months | 1 year | All` (default All): only those shorter than
+  the session and with two finished solves, days counted back from today with "Day Starts At"; no "100 solves" for
+  BLD, no chips for comp sim and one-day sessions (then "All" appears once a row is open).
+  Head: period title, count, Mean, Best single, best value of the largest average (BLD: Success, Mean, Best single).
+  Drag on the chart (mouse: hover or click; arrow keys, Page Up / Down, Home / End) marks a solve: the head
+  shows its date, single and the two largest averages at that point (none: "Best so far"); the marker stays until the next
+  choice or the head's x. Tap on the head / Enter opens Time Detail (comp sim: the round) on top of the sheet;
+  deleting there closes the sheet, because the undo toast is on the page.
+  Chart: x = solves (not time), averages over the whole session; axis from the best (so far) to the 98.5th percentile,
+  the main line always fits; DNFs as crosses at the top up to 200 solves, for BLD as ticks in a row of
+  their own; labels are years (over 700 days), months (over 70), days or solve numbers. A period change zooms in 0.55 s
+  (width by a constant factor, `mixFrames`; off with "Graph Animation" or reduced motion).
+  Lines: up to three averages, each while the period has at most 40 times its window (the card: 100), the
+  largest always; the legend offers the next smaller one switched off and toggles every line, singles and best.
+  List, newest first: days (up to 45 days), weeks (up to 130) or months; blocks of solves within a day and for
+  rounds. Tap on a row zooms to it; a row with fewer than two finished solves marks its solve instead. The row of
+  the marked solve is highlighted and scrolled into view. `--color-pb-text` = the best-single yellow for small text.
 - **Daily stats** (Stats tab, after TIME TREND, `DailyBlock`): practice streak (ends today or yesterday),
   16-week heatmap (Monday rows, tap selects a day, a month label only where the month changes), the day's count / minutes / MEAN / BEST SINGLE / BEST AO5 /
   AO12, a bar per solve of the day (`dayBars`; height by time, accent = faster than the 30-day mean before

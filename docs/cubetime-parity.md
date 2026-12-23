@@ -157,9 +157,8 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
 - Font Settings (Appearance): Scramble Size, Preview ("Tap for Fullscreen Preview": timer "0.000" and the
   scramble at real size with -/+), Font Weight, Font Casualness, Cursive Font, as in CubeTime. The full
   Recursive file is loaded only when casualness or cursive is used. Own sample scramble.
-- Time Trend sheet: CubeTime's detailed trend (all solves, magnifier zoom, DNF crosses and grey segments,
-  "time" / "DNF" legend, press and hold to select, card opens the solve). Additions: mouse click and
-  arrow keys / Enter select and open (accessibility); the chart starts at the newest solves.
+- Time Trend sheet: accepted exception (Tobi 2026-12-23): instead of CubeTime's detailed trend (all solves scrolled
+  sideways, magnifier zoom) Timeroni shows the big trend with periods, a readout and a list (docs/stats.md).
 - Accessibility check (axe, WCAG 2.1 A/AA, every page in both themes: `tests/e2e/a11y.spec.ts`).
   Deviations from CubeTime's colours, as small as AA (4.5:1) allows: accent text dark #5f82ec / light
   #405fc3 (`--color-accent-text`), accent fills behind white text dark #486ddd / light #496ddf, light grey

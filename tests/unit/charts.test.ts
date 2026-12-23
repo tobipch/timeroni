@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DNF } from "@/lib/stats/average";
-import { distribution, formatBin, formatLegend, monotonePath, nearestTrendIndex, overviewTrend, smoothPath, trendScale, trendY, visibleTrendRange, windowEntries, zoomTrendInterval } from "@/lib/stats/charts";
+import { distribution, formatBin, formatLegend, monotonePath, overviewTrend, windowEntries } from "@/lib/stats/charts";
 
 describe("windowEntries", () => {
   it("marks the fastest and slowest of an ao5 as trimmed (DNF is slowest, ties: earlier first)", () => {
@@ -114,48 +114,12 @@ describe("distribution bin labels", () => {
   });
 });
 
-describe("smoothPath and formatLegend", () => {
-  it("builds a smoothed path", () => {
-    expect(smoothPath([])).toBe("");
-    expect(smoothPath([[0, 0]])).toBe("M0 0");
-    expect(smoothPath([[0, 0], [10, 5]])).toBe("M0 0 L10 5");
-    expect(smoothPath([[0, 0], [10, 10], [20, 0]])).toBe("M0 0 Q10 10 15 5 L20 0");
-  });
+describe("formatLegend", () => {
   it("formats axis labels", () => {
     expect(formatLegend(9876)).toBe("9.8");
     expect(formatLegend(59400)).toBe("59");
     expect(formatLegend(72000)).toBe("1:12");
     expect(formatLegend(-5)).toBe("0.0");
-  });
-});
-
-describe("detailed time trend helpers", () => {
-  const p = (nValue: number, nRawMs = nValue) => ({ nValue, nRawMs });
-  it("scales over finished solves with six ticks from top to bottom", () => {
-    expect(trendScale([p(DNF, 0)])).toBeNull();
-    expect(trendScale([p(10000), p(DNF, 30000), p(20000)])).toEqual({ nMin: 10000, nMax: 20000, aTicks: [20000, 18000, 16000, 14000, 12000, 10000] });
-  });
-  it("places DNFs at their raw time (clamped) or at the top", () => {
-    const scale = trendScale([p(10000), p(20000)]) as NonNullable<ReturnType<typeof trendScale>>;
-    expect(trendY(p(10000), scale)).toBe(1);
-    expect(trendY(p(20000), scale)).toBe(0);
-    expect(trendY(p(DNF, 15000), scale)).toBe(0.5);
-    expect(trendY(p(DNF, 99000), scale)).toBe(0);
-    expect(trendY(p(DNF, 0), scale)).toBe(0);
-    expect(trendY(p(5), { nMin: 5, nMax: 5, aTicks: [] })).toBe(0.5);
-  });
-  it("finds the nearest point, the visible range and zoom steps", () => {
-    expect(nearestTrendIndex(44, 30, 10)).toBe(1);
-    expect(nearestTrendIndex(46, 30, 10)).toBe(2);
-    expect(nearestTrendIndex(-5, 30, 10)).toBe(0);
-    expect(nearestTrendIndex(9999, 30, 10)).toBe(9);
-    expect(visibleTrendRange(3000, 300, 30, 20000, 100)).toEqual({ nStart: 0, nEnd: 210 });
-    expect(visibleTrendRange(300000, 300, 30, 20000, 100)).toEqual({ nStart: 9900, nEnd: 10110 });
-    expect(visibleTrendRange(0, 300, 30, 5)).toEqual({ nStart: 0, nEnd: 4 });
-    expect(zoomTrendInterval(30, true)).toBe(45);
-    expect(zoomTrendInterval(30, false)).toBe(15);
-    expect(zoomTrendInterval(90, true)).toBe(100);
-    expect(zoomTrendInterval(3, false)).toBe(2);
   });
 });
 

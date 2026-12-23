@@ -15,7 +15,7 @@ import { sessionData } from "@/lib/stats/sessionCache";
 import { accuracyBuckets, phaseMeans, smoothRates } from "@/lib/stats/summary";
 import { bestStat, currentStat, parseStat, sessionStats, statLabel, type StatSpec } from "@/lib/stats/customAverages";
 import { formatResult } from "@/lib/timer/time";
-import { DNF, effectiveMs } from "@/lib/stats/average";
+import { DNF } from "@/lib/stats/average";
 import type { TrendWindow } from "@/lib/stats/charts";
 import { DailyBlock } from "./DailyBlock";
 import { AccuracyChart } from "./BldBlocks";
@@ -24,7 +24,7 @@ import { NotEnough, StatsBlock } from "./StatsBlock";
 import { StatsCards, type StatRow } from "./StatsCards";
 import { TrendCard } from "./TrendCard";
 import { StatsDetail, type AverageRef } from "./StatsDetail";
-import { TrendDetail } from "./TrendDetail";
+import { TrendView } from "./TrendView";
 import { PageMain } from "@/components/shell/PageMain";
 
 /**
@@ -42,10 +42,6 @@ const A_PHASE_COLOURS = [
   { sFill: "#fe5b5b", sText: "#000000" },
 ] as const;
 const phaseColour = (i: number) => A_PHASE_COLOURS[i % A_PHASE_COLOURS.length] as (typeof A_PHASE_COLOURS)[number];
-
-function formatWhen(nMs: number): string {
-  return new Date(nMs).toLocaleString(undefined, { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
-}
 
 export function StatsScreen() {
   const data = useCompleteData();
@@ -68,21 +64,15 @@ export function StatsScreen() {
   // Comp sim sessions chart their round results (as in CubeTime), the others their singles.
   const aChartValues = compsim ? compsim.aResults : stats.values;
   const aChartTimes = useMemo(() => (compsim ? undefined : aOldestFirst.map((solve) => solve.createdAt)), [compsim, aOldestFirst]);
-  // Detailed trend (sheet): every solve (comp sim: every finished round), DNFs included.
+  // Big time trend (sheet): comp sim opens its finished rounds, the others their solves.
   const aCompleteRounds = useMemo(() => (bCompsim ? buildRounds(data.solves).filter((r) => r.nResultMs !== null).reverse() : []), [bCompsim, data.solves]);
-  const trendDetail = useMemo(() => {
-    if (!bTrendSheet) return null;
-    if (bCompsim) {
-      return {
-        aPoints: aCompleteRounds.map((r) => ({ nValue: r.nResultMs as number, nRawMs: 0 })),
-        aLabels: aCompleteRounds.map((r) => ({ sTime: formatStat(r.nResultMs, nDp), sWhen: `Round ${r.nNumber}` })),
-      };
-    }
-    return {
-      aPoints: aOldestFirst.map((solve) => ({ nValue: effectiveMs(solve), nRawMs: solve.timeMs })),
-      aLabels: aOldestFirst.map((solve) => ({ sTime: formatResult(solve.timeMs, solve.penalty, nDp), sWhen: formatWhen(solve.createdAt) })),
-    };
-  }, [bTrendSheet, bCompsim, aCompleteRounds, aOldestFirst, nDp]);
+  const formatTrendSingle = useCallback(
+    (nIndex: number) => {
+      const solve = aOldestFirst[nIndex];
+      return bCompsim ? formatStat(aChartValues[nIndex], nDp) : solve ? formatResult(solve.timeMs, solve.penalty, nDp) : "-";
+    },
+    [bCompsim, aChartValues, aOldestFirst, nDp],
+  );
   // Blindfolded (user choice "C"): success ring and accuracy chart (SUCCESS / WO50 come from the custom stats).
   const bBld = !bCompsim && /^\d{3}bf$/.test(session?.event ?? "");
   const bld = useMemo(() => (bBld ? { aAccuracy: ((a) => (a ? smoothRates(a) : null))(accuracyBuckets(aOldestFirst)) } : null), [bBld, aOldestFirst]);
@@ -267,6 +257,29 @@ export function StatsScreen() {
         )}
       </div>
 
+      <Modal sTitle="Time Trend" sSubtitle={session?.name} bOpen={bTrendSheet} onClose={() => setTrendSheet(false)} bFull>
+        {bTrendSheet && (
+          <ErrorBoundary name="Time trend" bCompact>
+            <TrendView
+              aValues={aChartValues}
+              aTimes={aChartTimes}
+              aWindows={aTrendWindows}
+              sNoun={bCompsim ? "Round" : bBld ? "Attempt" : "Solve"}
+              nDp={nDp}
+              nDayStartHour={settings.nDayStartHour}
+              bAnimate={settings.bGraphAnimation}
+              formatSingle={formatTrendSingle}
+              onOpen={(nIndex) => {
+                // Opens on top; closing it returns to the chart.
+                const round = aCompleteRounds[nIndex];
+                if (round) openRound(round);
+                else setDetailId(aOldestFirst[nIndex]?.id ?? null);
+              }}
+            />
+          </ErrorBoundary>
+        )}
+      </Modal>
+
       <StatsDetail
         average={average}
         aSolvesOldestFirst={aOldestFirst}
@@ -278,39 +291,14 @@ export function StatsScreen() {
         }}
       />
 
-      <Modal sTitle="Time Trend" bOpen={bTrendSheet} onClose={() => setTrendSheet(false)}>
-        <div className="flex flex-col gap-3" data-testid="time-trend-sheet">
-          <div className="rounded-lg bg-surface-2 p-2">
-            {trendDetail && (
-              <ErrorBoundary name="Time trend" bCompact>
-                <TrendDetail
-                  aPoints={trendDetail.aPoints}
-                  aLabels={trendDetail.aLabels}
-                  bMoves={nDp === "moves"}
-                  onOpen={(nIndex) => {
-                    setTrendSheet(false);
-                    if (bCompsim) {
-                      const round = aCompleteRounds[nIndex];
-                      if (round) openRound(round);
-                    } else {
-                      const solve = aOldestFirst[nIndex];
-                      if (solve) setDetailId(solve.id);
-                    }
-                  }}
-                />
-              </ErrorBoundary>
-            )}
-          </div>
-          <button type="button" className="self-end rounded-lg bg-accent px-4 py-2 font-semibold text-white" onClick={() => setTrendSheet(false)}>
-            Done
-          </button>
-        </div>
-      </Modal>
-
       <SolveDetail
         solve={detail}
         onClose={() => setDetailId(null)}
-        onDeleted={(sId) => setUndoId(sId)}
+        onDeleted={(sId) => {
+          // The undo toast is on the page, below the sheet.
+          setTrendSheet(false);
+          setUndoId(sId);
+        }}
         onOpenAverage={(ref) => {
           setDetailId(null);
           setAverage(ref);

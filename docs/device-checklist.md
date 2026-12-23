@@ -92,9 +92,9 @@ Last updated: Phase 4 (plus gestures and the new timer layout).
 - [ ] Sign Out: the times stay on the device; the card offers sign-in again.
 
 ## Time Trend sheet (Stats > Time Trend)
-- [ ] Touch: press and hold on the chart marks the nearest solve and shows its card; moving the finger
-      moves the mark without scrolling the page; a short tap hides it; tapping the card opens the solve.
-- [ ] Swiping sideways scrolls through all solves; the magnifier buttons zoom in and out.
+- [ ] Touch: dragging on the chart moves the marker without scrolling; the head follows, the list row too; the marker
+      stays after lifting the finger; tapping the head opens the solve, closing it returns to the chart.
+- [ ] Changing the period and tapping a list row zoom smoothly; only the list scrolls.
 
 ## Accessibility
 - [ ] VoiceOver (iOS) / TalkBack: the tab bar, session pill, scramble and session cards read their

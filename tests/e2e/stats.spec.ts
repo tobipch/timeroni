@@ -177,19 +177,42 @@ test("stats page: BEST / CURRENT cards, Stats Detail, trend, spread", async ({ p
 
   await expect(page.getByTestId("time-trend").getByTestId("trend-chart")).toBeVisible();
   await page.getByTestId("trend-chart").click();
-  // Detailed trend: all 7 solves, the DNF marked; selecting the newest point opens it.
+  // Big trend: a short session has no periods; the head shows the whole session, the list blocks of five.
   const trendSheet = page.getByRole("dialog", { name: "Time Trend" });
-  await expect(trendSheet.getByTestId("trend-dnf")).toHaveCount(1);
-  await trendSheet.getByRole("button", { name: "Zoom in" }).click();
-  const scroller = trendSheet.getByTestId("trend-detail-scroll");
-  // locator.press focuses the scroller itself (the sheet may still be sliding in).
-  await scroller.press("ArrowLeft");
-  await expect(trendSheet.getByTestId("trend-card")).toContainText("13.500+");
-  await scroller.press("ArrowLeft");
-  await expect(trendSheet.getByTestId("trend-card")).toContainText("DNF");
-  await trendSheet.getByTestId("trend-card").click();
-  await expect(page.getByTestId("solve-detail")).toContainText("DNF");
+  const head = trendSheet.getByTestId("trend-head");
+  await expect(head).toContainText("Today");
+  await expect(head).toContainText("7 solves");
+  await expect(head).toContainText("11.417");
+  await expect(trendSheet.getByRole("group", { name: "Period" })).toHaveCount(0);
+  await expect(trendSheet.getByTestId("trend-line-ao5")).toBeVisible();
+  await trendSheet.getByTestId("trend-toggle-ao5").click();
+  await expect(trendSheet.getByTestId("trend-line-ao5")).toHaveCount(0);
+  await expect(trendSheet.getByTestId("trend-list").getByRole("button")).toHaveText([/^Solves 6 - 7/, /^Solves 1 - 5/]);
+  // Arrow keys go solve by solve, the first step to the newest one.
+  const plot = trendSheet.getByTestId("trend-plot");
+  await plot.press("ArrowLeft");
+  await expect(head).toContainText("Solve 7");
+  await expect(head).toContainText("13.500+");
+  await expect(trendSheet.getByTestId("trend-marker")).toBeVisible();
+  await plot.press("ArrowLeft");
+  await expect(head).toContainText("DNF");
+  // A tap in the chart chooses the solve there, a tap on the head opens it; closing returns to the chart.
+  const box = await plot.boundingBox();
+  if (!box) throw new Error("no chart");
+  await page.mouse.click(box.x + box.width * 0.4, box.y + box.height / 2);
+  await expect(head).toContainText("Solve 3");
+  await expect(trendSheet.getByTestId("trend-list").locator("[aria-current]")).toContainText("Solves 1 - 5");
+  await trendSheet.getByTestId("trend-open").click();
+  await expect(page.getByTestId("solve-detail")).toContainText("11.000");
   await page.getByTestId("solve-detail").getByRole("button", { name: "Done" }).click();
+  // A row opens its part of the session, "All" goes back.
+  await trendSheet.getByRole("button", { name: /^Solves 1 - 5/ }).click();
+  await expect(head).toContainText("Solves 1 - 5");
+  await expect(head).toContainText("5 solves");
+  await trendSheet.getByRole("button", { name: "All", exact: true }).click();
+  await expect(head).toContainText("7 solves");
+  await trendSheet.getByRole("button", { name: "Close" }).click();
+  await expect(trendSheet).toBeHidden();
 
   // Spread: 6 finished solves, 6 bins plus the "<" and ">" buckets; median (11 + 12) / 2.
   await page.getByTestId("time-trend").getByRole("button", { name: "Spread" }).click();
@@ -199,6 +222,50 @@ test("stats page: BEST / CURRENT cards, Stats Detail, trend, spread", async ({ p
   // Footnote: clock times 10 + 12 + 11 + 13 + 9 + 0 (typed DNF) + 11.5 (the +2 is not time) = 66.5 s.
   await expect(page.getByTestId("total-solve-time")).toHaveText("1 min 6 s spent solving in this session");
 
+});
+
+test("big time trend: periods, months in the list, the average that fits, values under the finger", async ({ page }) => {
+  // One solve a day (at noon) for 400 days, slowly faster; the newest today.
+  const today = new Date();
+  const aDays = Array.from({ length: 400 }, (_, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - 399 + i, 12).getTime());
+  await seedSolves(page, aDays.map((_, i) => 20_000 - i * 20 + ((i * 7) % 11) * 100), 400, aDays);
+  await page.getByRole("link", { name: "Stats" }).click();
+  await page.getByTestId("trend-chart").click();
+  const sheet = page.getByRole("dialog", { name: "Time Trend" });
+  const head = sheet.getByTestId("trend-head");
+  await expect(sheet.getByRole("group", { name: "Period" }).getByRole("button")).toHaveText(["100 solves", "30 days", "3 months", "1 year", "All"]);
+  await expect(sheet.getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(head).toContainText("400 solves");
+  await expect(head).toContainText("- today");
+  const list = sheet.getByTestId("trend-list");
+  await expect(list.getByRole("button").first()).toContainText(/^[A-Z][a-z]{2} \d{4}/);
+
+  await sheet.getByRole("button", { name: "30 days" }).click();
+  await expect(head).toContainText("30 solves");
+  await expect(list.getByRole("button")).toHaveCount(30);
+  await expect(list.getByRole("button").first()).toContainText("Today");
+  // 30 solves: every average that has values is drawn.
+  for (const s of ["ao5", "ao12", "ao100"]) await expect(sheet.getByTestId(`trend-line-${s}`)).toBeVisible();
+  // The list follows the marker: the oldest day is far below at first.
+  await sheet.getByTestId("trend-plot").press("Home");
+  await expect(list.locator("[aria-current]")).toBeInViewport();
+  await sheet.getByRole("button", { name: "Clear selection" }).click();
+  await expect(head).toContainText("30 solves");
+
+  // A month opens as days; no period is active then.
+  await sheet.getByRole("button", { name: "All", exact: true }).click();
+  await list.getByRole("button").nth(2).click();
+  await expect(head).toContainText(/(28|29|30|31) solves/);
+  await expect(sheet.locator('[aria-label=Period] [aria-pressed="true"]')).toHaveCount(0);
+  // Deleting a solve from here closes the sheet, so the undo toast is reachable.
+  await sheet.getByTestId("trend-plot").press("End");
+  await sheet.getByTestId("trend-open").click();
+  await page.getByTestId("solve-detail").getByRole("button", { name: "Delete Solve" }).click();
+  await page.getByTestId("solve-detail").getByRole("alertdialog").getByRole("button", { name: "Delete Solve" }).click();
+  await expect(sheet).toBeHidden();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByTestId("trend-chart").click();
+  await expect(head).toContainText("400 solves");
 });
 
 test("stats page works with a single solve and with only DNFs", async ({ page }) => {

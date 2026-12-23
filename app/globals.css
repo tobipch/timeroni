@@ -12,6 +12,12 @@
     font-size: max(1rem, 1em);
   }
 }
+/* Room for two columns: tablets, computers and phones held sideways. */
+@custom-variant wide {
+  @media (min-width: 48rem), (min-width: 34rem) and (orientation: landscape) {
+    @slot;
+  }
+}
 /* Puzzle icons (cubing/icons, MIT): a 9.5 KB icon font with one glyph per event. */
 @import "@cubing/icons/css";
 
@@ -38,6 +44,8 @@
   --color-warn-12: #ff8d49;
   /* Best-single steps in the Stats tab's time trend. */
   --color-pb-step: #ffd45c;
+  /* The same yellow for small text (enough contrast in the light theme). */
+  --color-pb-text: #ffd45c;
   /* The Root in Manchester Prestige. */
   --color-mp-root: #f2b25d;
   /* Theme presets (lib/settings/themes.ts) set --p-* on <html>; the original colours are the fallbacks. */
@@ -58,6 +66,7 @@
     --color-accent: var(--p-light-accent, #496ddf);
     --color-accent-text: var(--p-light-accent-text, #405fc3);
     --color-pb-step: #b88400;
+    --color-pb-text: #8a6200;
     --color-mp-root: #8a5200;
     color-scheme: light;
   }
@@ -73,6 +82,7 @@
   --color-accent: var(--p-light-accent, #496ddf);
   --color-accent-text: var(--p-light-accent-text, #405fc3);
   --color-pb-step: #b88400;
+  --color-pb-text: #8a6200;
   --color-mp-root: #8a5200;
   color-scheme: light;
 }
@@ -313,6 +323,33 @@ html[data-font-full] {
   :focus-visible,
   :focus-visible ~ * {
     outline: none !important;
+  }
+}
+
+/* Modal bFull (the big time trend): the whole screen, a box where there is room for one. */
+.dialog-full {
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+}
+.dialog-full-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+}
+@media (min-width: 48rem) and (min-height: 37.5rem) {
+  .dialog-full {
+    width: min(94vw, 1180px);
+    height: min(90dvh, 800px);
+    margin: auto;
+    border: 1px solid color-mix(in srgb, var(--color-muted) 30%, transparent);
+    border-radius: 1rem;
+  }
+  .dialog-full-body {
+    padding: 18px 24px 24px;
   }
 }
 

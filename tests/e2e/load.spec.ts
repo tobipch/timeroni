@@ -102,10 +102,30 @@ test("20'000 solves: smooth list, instant timer", async ({ page }) => {
   await page.getByTestId("time-trend").getByRole("button", { name: "Spread" }).click();
   await expect(page.getByTestId("time-distribution-chart")).toBeVisible();
 
+  // Big trend: opening it, then the longest frame of the zoom to the last 100 solves.
+  await page.getByTestId("time-trend").getByRole("button", { name: "Trend", exact: true }).click();
+  const nTrendStart = Date.now();
+  await page.getByTestId("trend-chart").click();
+  await expect(page.getByTestId("trend-singles")).toBeVisible();
+  const nTrendMs = Date.now() - nTrendStart;
+  const nZoomMs = await page.evaluate(async () => {
+    const el = [...document.querySelectorAll<HTMLElement>("[aria-label=Period] button")].find((e) => e.textContent === "100 solves");
+    el?.click();
+    let nLongest = 0;
+    let nPrev = performance.now();
+    for (let i = 0; i < 40; i++) {
+      await new Promise(requestAnimationFrame);
+      const nNow = performance.now();
+      nLongest = Math.max(nLongest, nNow - nPrev);
+      nPrev = nNow;
+    }
+    return nLongest;
+  });
+  await expect(page.getByTestId("trend-head")).toContainText("100 solves");
 
   console.log(
     `load ${nLoadMs} ms, start handler ${nStartMs.toFixed(2)} ms, stop handler ${nStopMs.toFixed(2)} ms, ` +
-      `scroll p95 frame ${nP95.toFixed(1)} ms, rendered cells ${nRows}, stats page ${nStatsMs} ms`,
+      `scroll p95 frame ${nP95.toFixed(1)} ms, rendered cells ${nRows}, stats page ${nStatsMs} ms, big trend ${nTrendMs} ms, longest zoom frame ${nZoomMs.toFixed(1)} ms`,
   );
   expect(nStartMs).toBeLessThan(16);
   expect(nStopMs).toBeLessThan(16);

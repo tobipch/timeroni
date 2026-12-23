@@ -53,7 +53,10 @@ export const N_RECENT_DAYS = 10;
 export const A_UPDATES: readonly UpdateDay[] = [
   {
     sDate: "2026-12-23",
-    aItems: [{ icon: "list", area: "tools", sName: "Setup moves in the Alg Trainer", sText: "Every algorithm shows the moves that set up its case, in Algs and after each attempt." }],
+    aItems: [
+      { icon: "chart", area: "stats", sName: "Big time trend", sText: "Tap the trend in Stats to pick a period and read any solve with your finger. Months, weeks or days are listed below." },
+      { icon: "list", area: "tools", sName: "Setup moves in the Alg Trainer", sText: "Every algorithm shows the moves that set up its case, in Algs and after each attempt." },
+    ],
   },
   {
     sDate: "2026-12-22",

@@ -163,11 +163,14 @@ export async function dismissInstallHint(page: Page, bIosPhone: boolean): Promis
   await expect(hint).toHaveCount(0);
 }
 
-/** Writes solves with the given times into the first session (straight into IndexedDB) and reloads. */
-export async function seedSolves(page: Page, aTimesMs: number[], nTotal = aTimesMs.length) {
+/**
+ * Writes solves with the given times into the first session (straight into IndexedDB) and reloads.
+ * They are a minute apart in the past, or at aCreatedAt.
+ */
+export async function seedSolves(page: Page, aTimesMs: number[], nTotal = aTimesMs.length, aCreatedAt?: number[]) {
   // Later batches get later dates, so they are the newest solves.
   const nFirst = nTotal - aTimesMs.length;
-  await page.evaluate(async ([aTimes, nFirstIndex]) => {
+  await page.evaluate(async ([aTimes, nFirstIndex, aWhen]) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("timeroni");
       request.onsuccess = () => resolve(request.result);
@@ -188,8 +191,8 @@ export async function seedSolves(page: Page, aTimesMs: number[], nTotal = aTimes
         penalty: "none",
         scramble: "R U R' U'",
         event: "333",
-        createdAt: nStart + i * 60_000,
-        updatedAt: nStart + i * 60_000,
+        createdAt: aWhen?.[i] ?? nStart + i * 60_000,
+        updatedAt: aWhen?.[i] ?? nStart + i * 60_000,
         deleted: false,
       }),
     );
@@ -198,7 +201,7 @@ export async function seedSolves(page: Page, aTimesMs: number[], nTotal = aTimes
       tx.onerror = () => reject(tx.error);
     });
     db.close();
-  }, [aTimesMs, nFirst] as const);
+  }, [aTimesMs, nFirst, aCreatedAt] as const);
   await page.reload();
   await expect(page.getByTestId("solve-count")).toHaveText(`Solves: ${nTotal}`);
 }
