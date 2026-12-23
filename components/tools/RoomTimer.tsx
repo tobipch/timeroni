@@ -1,6 +1,6 @@
 "use client";
 import { ScrambleText } from "@/components/ScrambleText";
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CloseIcon } from "@/components/Icons";
 import { useToolTimer } from "@/components/tools/useToolTimer";
 import { N_MP_DNF } from "@/lib/prestige/rules";
@@ -148,7 +148,7 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
             {sScramble ? <ScrambleText sScramble={sScramble} sWidth="(min(100vw, 36rem) - 4.25rem)" /> : t.scrambleLoading}
           </p>
           <div className="mp-timer-body flex flex-1 flex-col items-center justify-center gap-2 rounded-[20px] bg-surface-2 px-2 py-3 text-center">
-            <div ref={elTime} className="time-display leading-none" style={{ "--time-chars": Math.max(5, sRest.length) } as CSSProperties} data-testid={`${sTestPrefix}-time`}>
+            <div ref={elTime} className="time-display leading-none" data-testid={`${sTestPrefix}-time`}>
               {formatTime(0)}
             </div>
             <p className="mp-run-hint text-[15px] text-muted">{t.running}</p>

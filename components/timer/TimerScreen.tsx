@@ -32,7 +32,7 @@ import { RecordCrown, RecordToast, type RecordNews } from "./RecordCrown";
 import { useRecords } from "@/lib/records/client";
 import { averageSize, averageValue, M_TIER_COLOUR, recordHits, recordTier, singleValue, type RegionRecords } from "@/lib/records/records";
 import { triggerHaptic } from "@/lib/platform/haptics";
-import { releaseWakeLock, requestWakeLock } from "@/lib/platform/wakeLock";
+import { useWakeLock } from "@/components/useWakeLock";
 import { generateScramble } from "@/lib/scramble/cubing";
 import { countKindOf, getEvent } from "@/lib/scramble/events";
 import { subscribeRedo, takeRedo } from "@/lib/scramble/redo";
@@ -150,10 +150,15 @@ function footerLayout(imageSize: "small" | "medium" | "large" | null, bWideStats
   return { sImageCard: S_HALF, sStatsCard: S_HALF, nFooterPx: nAbove + 120 };
 }
 
+/** The session whose scramble is locked: the lock stays when the timer tab is left and opened again. */
+let sLockedSessionId: string | null = null;
+
 export function TimerScreen() {
   const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
   const data = useData();
   const session = data.activeSession;
+  // Every mode: typed times, FMC and MultiBLD are scrambled from the screen as well.
+  useWakeLock();
   const [queue] = useState(() => new ScrambleQueue(generateScramble, "333", undefined, scrambleStash));
   const scrambleSlot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
   // The Solver tool starts from the scramble shown here.
@@ -213,6 +218,7 @@ export function TimerScreen() {
   const setLocked = useCallback((b: boolean) => {
     bLockedRef.current = b;
     setLockedState(b);
+    sLockedSessionId = b ? (getDataStore().getSnapshot().activeSession?.id ?? null) : null;
   }, []);
   useEffect(() => {
     bLockedRef.current = bLocked;
@@ -263,7 +269,8 @@ export function TimerScreen() {
     setLastSolveIdState(data.solves[0]?.id ?? null);
     setActionsVisible(false);
     // A locked scramble belongs to the session it was locked in (the ref follows in an effect).
-    setLockedState(false);
+    // (kept while the timer tab is left and opened again).
+    setLockedState(sLockedSessionId === session.id);
     setHistoryBack(0);
   }
 
@@ -295,6 +302,7 @@ export function TimerScreen() {
   }, [settings]);
   useEffect(() => {
     sessionRef.current = session;
+    if (session && session.id !== sLockedSessionId) sLockedSessionId = null;
   }, [session]);
   useEffect(() => {
     recordsRef.current = records;
@@ -680,6 +688,13 @@ export function TimerScreen() {
     // timer stands still, aborts the hold; lifting both quickly without moving sets DNF.
     let twoTap: { M_starts: Map<string, { nX: number; nY: number }>; nT0: number; bMoved: boolean } | null = null;
 
+    // Fingers that were down when the app was left (Control Center, a call, the app switcher) may never report
+    // their end; an open two-finger tap would then swallow every later touch and the timer would not start.
+    const dropGesture = () => {
+      twoTap = null;
+      swipe = null;
+    };
+
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       e.preventDefault();
@@ -765,6 +780,8 @@ export function TimerScreen() {
         }
       }
       dispatch({ type: "release", t: eventTime(e), id: sId });
+      // iOS allows sound from the end of a touch, not from its start.
+      if (inspectionStartOf(machineRef.current) !== null) unlockAudio();
     };
     const onPointerCancel = (e: PointerEvent) => {
       // iOS may cancel both touches when it takes two fingers for a system gesture: counts as lifting.
@@ -822,13 +839,16 @@ export function TimerScreen() {
         // background (tester report: switching apps on iOS).
         if (inspectionStartOf(machineRef.current) !== null) dispatch({ type: "reset" });
         else dispatch({ type: "blur" });
+        dropGesture();
         return;
       }
-      void requestWakeLock();
       dispatch({ type: "tick", t: performance.now() });
       if (machineRef.current.phase === "running" || inspectionStartOf(machineRef.current) !== null) ensureFrameLoop();
     };
-    const onWindowBlur = () => dispatch({ type: "blur" });
+    const onWindowBlur = () => {
+      dispatch({ type: "blur" });
+      dropGesture();
+    };
     // Bluetooth timer (GAN): its hands and its own time drive the attempt; ignored while nothing may start.
     const offBtTimer = onBtTimerPacket((packet, t) => {
       const phase = machineRef.current.phase;
@@ -881,7 +901,6 @@ export function TimerScreen() {
     document.addEventListener("visibilitychange", onVisibilityChange);
     elRootNode.addEventListener("contextmenu", onContextMenu);
     elRootNode.dataset.phase = machineRef.current.phase;
-    void requestWakeLock();
 
     return () => {
       offBtTimer();
@@ -909,7 +928,6 @@ export function TimerScreen() {
       window.removeEventListener("blur", onWindowBlur);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       elRootNode.removeEventListener("contextmenu", onContextMenu);
-      void releaseWakeLock();
     };
   }, [bManual, idleText, queue, saveSolve, saveResumed, setTimeText]);
 

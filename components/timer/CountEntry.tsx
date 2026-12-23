@@ -8,6 +8,7 @@ import { playClockAlert, unlockAudio } from "@/lib/platform/audio";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { generateScramble } from "@/lib/scramble/cubing";
 import { countFmcMoves, N_FMC_MAX_MOVES, solvesScramble } from "@/lib/scramble/fmc";
+import { loadMultiAttempt, saveMultiAttempt } from "@/lib/scramble/multiStash";
 import { clockText, clockView, loadClock, N_FMC_LIMIT_MS, saveClock, type EventClockState } from "@/lib/timer/eventClock";
 import { formatMulti, formatMultiTime, isMultiDnf, multiPoints, multiTimeLimitMs, N_MULTI_MAX_CUBES, N_MULTI_MIN_CUBES, parseMultiTime } from "@/lib/stats/multi";
 import { N_MS_PER_MOVE } from "@/lib/timer/time";
@@ -291,12 +292,14 @@ export interface MultiEntryResult {
 
 /** MultiBLD: cube count (= scrambles), solved, time; DNF and points as the WCA counts them. */
 export function MultiEntry({ sSessionId, lastSolve, onSave }: { sSessionId: string; lastSolve: Solve | null; onSave: (result: MultiEntryResult) => Promise<void> }) {
-  const [nCubes, setCubes] = useState(() => lastSolve?.multi?.attempted ?? 5);
+  // The open attempt comes back after a tab switch or a reload, with the scrambles the cubes have already.
+  const [kept] = useState(() => loadMultiAttempt(sSessionId));
+  const [nCubes, setCubes] = useState(() => kept?.nCubes ?? lastSolve?.multi?.attempted ?? 5);
   const [sSolved, setSolved] = useState("");
   const [sTime, setTime] = useState("");
   const [nRound, setRound] = useState(0);
   const sBatch = `${nCubes}:${nRound}`;
-  const [made, setMade] = useState<{ sBatch: string; a: string[] }>({ sBatch: "", a: [] });
+  const [made, setMade] = useState<{ sBatch: string; a: string[] }>(() => ({ sBatch, a: kept?.aScrambles ?? [] }));
   // Scrambles of an earlier count or attempt are never shown with the new one.
   const aScrambles = made.sBatch === sBatch ? made.a : [];
   const [bList, setList] = useState(false);
@@ -307,7 +310,8 @@ export function MultiEntry({ sSessionId, lastSolve, onSave }: { sSessionId: stri
   // One 3BLD scramble per cube, made one after the other; a new count or a saved attempt starts over.
   useEffect(() => {
     let bCurrent = true;
-    const aMade: string[] = [];
+    const open = loadMultiAttempt(sSessionId);
+    const aMade: string[] = open?.nCubes === nCubes ? [...open.aScrambles] : [];
     const next = () => {
       if (!bCurrent || aMade.length >= nCubes) return;
       generateScramble("333bf")
@@ -315,6 +319,7 @@ export function MultiEntry({ sSessionId, lastSolve, onSave }: { sSessionId: stri
           if (!bCurrent) return;
           aMade.push(s);
           setMade({ sBatch, a: [...aMade] });
+          saveMultiAttempt({ sSessionId, nCubes, aScrambles: aMade });
           next();
         })
         .catch((error: unknown) => getDataStore().logError("MultiBLD scrambles", String(error)));
@@ -323,7 +328,7 @@ export function MultiEntry({ sSessionId, lastSolve, onSave }: { sSessionId: stri
     return () => {
       bCurrent = false;
     };
-  }, [nCubes, sBatch]);
+  }, [nCubes, sBatch, sSessionId]);
 
   const nLimitMs = multiTimeLimitMs(nCubes);
   const nSolved = Number(sSolved);
@@ -359,6 +364,7 @@ export function MultiEntry({ sSessionId, lastSolve, onSave }: { sSessionId: stri
     setSaving(false);
     setSolved("");
     setTime("");
+    saveMultiAttempt({ sSessionId, nCubes, aScrambles: [] });
     setRound((n) => n + 1);
   };
   const setCount = (n: number) => setCubes(Math.min(N_MULTI_MAX_CUBES, Math.max(N_MULTI_MIN_CUBES, n)));

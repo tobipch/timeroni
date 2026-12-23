@@ -3,7 +3,6 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { TimerIcon } from "@/components/Icons";
 import { ToolHeader } from "@/components/tools/ToolHeader";
 import { useToolTimer } from "@/components/tools/useToolTimer";
-import { releaseWakeLock, requestWakeLock } from "@/lib/platform/wakeLock";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
 import { formatMs } from "@/lib/timer/time";
 
@@ -28,15 +27,8 @@ export function TimerOnlyTool({ onClose }: { onClose: () => void }) {
   });
 
   useEffect(() => {
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") void requestWakeLock();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
-    void requestWakeLock();
     return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
       delete document.documentElement.dataset.solving;
-      void releaseWakeLock();
     };
   }, []);
 

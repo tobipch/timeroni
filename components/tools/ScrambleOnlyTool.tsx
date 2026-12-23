@@ -3,12 +3,14 @@ import { ScrambleText } from "@/components/ScrambleText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CubeIcon, SpinnerIcon } from "@/components/Icons";
 import { PuzzleSelect, ToolHeader } from "@/components/tools/ToolHeader";
+import { useWakeLock } from "@/components/useWakeLock";
 import { generateScramble } from "@/lib/scramble/cubing";
 
 type Slot = { status: "loading" } | { status: "ready"; sScramble: string } | { status: "error"; sMessage: string };
 
 /** CubeTime's "Scramble Only" tool: one scramble at a time, no timer; a tap gives the next one. */
 export function ScrambleOnlyTool({ onClose }: { onClose: () => void }) {
+  useWakeLock();
   const [sEvent, setEvent] = useState("333");
   const [slot, setSlot] = useState<Slot>({ status: "loading" });
   const nTokenRef = useRef(0);

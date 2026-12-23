@@ -123,6 +123,21 @@ describe("parseImport", () => {
 });
 
 describe("planImport", () => {
+  it("brings back what is in the trash but still in the backup", () => {
+    const aSample = sample();
+    const aSolves = aSample.flatMap((e) => e.solves);
+    // Deleted after the backup was made: a solve of "Main" and the whole session "Multi".
+    const aStored = aSolves.map((s, i) => (i === 0 ? { ...s, deleted: true, updatedAt: N_T0 + 5000 } : s));
+    const aSessions = aSample.map((e, i) => (i === 1 ? { ...e.session, deleted: true, updatedAt: N_T0 + 5000 } : e.session));
+    const plan = planImport(parseImport(backupJson(aSample, N_T0)), aSessions, aStored, deps());
+    expect(plan.solves).toEqual([{ ...aSolves[0], updatedAt: N_T0 + 999_999 }]);
+    expect(plan.sessions).toEqual([{ ...aSample[1]?.session, updatedAt: N_T0 + 999_999 }]);
+    expect(plan.summary.map((e) => [e.bNewSession, e.nNew, e.nDuplicates])).toEqual([
+      [false, 1, 2],
+      [true, 0, 1],
+    ]);
+  });
+
   it("round trip: a backup imported into an empty store gives identical records", () => {
     const aSample = sample();
     const plan = planImport(parseImport(backupJson(aSample, N_T0)), [], [], deps());

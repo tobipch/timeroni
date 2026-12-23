@@ -151,7 +151,7 @@ function DetailBody({ solve, commitRef, onClose, onDeleted, onOpenAverage }: Bod
   const elPreviewRef = useRef<HTMLDivElement>(null);
   const event = getEvent(solve.event);
   const session = data.sessions.find((s) => s.id === solve.sessionId) ?? null;
-  const aTargets = data.sessions.filter((s) => s.id !== solve.sessionId && s.event === solve.event);
+  const aTargets = data.sessions.filter((s) => s.id !== solve.sessionId && s.event === solve.event && s.type !== "compsim");
   const aPhases = phaseRows(solve, nDp);
   const sTime = solveText(solve, nDp);
   const bActive = data.activeSession !== null && data.activeSession.id === solve.sessionId;

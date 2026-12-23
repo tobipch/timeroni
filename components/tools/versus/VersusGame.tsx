@@ -1,6 +1,6 @@
 "use client";
 import { ScrambleText } from "@/components/ScrambleText";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CloseIcon } from "@/components/Icons";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { triggerHaptic } from "@/lib/platform/haptics";
@@ -32,6 +32,38 @@ function Crown({ nSize }: { nSize: number }) {
       <path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 10H5L3 8z" fill="url(#versus-crown-gold)" stroke="#b37400" strokeWidth="0.8" strokeLinejoin="round" />
       <rect x="5" y="19" width="14" height="2" rx="0.8" fill="url(#versus-crown-gold)" />
     </svg>
+  );
+}
+
+const N_MIN_SCRAMBLE_PX = 8;
+
+/**
+ * The scramble gets the room its half leaves (user-facing bug: 5x5 to 7x7 and Megaminx lost their last lines on a
+ * phone): the text shrinks until all of it is there.
+ */
+function FittedScramble({ sScramble, sTestId }: { sScramble: string; sTestId: string }) {
+  const elText = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const el = elText.current;
+    const elHalf = el?.parentElement;
+    if (!el || !elHalf) return;
+    const fit = () => {
+      el.style.fontSize = "";
+      let nSize = parseFloat(getComputedStyle(el).fontSize);
+      while (nSize > N_MIN_SCRAMBLE_PX && el.scrollHeight > el.clientHeight + 1) {
+        nSize -= 0.5;
+        el.style.fontSize = `${nSize}px`;
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(elHalf);
+    return () => observer.disconnect();
+  });
+  return (
+    <p ref={elText} className="hide-when-active min-h-0 !shrink w-full overflow-hidden text-center font-mono text-[13px] leading-snug font-semibold md:text-[15px]" data-testid={sTestId}>
+      <ScrambleText sScramble={sScramble} sWidth="var(--time-room)" />
+    </p>
   );
 }
 
@@ -83,13 +115,11 @@ function VersusHalf({ session, nPlayer, sScramble, bCanStart, sWaiting, lastResu
       data-testid={`versus-half-${nPlayer}`}
     >
       <div ref={elSurface} className="absolute inset-0" data-testid={`versus-surface-${nPlayer}`} />
-      <div className="pointer-events-none relative flex h-full flex-col items-center justify-center gap-2 px-4 py-3">
+      <div className="pointer-events-none relative flex h-full flex-col items-center justify-center gap-2 px-4 pt-9 pb-3 *:shrink-0">
         <span className="hide-when-active absolute top-3 left-4 text-sm font-semibold text-muted" data-testid={`versus-name-${nPlayer}`}>
           {sName}
         </span>
-        <p className="hide-when-active max-h-[28%] w-full overflow-hidden text-center font-mono text-[13px] leading-snug font-semibold md:text-[15px]" data-testid={`versus-scramble-${nPlayer}`}>
-          <ScrambleText sScramble={sScramble} />
-        </p>
+        <FittedScramble sScramble={sScramble} sTestId={`versus-scramble-${nPlayer}`} />
         <div ref={elTime} className="time-display leading-none" data-testid={`versus-time-${nPlayer}`}>
           {formatMs(0, nDp)}
         </div>
