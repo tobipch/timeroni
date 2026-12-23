@@ -8,7 +8,7 @@ and conventions apply here too.
   by the timer card, Stats and Times. After exactly one new solve it extends the last result with
   `appendSolve` (property test: identical to `computeStats`). The timer card takes its AoN / Mo3 bests from
   there; a change among the newest three solves (+2, DNF, delete) goes back to the unchanged older solves
-  (`truncateStats`) and extends from there (2026-12-23: 12k solves at 4x CPU 123 -> 65 ms blocked). Large sessions are
+  (`truncateStats`) and extends from there (2026-12-23: 12k solves at 4x CPU about 95 -> 60 ms blocked, start-up long tasks about 740 -> 290 ms in total). Large sessions are
   read from IndexedDB in pages of `N_READ_ROWS` (one read of 12k rows blocked for 200 ms). Daily summaries are cached per array too, `bestWindow` uses the rolling windows.
 - **Statistics** (`lib/stats/`, pure, integer ms in, exact values out, rounded only for display):
   - Trimming as in CubeTime (user decision, deviates from the original spec for ao50): 1 per end up to

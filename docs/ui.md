@@ -40,12 +40,12 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   serves; after a timeout the network is skipped for 30 s (user report: tabs did not react without a proper
   connection, because on a hanging connection, e.g. weak signal or captive wifi, the request waited a minute). A new version
   copies the files that did not change from the installed version's cache (content hashes per asset, cache entry
-  `/__hashes`), so an update downloads only pages and changed files (2026-12-23: 0.14 MB instead of over 2 MB). It
+  `/__hashes`), so an update downloads only pages and changed files (2026-12-23: about 0.25 MB instead of over 2 MB). It
   waits; the update banner (hidden during a solve) activates it and reloads only on click (if another tab activated it already, the click only reloads). Failed
   installs are written to the error log. No service worker in dev (old ones are unregistered). The banner
   needs a real update (the worker is `registration.waiting` next to an older active one): WebKit reports
   a first install as "installed" after clients.claim() and would otherwise show it.
-- **First visit on a slow connection** (2026-12-23; first scramble at 1.6 Mbit/s, 150 ms and 4x CPU: 5.6-6.0 s -> 3.5 s):
+- **First visit on a slow connection** (2026-12-23; first scramble at 1.6 Mbit/s, 150 ms and 4x CPU: 5.6-6.0 s -> 3.75 s):
   an inline script (`lib/pwa/firstVisit.ts`, only on `/` and without a service worker) asks for all files of the
   first 3x3 scramble and its image at once (`preload.json`, written by `scripts/build-cubing.mjs`) instead of one
   import level per round trip; `/vendor/cubing/chunk-*` is immutable (hash in the name), so the search worker and

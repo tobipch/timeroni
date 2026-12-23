@@ -27,7 +27,7 @@ interface Prefetch {
 /** Scrambles kept ready per event (with a stash). */
 export const N_STOCK = 3;
 /** Pause between two searches for the stock: only the next scramble is urgent, the timer in use comes first. */
-export const N_REFILL_DELAY_MS = 3000;
+const N_REFILL_DELAY_MS = 3000;
 
 export const A_RETRY_DELAYS_MS = [1000, 3000, 10000] as const;
 
