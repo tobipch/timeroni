@@ -22,7 +22,8 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   user choice "variant C"): /settings shows an account row, then General and Appearance in one block and
   About in its own block (`SettingsOverview`, own icons on solid coloured squares, no gradients). The account
   row reads "WCA Sync" / "Back up your solves" with a grey cloud-up icon until signed in, then the WCA avatar,
-  name and the sync state. Each row opens its group: WCA Sync = Account card, General, Appearance = Appearance
+  name and the sync state. Without an own WCA picture (the WCA then sends a "missing_avatar" URL on another host) or
+  when it cannot be loaded, a neutral person is shown (`WcaAvatar`). Each row opens its group: WCA Sync = Account card, General, Appearance = Appearance
   + Background Image, About = Help & About Us + Storage + Error log. The open group is the URL hash (`#sync`,
   `#general`, `#appearance`, `#about`; `components/settings/settingsGroup.ts`), so reload, links (sign-in
   redirect, sync nudge, admin page) and the browser's Back work; the "< Settings" button and the Settings tab

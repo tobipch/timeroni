@@ -342,6 +342,16 @@ export function ArrowRightIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Head and shoulders (account without a picture). */
+export function PersonIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon fill="currentColor" stroke="none" {...props}>
+      <circle cx="12" cy="7.5" r="4.5" />
+      <path d="M3.5 21a8.5 7.5 0 0 1 17 0z" />
+    </Icon>
+  );
+}
+
 /** Cloud with an arrow up (sync nudge). */
 export function CloudUpIcon(props: SVGProps<SVGSVGElement>) {
   return (

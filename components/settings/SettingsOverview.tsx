@@ -9,6 +9,7 @@ import { promptInstall } from "@/lib/platform/install";
 import { getAccount, getServerAccount, getServerSyncStatus, getSyncStatus, subscribeAccount, subscribeSyncStatus } from "@/lib/sync/client";
 import type { SyncStatus } from "@/lib/sync/engine";
 import { openGroup, type Group } from "./settingsGroup";
+import { WcaAvatar } from "./WcaAvatar";
 
 /** Sync state under the name in the account row (the WCA Sync page has the full text). */
 const M_SHORT: Record<SyncStatus, string> = {
@@ -40,18 +41,16 @@ function AccountRow() {
   const account = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
   const sync = useSyncExternalStore(subscribeSyncStatus, getSyncStatus, getServerSyncStatus);
   const user = account.status === "ready" ? account.user : null;
-  const sAvatar = "h-14 w-14 shrink-0 rounded-full";
   return (
     <Row
       group="sync"
       sTestId="account-row"
       sClassName="min-h-[84px] py-3.5"
       icon={
-        user?.image ? (
-          // eslint-disable-next-line @next/next/no-img-element -- external WCA avatar (no image optimisation needed for a 56 px thumbnail)
-          <img src={user.image} alt="" width={56} height={56} className={`${sAvatar} object-cover`} referrerPolicy="no-referrer" />
+        user ? (
+          <WcaAvatar sUrl={user.image} sClassName="h-14 w-14" />
         ) : (
-          <span className={`${sAvatar} flex items-center justify-center bg-muted/25 text-muted`}>
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-muted/25 text-muted">
             <CloudUpIcon width="30" height="30" strokeWidth="1.75" />
           </span>
         )
