@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createSession, openTimer, seedSolves, setSetting } from "./helpers";
+import { createSession, expectPhase, openTimer, pointer, seedSolves, setSetting, startSolve } from "./helpers";
 
 /* Bug hunt 2026-12-17: regressions found on phones (iPhone / Android), one test each. */
 
@@ -148,4 +148,170 @@ test("multiphase on a phone: the solve count stays beside a long session name", 
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(short).toBeHidden();
   await expect(count).toBeInViewport({ ratio: 1 });
+});
+
+/* Bug hunt round 3 (2026-12-23). */
+
+const sText = (page: Page) => page.getByTestId("scramble").textContent();
+
+test("the scramble and its lock stay when the timer is left, the scramble also after a reload", async ({ page }) => {
+  await openTimer(page);
+  const sFirst = await sText(page);
+  await page.getByTestId("scramble").click({ button: "right" });
+  await page.getByRole("button", { name: "Lock Scramble" }).click();
+  await page.getByRole("link", { name: "Times" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Times");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await expect(page.getByTestId("scramble")).toHaveText(sFirst ?? "");
+  await expect(page.getByRole("button", { name: "Unlock scramble" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("scramble")).toHaveText(sFirst ?? "");
+  // A solve uses it up.
+  await startSolve(page);
+  await pointer(page, "pointerdown");
+  await pointer(page, "pointerup");
+  await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+  expect(await sText(page)).not.toBe(sFirst);
+});
+
+test("MultiBLD: the scrambles and the cube count survive a reload while the clock runs", async ({ page }) => {
+  await openTimer(page);
+  await createSession(page, "Multi", "Standard", "MultiBLD");
+  await page.locator("#multi-attempted").fill("3");
+  await expect(page.getByTestId("multi-scrambles")).toHaveText("3 scrambles \u00b7 tap to show", { timeout: 20_000 });
+  const readList = async () => {
+    await page.getByTestId("multi-scrambles").click();
+    const aTexts = await page.getByTestId("multi-scramble-list").locator("li").allTextContents();
+    await page.keyboard.press("Escape");
+    return aTexts;
+  };
+  const aBefore = await readList();
+  expect(aBefore).toHaveLength(3);
+  await page.getByTestId("clock-start").click();
+  await page.reload();
+  await page.getByTestId("event-clock").click();
+  await expect(page.locator("#multi-attempted")).toHaveValue("3");
+  await expect(page.getByTestId("multi-scrambles")).toHaveText("3 scrambles \u00b7 tap to show");
+  expect(await readList()).toEqual(aBefore);
+});
+
+test("a two-finger touch the system takes away does not block the timer", async ({ page }) => {
+  await openTimer(page);
+  await pointer(page, "pointerdown", 1);
+  await pointer(page, "pointerdown", 2);
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await pointer(page, "pointerdown", 3);
+  await expectPhase(page, "ready");
+  await pointer(page, "pointerup", 3);
+  await expectPhase(page, "running");
+});
+
+test("versus on a small phone: a 7x7 scramble is complete in both halves", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await openTimer(page);
+  await page.goto("/tools");
+  await page.getByRole("button", { name: /^Versus/ }).click();
+  await page.getByRole("button", { name: "+ New Versus Session" }).click();
+  const form = page.getByRole("dialog", { name: "New Versus Session" });
+  await form.locator("select").first().selectOption("777");
+  await form.getByRole("button", { name: "Create" }).click();
+  for (const [width, height] of [[360, 640], [667, 375]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const n of [0, 1]) {
+      const scramble = page.getByTestId(`versus-scramble-${n}`);
+      await expect(scramble).not.toHaveText(/Generating/, { timeout: 30_000 });
+      await expect.poll(() => scramble.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+      expect(await scramble.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(9);
+    }
+  }
+});
+
+test("Times: solves hidden by a search are not deleted with the selection", async ({ page }) => {
+  await openTimer(page);
+  await seedSolves(page, [9000, 10000, 11000]);
+  await setSetting(page, "Show Solve Deletion Prompt", false);
+  await page.getByRole("link", { name: "Times" }).click();
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("button", { name: "Select All" }).click();
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("searchbox").fill("9.0");
+  const list = page.getByRole("list", { name: "Solves" });
+  await expect(list.getByRole("button", { name: /^11\.000/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Selection actions" }).click();
+  await page.getByTestId("selection-menu").getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("searchbox").fill("");
+  await expect(list.getByRole("button", { name: /^9\.000/ })).toHaveCount(0);
+  await expect(list.getByRole("button", { name: /^1[01]\.000/ })).toHaveCount(2);
+});
+
+test("comp sim: no target for moved solves, and solves without a round are listed", async ({ page }) => {
+  await openTimer(page);
+  await seedSolves(page, [9000]);
+  await createSession(page, "Comp", "Compsim");
+  await createSession(page, "Other", "Standard");
+  // Back in the first session: only the normal session is offered.
+  await page.getByRole("link", { name: "Sessions" }).click();
+  await page.getByRole("button", { name: /^Session 1,/ }).click();
+  await page.getByRole("link", { name: "Times" }).click();
+  await page.getByRole("list", { name: "Solves" }).getByRole("button", { name: /^9\.000/ }).click({ button: "right" });
+  const menu = page.getByRole("dialog");
+  await expect(menu.getByRole("button", { name: "Other", exact: true })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Comp", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  // A solve an earlier version moved there (no roundId).
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("timeroni");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const tx = db.transaction(["sessions", "solves"], "readwrite");
+    const all = <T,>(sStore: string) =>
+      new Promise<T[]>((resolve) => {
+        const request = tx.objectStore(sStore).getAll();
+        request.onsuccess = () => resolve(request.result as T[]);
+      });
+    const comp = (await all<{ id: string; name: string }>("sessions")).find((s) => s.name === "Comp");
+    for (const solve of await all<{ sessionId: string }>("solves")) tx.objectStore("solves").put({ ...solve, sessionId: comp?.id });
+    await new Promise<void>((resolve) => {
+      tx.oncomplete = () => resolve();
+    });
+    db.close();
+  });
+  await page.getByRole("link", { name: "Sessions" }).click();
+  await page.getByRole("button", { name: /^Comp,/ }).click();
+  await page.getByRole("link", { name: "Times" }).click();
+  await expect(page.getByTestId("roundless").getByText("9.000")).toBeVisible();
+});
+
+test("the screen stays on in the tools and in typing mode", async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as Window & { nLocks?: number };
+    w.nLocks = 0;
+    Object.defineProperty(navigator, "wakeLock", {
+      value: {
+        request: () => {
+          w.nLocks = (w.nLocks ?? 0) + 1;
+          const lock = { released: false, release: () => Promise.resolve(void (lock.released ||= Boolean((w.nLocks = (w.nLocks ?? 1) - 1) + 1))) };
+          return Promise.resolve(lock);
+        },
+      },
+    });
+  });
+  const nLocks = () => page.evaluate(() => (window as Window & { nLocks?: number }).nLocks);
+  await openTimer(page);
+  await expect.poll(nLocks).toBe(1);
+  await page.getByRole("link", { name: "Sessions" }).click();
+  await expect.poll(nLocks).toBe(0);
+  await setSetting(page, "Timer Mode", "Typing");
+  await expect.poll(nLocks).toBe(1);
+  await page.goto("/tools");
+  await expect.poll(nLocks).toBe(0);
+  await page.getByRole("button", { name: /^Alg Trainer/ }).click();
+  const tool = page.getByTestId("alg-trainer");
+  await tool.getByRole("button", { name: "3x3", exact: true }).click();
+  await tool.getByRole("button", { name: "PLL", exact: true }).click();
+  await tool.getByRole("button", { name: /^Start / }).click();
+  await expect(page.getByTestId("alg-timer")).toBeVisible();
+  await expect.poll(nLocks).toBe(1);
 });

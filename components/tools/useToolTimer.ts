@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, type RefObject } from "react";
+import { useWakeLock } from "@/components/useWakeLock";
 import { playInspectionAlert, unlockAudio } from "@/lib/platform/audio";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { getSettings } from "@/lib/settings/settings";
@@ -46,6 +47,8 @@ const canStartAlways = () => true;
  * only reacts to its own fingers. Returns dispatch (Cancel button).
  */
 export function useToolTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface: RefObject<HTMLDivElement | null>, elTime: RefObject<HTMLDivElement | null>, options: Options) {
+  // The screen must not lock in the middle of a solve (or while waiting for the others in a room).
+  useWakeLock();
   const optionsRef = useRef(options);
   useEffect(() => {
     optionsRef.current = options;
@@ -64,7 +67,10 @@ export function useToolTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
     let nPrevInspection = 0;
 
     const setText = (sText: string) => {
-      if (elTimeNode.textContent !== sText) elTimeNode.textContent = sText;
+      if (elTimeNode.textContent === sText) return;
+      // As on the timer tab: a long time shrinks to its room (CSS --time-chars).
+      if (elTimeNode.textContent?.length !== sText.length) elTimeNode.style.setProperty("--time-chars", String(sText.length));
+      elTimeNode.textContent = sText;
     };
     const setWarn = (stage: string | null) => {
       if (stage) elRootNode.dataset.warn = stage;
@@ -221,6 +227,8 @@ export function useToolTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
         }
       }
       dispatch({ type: "release", t: e.timeStamp, id: sId });
+      // iOS allows sound from the end of a touch, not from its start.
+      if (inspectionStartOf(stateRef.current) !== null) unlockAudio();
     };
     const onPointerCancel = (e: PointerEvent) => {
       if (swipe?.sId === `p:${e.pointerId}`) swipe = null;

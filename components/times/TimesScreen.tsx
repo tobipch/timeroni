@@ -372,6 +372,8 @@ export function TimesScreen() {
       ),
     [data.solves, options, nDp],
   );
+  // Only what is on the list: a search or filter after the selection must not leave hidden solves in it.
+  const aSelectedIds = useMemo(() => aSolves.filter((s) => mSelected.has(s.id)).map((s) => s.id), [aSolves, mSelected]);
   const { aOldestFirst } = useMemo(() => sessionData(data.solves), [data.solves]);
   // Oldest first, as in the Time Detail: on equal times the earlier solve holds the better rank in both places.
   const mPrRanks = useMemo(
@@ -394,9 +396,12 @@ export function TimesScreen() {
     aRounds[0] && aRounds[0].nResultMs === null && aRounds[0].bCurrent
       ? aRounds[0]
       : null;
+  // Solves of a comp sim session without a round (moved here by an earlier version): listed below the rounds.
+  const aRoundless = useMemo(() => (bCompsim ? data.solves.filter((s) => !s.roundId) : []), [bCompsim, data.solves]);
   const aOlderRounds = currentRound ? aRounds.slice(1) : aRounds;
   const aTargets = data.sessions.filter(
-    (s) => s.id !== session?.id && s.event === session?.event,
+    // Not into a comp sim session: its rounds are solved one after the other, a single solve belongs to none.
+    (s) => s.id !== session?.id && s.event === session?.event && s.type !== "compsim",
   );
   const menuSolve = sMenuSolveId
     ? (data.solves.find((s) => s.id === sMenuSolveId) ?? null)
@@ -775,7 +780,24 @@ export function TimesScreen() {
               />
             ))}
           </div>
-          {aRounds.length === 0 && (
+          {aRoundless.length > 0 && (
+            <section className="mt-4" data-testid="roundless">
+              <h2 className="mb-2 text-sm text-muted">Without a round</h2>
+              <div role="list" aria-label="Solves without a round" className="grid grid-cols-4 gap-[7px]">
+                {aRoundless.map((solve) => (
+                  <TimeCell
+                    key={solve.id}
+                    sText={solveText(solve, nDp)}
+                    bSelecting={false}
+                    bSelected={false}
+                    onTap={() => setDetailId(solve.id)}
+                    onLongPress={() => setMenuSolveId(solve.id)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+          {aRounds.length === 0 && aRoundless.length === 0 && (
             <p className="p-6 text-center text-muted">No solves yet.</p>
           )}
         </div>
@@ -979,12 +1001,12 @@ export function TimesScreen() {
 
       {/* Select mode actions (ellipsis menu). */}
       <Modal
-        sTitle={mSelected.size === 0 ? "Session" : `${mSelected.size} selected`}
+        sTitle={aSelectedIds.length === 0 ? "Session" : `${aSelectedIds.length} selected`}
         bOpen={bSelectMenu}
         onClose={() => setSelectMenu(false)}
       >
         <div className="flex flex-col gap-1" data-testid="selection-menu">
-          {mSelected.size === 0 ? (
+          {aSelectedIds.length === 0 ? (
             <button
               type="button"
               className={`${S_MENU_ITEM} text-holding`}
@@ -998,7 +1020,7 @@ export function TimesScreen() {
                 type="button"
                 className={S_MENU_ITEM}
                 onClick={() => {
-                  void copySolves([...mSelected]);
+                  void copySolves(aSelectedIds);
                   setSelectMenu(false);
                 }}
               >
@@ -1007,14 +1029,14 @@ export function TimesScreen() {
               {!bMulti && (
               <MenuSection sTitle="Penalty">
                 {penaltyButtons(null, (p) => {
-                  void getDataStore().setPenalties([...mSelected], p);
+                  void getDataStore().setPenalties(aSelectedIds, p);
                   endSelection();
                 })}
               </MenuSection>
               )}
               <MenuSection sTitle="Move To">
                 {moveButtons((sTarget) => {
-                  void moveIds([...mSelected], sTarget);
+                  void moveIds(aSelectedIds, sTarget);
                   endSelection();
                 })}
               </MenuSection>
@@ -1025,7 +1047,7 @@ export function TimesScreen() {
                   if (settings.bPromptDelete) {
                     setConfirm("deleteSelected");
                   } else {
-                    void deleteIds([...mSelected]);
+                    void deleteIds(aSelectedIds);
                     endSelection();
                   }
                 }}
@@ -1064,7 +1086,7 @@ export function TimesScreen() {
             onClick={() => {
               if (confirm === "clear")
                 void deleteIds(data.solves.map((s) => s.id));
-              if (confirm === "deleteSelected") void deleteIds([...mSelected]);
+              if (confirm === "deleteSelected") void deleteIds(aSelectedIds);
               if (confirm === "deleteOne" && menuSolve)
                 void deleteIds([menuSolve.id]);
               setConfirm(null);

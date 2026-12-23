@@ -5,6 +5,7 @@ import { ToolHeader } from "@/components/tools/ToolHeader";
 import { SmartCubeLine, TrackedScramble } from "@/components/timer/SmartCubeLine";
 import { useBtTimer } from "@/lib/platform/btTimer";
 import { connectSmartCube, onSmartCubeEvent, setSmartCubeScramble, useSmartCube } from "@/lib/platform/smartCube";
+import { useWakeLock } from "@/components/useWakeLock";
 import { generateScramble } from "@/lib/scramble/cubing";
 import { linearMoves, loadResults, saveResults, summary, type LinearResult } from "@/lib/smartcube/linearFmc";
 
@@ -21,6 +22,7 @@ function formatClock(nMs: number): string {
  * cube reports counts (lib/smartcube/linearFmc.ts). Results stay on this device.
  */
 export function LinearFmcTool({ onClose }: { onClose: () => void }) {
+  useWakeLock();
   const cube = useSmartCube();
   const bt = useBtTimer();
   const [slot, setSlot] = useState<Slot>({ status: "loading" });

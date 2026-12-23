@@ -107,3 +107,21 @@ for (const colorScheme of ["dark", "light"] as const) {
     expect(aReport).toEqual([]);
   });
 }
+
+test("rooms: a time over a minute stays on the phone screen while it runs", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await openRoom(page, "battle", 3);
+  const press = (type: "pointerdown" | "pointerup") =>
+    page.getByTestId("cb-surface").evaluate((el, sType) => el.dispatchEvent(new PointerEvent(sType, { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, bubbles: true, cancelable: true })), type);
+  await press("pointerdown");
+  await expect(page.getByTestId("cb-timer")).toHaveAttribute("data-phase", "ready");
+  await press("pointerup");
+  await page.evaluate(() => {
+    const now = performance.now.bind(performance);
+    performance.now = () => now() + 83_456;
+  });
+  await expect(page.getByTestId("cb-time")).toHaveText(/^1:2/);
+  const box = await page.getByTestId("cb-time").boundingBox();
+  expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(360);
+});

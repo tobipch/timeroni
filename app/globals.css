@@ -206,37 +206,32 @@ html[data-font-full] {
   transition: color 100ms linear;
 }
 
-/* CubeTime sizes: 56 / 70 pt idle / running on phones, 66 / 88 on tablets. */
+/*
+ * CubeTime sizes: 56 / 70 pt idle / running on phones, 66 / 88 on tablets. Long times (minutes, "+") would run
+ * off narrow phones (a digit is 0.6 em wide): the timers set --time-chars to the length of the shown text and
+ * the size shrinks so it fits --time-room, the width with 16 px each side.
+ */
+.timer-root {
+  --time-room: calc(100vw - 32px);
+}
+@media (orientation: landscape) {
+  /* Versus: two halves beside the 132 px score column. */
+  .versus-half {
+    --time-room: calc((100vw - 132px) / 2 - 32px);
+  }
+}
 .timer-root .time-display {
-  font-size: 56px;
+  font-size: min(56px, calc(var(--time-room) / (0.6 * var(--time-chars, 1))));
 }
 .timer-root[data-phase="running"] .time-display {
-  font-size: 70px;
+  font-size: min(70px, calc(var(--time-room) / (0.6 * var(--time-chars, 1))));
 }
 @media (min-width: 48rem) {
   .timer-root .time-display {
-    font-size: 66px;
+    font-size: min(66px, calc(var(--time-room) / (0.6 * var(--time-chars, 1))));
   }
   .timer-root[data-phase="running"] .time-display {
-    font-size: 88px;
-  }
-}
-/*
- * Long times (10+ minutes, "+") would run off narrow phones (a digit is 0.6 em wide): the timer sets
- * --time-chars to the length of the shown text and the size shrinks so it fits the width with 16 px each side.
- */
-.timer-root [data-testid="time"].time-display {
-  font-size: min(56px, calc((100vw - 32px) / (0.6 * var(--time-chars, 1))));
-}
-.timer-root[data-phase="running"] [data-testid="time"].time-display {
-  font-size: min(70px, calc((100vw - 32px) / (0.6 * var(--time-chars, 1))));
-}
-@media (min-width: 48rem) {
-  .timer-root [data-testid="time"].time-display {
-    font-size: min(66px, calc((100vw - 32px) / (0.6 * var(--time-chars, 1))));
-  }
-  .timer-root[data-phase="running"] [data-testid="time"].time-display {
-    font-size: min(88px, calc((100vw - 32px) / (0.6 * var(--time-chars, 1))));
+    font-size: min(88px, calc(var(--time-room) / (0.6 * var(--time-chars, 1))));
   }
 }
 /*
@@ -855,11 +850,11 @@ html[data-tool] :is(.app-nav, .app-banners) {
 }
 /* Long times ("1:02.345") shrink so they fit the card; --time-chars comes from RoomTimer. */
 .mp-timer .time-display {
-  font-size: min(84px, calc((min(100vw, 36rem) - 5rem) / (0.6 * var(--time-chars, 5))));
+  font-size: min(84px, calc((min(100vw, 36rem) - 5rem) / (0.6 * max(5, var(--time-chars, 5)))));
 }
 @media (max-height: 700px) {
   .mp-timer .time-display {
-    font-size: min(60px, calc((min(100vw, 36rem) - 5rem) / (0.6 * var(--time-chars, 5))));
+    font-size: min(60px, calc((min(100vw, 36rem) - 5rem) / (0.6 * max(5, var(--time-chars, 5)))));
   }
 }
 .mp-timer:is([data-phase="inspecting"], [data-phase="running"], [data-phase="stopped"]) {
@@ -873,7 +868,7 @@ html[data-tool] :is(.app-nav, .app-banners) {
   background: none;
 }
 .mp-timer:is([data-phase="running"], [data-phase="stopped"]) .time-display {
-  font-size: clamp(76px, 24vw, 168px);
+  font-size: min(clamp(76px, 24vw, 168px), calc(var(--time-room) / (0.6 * var(--time-chars, 5))));
 }
 .mp-timer[data-phase="running"] .mp-run-hint {
   display: block;

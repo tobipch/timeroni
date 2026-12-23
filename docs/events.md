@@ -32,3 +32,7 @@ here too.
   after the last attempt "Round n Ao5 x" with the trimmed times in parentheses, until the next solve. The header
   pill keeps only the name and the target ("SOLVE n" left it), and the header has no solve count in comp sim,
   so the session name has the room. The bars of the last attempts are left out in comp sim (the slots show them).
+- MultiBLD keeps the open attempt's cube count and scrambles on the device (`lib/scramble/multiStash.ts`), like its
+  clock, until the result is saved or the cube count changes (2026-12-23).
+- Solves cannot be moved into a comp sim session (Move To does not offer it, csTimer imports avoid it): they belong to
+  no round. Solves that were moved there earlier are listed under "Without a round" and count in no round.

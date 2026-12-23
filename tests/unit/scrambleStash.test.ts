@@ -58,7 +58,7 @@ describe("scramble stash", () => {
 });
 
 describe("ScrambleQueue with a stash", () => {
-  it("shows the prepared scramble at once after a restart, never the same one twice", async () => {
+  it("keeps the shown scramble over a restart until it is used, then shows the prepared one", async () => {
     const generate = generator();
     const first = queueOf(generate);
     first.setEvent("333");
@@ -66,30 +66,40 @@ describe("ScrambleQueue with a stash", () => {
     expect(shown(first)).toBe("333-1");
     const second = queueOf(generate);
     second.setEvent("333");
+    expect(shown(second)).toBe("333-1");
+    await flush();
+    // The prepared one is still there: nothing was generated again, and it shows at once.
+    expect(generate).toHaveBeenCalledTimes(2);
+    second.advance();
     expect(shown(second)).toBe("333-2");
-    await flush();
-    second.advance();
-    expect(shown(second)).toBe("333-3");
-    await flush();
-    second.advance();
-    expect(shown(second)).toBe("333-4");
+    const third = queueOf(generate);
+    third.setEvent("333");
+    expect(shown(third)).toBe("333-2");
   });
 
-  it("a scramble taken by another tab is not shown again", async () => {
-    const generate = generator();
-    const a = queueOf(generate);
+  it("does not bring back a solved scramble when the app closes before the next one is there", async () => {
+    const queue = queueOf(generator());
+    queue.setEvent("333");
+    await flush();
+    scrambleStash.take("333");
+    queue.advance();
+    const restarted = queueOf(() => new Promise(() => undefined));
+    restarted.setEvent("333");
+    expect(shown(restarted)).toBe("loading");
+  });
+
+  it("a prepared scramble taken by another tab is not shown again", async () => {
+    const a = queueOf(generator());
     a.setEvent("333");
     await flush();
-    const b = queueOf(() => new Promise(() => undefined));
-    b.setEvent("333");
-    expect(shown(b)).toBe("333-2");
+    expect(scrambleStash.take("333")).toBe("333-2");
     a.advance();
     expect(shown(a)).toBe("loading");
     await flush();
     expect(shown(a)).toBe("333-3");
   });
 
-  it("keeps the prepared scramble of an event for the way back", async () => {
+  it("keeps the shown and the prepared scramble of an event for the way back", async () => {
     const queue = queueOf(generator());
     queue.setEvent("333");
     await flush();
@@ -97,7 +107,8 @@ describe("ScrambleQueue with a stash", () => {
     await flush();
     expect(shown(queue)).toBe("444-3");
     queue.setEvent("333");
-    expect(shown(queue)).toBe("333-2");
+    expect(shown(queue)).toBe("333-1");
+    expect(scrambleStash.take("333")).toBe("333-2");
   });
 
   it("a scramble the user already waits for is not stored as well", async () => {

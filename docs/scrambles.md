@@ -194,3 +194,7 @@ with 4 has no CLL or EG1 layer in 3).
   `timeroni.nextScrambles.v1`, the 20 keys used last). The next app start, tab return or session switch shows it at
   once; cubing.js loads and searches the one after it in the background (before: 1.6 s for 3x3, 4.4 s for 4x4 at
   4x CPU). Taking a scramble removes it, also for other tabs, so none is shown twice.
+- The scramble on the screen stays until it is solved or skipped (bug hunt 2026-12-23: a tab switch, a reload or a
+  phone closing the app swapped it in the middle of scrambling; FMC lost its scramble while the clock ran on):
+  `timeroni.shownScrambles.v1`, per queue key, dropped by `advance()`. Two windows on the same event may show the same
+  scramble. A lock lasts while the timer tab is left and opened again, not over a reload.

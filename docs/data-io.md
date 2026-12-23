@@ -37,3 +37,7 @@ Export formats, import, backup reminder. Moved from CLAUDE.md; its rules and con
   tap; a large export or the "Share Solve" image can take longer and failed with NotAllowedError. `saveFiles`
   then throws `ShareNeedsTapError` with the ready files: the export shows "Save Export", the Time Detail says
   "Image ready: tap Share Solve again", and that tap shares at once. A backup counts once it is saved.
+- Backup import brings back solves and sessions that are in the trash but not deleted in the file, with a new
+  `updatedAt` so they also win on the other devices (2026-12-23; before, they counted as duplicates).
+- Chrome on Android refuses to share JSON and ODS (NotAllowedError although `canShare()` is true): when the refusal
+  comes right after a tap, `saveFiles` downloads the files instead of asking for another tap (2026-12-23).
