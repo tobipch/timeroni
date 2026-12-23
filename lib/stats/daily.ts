@@ -44,6 +44,12 @@ export function dayStartMs(nMs: number, nDayStartHour: number): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), nDayStartHour).getTime();
 }
 
+/** How many solves (newest first) were done since a moment. */
+export function countSince(aNewestFirst: readonly { createdAt: number }[], nSinceMs: number): number {
+  const nFirstOlder = aNewestFirst.findIndex((s) => s.createdAt < nSinceMs);
+  return nFirstOlder < 0 ? aNewestFirst.length : nFirstOlder;
+}
+
 /** A local date key moved by whole days (calendar arithmetic, safe across DST changes). */
 export function shiftKey(sKey: string, nDays: number): string {
   const [nYear, nMonth, nDay] = sKey.split("-").map(Number) as [number, number, number];

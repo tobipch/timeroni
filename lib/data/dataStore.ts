@@ -15,6 +15,7 @@ import {
 import type { SolveWal } from "@/lib/db/wal";
 import type { ParsedImport } from "@/lib/import/parse";
 import { planImport, type ImportPlan } from "@/lib/import/plan";
+import { countError, countSignal, noteDelete, notePenalty } from "@/lib/signals/collect";
 import { validRecord, type WireRecord } from "@/lib/sync/protocol";
 import { A_EVENT_IDS, type EventId } from "@/lib/scramble/events";
 import { nextRoundId } from "@/lib/stats/compsim";
@@ -320,6 +321,8 @@ export class DataStore {
   }
 
   async setPenalty(sId: string, penalty: Penalty): Promise<boolean> {
+    const solve = this.mSolves.get(sId);
+    if (solve) notePenalty(sId, solve.penalty, penalty, this.deps.now());
     return this.setPenalties([sId], penalty);
   }
 
@@ -339,6 +342,8 @@ export class DataStore {
   }
 
   async deleteSolves(aIds: readonly string[]): Promise<boolean> {
+    const solve = aIds.length === 1 ? this.mSolves.get(aIds[0] as string) : undefined;
+    if (solve) noteDelete(solve, this.deps.now());
     return this.patchSolves(aIds, () => ({ deleted: true }));
   }
 
@@ -768,6 +773,7 @@ export class DataStore {
   logError(sSource: string, sMessage: string): void {
     const entry: ErrorLogEntry = { createdAt: this.deps.now(), source: sSource, message: sMessage.slice(0, 1000) };
     console.error(`[${sSource}] ${sMessage}`);
+    countError(sSource, sMessage);
     this.memoryLog = [...this.memoryLog, entry].slice(-N_ERROR_LOG_MAX);
     const { db } = this.deps;
     if (!db.isOpen()) return;
@@ -1079,6 +1085,7 @@ export class DataStore {
   }
 
   private reportWriteError(sWhat: string, error: unknown): void {
+    countSignal("save_failed");
     this.sWriteError = `${sWhat} failed: ${messageOf(error)}`;
     this.logError("storage", this.sWriteError);
     this.emit();

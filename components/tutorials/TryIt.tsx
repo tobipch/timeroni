@@ -238,6 +238,11 @@ function TryQuickSwitch({ onDone }: { onDone: () => void }) {
     if (timer.current) clearTimeout(timer.current);
   }, []);
   const nTab = tabX(3);
+  const pick = (s: string) => {
+    setActive(s);
+    setOpen(false);
+    onDone();
+  };
   return (
     <Field sLabel="Practice field: hold the Sessions tab, then pick a session">
       <Pill sName={sActive} />
@@ -246,24 +251,23 @@ function TryQuickSwitch({ onDone }: { onDone: () => void }) {
       {bOpen && (
         <QuickSwitchTiles
           sActive={sActive}
-          onPick={(s) => {
-            setActive(s);
-            setOpen(false);
-            onDone();
-          }}
+          onPick={pick}
         />
       )}
       <Tabs />
       <button
         type="button"
         aria-label="Sessions tab"
-        className="absolute bottom-1 h-[38px] w-[48px] rounded-lg"
+        className="absolute bottom-1 h-[38px] w-[48px] touch-none rounded-lg"
         style={{ left: nTab - 24 }}
         onPointerDown={() => {
-          timer.current = setTimeout(() => setOpen(true), 500);
+          timer.current = setTimeout(() => setOpen(true), 300);
         }}
-        onPointerUp={() => {
+        onPointerUp={(e) => {
           if (timer.current) clearTimeout(timer.current);
+          // Slid onto a session: letting go picks it.
+          const sSession = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-session]")?.dataset.session;
+          if (bOpen && sSession) pick(sSession);
         }}
         onPointerLeave={() => {
           if (timer.current) clearTimeout(timer.current);
@@ -281,7 +285,7 @@ const M_TRY: Record<TryId, { sTask: string; Field: (props: { onDone: () => void 
   start: { sTask: "Hold until the time turns green, let go, then tap to stop.", Field: TryStart },
   swipe: { sTask: "Swipe left on the screen, then swipe right.", Field: TrySwipe },
   penalty: { sTask: "Swipe down and pick a penalty. Then tap with two fingers at once.", Field: TryPenalty },
-  quickSwitch: { sTask: "Hold the Sessions tab (the list icon), then tap a session.", Field: TryQuickSwitch },
+  quickSwitch: { sTask: "Hold the Sessions tab (the list icon), slide onto a session and let go. Or tap one.", Field: TryQuickSwitch },
   multiphase: { sTask: "Start the timer, then tap three times: each tap ends a phase.", Field: TryMultiphase },
 };
 

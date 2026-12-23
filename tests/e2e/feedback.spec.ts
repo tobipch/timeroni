@@ -90,12 +90,17 @@ test("banner: for regular users on opening the timer, gone with the next solve, 
   await expect(hint).toHaveCount(0);
 });
 
-test("banner: writing and sending in place never starts the timer", async ({ page }) => {
+test("banner: writing and sending in place never starts the timer", async ({ page, isMobile }) => {
   await page.route("**/api/feedback", (route) => route.fulfill({ status: 204 }));
   await openTimer(page);
   await seedRegularUser(page);
   await page.reload();
   const hint = page.getByTestId("feedback-hint");
+  // On phones it stands above the bottom cards: the averages stay readable (user request).
+  if (isMobile) {
+    const [banner, card] = await Promise.all([hint.boundingBox(), page.getByTestId("timer-stats").boundingBox()]);
+    expect((banner?.y ?? 0) + (banner?.height ?? 0)).toBeLessThanOrEqual(card?.y ?? 0);
+  }
   await hint.getByLabel("Your feedback").click();
   await page.keyboard.type("Bigger scramble text please");
   await expect(page.locator("[data-phase]").first()).toHaveAttribute("data-phase", "idle");
@@ -140,6 +145,7 @@ test("admin page: feedback newest first, mark as done, delete after a question",
         trend: { nStart: Date.UTC(2026, 10, 29), aAccounts: [1], aSolves: [0], nSolvesBefore: 0 },
         storage: { nDatabaseBytes: 1, nSyncBytes: 1, nLimitBytes: 1e9 },
         rooms: { nPrestigeRooms: 0, nPrestigePlayers: 0, nBattleRooms: 0, nBattlePlayers: 0 },
+        signals: { aCounts: [], aErrors: [] },
         vitals: { last7: none, last28: none, aDevices: [], aRoutes: [], aSolves: [] },
         limit: { nRecordLimit: 500_000, aAccounts: [] },
       },

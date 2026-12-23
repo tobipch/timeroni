@@ -16,12 +16,16 @@ const A_ITEMS: { sHref: string; sLabel: string; Icon: ComponentType<TabIconProps
   { sHref: "/settings", sLabel: "Settings", Icon: GearIcon },
 ];
 
+/** Shorter than other long presses: the menu is on the way of one movement (hold, slide, let go). */
+const N_QUICK_SWITCH_MS = 300;
+
 /**
  * Icon tab bar as in CubeTime: a 50 px rounded bar (16 px from the sides) above the home indicator,
  * base colour on the timer and card colour elsewhere; the selected tab shows the filled icon and a
  * capsule below it (gradient on the timer). Left side bar on wide screens. Hidden during a solve.
  * A red dot on Settings: new features under Settings > Updates.
- * A long press on the Sessions tab opens the quick switch and stays on the current screen.
+ * A long press on the Sessions tab opens the quick switch and stays on the current screen; the finger can
+ * slide on to a session and let go there.
  */
 export function AppNav() {
   const sPath = usePathname();
@@ -34,7 +38,7 @@ export function AppNav() {
     setQuickSwitchPath(sPath);
     setQuickSwitch(false);
   }
-  const sessionsPress = useLongPress(() => setQuickSwitch(true), () => undefined);
+  const sessionsPress = useLongPress(() => setQuickSwitch(true), () => undefined, N_QUICK_SWITCH_MS);
   const closeQuickSwitch = useCallback(() => setQuickSwitch(false), []);
   return (
     <>
@@ -53,7 +57,9 @@ export function AppNav() {
               aria-label={sHref === "/settings" && bUnseenUpdate ? "Settings, new updates" : sLabel}
               title={sLabel}
               aria-current={bActive ? "page" : undefined}
-              className="relative flex flex-1 items-center justify-center text-fg [-webkit-touch-callout:none] select-none md:h-16 md:flex-none"
+              // The finger that opened the quick switch keeps sending moves (no panning, no link drag).
+              draggable={sHref === "/sessions" ? false : undefined}
+              className={`relative ${sHref === "/sessions" ? "touch-none" : ""} flex flex-1 items-center justify-center text-fg [-webkit-touch-callout:none] select-none md:h-16 md:flex-none`}
               {...(sHref === "/sessions" ? sessionsPress : {})}
               onClick={(e) => {
                 if (sHref === "/sessions") sessionsPress.onClick(e);

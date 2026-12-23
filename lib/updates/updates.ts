@@ -54,6 +54,12 @@ export const A_UPDATES: readonly UpdateDay[] = [
   {
     sDate: "2026-12-23",
     aItems: [
+      { icon: "crown", area: "timer", sName: "New PBs above the time", sText: "A new best single, ao5 or ao12 is written above the time, so you see it at a glance." },
+      { icon: "timer", area: "timer", sName: "Larger averages", sText: "The timer shows three averages in large digits. Hold the card to choose which ones." },
+      { icon: "target", area: "timer", sName: "What you need for an ao5 PB", sText: "When your next solve can bring a new best ao5, the time you need is shown below the timer." },
+      { icon: "hourglass", area: "timer", sName: "Too fast?", sText: "A false start can be discarded with one tap below the time. It gets no crown and no confetti." },
+      { icon: "stack", area: "timer", sName: "Solves of today", sText: "Top right on the timer you see how many solves you did today." },
+      { icon: "grid", area: "app", sName: "Switch sessions in one move", sText: "Hold the Sessions tab, slide onto a session and let go. Tapping a session still works." },
       { icon: "chart", area: "stats", sName: "Big time trend", sText: "Tap the trend in Stats to pick a period and read any solve with your finger. Months, weeks or days are listed below." },
       { icon: "list", area: "tools", sName: "Setup moves in the Alg Trainer", sText: "Every algorithm shows the moves that set up its case, in Algs and after each attempt." },
     ],

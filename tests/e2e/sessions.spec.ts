@@ -337,6 +337,43 @@ test("long press on the Sessions tab: quick switch of pinned and recent sessions
   await expect(page.getByRole("heading", { name: "Sessions", exact: true })).toBeVisible();
 });
 
+test("quick switch in one movement: hold the Sessions tab, slide onto a session, let go", async ({ page }) => {
+  await createSession(page, "Second", "Standard", "2x2");
+  const drawn = () => expect(page.getByTestId("timer-scramble-image").locator("svg, twisty-player").first()).toBeVisible();
+  await drawn();
+  const menu = page.getByTestId("session-quick-switch");
+  const tab = await page.getByRole("link", { name: "Sessions" }).boundingBox();
+  if (!tab) throw new Error("no tab");
+  const hold = async () => {
+    await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+    await page.mouse.down();
+    await expect(menu).toBeVisible();
+  };
+  const tile = async (sName: RegExp) => {
+    const box = await menu.getByRole("button", { name: sName }).boundingBox();
+    if (!box) throw new Error("no tile");
+    return [box.x + box.width / 2, box.y + box.height / 2] as const;
+  };
+  await hold();
+  await page.mouse.move(...(await tile(/^Session 1,/)), { steps: 5 });
+  await expect(page.getByTestId("quick-switch-name")).toHaveText("Session 1");
+  await page.mouse.up();
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByTestId("session-picker")).toContainText("Session 1");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+
+  // Let go beside the tiles: nothing is picked and the menu stays, a tap works as before.
+  await hold();
+  await page.mouse.move(...(await tile(/^Second,/)), { steps: 5 });
+  await page.mouse.move(tab.x + tab.width / 2, 120, { steps: 5 });
+  await expect(page.getByTestId("quick-switch-name")).toHaveCount(0);
+  await page.mouse.up();
+  await expect(menu).toBeVisible();
+  await menu.getByRole("button", { name: /^Second,/ }).click();
+  await expect(page.getByTestId("session-picker")).toContainText("Second");
+});
+
 test("playground changes the puzzle on the timer; timer only times without scrambles", async ({ page }) => {
   await createSession(page, "Play", "Playground");
   const scramble = page.getByTestId("scramble");

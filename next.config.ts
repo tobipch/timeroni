@@ -25,7 +25,12 @@ const S_CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+/** Build shown with problems on the admin page: "2026-12-23 397c3b5" on Vercel. */
+const S_COMMIT = process.env.VERCEL_GIT_COMMIT_SHA;
+const S_VERSION = S_COMMIT ? `${new Date().toISOString().slice(0, 10)} ${S_COMMIT.slice(0, 7)}` : "dev";
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_APP_VERSION: S_VERSION },
   reactStrictMode: true,
   poweredByHeader: false,
   // Do not let `next dev` write AGENTS.md into the repo; CLAUDE.md is the project guide.

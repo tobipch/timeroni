@@ -209,17 +209,17 @@ test("stats card: long averages (minutes, hours) shrink to fit their cells", asy
     const box = await card.boundingBox();
     if (!box) throw new Error("no stats card");
     const aBoxes = [];
-    for (const sId of ["stat-ao5", "stat-ao12", "stat-ao100", "stat-mean"]) {
+    for (const sId of ["stat-ao5", "stat-ao12", "stat-ao100"]) {
       const value = await page.getByTestId(sId).boundingBox();
       if (!value) throw new Error(`no ${sId}`);
       expect(value.x).toBeGreaterThanOrEqual(box.x);
       expect(value.x + value.width).toBeLessThanOrEqual(box.x + box.width);
       aBoxes.push(value);
     }
-    const [ao5, ao12, ao100, mean] = aBoxes as [typeof box, typeof box, typeof box, typeof box];
-    // Neighbours never overlap.
-    expect(ao5.x + ao5.width).toBeLessThanOrEqual(ao12.x);
-    expect(ao100.x + ao100.width).toBeLessThanOrEqual(mean.x);
+    // One below the other, never overlapping.
+    const [ao5, ao12, ao100] = aBoxes as [typeof box, typeof box, typeof box];
+    expect(ao5.y + ao5.height).toBeLessThanOrEqual(ao12.y);
+    expect(ao12.y + ao12.height).toBeLessThanOrEqual(ao100.y);
   };
 
   // Times around a minute (5x5) and short ones keep the full size where they fit.
@@ -341,8 +341,8 @@ test("without the scramble image the stats card is one full-width row", async ({
   if (!box || !footer) throw new Error("no card");
   expect(box.width).toBeGreaterThan(footer.width - 60);
   expect(box.height).toBeLessThanOrEqual(64);
-  const [ao5, mean] = await Promise.all([page.getByTestId("stat-ao5").boundingBox(), page.getByTestId("stat-mean").boundingBox()]);
-  expect(Math.abs((ao5?.y ?? 0) - (mean?.y ?? 1))).toBeLessThan(2);
+  const [ao5, ao100] = await Promise.all([page.getByTestId("stat-ao5").boundingBox(), page.getByTestId("stat-ao100").boundingBox()]);
+  expect(Math.abs((ao5?.y ?? 0) - (ao100?.y ?? 1))).toBeLessThan(2);
 });
 
 test("custom averages: long press the card, add AO67, the card and the Stats tab show it", async ({ page }) => {
@@ -355,12 +355,15 @@ test("custom averages: long press the card, add AO67, the card and the Stats tab
   await sheet.getByRole("button", { name: "Add", exact: true }).click();
   await expect(sheet).toContainText("5 of 5");
   await expect(sheet.getByRole("button", { name: "AO50" })).toBeDisabled();
+  // The timer shows the first three of the list: from place 5 to place 3.
   await sheet.getByRole("button", { name: "Move AO67 up" }).click();
+  await sheet.getByRole("button", { name: "Move AO67 up" }).click();
+  await expect(sheet.getByRole("listitem").filter({ hasText: "AO67" })).toContainText("on the timer");
+  await expect(sheet.getByRole("listitem").filter({ hasText: "AO100" })).not.toContainText("on the timer");
   await sheet.getByRole("button", { name: "Close" }).click();
   await expect(page.getByTestId("stat-ao67")).toHaveText(/^1\d\.\d{3}$/);
-  // Added last (AO5 AO12 AO100 MEAN AO67), moved up once: AO67 before MEAN.
   const aOrder = await card.locator("[data-testid^=stat-]").evaluateAll((a) => a.map((el) => el.getAttribute("data-testid")));
-  expect(aOrder).toEqual(["stat-ao5", "stat-ao12", "stat-ao100", "stat-ao67", "stat-mean"]);
+  expect(aOrder).toEqual(["stat-ao5", "stat-ao12", "stat-ao67"]);
   await page.getByRole("link", { name: "Stats" }).click();
   await expect(page.getByTestId("best-ao67")).toHaveText(/^1\d\.\d{3}$/);
 });
@@ -392,6 +395,7 @@ test("custom averages: Weighted of for any event from the Stats tab, chosen per 
   await sheet.getByLabel("Kind").selectOption("wo");
   await sheet.getByLabel("Number of solves").fill("12");
   await sheet.getByRole("button", { name: "Add", exact: true }).click();
+  await sheet.getByRole("button", { name: "Move WO12 up" }).click();
   await sheet.getByRole("button", { name: "Close" }).click();
   await page.getByRole("link", { name: "Timer" }).click();
   // Mean of the fastest 6 of the last 12 (10.080 .. 10.130).

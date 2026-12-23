@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Modal } from "@/components/Modal";
 import type { Session } from "@/lib/db/schema";
 import { getDataStore } from "@/lib/data/client";
-import { N_MAX_CUSTOM_STATS, N_MAX_STAT_SIZE, parseStat, sessionStats, statLabel, statNote, type StatSpec } from "@/lib/stats/customAverages";
+import { N_MAX_CUSTOM_STATS, N_MAX_STAT_SIZE, N_TIMER_STATS, parseStat, sessionStats, statLabel, statNote, type StatSpec } from "@/lib/stats/customAverages";
 
 const A_PRESETS = ["ao5", "ao12", "ao25", "ao50", "ao100", "ao1000", "mo3", "wo50", "best", "mean"];
 /** Weighted of (user request) is offered for every event; the success rate only for BLD. */
@@ -53,13 +53,16 @@ export function CustomStatsSheet({ session, bOpen, onClose }: { session: Session
     <Modal sTitle="Customise averages" bOpen={bOpen} onClose={onClose}>
       <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto overscroll-contain *:shrink-0" data-testid="custom-stats-sheet">
         <p className="text-sm text-muted">
-          For this session &middot; {aIds.length} of {N_MAX_CUSTOM_STATS}
+          For this session &middot; {aIds.length} of {N_MAX_CUSTOM_STATS}. The first {N_TIMER_STATS} are on the timer, all of them in Stats.
         </p>
         <ul className="overflow-hidden rounded-lg" aria-label="Shown stats">
           {aIds.map((sId, i) => (
             <li key={sId} className="flex min-h-[48px] items-center gap-2 border-b border-surface bg-surface-2 px-3 last:border-b-0">
               <span className="w-[5.5rem] shrink-0 font-mono font-bold">{statLabel(sId)}</span>
-              <span className="min-w-0 flex-1 text-xs leading-tight text-muted">{statNote(parseStat(sId) as StatSpec)}</span>
+              <span className="min-w-0 flex-1 text-xs leading-tight text-muted">
+                {statNote(parseStat(sId) as StatSpec)}
+                {i < N_TIMER_STATS && <span className="block font-semibold text-accent-text">on the timer</span>}
+              </span>
               <button type="button" aria-label={`Move ${statLabel(sId)} up`} className={S_ICON_BUTTON} disabled={i === 0} onClick={() => move(i, -1)}>
                 &#8593;
               </button>

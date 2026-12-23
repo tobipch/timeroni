@@ -30,7 +30,7 @@ import { isSyncNudgeDue, markNudgeDismissed, markNudgeShown, N_NUDGE_DELAY_MS, N
 import { FmcEntry, MultiEntry } from "./CountEntry";
 import { RecordCrown, RecordToast, type RecordNews } from "./RecordCrown";
 import { useRecords } from "@/lib/records/client";
-import { averageValue, M_TIER_COLOUR, recordHits, recordTier, singleValue, type RegionRecords } from "@/lib/records/records";
+import { averageSize, averageValue, M_TIER_COLOUR, recordHits, recordTier, singleValue, type RegionRecords } from "@/lib/records/records";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { releaseWakeLock, requestWakeLock } from "@/lib/platform/wakeLock";
 import { generateScramble } from "@/lib/scramble/cubing";
@@ -41,9 +41,17 @@ import { scrambleStash } from "@/lib/scramble/scrambleStash";
 import { parseScrambleKey, scrambleKey } from "@/lib/scramble/scrambleTypes";
 import { getServerSettings, getSettings, subscribeSettings, type Settings } from "@/lib/settings/settings";
 import { buildRounds } from "@/lib/stats/compsim";
+import { PbLine } from "./PbLine";
 import { RoundProgress } from "./RoundProgress";
 import { isBestSingle, topSingleRank } from "@/lib/stats/summary";
-import { hasAverageBadge } from "@/lib/stats/averageRank";
+import { isLikelyMisstart } from "@/lib/stats/misstart";
+import { newBests, type NewBest } from "@/lib/stats/newBests";
+import { nextForAo5Best } from "@/lib/stats/prediction";
+import { sessionData } from "@/lib/stats/sessionCache";
+import type { AverageKey, SessionStats } from "@/lib/stats/summary";
+import { useDayStart } from "@/components/stats/useDayStart";
+import { countSince } from "@/lib/stats/daily";
+import { countSignal, noteSolve } from "@/lib/signals/collect";
 import { S_SCRAMBLE_MARK } from "@/lib/vitals/collect";
 import { formatStat, precisionFor, solveText } from "@/lib/stats/format";
 import { isBestMulti, multiPenalty } from "@/lib/stats/multi";
@@ -110,6 +118,15 @@ const N_ARMING_MS = N_TWO_TAP_GAP_MS;
 const N_TWO_TAP_MAX_MS = 500;
 const N_TWO_TAP_SLOP_PX = 15;
 
+/** Averages whose bests are announced above the time: the event's WCA average, ao5 and ao12. */
+function announcedBests(stats: SessionStats, sEvent: string): NewBest[] {
+  const aKeys: AverageKey[] = averageSize(sEvent)?.bMean ? ["mo3", "ao5", "ao12"] : ["ao5", "ao12"];
+  return newBests(stats, aKeys);
+}
+
+/** A tap this soon after the solve was meant for the timer, not for "Discard". */
+const N_DISCARD_GUARD_MS = 500;
+
 function phaseDurations(aCumulative: readonly number[]): number[] {
   return aCumulative.map((n, i) => n - (aCumulative[i - 1] ?? 0));
 }
@@ -141,6 +158,7 @@ export function TimerScreen() {
   const scrambleSlot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
   // The Solver tool starts from the scramble shown here.
   useEffect(() => {
+    if (scrambleSlot.status === "error") countSignal("scramble_failed");
     if (scrambleSlot.status !== "ready") return;
     setShownScramble({ sKey: scrambleSlot.eventId, sScramble: scrambleSlot.scramble });
     // Speed report: when the first scramble of the visit was on screen.
@@ -394,10 +412,17 @@ export function TimerScreen() {
       } finally {
         bAwaitingSaveRef.current = false;
         setLastSolveId(saved ? saved.solve.id : null);
+        if (saved) noteSolve(performance.now());
         // Only now: a delete waiting for this save must see the new solve id (WebKit ran it earlier).
         resolveSaved();
       }
       const aWithNew = saved ? [saved.solve, ...getDataStore().getSnapshot().solves.filter((s) => s.id !== saved.solve.id)] : [];
+      // A false start gets no celebration (user request): "Too fast?" stands below the time instead.
+      if (saved && isLikelyMisstart(aWithNew)) {
+        countSignal("misstart");
+        stopPointRef.current = null;
+        return;
+      }
       // Only against the whole session (at start-up only the newest solves may be loaded yet).
       const bBest = saved !== null && getDataStore().getSnapshot().bSolvesComplete && (saved.solve.multi ? isBestMulti(aWithNew, saved.solve) : isBestSingle(aWithNew, saved.solve));
       // Record crowns: the single and the WCA average it completes (comp sim: the round it ends).
@@ -411,8 +436,8 @@ export function TimerScreen() {
         const point = stopPointRef.current ?? (rect ? { nX: rect.left + rect.width / 2, nY: rect.top + rect.height / 2 } : { nX: window.innerWidth / 2, nY: window.innerHeight / 2 });
         if (point) launchConfetti(point.nX, point.nY, aConfetti);
         triggerHaptic("success");
-      } else if (saved && !saved.solve.multi && getDataStore().getSnapshot().bSolvesComplete && ((topSingleRank(aWithNew, saved.solve) ?? 0) > 1 || (settingsRef.current.bShowStatsOnTimer && hasAverageBadge(sessionRef.current, getDataStore().getSnapshot().solves[0] === saved.solve ? getDataStore().getSnapshot().solves : aWithNew)))) {
-        // A top-10 single or average of a long session ("PB n!" badge): a haptic, no confetti.
+      } else if (saved && !saved.solve.multi && getDataStore().getSnapshot().bSolvesComplete && ((topSingleRank(aWithNew, saved.solve) ?? 0) > 1 || (sessionRef.current?.type !== "compsim" && announcedBests(sessionData(getDataStore().getSnapshot().solves[0] === saved.solve ? getDataStore().getSnapshot().solves : aWithNew).stats, saved.solve.event).length > 0))) {
+        // A top-10 single of a long session or a new best average (the line above the time): a haptic, no confetti.
         triggerHaptic("success");
       }
       stopPointRef.current = null;
@@ -965,6 +990,12 @@ export function TimerScreen() {
   const bWideStats = settings.bShowStatsOnTimer && (!bScrambleImage || imageSize === "large");
   const bBldEvent = /^\d{3}bf$/.test(session?.event ?? "");
   const { sImageCard, sStatsCard, nFooterPx } = footerLayout(imageSize, bWideStats, settings.bShowStatsOnTimer, bBldEvent);
+  // The banners of the shell stand above the bottom cards, not on the averages (user request 2026-12-23).
+  // Not where fields are typed into: they need that space.
+  const nBannerLiftPx = bManual ? 0 : nFooterPx;
+  useEffect(() => {
+    document.documentElement.style.setProperty("--timer-footer", `${nBannerLiftPx}px`);
+  }, [nBannerLiftPx]);
   const aPhaseMs = lastSolve?.phasesMs && lastSolve.phasesMs.length > 1 ? phaseDurations(lastSolve.phasesMs) : null;
   const event = getEvent(session?.event ?? "333");
   const aScrambleHistory = useMemo(() => scrambleHistory(data.solves), [data.solves]);
@@ -983,15 +1014,35 @@ export function TimerScreen() {
   const sShownScramble = historySolve ? historySolve.scramble : scrambleSlot.status === "ready" ? scrambleSlot.scramble : null;
   const sShownPuzzle = historySolve ? getEvent(historySolve.event).puzzle : event.puzzle;
 
+  // The shown solve is the newest one: what it changed can be announced.
+  const bNewest = lastSolve !== null && lastSolve.id === data.solves[0]?.id && data.bSolvesComplete;
+  const bMisstart = useMemo(() => bNewest && isLikelyMisstart(data.solves), [bNewest, data.solves]);
   // Best single of the session (ties count, never a DNF, as the confetti): a crown above the time.
-  const bBestSingle = lastSolve !== null && lastSolve.penalty !== "dnf" && isBestSingle(data.solves, lastSolve);
+  const bBestSingle = lastSolve !== null && !bMisstart && lastSolve.penalty !== "dnf" && isBestSingle(data.solves, lastSolve);
   // A record single wears the record crown instead (NR / CR / WR, user request).
-  const singleTier = lastSolve ? recordTier(singleValue(lastSolve), "single", records, lastSolve.event) : null;
-  // Places 2-10 of a session with 300+ solves get a "PB n!" badge (user request; place 1 keeps the crown).
-  const nTopRank = useMemo(
-    () => (lastSolve && !lastSolve.multi && data.bSolvesComplete ? topSingleRank(data.solves, lastSolve) : null),
-    [lastSolve, data.solves, data.bSolvesComplete],
+  const singleTier = lastSolve && !bMisstart ? recordTier(singleValue(lastSolve), "single", records, lastSolve.event) : null;
+  // "New PB: ao5 9.017" above the time (user request 2026-12-23); comp sim shows its rounds instead of averages.
+  const aNewBests = useMemo(
+    () => (bNewest && !bMisstart && !countKind && lastSolve ? announcedBests(sessionData(data.solves).stats, lastSolve.event).filter((best) => !bCompsim || best.key === "single") : []),
+    [bNewest, bMisstart, countKind, lastSolve, data.solves, bCompsim],
   );
+  // Places 2-10 of a session with 300+ solves get "PB n!" there (user request; place 1 is a new PB).
+  const nTopRank = useMemo(
+    () => (lastSolve && !lastSolve.multi && !bMisstart && data.bSolvesComplete ? topSingleRank(data.solves, lastSolve) : null),
+    [lastSolve, bMisstart, data.solves, data.bSolvesComplete],
+  );
+  // The time that would make the next ao5 the session's best (user request 2026-12-23).
+  const nextForPb = useMemo(() => {
+    if (!data.bSolvesComplete || bCompsim || countKind) return null;
+    const { stats } = sessionData(data.solves);
+    return nextForAo5Best(stats.values, stats.averages.ao5.best?.nValue ?? null, stats.bestSingle?.nValue ?? null, settings.nTimesDp);
+  }, [data.solves, data.bSolvesComplete, bCompsim, countKind, settings.nTimesDp]);
+  const nToday = countSince(data.solves, useDayStart());
+  const bShowRank = nTopRank !== null && nTopRank > 1 && !bBestSingle;
+  const pbLine =
+    lastSolve && !singleTier && (aNewBests.length > 0 || bShowRank) ? (
+      <PbLine key={lastSolve.id} aBests={aNewBests} nRank={bShowRank ? nTopRank : null} nDp={precisionFor(lastSolve.event, settings.nTimesDp)} sScramble={sShownScramble} bInline={bManual} />
+    ) : null;
   const timeElement = (
     <div className="relative">
       {singleTier && lastSolve && (
@@ -1005,7 +1056,7 @@ export function TimerScreen() {
           sTestId="record-crown-single"
         />
       )}
-      {bBestSingle && !singleTier && (
+      {bBestSingle && !singleTier && !pbLine && (
         <CrownIcon
           key={lastSolve.id}
           width="27"
@@ -1014,16 +1065,6 @@ export function TimerScreen() {
           className="best-crown hide-when-active pointer-events-none absolute bottom-full left-1/2 -mb-1 -translate-x-1/2"
           data-testid="best-single-crown"
         />
-      )}
-      {nTopRank !== null && nTopRank > 1 && !bBestSingle && !singleTier && lastSolve && (
-        <span
-          key={lastSolve.id}
-          data-testid="pb-rank"
-          // Overlaps the empty top of the line box (leading-none) like the crown, so it stays close to the digits.
-          className="pb-rank hide-when-active pointer-events-none absolute bottom-full left-1/2 -mb-1 -translate-x-1/2"
-        >
-          PB {nTopRank}!
-        </span>
       )}
       <div ref={elTime} data-testid="time" className="time-display leading-none">
         0.000
@@ -1078,6 +1119,26 @@ export function TimerScreen() {
           {aPhaseMs.map((n, i) => `P${i + 1} ${formatMs(n, settings.nTimesDp)}`).join("  ")}
         </p>
       )}
+      {bMisstart && (
+        <p className="hide-when-active flex items-center gap-1 text-[15px] text-muted" data-testid="misstart">
+          Too fast?
+          <button
+            type="button"
+            className="pointer-events-auto h-11 px-2 font-semibold text-accent-text"
+            onClick={() => {
+              if (lastSolve && Date.now() - lastSolve.createdAt >= N_DISCARD_GUARD_MS) void deleteLast();
+            }}
+          >
+            Discard
+          </button>
+        </p>
+      )}
+      {nextForPb && !bMisstart && nextForPb.kind !== "impossible" && (
+        <p className="hide-when-active text-[15px] text-muted" data-testid="pb-target">
+          {nextForPb.kind === "any" ? "Any time" : <span className="font-mono font-bold text-fg">{formatMs(nextForPb.nMaxMs, settings.nTimesDp)}</span>}
+          {nextForPb.kind === "any" ? " is a new ao5 PB" : " or faster for an ao5 PB"}
+        </p>
+      )}
       {bCompsim && session && <RoundProgress round={currentRound} sEvent={session.event} nDp={precisionFor(session.event, settings.nTimesDp)} />}
       {bManual && !countKind && session && (
         <ManualEntry
@@ -1127,12 +1188,12 @@ export function TimerScreen() {
               <SessionPill bTimer />
             </div>
             <div className="flex h-[35px] shrink-0 items-center gap-2">
-              {/* Solve count of the session, deliberately quiet; never squeezed (the pill truncates instead). The
-                  live region in the footer announces it, so this copy is hidden from screen readers. */}
+              {/* The session's solves of today, deliberately quiet; never squeezed (the pill truncates instead). All
+                  solves are counted in the Sessions tab. */}
               {/* Not in comp sim: the session name needs the room there (the round shows below the time). */}
               {session && data.bSolvesComplete && !bCompsim && (
-                <span aria-hidden="true" className="text-[13px] whitespace-nowrap text-muted tabular-nums" data-testid="header-solve-count">
-                  {data.solves.length} {data.solves.length === 1 ? "solve" : "solves"}
+                <span className="text-[13px] whitespace-nowrap text-muted tabular-nums" data-testid="header-solve-count">
+                  {nToday} today
                 </span>
               )}
               {btTimer.bSupported && (btTimer.status !== "disconnected" || btTimer.bRemembered) && !bManual && (
@@ -1215,16 +1276,18 @@ export function TimerScreen() {
             // "Safe" centring: when it overflows, it starts at the top (centred, the scramble's start was cut off for good).
             <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-4 overflow-y-auto px-4 py-2">
               {!bTimerOnly && <div className="hide-when-active">{scrambleElement}</div>}
+              {pbLine}
               {timeElement}
               {belowTime}
             </div>
           ) : (
-            <div className="relative z-10 min-h-0 flex-1">
+            <div className="relative z-10 min-h-0 flex-1" data-testid="timer-stage">
               {/* The scramble area takes its own touches: only the timer field starts an attempt (tester request). */}
-              <div className="timer-scramble-area hide-when-active pointer-events-auto absolute inset-x-0 top-0 bottom-[calc(50%+clamp(2rem,8vw,4.5rem))] flex items-center-safe justify-center overflow-hidden" data-testid="scramble-area">
+              <div className="timer-scramble-area hide-when-active pointer-events-auto absolute inset-x-0 top-0 bottom-[calc(50%+clamp(2rem,8vw,4.5rem)+var(--pb-room,0px))] flex items-center-safe justify-center overflow-hidden" data-testid="scramble-area">
                 {!bTimerOnly && scrambleElement}
               </div>
               <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">{timeElement}</div>
+              {pbLine}
               <div className="timer-below absolute inset-x-0 top-[calc(50%+clamp(2rem,8vw,4.5rem)+0.75rem)] flex flex-col items-center gap-3 px-4">
                 {belowTime}
               </div>

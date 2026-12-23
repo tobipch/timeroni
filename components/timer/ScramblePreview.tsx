@@ -17,7 +17,8 @@ export function ScramblePreview({ puzzle, scramble }: Props) {
   if (puzzle === "relay") return <RelayPreview scramble={scramble} />;
   if (puzzle === "square1") return <Square1Image scramble={scramble} />;
   if (puzzle === "clock") return <ClockImage scramble={scramble} />;
-  return <CubingPreview puzzle={puzzle} scramble={scramble} />;
+  // A new player per puzzle: cubing.js can fail to draw when the puzzle of a running one changes (2x2 to 3x3).
+  return <CubingPreview key={puzzle} puzzle={puzzle} scramble={scramble} />;
 }
 
 /** A relay: every puzzle's image in a grid, in the order of the scramble text. */

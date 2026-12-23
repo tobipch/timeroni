@@ -63,7 +63,7 @@ export function FeedbackHint() {
     <section
       aria-label="Feedback"
       data-testid="feedback-hint"
-      className="app-banners feedback-hint fixed inset-x-3 bottom-[calc(66px+env(safe-area-inset-bottom))] z-[28] mx-auto max-w-xl rounded-[14px] border border-surface-2 bg-surface p-3.5 text-sm shadow-lg"
+      className="app-banners feedback-hint fixed inset-x-3 timer-banner z-[28] mx-auto max-w-xl rounded-[14px] border border-surface-2 bg-surface p-3.5 text-sm shadow-lg"
     >
       <div className="flex items-start gap-2">
         <p role="status" className="min-w-0 flex-1 leading-snug">

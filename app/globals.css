@@ -249,7 +249,7 @@ html[data-font-full] {
     display: none;
   }
   .timer-root .timer-scramble-area {
-    bottom: calc(50% + 2.5rem);
+    bottom: calc(50% + 2.5rem + var(--pb-room, 0px));
   }
   .timer-root .timer-below {
     top: calc(50% + 2.5rem + 0.5rem);
@@ -360,6 +360,17 @@ dialog::backdrop {
 /* Navigation and banners disappear during an attempt; touches then reach the timer surface. */
 html[data-solving] :is(.app-nav, .app-banners) {
   visibility: hidden;
+}
+
+/* Banners on the timer: in the free space above the bottom cards (--timer-footer: their height). Low screens
+   have no such space, there they cover the cards; on wide ones they fit between the cards. */
+.timer-banner {
+  bottom: calc(66px + env(safe-area-inset-bottom) + var(--timer-footer, 0px));
+}
+@media (max-height: 620px), (min-width: 48rem) {
+  .timer-banner {
+    bottom: calc(66px + env(safe-area-inset-bottom));
+  }
 }
 
 /* The feedback banner never shows together with another banner (they come before it in the shell). */
@@ -618,7 +629,8 @@ html[data-tool] :is(.app-nav, .app-banners) {
 }
 
 /*
- * "PB n!" badge (user request): places 2-10 of a session with 300+ solves. Accent fill (white text stays AA),
+ * The line above the time (PbLine, user requests): "New PB: ao5 9.017", or "PB n!" for places 2-10 of a session
+ * with 300+ solves. Accent fill (white text stays AA),
  * a glow in the gradient colour; it bounces in, a shine runs over it twice and the glow breathes once.
  */
 .pb-rank {
@@ -629,18 +641,11 @@ html[data-tool] :is(.app-nav, .app-banners) {
   padding: 0.15em 0.6em;
   background: var(--color-accent);
   color: #fff;
-  font-size: 0.75rem;
   font-weight: 750;
   letter-spacing: 0.02em;
   line-height: 1.2;
   box-shadow: 0 0 14px color-mix(in srgb, var(--color-gradient-from) 55%, transparent);
   transform-origin: bottom;
-}
-/* On the stats card: above an average's label, where the crown sits. */
-.pb-rank-small {
-  padding: 0.05em 0.5em;
-  font-size: 0.5625rem;
-  line-height: 1.15;
 }
 .pb-rank::after {
   content: "";

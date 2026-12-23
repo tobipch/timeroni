@@ -93,7 +93,7 @@ and conventions apply here too.
   SUCCESS WO50 MEAN). Long press / right click on the timer stats card, or the "Averages" bubble right of the
   pill in the Stats tab (not comp sim), opens "Customise averages" (`CustomStatsSheet`: up / down / remove,
   preset chips greyed when present, Ao / Mo / Wo + number for every event (Wo for all: user request; SUCCESS
-  and WO100 chips for BLD only), reset); the choice is per session. Card layout: 1-2 one row, 3-4 two rows of two, 5 three over two. The Stats tab's
+  and WO100 chips for BLD only), reset); the choice is per session. The timer card shows the first three (docs/timer.md). The Stats tab's
   CURRENT card shows all of them, the BEST card the best of each Ao / Mo / Wo. Comp sim keeps BPA / WPA / target.
 - **Record crowns** (user request, approved prototype "Record Crowns"; not in the Times list or the Stats tab,
   user request): a single or the event's WCA average (Ao5; Mo3 for 666 / 777 / 4BLD / 5BLD / FMC, 3BLD Ao5 as the WCA counts it now; none for MultiBLD;

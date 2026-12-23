@@ -16,6 +16,7 @@ import { A_WCA_COUNTRIES } from "@/lib/records/countries";
 import { useRecordsInfo } from "@/lib/records/client";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { ErrorLogEntry } from "@/lib/db/schema";
+import { errorCode } from "@/lib/signals/protocol";
 import {
   A_APPEARANCE_KEYS,
   A_GENERAL_KEYS,
@@ -152,7 +153,7 @@ export function SettingsScreen() {
   const save = (patch: Partial<Settings>) => setSaveFailed(!updateSettings(patch));
 
   const copyLog = async () => {
-    const sText = aLog.map((e) => `${formatDate(e.createdAt)} [${e.source}] ${e.message}`).join("\n");
+    const sText = aLog.map((e) => `${formatDate(e.createdAt)} [${e.source}] #${String(errorCode(e.message)).padStart(4, "0")} ${e.message}`).join("\n");
     try {
       await navigator.clipboard.writeText(sText || "(empty)");
       setCopyState("Copied.");
@@ -416,7 +417,7 @@ export function SettingsScreen() {
                   </li>
                   <li>Cube Battle and Manchester Prestige send your player name and results to the room on the server.</li>
                   <li>
-                    To stop abuse, the server counts requests to rooms, record crowns and speed numbers per IP address. Only a hash of the address is
+                    To stop abuse, the server counts requests to rooms, record crowns, speed numbers and problem counts per IP address. Only a hash of the address is
                     kept, for at most two hours.
                   </li>
                   <li>
@@ -427,6 +428,11 @@ export function SettingsScreen() {
                     Each visit sends anonymous speed numbers once (load times, delay after a tap, start page, phone or computer, and a
                     rough session size like &quot;1k-9k solves&quot;), so slow spots can be found. No account, no device ID, no times; deleted
                     after 90 days. The rate limit above applies too.
+                  </li>
+                  <li data-testid="privacy-signals">
+                    Each visit also sends anonymous error numbers, the app version, the browser type and a few counts (such as deleted solves
+                    or failed saves), so problems can be found. No account, no device ID, no times, no names, no error texts; deleted after 90
+                    days.
                   </li>
                   <li>No ads, no tracking across visits.</li>
                 </ul>
@@ -477,7 +483,7 @@ export function SettingsScreen() {
                 <ul className="max-h-80 overflow-y-auto py-2 font-mono text-xs select-text" data-testid="error-log">
                   {aLog.map((entry, i) => (
                     <li key={entry.nId ?? i} className="py-1 break-words">
-                      <span className="text-muted">{formatDate(entry.createdAt)}</span> [{entry.source}] {entry.message}
+                      <span className="text-muted">{formatDate(entry.createdAt)}</span> [{entry.source}] #{String(errorCode(entry.message)).padStart(4, "0")} {entry.message}
                     </li>
                   ))}
                 </ul>

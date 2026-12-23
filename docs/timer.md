@@ -27,8 +27,9 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
 - **Header pill** (`SessionPill`, CubeTime): icon square (tap shows the session type name), session name
   (link to the Sessions tab, event in grey for standard sessions). On the timer: multiphase "PHASES: n" ("n Ph" up to 430 px wide);
   comp sim the target field (`TargetInput`, same value as in Settings; the attempt of the round is below the
-  time, docs/events.md). Right of the pill (timer only, not in comp sim): the session's solve count, small and
-  grey ("n solves", user request); it never shrinks, a long session name is truncated instead
+  time, docs/events.md). Right of the pill (timer only, not in comp sim): the session's solves
+  of today ("60 today", user request 2026-12-23, before all solves; day as in "Day Starts At", `useDayStart`), small
+  and grey; it never shrinks, a long session name is truncated instead
   (always visible at every width, user decision 2026-12-22).
 - **Scramble** (`ScrambleBar`, CubeTime): tap opens the "Scramble" sheet (text size -/+, drawing, Done);
   long press (500 ms, 10 px slop) or right click opens "Copy Scramble" / "Lock Scramble" ("Unlock
@@ -65,39 +66,41 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   "Show Confetti" (default on): after a solve is committed, `isBestSingle` (incl. penalty, ties count,
   never DNF) triggers `lib/platform/confetti.ts` (canvas, 80 pieces from the stopping finger, skipped
   with reduced motion) and a success haptic.
-- **Stats card**: standard AO5 AO12 / AO100 MEAN; blindfolded events (3/4/5BLD, user request) AO5 SUCCESS
-  (non-DNF share of the session, "66.00%") / WO50 MEAN (`weightedOfValues`: mean of the fastest 25 of the
-  last 50, DNF below 50 % success, "-" below 50 solves; not tappable); comp sim BPA WPA / TO REACH TARGET ("Guaranteed",
+- **Stats card**: standard sessions show the first three stats of the session's list (`N_TIMER_STATS`), one below the
+  other with the label left and the value as large as it fits, up to 28 px (user request 2026-12-23: the digits
+  were 2 mm high, too small with the phone on the table; full-width card: next to each other). Default AO5 AO12 AO100, blindfolded events
+  (3/4/5BLD) AO5 SUCCESS (non-DNF share, "66.00%") WO50 (`weightedOfValues`: mean of the fastest 25 of the last 50,
+  DNF below 50 % success, "-" below 50 solves; not tappable). Which three and their order: long press on the card,
+  "Customise averages" (its rows say "on the timer"); the rest of the list, e.g. MEAN, is in the Stats tab. At the
+  session's best (ties count) label and value use the gradient. Comp sim BPA WPA / TO REACH TARGET ("Guaranteed",
   "Not Possible" or the time; "..." until 4 solves of the round). Cards min(180 px, (width - 48) / 2) x 120.
   Long values (minutes, over an hour) shrink to fit, as CubeTime's scaling text: `fitFontSize`
   (`components/fitText.ts`, mono width = character count x 0.62 em against the nearest `@container`),
   used by the stats card, the Stats tab blocks (`BigValue`, `SmallValue`, `TimeList`) and comp sim.
-- **Best stats on the timer** (user request, approved prototype "Best-Stat-Prototyp", combination of mock-ups B,
-  D and F): every AoN / MoN / WoN cell of the stats card (not MEAN, BEST, SUCCESS, comp sim) gets a 2 px
-  proximity line under the value (`lib/stats/bestProximity.ts`, best from `bestStat`): distance = current / best
-  - 1, scaled x sqrt(N / 5) so AO100 is not always "close"; fill 1 - distance / 35 %, fully opaque up to 10 %,
-  then fading to 0.25 at 35 %. At the best (ties count) the line is full in the gradient, label and value use
-  the gradient text and an own SVG crown (`CrownIcon`, gradient from the theme) sits above the label. A best
-  single (`isBestSingle`, never DNF) puts a larger crown above the time (hidden during an attempt). Crowns pop
-  in (`best-crown`, not with reduced motion). Cells without a best keep a faint empty track.
-- **"PB n!" badge** (user request): places 2-10 among the session's singles of the event (`topSingleRank` in
+  Removed with it (user decision): the proximity lines under the averages and the "PB n!" pills on them.
+- **PB line above the time** (user request 2026-12-23; `PbLine`, `lib/stats/newBests.ts`): "New PB: single", "New PB: ao5
+  9.017", "New PB: single, ao5 9.017" when the newest solve improved the best single, ao5 or ao12 (Mo3 too where
+  it is the WCA average). Strictly better than an earlier value: first values and ties are no news; ao100 is
+  left out, it would be a PB after almost every solve of an improving session. Comp sim: single only. The pill
+  stands in the middle between the last scramble line and the digits (user request: the same distance to both),
+  scramble and time do not move; only a scramble so long that there is no room moves up and shrinks
+  (`--pb-room`). Typing mode: part of the flow. A best single that is no new PB (first solve, tie) keeps the crown (`best-crown`)
+  above the time; a record crown wins over the line. Confetti only for singles and records; a new best average
+  gives the success haptic.
+- **"PB n!"** (user request): places 2-10 among the session's singles of the event (`topSingleRank` in
   `lib/stats/summary.ts`, ties share the better place, never DNF / MultiBLD) once the session has 300 solves of
-  that event (`N_TOP_RANK_MIN_SOLVES`) get an accent pill "PB 7!" in the crown's spot above the time (`.pb-rank`:
+  that event (`N_TOP_RANK_MIN_SOLVES`) get the pill "PB 7!" in the place of the PB line (`.pb-rank`:
   bounces in, a shine runs over it twice, the glow breathes once; no animation with reduced motion) and a success
-  haptic after the save. Place 1 keeps the crown + confetti; a record crown wins over both.
-- **"PB n!" on averages** (user request, approved prototype "PB n! for averages"): every AoN / MoN up to 12 on
-  the stats card (custom stats included; larger windows such as Ao100 keep only the crown, user decision) gets
-  a smaller pill (`.pb-rank-small`, `pb-rank-stat-<id>`) in the crown's spot above its label for places 2-10,
-  plus the success haptic (only with the card shown). Rolling windows overlap, so averages that are really
-  the same are merged ("best overlapping average", `lib/stats/averageRank.ts`): an average only places when it
-  is strictly better than every earlier average it shares a solve with (so a PB 4 followed by an okay solve
-  never turns into a PB 7), and its place counts groups: earlier averages are taken best first, skipping any
-  that overlaps one already taken. Limits (from a simulation of 1000s of solves, user asked about Ao12): the
-  session needs 300 solves and 50 separate windows (`averageRankMinSolves`: Ao12 from 600 solves; with 300
-  solves only 25 separate Ao12 exist, so a top 10 badged about every 15th solve), and a place shows once per
-  overlap: an average overlapping an earlier one with the same or a better place gets none (an improving
-  streak shows PB 6, PB 4, PB 2, not PB 2 three times). Never DNF, not in comp sim or MultiBLD; the session's
-  solves count (all events of a playground session, as its averages).
+  haptic after the save. A new PB line or a record crown wins over it.
+- **Time for an ao5 PB** (user request 2026-12-23, as csTimer's "target time for session best"; `nextForAo5Best`):
+  "10.14 or faster for an ao5 PB" below the time while the next solve can make a new best ao5, "Any time is a new
+  ao5 PB" when even a DNF would. Only from 12 solves and not when it would take a time faster than the best single;
+  with 2 decimals the shown time is chosen so that everything that reads the same is fast enough. Not in comp
+  sim (it has its own target).
+- **False start** (user request 2026-12-23; `lib/stats/misstart.ts`): the newest solve under a third of the median of the
+  last 12 and under 60 % of the best single (from 5 earlier solves) shows "Too fast? Discard" below the time and gets
+  no crown, PB line, record, confetti, goal or sync nudge. Discard moves it to the trash without asking (taps in
+  the first 0.5 s are ignored, they were meant for the timer). It is only a hint: without a tap the solve stays.
 - **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than half the
   "Gesture Activation Distance" (default 50 px) turns a press into a swipe (aborts the hold / just-started
   inspection, never starts the timer); at release the dominant axis >= the distance decides. Without the

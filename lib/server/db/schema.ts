@@ -209,6 +209,23 @@ export const vitals = mysqlTable(
   (t) => [index("vitals_at").on(t.at)],
 );
 
+/**
+ * Problems of real visits (user request 2026-12-23): counts per day, signal ("save_failed", "error:sync" with
+ * its code), app version and browser; no visits, accounts or devices. Older than 90 days: deleted (signals.ts).
+ */
+export const signals = mysqlTable(
+  "signals",
+  {
+    day: int("day").notNull(),
+    signal: varchar("signal", { length: 32 }).notNull(),
+    code: int("code").notNull(),
+    version: varchar("version", { length: 24 }).notNull(),
+    browser: varchar("browser", { length: 32 }).notNull(),
+    count: int("count").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.signal, t.code, t.version, t.browser] })],
+);
+
 /** User feedback (user request 2026-12-22): text and device type only; no account, IP or device id. */
 export const feedback = mysqlTable(
   "feedback",

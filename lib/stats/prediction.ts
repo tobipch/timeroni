@@ -41,3 +41,22 @@ export function targetForNext(aFour: readonly TimedResult[], nTargetMs: number):
   }
   return { kind: "needed", nMaxMs: nLo };
 }
+
+/** Fewer solves have no ao5 best worth chasing. */
+const N_PB_TARGET_MIN_SOLVES = 12;
+
+/**
+ * What the next solve must be for a new ao5 best (user request 2026-12-23, like csTimer's "target time for
+ * session best"): the slowest time that beats it, or "any". Null when it is out of reach, which includes a
+ * time faster than the best single so far. The time is one that can be shown with `nDp` decimals: every time
+ * that reads the same is fast enough too. `aValues`: effective times oldest first; `nBestAo5`: exact.
+ */
+export function nextForAo5Best(aValues: readonly number[], nBestAo5: number | null, nBestSingle: number | null, nDp: 2 | 3): TargetResult | null {
+  if (aValues.length < N_PB_TARGET_MIN_SOLVES || nBestAo5 === null || nBestSingle === null || nBestAo5 === DNF) return null;
+  const aFour = aValues.slice(-4).map((nMs): TimedResult => (nMs === DNF ? { timeMs: 0, penalty: "dnf" } : { timeMs: nMs, penalty: "none" }));
+  // Averages of three whole milliseconds are thirds apart: a little less than a third means "strictly better".
+  const target = targetForNext(aFour, nBestAo5 - 0.3);
+  if (target?.kind !== "needed") return target?.kind === "any" ? target : null;
+  const nMaxMs = nDp === 3 ? target.nMaxMs : Math.floor((target.nMaxMs - 9) / 10) * 10;
+  return nMaxMs >= nBestSingle ? { kind: "needed", nMaxMs } : null;
+}

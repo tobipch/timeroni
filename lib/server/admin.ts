@@ -3,6 +3,7 @@ import { N_RELEASE_MS, type AdminStats } from "@/lib/admin/stats";
 import * as schema from "@/lib/server/db/schema";
 import type { Db } from "@/lib/server/sync";
 import { N_SYNC_RECORD_LIMIT } from "@/lib/sync/protocol";
+import { signalsStats } from "@/lib/server/signals";
 import { vitalsStats } from "@/lib/server/vitals";
 
 const N_DAY_MS = 86_400_000;
@@ -153,6 +154,7 @@ export async function adminStats(db: Db, nNow: number, nRecordLimit: number = N_
     storage: { nDatabaseBytes: num(storage?.nDatabaseBytes), nSyncBytes: num(storage?.nSyncBytes), nLimitBytes: N_DB_LIMIT_BYTES },
     rooms: { nPrestigeRooms: num(prestige?.nRooms), nPrestigePlayers: num(prestige?.nPlayers), nBattleRooms: num(battle?.nRooms), nBattlePlayers: num(battle?.nPlayers) },
     vitals: await vitalsStats(db, nNow),
+    signals: await signalsStats(db, nNow),
     limit: { nRecordLimit, aAccounts: aNearLimit.map((row) => ({ sWcaId: row.sWcaId, sName: row.sName, nRecords: num(row.nRecords) })) },
   };
 }

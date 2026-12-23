@@ -1,0 +1,9 @@
+CREATE TABLE `signals` (
+	`day` int NOT NULL,
+	`signal` varchar(32) NOT NULL,
+	`code` int NOT NULL,
+	`version` varchar(24) NOT NULL,
+	`browser` varchar(32) NOT NULL,
+	`count` int NOT NULL,
+	CONSTRAINT `signals_day_signal_code_version_browser_pk` PRIMARY KEY(`day`,`signal`,`code`,`version`,`browser`)
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

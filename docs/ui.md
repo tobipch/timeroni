@@ -46,7 +46,9 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
 - **Install guidance** (user choice 2026-12-21, replaces the iOS-only hint): `lib/platform/installTarget.ts`
   picks the case from the user agent (installed, Android Chrome, other Android browser or in-app browser,
   iPhone / iPad Safari with Share in the "..." menu from Safari 26 on iPhone, other iOS browser, iOS in-app
-  browser, computer). Banner on the timer screen only: Android Chrome shows it only after Chrome's own
+  browser, computer). Banner on the timer screen only, in the free space above the
+  bottom cards (`.timer-banner`, user request 2026-12-23: it covered the averages; in typing mode and on screens up to 620 px
+  high still over the cards, on wide screens between them): Android Chrome shows it only after Chrome's own
   `beforeinstallprompt` (no event = installed already or not installable), and "Install" opens Chrome's dialog;
   Chrome refuses that dialog without a tap, so it cannot open by itself. Other Android browsers and in-app
   browsers always go to Chrome ("Open in Chrome" = `intent://` link with package `com.android.chrome`; user
@@ -237,7 +239,10 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   (`SessionQuickSwitch`). Tiles = puzzle icon over the session name, pin icon on pinned ones, active one
   highlighted. Top row up to 3 pinned, bottom row up to 3 others; a row without sessions is left out and the
   menu is only as wide as its tiles. With a single session there is a "New" tile (opens "Add New Session" on
-  the Sessions tab). A tap activates the session and stays on the current screen; Escape / a tap outside
+  the Sessions tab). A tap activates the session and stays on the current screen. Hold and slide (user
+  request 2026-12-23): the menu opens after 300 ms, the finger can move on to a tile (its name stands large above the
+  menu, the tile turns accent) and letting go there switches; letting go elsewhere leaves the menu open, so holding,
+  letting go and tapping works as before. Escape / a tap outside
   closes; a normal tap on the tab still opens the Sessions tab. Order: activated on this device
   (`aRecentSessionIds` in the settings, local, not synced), then newest solve (`getLastSolveTimes()`), then
   name (`lib/data/recentSessions.ts`).

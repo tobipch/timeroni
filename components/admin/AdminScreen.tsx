@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { FeedbackCard } from "./FeedbackCard";
 import { CountTrend } from "./CountTrend";
+import { SignalsCard } from "./SignalsCard";
 import { VitalsCard } from "./VitalsCard";
 import { useCallback, useEffect, useState } from "react";
 import { adminStatsSchema, formatBytes, type AdminStats } from "@/lib/admin/stats";
@@ -71,6 +72,7 @@ export function AdminScreen() {
     body = (
       <>
         <FeedbackCard />
+        <SignalsCard signals={state.stats.signals} />
         <Card sTitle="Accounts (WCA sign-in)">
           <Tile sTestId="admin-accounts" sLabel="Accounts" value={accounts.nTotal} sHint={`${nf.format(accounts.nWithData)} with synced data`} />
           <Tile sTestId="admin-active-1" sLabel="Active today" value={accounts.nActive1} sHint="synced in the last 24 h" />
@@ -123,7 +125,7 @@ export function AdminScreen() {
         </Card>
         <VitalsCard vitals={state.stats.vitals} />
         <p className="text-xs text-muted">
-          As of {new Date(state.stats.nGeneratedAt).toLocaleString("en-GB")}. Accounts and data count signed-in accounts only; the speed numbers come from every visit, anonymously.
+          As of {new Date(state.stats.nGeneratedAt).toLocaleString("en-GB")}. Accounts and data count signed-in accounts only; the speed and problem numbers come from every visit, anonymously.
         </p>
       </>
     );

@@ -18,15 +18,16 @@ test.afterEach(async ({ page }) => {
   expect(consoleProblems(page)).toEqual([]);
 });
 
-test("timer stats card: ao5 and mean", async ({ page }) => {
+test("timer stats card: ao5; the mean is in the Stats tab", async ({ page }) => {
   await enterTimes(page, ["1000", "1200", "1100", "1300"]);
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 4");
   await expect(page.getByTestId("stat-ao5")).toHaveText("-");
   await enterTimes(page, ["900", "DNF"]);
-  // ao5 of 12, 11, 13, 9, DNF -> 11, 12, 13 = 12.00; mean excludes the DNF.
+  // ao5 of 12, 11, 13, 9, DNF -> 11, 12, 13 = 12.00.
   await expect(page.getByTestId("stat-ao5")).toHaveText("12.000");
-  await expect(page.getByTestId("stat-mean")).toHaveText("11.000");
   await expect(page.getByTestId("stat-ao12")).toHaveText("-");
+  // The timer shows the first three of the list.
+  await expect(page.getByTestId("stat-mean")).toHaveCount(0);
   // As in CubeTime, tapping AO5 opens the Stats Detail of the current average. The iOS install hint
   // (WebKit only) sits above the card until it is dismissed.
   const hint = page.getByTestId("install-hint");
@@ -47,51 +48,67 @@ test("PB n! badge: places 2-10 of a session with 300+ solves, place 1 keeps the 
   // Outside the top 10: no badge.
   await enterTimes(page, ["2000"]);
   await expect(badge).toHaveCount(0);
-  // A new best: the crown, not "PB 1!".
+  // A new best: "New PB: single", not "PB 1!".
   await enterTimes(page, ["900"]);
-  await expect(page.getByTestId("best-single-crown")).toBeVisible();
+  await expect(page.getByTestId("pb-line")).toHaveText("New PB: single");
   await expect(badge).toHaveCount(0);
 });
 
-test("PB n! badge on averages: overlapping averages count once, place 1 keeps the crown", async ({ page }) => {
-  // 297 solves at 20 s with two fast stretches of five: 10 s (solves 41-45) and 11 s (solves 101-105).
-  await seedSolves(page, Array.from({ length: 297 }, (_, i) => (i >= 40 && i < 45 ? 10_000 : i >= 100 && i < 105 ? 11_000 : 20_000)));
-  const badge = page.getByTestId("pb-rank-stat-ao5");
-  // Solve 300: Ao5 13.667, behind the 10 s and 11 s groups (each counted once): place 3.
-  await enterTimes(page, ["1050", "1050", "1050"]);
-  await expect(page.getByTestId("stat-ao5")).toHaveText("13.667");
-  await expect(badge).toHaveText("PB 3!");
-  // Better again: place 2.
-  await enterTimes(page, ["1050"]);
-  await expect(page.getByTestId("stat-ao5")).toHaveText("10.500");
-  await expect(badge).toHaveText("PB 2!");
-  // The same Ao5 again (it shares solves with the last one): no new badge.
-  await enterTimes(page, ["1050"]);
-  await expect(badge).toHaveCount(0);
-  // A new best Ao5: the crown, not "PB 1!".
-  await enterTimes(page, ["900", "900", "900"]);
-  await expect(page.getByTestId("crown-stat-ao5")).toBeVisible();
-  await expect(badge).toHaveCount(0);
-});
-
-test("timer stats card: crown and proximity line at a best average, crown at a best single", async ({ page }) => {
+test("PB line above the time: new best single and averages, gone with the next solve", async ({ page }) => {
+  const line = page.getByTestId("pb-line");
   await enterTimes(page, ["1000", "1000", "1000", "1000", "1000"]);
-  // The first ao5 is the best so far, and 10.000 is the best single (ties count).
-  await expect(page.getByTestId("crown-stat-ao5")).toBeVisible();
+  // The first ao5 is no news (nothing to beat), ties are not better; the average is still marked as the best.
+  await expect(page.locator("[data-best]").getByTestId("stat-ao5")).toHaveText("10.000");
   await expect(page.getByTestId("best-single-crown")).toBeVisible();
-  await expect(page.getByTestId("crown-stat-mean")).toHaveCount(0);
-  // Slower: ao5 11.667 is 16.7 % above the best: no crowns, the line fades.
+  await expect(line).toHaveCount(0);
   await enterTimes(page, ["1500", "1500"]);
   await expect(page.getByTestId("stat-ao5")).toHaveText("11.667");
-  await expect(page.getByTestId("crown-stat-ao5")).toHaveCount(0);
+  await expect(page.locator("[data-best]")).toHaveCount(0);
   await expect(page.getByTestId("best-single-crown")).toHaveCount(0);
-  // The line fades with a 300 ms transition: wait for the settled value.
-  const opacity = () => page.getByTestId("proximity-stat-ao5").evaluate((el) => Number(getComputedStyle(el).opacity));
-  await expect.poll(opacity).toBeLessThan(1);
-  expect(await opacity()).toBeGreaterThanOrEqual(0.25);
-  // A new best single gets the crown again.
   await enterTimes(page, ["900"]);
-  await expect(page.getByTestId("best-single-crown")).toBeVisible();
+  await expect(line).toHaveText("New PB: single");
+  await enterTimes(page, ["950", "950", "950"]);
+  await expect(line).toHaveText("New PB: ao5 9.500");
+  await enterTimes(page, ["2000"]);
+  await expect(line).toHaveCount(0);
+});
+
+test("PB line on the timer: the same distance to scramble and time, neither moves", async ({ page }) => {
+  await setSetting(page, "Timer Mode", "Timer");
+  await seedSolves(page, [20_000, 20_000, 20_000, 20_000, 20_000]);
+  const line = page.getByTestId("pb-line");
+  await expect(line).toHaveCount(0);
+  const before = { time: await page.getByTestId("time").boundingBox(), scramble: await page.getByTestId("scramble").boundingBox() };
+  await seedSolves(page, [15_000], 6);
+  await expect(line).toHaveText("New PB: single");
+  // Its pop animation scales it for a moment.
+  await line.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  const [box, time, scramble] = await Promise.all([line.boundingBox(), page.getByTestId("time").boundingBox(), page.getByTestId("scramble").boundingBox()]);
+  if (!box || !time || !scramble || !before.time || !before.scramble) throw new Error("not on screen");
+  expect(Math.abs(time.y - before.time.y)).toBeLessThan(1);
+  // The digits start a little below the top of their line box, the text ends a little above the end of its own.
+  const nAbove = box.y - (scramble.y + scramble.height - 5);
+  const nBelow = time.y + time.height * 0.14 - (box.y + box.height);
+  expect(nAbove).toBeGreaterThan(3);
+  expect(Math.abs(nAbove - nBelow)).toBeLessThanOrEqual(2);
+});
+
+test("time for an ao5 PB and false start below the time", async ({ page }) => {
+  // Best ao5 12.000; the last four 11.0 12.0 12.0 13.0: under 12.000 the next ao5 is a new best.
+  await seedSolves(page, [14_000, 14_000, 14_000, 14_000, 10_000, 12_000, 12_000, 12_000, 14_000, 14_000, 14_000, 14_000, 11_000, 12_000, 12_000, 13_000]);
+  await expect(page.getByTestId("pb-target")).toHaveText("11.999 or faster for an ao5 PB");
+  await expect(page.getByTestId("header-solve-count")).toHaveText("0 today");
+  // 1.20 cannot be a real solve here: no PB line, Discard takes it back.
+  await enterTimes(page, ["120"]);
+  await expect(page.getByTestId("misstart")).toContainText("Too fast?");
+  await expect(page.getByTestId("header-solve-count")).toHaveText("1 today");
+  await expect(page.getByTestId("pb-line")).toHaveCount(0);
+  await expect(page.getByTestId("best-single-crown")).toHaveCount(0);
+  await expect(page.getByTestId("pb-target")).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(page.getByTestId("misstart")).toHaveCount(0);
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 16");
 });
 
 test("Times Displayed To: 2 d.p. truncates singles and rounds averages", async ({ page }) => {

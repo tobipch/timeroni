@@ -3,6 +3,7 @@ import { getSettings, subscribeSettings, updateSettings } from "@/lib/settings/s
 import { accountResponseSchema, type AccountResponse } from "./account";
 import { SyncEngine, SyncHttpError } from "./engine";
 import { syncResponseSchema, type SyncRequest, type SyncResponse } from "./protocol";
+import { countSignal } from "@/lib/signals/collect";
 import { createSettingsSync } from "./settingsSync";
 
 /** Account state for the UI: "unknown" = the server could not be reached (offline). */
@@ -48,7 +49,10 @@ export function getSyncEngine(): SyncEngine {
       return () => window.clearTimeout(nTimer);
     },
     isOnline: () => navigator.onLine,
-    onError: (sMessage) => getDataStore().logError("sync", sMessage),
+    onError: (sMessage) => {
+      countSignal("sync_failed");
+      getDataStore().logError("sync", sMessage);
+    },
   });
   return engine;
 }

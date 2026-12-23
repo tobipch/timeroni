@@ -133,7 +133,7 @@ test("multiphase on a phone: the solve count stays beside a long session name", 
   await openTimer(page);
   await createSession(page, "3BLD v7.3 Super long name", "Multiphase", "3BLD");
   const count = page.getByTestId("header-solve-count");
-  await expect(count).toHaveText("0 solves");
+  await expect(count).toHaveText("0 today");
   await expect(count).toBeInViewport({ ratio: 1 });
   const pill = page.getByTestId("session-pill");
   const short = pill.getByText("2 Ph", { exact: true });

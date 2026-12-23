@@ -116,6 +116,16 @@ conventions apply here too.
   Table `vitals` (migration 0005), rows older than 90 days are deleted. `/admin` shows p75 for 7 and 28
   days and per device, start page and session size (the last one answers whether V5 is worth it).
   Privacy text in Help & About says so ("No ads, no tracking across visits").
+- **Problems of real visits** (user request 2026-12-23, "Probleme automatisch sehen"; `lib/signals/`): counts, sent with a beacon
+  each time the page is hidden and something was counted (`POST /api/signals`, 20 / min per hashed IP). Errors: every
+  entry of the error log as area + number (`errorCode`: a hash of the message without numbers, ids and quoted names; the
+  error log in Settings shows the same number), never the text. Counts: visits, failed saves / scrambles / syncs, "Too fast?"
+  shown, solve deleted within 10 s, penalty taken back within 10 s, session switched by quick switch or list, time from
+  opening the timer to the first solve (4 steps). With app version (build day + commit, `NEXT_PUBLIC_APP_VERSION` in next.config.ts),
+  browser and system. No account, device id, times or texts. Table `signals` (migration 0002): one row per day, signal,
+  version and browser with a count, 90 days. `/admin` ("Problems", `SignalsCard`): last 7 days next to the week
+  before, red = new or at least doubled and 5 more (`isRising`). Seen only by opening the page (no notifications).
+  Tests: `signals.test.ts` (MariaDB), `admin.spec.ts`.
 - **Database move Neon -> Hostpoint MariaDB** (user decision 2026-12-21; plan doc "Timeroni: Datenbank-Umzug Neon ->
   Hostpoint"): done and live since 2026-12-22 (16 accounts, 55,218 sync records, every table equal after the copy).
   Neon's free space filled too fast, Hostpoint's is part of the hosting plan (as for algfolded).

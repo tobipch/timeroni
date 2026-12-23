@@ -15,6 +15,7 @@ import { formatMs } from "@/lib/timer/time";
 import { snoozeBackup } from "@/lib/export/backupReminder";
 import { checkBackupReminder, exportSessions } from "@/lib/export/run";
 import { updateSettings } from "@/lib/settings/settings";
+import { countSignal } from "@/lib/signals/collect";
 import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
 import { PageMain } from "@/components/shell/PageMain";
 import { onNewSessionRequest } from "@/components/session/newSessionRequest";
@@ -257,7 +258,10 @@ export function SessionsScreen() {
                           bIcon={bGroupStart}
                           sLine={i === 0 ? "none" : bGroupStart && nBlock === 1 ? "group" : "inset"}
                           nSolves={mCounts[session.id]}
-                          onTap={() => void getDataStore().setActiveSession(session.id)}
+                          onTap={() => {
+                            if (session.id !== active?.id) countSignal("switch_list");
+                            void getDataStore().setActiveSession(session.id);
+                          }}
                           onMenu={() => setMenuSession(session)}
                         />
                       );

@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { ChartIcon, CloudUpIcon, CrownIcon, GearIcon, HourglassIcon, ListIcon, MoonStarsIcon, TimerIcon } from "@/components/Icons";
+import { ChartIcon, CloudUpIcon, GearIcon, HourglassIcon, ListIcon, MoonStarsIcon, TimerIcon } from "@/components/Icons";
 import type { SceneId, ToolSceneId } from "@/lib/tutorials/content";
 
 /** Size of a scene: a small timer screen drawn with the app's own colours (no GIFs: sharp, themed, tiny). */
@@ -305,7 +305,7 @@ export function QuickSwitchTiles({ sActive, onPick }: { sActive: string; onPick?
         );
         const sClass = `block rounded-[9px] px-0.5 py-1.5 text-center text-[10px] font-semibold ${s === sActive ? "bg-fg/12" : ""}`;
         return onPick ? (
-          <button key={s} type="button" className={sClass} onClick={() => onPick(s)}>
+          <button key={s} type="button" data-session={s} className={sClass} onClick={() => onPick(s)}>
             {children}
           </button>
         ) : (
@@ -518,7 +518,9 @@ function SymbolsScene() {
   const aBars = [4, -6, 3, -9, 7, -3, -5, 2, -8, 6, -4, -7];
   return (
     <TimerScreenScene sTime="9.874" bStats={false}>
-      <CrownIcon className="absolute top-[128px] left-[126px] h-7 w-7 text-accent-text" style={{ transform: `scale(${nPop})` }} />
+      <span className="absolute top-[128px] left-1/2 rounded-full bg-accent px-2.5 py-0.5 text-[12px] font-extrabold whitespace-nowrap text-white" style={{ transform: `translateX(-50%) scale(${nPop})` }}>
+        New PB: ao5 10.214
+      </span>
       <div className="absolute inset-x-0 top-[208px] flex justify-center gap-2 text-[12px] font-extrabold" style={{ opacity: seg(nT, 600, 900) }}>
         <span className="rounded-full bg-accent px-2 text-white">PB 3!</span>
         <span className="rounded-full bg-warn-12/20 px-2 text-warn-12">6 in a row</span>

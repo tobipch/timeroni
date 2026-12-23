@@ -44,7 +44,7 @@ components/           ErrorBoundary, Modal (native <dialog>, portalled to body, 
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
                       InstallHint (install banner per device) + InstallGuide (steps), SetupHint (Setup banner in the installed app), useServiceWorker, useAppearance, useSessionValuesMigration
 components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PenaltyBar,
-                      ManualEntry, UndoToast, CountEntry (FMC / MultiBLD entry, EventClock)
+                      PbLine ("New PB" / "PB n!" above the time), ManualEntry, UndoToast, CountEntry (FMC / MultiBLD entry, EventClock)
 components/session/   SessionsScreen (CubeTime list, cards, long-press menu, New Session / Customise),
                       SessionPill (header, playground puzzle picker), TargetInput
 components/times/     TimesScreen (CubeTime grid, search, sort/filter menu, select mode, long-press menu,
@@ -72,7 +72,7 @@ lib/timer/            machine.ts (pure state machine incl. multiphase, Bluetooth
 lib/stats/            average.ts (aoN, mean, trimming), rolling.ts (all windows, best), format.ts (formatStat),
                       trendView.ts (big time trend: periods, list, lines, axes, zoom),
                       summary.ts (session stats, quick stats, BLD, phases, isBestSingle), prediction.ts
-                      (BPA/WPA, target), charts.ts (window trimming, distribution, overview trend),
+                      (BPA/WPA, target, time for an ao5 PB), newBests.ts (PB line), misstart.ts (false start), charts.ts (window trimming, distribution, overview trend),
                       shareText.ts (Copy Average text), compsim.ts (rounds, compsimStats), calculator.ts (Tools),
                       timeGroups.ts (Times tab groups, PR ranks, scrubber marks), daily.ts (day keys with day start, day summaries, streak, heatmap), multi.ts (MultiBLD
                       points, ranking, limit, summary)
@@ -101,10 +101,11 @@ lib/smartcube/        tracker.ts (scramble -> cube-frame face turns, scramble pr
                       goals.ts (Alg Trainer goals), linearFmc.ts (Linear FMC counting, results)
 lib/tutorials/        content.ts (tutorial cards incl. tools, gestures list), toolIds.ts, shots.json (tap marks of public/tutorials screenshots), setup.ts (Setup questions), progress.ts (seen cards per tutorial, local)
 lib/updates/          updates.ts (list of new features by day, Settings > Updates), seen.ts (newest date, red dot, local)
+lib/signals/          Problems of real visits: protocol.ts (Zod, counters, error areas and numbers), collect.ts (count in memory, send on page hide)
 lib/feedback/         User feedback: protocol.ts (Zod wire format, limits), hint.ts (banner rules, device state), client.ts (send)
 lib/admin/            stats.ts (Zod model of the admin numbers, formatBytes)
 lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (Prestige rooms),
-                      admin.ts (admin WCA IDs, touchLastSync, adminStats),
+                      admin.ts (admin WCA IDs, touchLastSync, adminStats), signals.ts,
                       battle.ts (Cube Battle rooms), rooms.ts (shared room model: join, poll, leave, results,
                       round close, sweep), roomRoute.ts (shared POST handler of the rooms APIs), env.ts, clientIp.ts (hashed IP for rate limits), roomLimits.ts,
                       db/schema.ts (Drizzle, MariaDB), db/client.ts (mysql2 pool, strict sql_mode); migrations in drizzle/

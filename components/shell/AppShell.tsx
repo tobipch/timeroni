@@ -2,6 +2,7 @@
 import { useEffect, type ReactNode } from "react";
 import { getDataStore } from "@/lib/data/client";
 import { startSync } from "@/lib/sync/client";
+import { startSignals } from "@/lib/signals/collect";
 import { startVitals } from "@/lib/vitals/collect";
 import { FeedbackHint } from "@/components/feedback/FeedbackHint";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -19,6 +20,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   useSessionValuesMigration();
   // Optional WCA account sync (Phase 6): without sign-in no solves or settings leave the device.
   useEffect(() => startSync(), []);
+  // Anonymous counts of errors and friction, for the admin page (user request).
+  useEffect(() => startSignals(), []);
   // Anonymous speed numbers of the visit (speed proposal V7): no account, no device id, no solves.
   useEffect(() => {
     startVitals(() => {

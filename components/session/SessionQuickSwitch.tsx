@@ -9,11 +9,19 @@ import { getDataStore, useData } from "@/lib/data/client";
 import { pushRecentSession, quickSwitchSessions } from "@/lib/data/recentSessions";
 import type { Session } from "@/lib/db/schema";
 import { getEvent } from "@/lib/scramble/events";
+import { triggerHaptic } from "@/lib/platform/haptics";
+import { countSignal } from "@/lib/signals/collect";
 import { getSettings } from "@/lib/settings/settings";
 
 const N_GAP_PX = 8;
 const N_EDGE_PX = 8;
+/** Tiles the sliding finger can let go on; the value is the name shown above the menu. */
+const S_SLIDE_ATTRIBUTE = "data-slide-name";
 const S_TILE = "relative flex w-[62px] flex-col items-center gap-1 rounded-[9px] px-0.5 pt-2 pb-1.5";
+
+/** The tile under the sliding finger. */
+const S_TARGET = "bg-accent text-white";
+const S_NEW_ID = "new";
 
 interface Place {
   menu: CSSProperties;
@@ -21,14 +29,16 @@ interface Place {
   nArrowLeft: number | null;
 }
 
-function Tile({ session, bActive, onPick }: { session: Session; bActive: boolean; onPick: () => void }) {
+function Tile({ session, bActive, bTarget, onPick }: { session: Session; bActive: boolean; bTarget: boolean; onPick: () => void }) {
   const bPinned = session.bPinned === true;
   return (
     <button
       type="button"
       aria-current={bActive ? "true" : undefined}
       aria-label={[session.name, getEvent(session.event).name, ...(bPinned ? ["pinned"] : [])].join(", ")}
-      className={`${S_TILE} ${bActive ? "bg-fg/12" : ""}`}
+      data-slide-name={session.name}
+      data-slide-id={session.id}
+      className={`${S_TILE} ${bTarget ? S_TARGET : bActive ? "bg-fg/12" : ""}`}
       onClick={onPick}
     >
       {session.type === "timeronly" ? <SessionTypeIcon type="timeronly" nSize={22} /> : <PuzzleIcon event={session.event} nSize={22} />}
@@ -41,7 +51,8 @@ function Tile({ session, bActive, onPick }: { session: Session; bActive: boolean
 /**
  * Quick switch (user request, compact variant "C"): a long press on the Sessions tab shows a small menu right
  * above the tab bar with up to 3 pinned and up to 3 recently used sessions as tiles (puzzle icon over the name).
- * A tap activates the session and stays on the current screen. With a single session there is a "New" tile.
+ * A tap activates the session and stays on the current screen; so does letting go on a tile with the finger that
+ * opened the menu (user request 2026-12-23, hold and slide). Letting go elsewhere leaves the menu open. With a single session there is a "New" tile.
  */
 export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose: () => void }) {
   const data = useData();
@@ -50,6 +61,7 @@ export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose
   const sActiveId = data.activeSession?.id ?? null;
   const [mLastSolve, setLastSolve] = useState<Record<string, number>>({});
   const [place, setPlace] = useState<Place | null>(null);
+  const [slide, setSlide] = useState<{ sId: string; sName: string } | null>(null);
   const elMenu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -75,6 +87,37 @@ export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose
       window.removeEventListener("resize", onClose);
     };
   }, [bOpen, onClose]);
+
+  // Hold and slide: the press that opened the menu is still down (after a right click it is not, then the first
+  // press of a normal click ends this at once).
+  useEffect(() => {
+    if (!bOpen) return;
+    let elTarget: HTMLElement | null = null;
+    const onMove = (e: PointerEvent) => {
+      const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>(`[${S_SLIDE_ATTRIBUTE}]`) ?? null;
+      if (el === elTarget) return;
+      elTarget = el;
+      if (el) triggerHaptic("start");
+      setSlide(el ? { sId: el.dataset.slideId ?? "", sName: el.getAttribute(S_SLIDE_ATTRIBUTE) ?? "" } : null);
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("pointerdown", stop, true);
+      setSlide(null);
+    };
+    const onUp = () => {
+      const el = elTarget;
+      stop();
+      el?.click();
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", stop);
+    window.addEventListener("pointerdown", stop, true);
+    return stop;
+  }, [bOpen]);
 
   const lists = useMemo(() => {
     if (!bOpen) return null;
@@ -108,6 +151,7 @@ export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose
   if (!bOpen || !lists) return null;
   const pick = (session: Session) => {
     onClose();
+    if (session.id !== sActiveId) countSignal("switch_menu");
     void getDataStore().setActiveSession(session.id);
   };
   const aRows = [
@@ -127,17 +171,25 @@ export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose
         className="fixed z-[45] rounded-[14px] bg-surface/85 p-1 text-fg shadow-[0_8px_30px_rgba(0,0,0,.45)] backdrop-blur-2xl backdrop-saturate-150"
         style={place?.menu ?? { left: 0, bottom: 0, visibility: "hidden" }}
       >
+        {slide && (
+          // Large above the menu: the finger covers the tile.
+          <p className="pointer-events-none absolute bottom-full left-1/2 mb-3 max-w-[calc(100vw-24px)] -translate-x-1/2 truncate rounded-full bg-accent px-4 py-1.5 text-lg font-semibold whitespace-nowrap text-white" data-testid="quick-switch-name">
+            {slide.sName}
+          </p>
+        )}
         {aRows.map((row, i) => (
           <div key={row.sLabel}>
             {i > 0 && <div className="mx-1.5 my-0.5 border-t border-fg/15" />}
             <div className="flex gap-0.5" role="group" aria-label={row.sLabel}>
               {row.aSessions.map((session) => (
-                <Tile key={session.id} session={session} bActive={session.id === sActiveId} onPick={() => pick(session)} />
+                <Tile key={session.id} session={session} bActive={session.id === sActiveId} bTarget={slide?.sId === session.id} onPick={() => pick(session)} />
               ))}
               {row.bNew && (
                 <button
                   type="button"
-                  className={`${S_TILE} text-accent-text`}
+                  data-slide-name="New Session"
+                  data-slide-id={S_NEW_ID}
+                  className={`${S_TILE} ${slide?.sId === S_NEW_ID ? S_TARGET : "text-accent-text"}`}
                   onClick={() => {
                     onClose();
                     requestNewSession();
