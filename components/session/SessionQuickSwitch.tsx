@@ -15,6 +15,8 @@ import { getSettings } from "@/lib/settings/settings";
 
 const N_GAP_PX = 8;
 const N_EDGE_PX = 8;
+/** Longest wait for the solve times that order the tiles; the menu then opens without them. */
+const N_ORDER_WAIT_MS = 300;
 /** Tiles the sliding finger can let go on; the value is the name shown above the menu. */
 const S_SLIDE_ATTRIBUTE = "data-slide-name";
 const S_TILE = "relative flex w-[62px] flex-col items-center gap-1 rounded-[9px] px-0.5 pt-2 pb-1.5";
@@ -59,7 +61,7 @@ export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose
   const router = useRouter();
   const sPath = usePathname();
   const sActiveId = data.activeSession?.id ?? null;
-  const [mLastSolve, setLastSolve] = useState<Record<string, number>>({});
+  const [mLastSolve, setLastSolve] = useState<Record<string, number> | null>(null);
   const [place, setPlace] = useState<Place | null>(null);
   const [slide, setSlide] = useState<{ sId: string; sName: string } | null>(null);
   const elMenu = useRef<HTMLDivElement>(null);
@@ -67,14 +69,18 @@ export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose
   useEffect(() => {
     if (!bOpen) return;
     let bCancelled = false;
+    // The order is fixed before the tiles show: they must not change places under a sliding finger.
+    const show = (m: Record<string, number>) => {
+      if (!bCancelled) setLastSolve((mShown) => mShown ?? m);
+    };
+    const nTimer = window.setTimeout(() => show({}), N_ORDER_WAIT_MS);
     getDataStore()
       .getLastSolveTimes()
-      .then((m) => {
-        if (!bCancelled) setLastSolve(m);
-      })
+      .then(show)
       .catch((error: unknown) => {
         // Without solve times the menu still works, ordered by this device's history and by name.
         getDataStore().logError("sessions", error instanceof Error ? error.message : String(error));
+        show({});
       });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -83,6 +89,8 @@ export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose
     window.addEventListener("resize", onClose);
     return () => {
       bCancelled = true;
+      window.clearTimeout(nTimer);
+      setLastSolve(null);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", onClose);
     };
@@ -120,7 +128,7 @@ export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose
   }, [bOpen]);
 
   const lists = useMemo(() => {
-    if (!bOpen) return null;
+    if (!bOpen || !mLastSolve) return null;
     const aHistory = getSettings().aRecentSessionIds;
     return quickSwitchSessions(data.sessions, sActiveId === null ? aHistory : pushRecentSession(aHistory, sActiveId), mLastSolve);
   }, [bOpen, data.sessions, sActiveId, mLastSolve]);

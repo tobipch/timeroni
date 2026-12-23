@@ -1134,7 +1134,8 @@ export function TimerScreen() {
         </p>
       )}
       {nextForPb && !bMisstart && nextForPb.kind !== "impossible" && (
-        <p className="hide-when-active text-[15px] text-muted" data-testid="pb-target">
+        // Low screens have no room for it above the streak badge.
+        <p className="hide-when-active text-[15px] text-muted [@media(max-height:620px)]:hidden" data-testid="pb-target">
           {nextForPb.kind === "any" ? "Any time" : <span className="font-mono font-bold text-fg">{formatMs(nextForPb.nMaxMs, settings.nTimesDp)}</span>}
           {nextForPb.kind === "any" ? " is a new ao5 PB" : " or faster for an ao5 PB"}
         </p>

@@ -524,6 +524,8 @@ html[data-tool] :is(.app-nav, .app-banners) {
   --flame-a: #ff5b1f;
   --flame-b: #ffcc33;
 }
+/* A banner stands where the badge is: no half covered badge. */
+body:has(.timer-banner) .streak { visibility: hidden; }
 .streak-t1 { color: #ff8d49; background: rgb(255 141 73 / 0.16); }
 .streak-t2 { color: #ff9a4d; background: rgb(255 120 40 / 0.2); box-shadow: 0 0 8px rgb(255 140 40 / 0.35); }
 .streak-t3 { color: #ffa04d; background: rgb(255 110 30 / 0.25); box-shadow: 0 0 14px rgb(255 140 40 / 0.55); }
