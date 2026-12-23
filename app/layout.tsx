@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { AppShell } from "@/components/shell/AppShell";
 import { S_THEME_SCRIPT } from "@/lib/settings/themeScript";
+import { firstVisitScript, readPreloadList } from "@/lib/pwa/firstVisit";
 import { recursive } from "./fonts";
 import "./globals.css";
 
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className={recursive.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: S_THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: firstVisitScript(readPreloadList(process.cwd())) }} />
       </head>
       <body>
         <AppShell>{children}</AppShell>

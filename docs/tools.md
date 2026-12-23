@@ -126,7 +126,7 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   face turns by search (net rotation must be identity). 5x5 (`nxn.ts`): general NxN model, SiGN (r = second
   layer on N>3), set-ups with rotations folded into the face names ("3R", "2L'").
 - **Cube Battle** (Tools, user request, approved prototype "Cube Battle"): Versus over rooms, each player on
-  their own device. Same model as Manchester Prestige (own API `/api/battle`, MariaDB, 2 s polling, device id +
+  their own device. Same model as Manchester Prestige (own API `/api/battle`, MariaDB, polling, device id +
   token in localStorage `timeroni.battle.v1`, 4-letter codes, 90 s inactivity, empty rooms deleted (as Prestige), rate limits
   `cb:<pid>` and per IP as Prestige (`ipcb:`, `newcb:`), needs only the database). Tables `cb_rooms` (event, open round's scramble, last event-switch
   notice), `cb_members`, `cb_results`, `cb_rounds` (event, scramble, entries), migration 0003. Same scramble
@@ -194,7 +194,8 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   made up by the client, also per IP address (security review 2026-12-07, `lib/server/roomLimits.ts`): 600 requests / minute
   and 50 new rooms / hour per IP and tool (user decision; keys `ipmp:` / `newmp:` + a salted SHA-256 of the IP from
   `x-forwarded-for`, never the address itself). Creating a room deletes rate limit rows older than 2 hours (`pruneRateLimits`). The client
-  polls every 2 s while visible (backoff on errors) and holds updates back while an attempt runs. Timer
+  polls while visible (backoff on errors): every 2 s, every second once the own result is in (the next round shows
+  sooner; up to 8 players, because of the limit per IP address) and every 5 s during an own attempt (2026-12-23). It holds updates back while an attempt runs. Timer
   (`RoomTimer`, shared with Cube Battle): the main machine via `useToolTimer` (hold, inspection, keyboard), result with OK / +2 / DNF, Redo, Send, or
   a typed time. Story mode (`lib/prestige/story.ts`): random seeded journey (start, 8-14 events, the sea),
   challenges scaled with the player count, water, compasses for big groups (absorb West Saharas), four

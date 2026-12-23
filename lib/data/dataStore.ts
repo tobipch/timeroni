@@ -179,6 +179,9 @@ async function parseSolves(aRows: readonly unknown[], onInvalid?: (row: unknown,
   return aSolves;
 }
 
+/** Rows per read of a large session: one read of thousands of rows blocks the main thread while they are copied. */
+export const N_READ_ROWS = 1000;
+
 /** Equal content of two records (plain JSON data; a missing key and undefined count as equal). */
 function sameRecord(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
@@ -471,8 +474,8 @@ export class DataStore {
       const nKnown = this.mCounts.get(id);
       if (nKnown !== undefined) return [id, nKnown];
       const nVersion = this.nCountsVersion;
-      // One bulk read per session: a filtered count steps through the rows one by one, several times slower.
-      const aRows: unknown[] = await this.deps.db.solves.where("[sessionId+createdAt]").between([id, Dexie.minKey], [id, Dexie.maxKey]).toArray();
+      // Bulk reads: a filtered count steps through the rows one by one, several times slower.
+      const aRows = await this.readRows(id);
       const nCount = aRows.reduce<number>((n, row) => (isRecordDeleted(row) ? n : n + 1), 0);
       if (nVersion === this.nCountsVersion) this.mCounts.set(id, nCount);
       return [id, nCount];
@@ -508,11 +511,26 @@ export class DataStore {
    * per format). Invalid rows are skipped (they are listed in the quarantine when the session is open).
    */
   async getSessionSolves(sSessionId: string): Promise<Solve[]> {
-    const aRows: unknown[] = await this.deps.db.solves
-      .where("[sessionId+createdAt]")
-      .between([sSessionId, Dexie.minKey], [sSessionId, Dexie.maxKey])
-      .toArray();
-    return parseSolves(aRows);
+    return parseSolves(await this.readRows(sSessionId));
+  }
+
+  /** A session's stored rows, oldest first: one consistent read in pages of N_READ_ROWS, so input gets through in between. */
+  private async readRows(sSessionId: string, nSince?: number): Promise<unknown[]> {
+    const { db } = this.deps;
+    return db.transaction("r", db.solves, async () => {
+      const mRows = new Map<unknown, unknown>();
+      let from: unknown = nSince ?? Dexie.minKey;
+      let nLimit = N_READ_ROWS;
+      for (;;) {
+        const aPage: { id: unknown; createdAt: unknown }[] = await db.solves.where("[sessionId+createdAt]").between([sSessionId, from], [sSessionId, Dexie.maxKey], true, true).limit(nLimit).toArray();
+        for (const row of aPage) mRows.set(row.id, row);
+        if (aPage.length < nLimit) return [...mRows.values()];
+        // The next page starts with the last time again (several solves may share it); a page full of one time grows.
+        const last = aPage[aPage.length - 1]?.createdAt;
+        nLimit = last === from ? nLimit * 2 : N_READ_ROWS;
+        from = last;
+      }
+    });
   }
 
   /**
@@ -528,8 +546,7 @@ export class DataStore {
         aOut.push(...this.snapshot.solves.filter((s) => s.createdAt >= nSince));
         continue;
       }
-      const aRows: unknown[] = await this.deps.db.solves.where("[sessionId+createdAt]").between([sId, nSince], [sId, Dexie.maxKey]).toArray();
-      for (const solve of await parseSolves(aRows)) if (!solve.deleted) aOut.push(solve);
+      for (const solve of await parseSolves(await this.readRows(sId, nSince))) if (!solve.deleted) aOut.push(solve);
     }
     return aOut;
   }
@@ -899,8 +916,10 @@ export class DataStore {
       this.bSolvesComplete = true;
       return;
     }
-    const collection = this.deps.db.solves.where("[sessionId+createdAt]").between([sId, Dexie.minKey], [sId, Dexie.maxKey]);
-    const aRows: unknown[] = nNewest === undefined ? await collection.toArray() : await collection.reverse().limit(nNewest + 1).toArray();
+    const aRows: unknown[] =
+      nNewest === undefined
+        ? await this.readRows(sId)
+        : await this.deps.db.solves.where("[sessionId+createdAt]").between([sId, Dexie.minKey], [sId, Dexie.maxKey]).reverse().limit(nNewest + 1).toArray();
     const bComplete = nNewest === undefined || aRows.length <= nNewest;
     const aInvalid: { row: unknown; sIssue: string }[] = [];
     const aSolves = await parseSolves(bComplete ? aRows : aRows.slice(0, nNewest), (row, sIssue) => aInvalid.push({ row, sIssue }));

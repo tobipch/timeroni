@@ -104,6 +104,30 @@ export function appendSolve(prev: SessionStats, solve: StatInput): SessionStats 
   };
 }
 
+/** computeStats of only the oldest nCount solves, from the result of all of them (no new pass over the windows). */
+export function truncateStats(prev: SessionStats, nCount: number): SessionStats {
+  if (nCount >= prev.nCount) return prev;
+  const values = prev.values.slice(0, nCount);
+  const nDnf = values.filter((n) => n === DNF).length;
+  const averages = {} as Record<AverageKey, AverageStat>;
+  for (const { key } of A_AVERAGES) {
+    const { best, series: aPrev } = prev.averages[key];
+    const series = aPrev.slice(0, nCount);
+    averages[key] = { best: best && best.nIndex < nCount ? best : bestOf(series), nCurrent: series.at(-1) ?? null, series };
+  }
+  return {
+    nCount,
+    nDnf,
+    nDnfRate: nCount === 0 ? null : nDnf / nCount,
+    nMeanMs: sessionMean(values),
+    nStdDevMs: standardDeviation(values),
+    bestSingle: prev.bestSingle && prev.bestSingle.nIndex < nCount ? prev.bestSingle : bestOf(values),
+    nCurrentSingle: values.at(-1) ?? null,
+    averages,
+    values,
+  };
+}
+
 /** Rolling WoN (blindfolded weighted average) over values oldest first; null until N values exist. */
 export function rollingWeighted(aValues: readonly number[], nSize: number): (number | null)[] {
   return aValues.map((_, i) => (i + 1 < nSize ? null : weightedOfValues(aValues.slice(i + 1 - nSize, i + 1))));

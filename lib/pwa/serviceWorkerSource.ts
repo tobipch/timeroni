@@ -4,7 +4,8 @@ import { S_SHARE_ACTION, S_SHARE_CACHE, S_SHARE_ENTRY, S_SHARE_FIELD, S_SHARE_PA
 /**
  * Source of the service worker (plain JS, no imports). App-shell model:
  * - install: precache every asset of this build into "timeroni-<version>"
- *   (all or nothing); the new worker then WAITS until the user accepts the update
+ *   (all or nothing); the new worker then WAITS until the user accepts the update. Files that are the same
+ *   as in the installed version are copied from its cache, so an update downloads only what changed
  * - activate: drop caches of older versions, take control of open pages
  * - fetch: precached URLs and app pages come from the cache (offline start);
  *   everything else goes to the network untouched (e.g. future sync API calls)
@@ -21,23 +22,52 @@ const N_RSC_TIMEOUT_MS = 3000;
 /** After a timeout, tab switches skip the network this long (each would wait again otherwise). */
 const N_RSC_PAUSE_MS = 30_000;
 
-export function serviceWorkerSource(sVersion: string, aUrls: readonly string[]): string {
+export function serviceWorkerSource(sVersion: string, aUrls: readonly string[], M_hashes: Readonly<Record<string, string>>): string {
   return `/* Timeroni service worker, generated at build time. */
 const CACHE = ${JSON.stringify(`timeroni-${sVersion}`)};
 const PRECACHE = ${JSON.stringify(aUrls)};
 const PAGES = ${JSON.stringify(A_APP_PAGES)};
 const PRECACHED = new Set(PRECACHE);
+const HASHES = ${JSON.stringify(M_hashes)};
+/** Cache entry with the HASHES of a completely stored version. */
+const HASH_ENTRY = "/__hashes";
+/** The content is part of these names: the browser's own copy (the page just loaded it) is always right. */
+const IMMUTABLE = /^\\/(_next\\/static|vendor\\/cubing\\/chunk-)/;
 const RSC_PARTS = ["", "/_tree", "/_index", "/__PAGE__"];
 const SHARE = ${JSON.stringify({ sAction: S_SHARE_ACTION, sField: S_SHARE_FIELD, sCache: S_SHARE_CACHE, sEntry: S_SHARE_ENTRY, sParam: S_SHARE_PARAM })};
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE).then(async (cache) => {
-      await cache.addAll(PRECACHE.map((url) => new Request(url, { cache: "reload" })));
+      const installed = await installedVersions();
+      await Promise.all(PRECACHE.map((url) => storeFile(cache, installed, url)));
+      await cache.put(HASH_ENTRY, new Response(JSON.stringify(HASHES)));
       await Promise.all(PAGES.flatMap((page) => RSC_PARTS.map((part) => storeRsc(cache, page, part))));
     }),
   );
 });
+
+/** The other versions on this device with the hashes of their files. */
+async function installedVersions() {
+  const names = (await caches.keys()).filter((name) => name.startsWith("timeroni-") && name !== CACHE);
+  const versions = await Promise.all(
+    names.map(async (name) => {
+      const cache = await caches.open(name);
+      const entry = await cache.match(HASH_ENTRY);
+      return entry && { cache, hashes: await entry.json() };
+    }),
+  );
+  return versions.filter(Boolean);
+}
+
+async function storeFile(cache, installed, url) {
+  const same = HASHES[url] && installed.find((version) => version.hashes[url] === HASHES[url]);
+  const copy = same && (await same.cache.match(url));
+  if (copy) return cache.put(url, copy);
+  const response = await fetch(url, { cache: IMMUTABLE.test(url) ? "default" : "reload" });
+  if (!response.ok) throw new Error("Could not store " + url + ": HTTP " + response.status);
+  return cache.put(url, response);
+}
 
 /** Cache key of an app page's RSC answer: "" = the whole page, else the prefetched part. */
 const rscKey = (page, part) => "/__rsc" + page + "?part=" + part;

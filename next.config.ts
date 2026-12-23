@@ -46,6 +46,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Content hash in the name (esbuild): never asked for again, also not by the search worker.
+        source: "/vendor/cubing/:sFile(chunk-[A-Z0-9]+\\.js)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+      {
         // The browser must always check for a new service worker.
         source: "/sw.js",
         headers: [

@@ -3,7 +3,8 @@ import type { ScrambleStash } from "./scrambleStash";
 /**
  * Holds the current scramble and one prefetched next scramble per event.
  * Generation can be paused (during a solve); prefetching resumes afterwards.
- * With a stash the prefetched scramble also survives the page: the next start (or event) shows it at once.
+ * With a stash the prefetched scrambles also survive the page: the next start (or event) shows one at once. It
+ * is filled up to N_STOCK, so skipping scrambles or restarting twice in a row does not wait for the search.
  * Failures are shown and retried automatically with growing delays.
  */
 
@@ -23,6 +24,11 @@ interface Prefetch {
   bStashed: boolean;
 }
 
+/** Scrambles kept ready per event (with a stash). */
+export const N_STOCK = 3;
+/** Pause between two searches for the stock: only the next scramble is urgent, the timer in use comes first. */
+export const N_REFILL_DELAY_MS = 3000;
+
 export const A_RETRY_DELAYS_MS = [1000, 3000, 10000] as const;
 
 export class ScrambleQueue {
@@ -35,6 +41,7 @@ export class ScrambleQueue {
   private nToken = 0;
   private nRetry = 0;
   private bPaused = false;
+  private bRefillPlanned = false;
   private listeners = new Set<() => void>();
 
   // Wrapped: called as this.schedule(), a bare setTimeout would get the queue as `this`, which Safari rejects.
@@ -107,9 +114,11 @@ export class ScrambleQueue {
     const sEventId = this.eventId;
     const bPending = prefetch !== null && prefetch.value === null;
     // From the stash even when the value is known here: another tab may have used it since.
-    const sReady = bPending ? null : prefetch && !prefetch.bStashed ? prefetch.value : (this.stash?.take(sEventId) ?? null);
+    const sReady = prefetch && !bPending && !prefetch.bStashed ? prefetch.value : (this.stash?.take(sEventId) ?? null);
     if (sReady !== null) {
       this.nRetry = 0;
+      // Shown from the stock while the search still runs: its scramble goes into the stock.
+      if (bPending) this.prefetch = prefetch;
       this.setCurrent({ status: "ready", eventId: sEventId, scramble: sReady });
       this.maybePrefetch();
       return;
@@ -138,9 +147,26 @@ export class ScrambleQueue {
     );
   }
 
+  /** Fills the stock one search at a time, with pauses (without a stash the one prefetched scramble is enough). */
+  private planRefill(): void {
+    if (this.bRefillPlanned || !this.prefetch?.bStashed || (this.stash?.count(this.eventId) ?? N_STOCK) >= N_STOCK) return;
+    this.bRefillPlanned = true;
+    this.schedule(() => {
+      this.bRefillPlanned = false;
+      // Used, switched or paused meanwhile: advance(), setEvent() and resume() search and plan again.
+      if (this.bPaused || !this.prefetch?.bStashed) return;
+      this.prefetch = null;
+      this.maybePrefetch();
+    }, N_REFILL_DELAY_MS);
+  }
+
   private maybePrefetch(): void {
-    if (this.bPaused || this.prefetch || this.current.status !== "ready") return;
+    if (this.bPaused || this.current.status !== "ready") return;
     const sEventId = this.eventId;
+    if (this.prefetch) {
+      this.planRefill();
+      return;
+    }
     const prefetch: Prefetch = { promise: this.generate(sEventId), value: null, bTaken: false, bStashed: false };
     this.prefetch = prefetch;
     prefetch.promise.then(
@@ -148,6 +174,7 @@ export class ScrambleQueue {
         prefetch.value = sScramble;
         // Also after a switch to another event: it is ready when the user comes back.
         if (!prefetch.bTaken && this.stash) prefetch.bStashed = this.stash.put(sEventId, sScramble);
+        if (this.prefetch === prefetch) this.maybePrefetch();
       },
       () => {
         // A failed prefetch is dropped; advance() then generates (and reports) afresh.

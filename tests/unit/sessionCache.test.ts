@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Solve } from "@/lib/db/schema";
 import { sessionData } from "@/lib/stats/sessionCache";
-import { appendSolve, computeStats } from "@/lib/stats/summary";
+import { appendSolve, computeStats, truncateStats } from "@/lib/stats/summary";
 import { lastAverage, lastMean } from "@/lib/stats/rolling";
 
 type Penalty = "none" | "plus2" | "dnf";
@@ -32,6 +32,16 @@ describe("appendSolve", () => {
     let stats = computeStats(aSolves.slice(0, 990));
     for (const s of aSolves.slice(990)) stats = appendSolve(stats, s);
     expect(stats).toEqual(computeStats(aSolves));
+  });
+
+  it("truncateStats gives exactly computeStats of the oldest solves", () => {
+    fc.assert(
+      fc.property(fc.array(arbSolve, { maxLength: 300 }), fc.nat(6), (aSolves, nDrop) => {
+        const nKeep = Math.max(0, aSolves.length - nDrop);
+        expect(truncateStats(computeStats(aSolves), nKeep)).toEqual(computeStats(aSolves.slice(0, nKeep)));
+      }),
+      { numRuns: 60 },
+    );
   });
 
   it("last window helpers handle short lists and tiny sizes", () => {
@@ -66,5 +76,23 @@ describe("sessionData", () => {
     const aRemoved = aTwo.slice(1);
     expect(sessionData(aRemoved).stats).toEqual(computeStats([...aRemoved].reverse()));
     expect(sessionData([]).stats.nCount).toBe(0);
+  });
+
+  it("gives the same after edits, deletes and new solves at the newest end", () => {
+    let aSolves = Array.from({ length: 130 }, (_, i) => solve(9000 + ((i * 7919) % 3000))).reverse();
+    sessionData(aSolves);
+    const check = (aNext: Solve[]) => {
+      aSolves = aNext;
+      expect(sessionData(aNext).stats).toEqual(computeStats([...aNext].reverse()));
+    };
+    const edit = (nIndex: number, penalty: Penalty) => aSolves.map((s, i) => (i === nIndex ? { ...s, penalty } : s));
+    check(edit(0, "dnf"));
+    check(edit(0, "none"));
+    check(edit(2, "plus2"));
+    check(aSolves.slice(1));
+    // The best single, then without it again.
+    check([solve(1000), ...aSolves]);
+    check(aSolves.slice(1));
+    check(edit(60, "dnf"));
   });
 });

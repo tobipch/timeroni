@@ -8,8 +8,8 @@ export function GET(): Response {
   const sSource =
     process.env.NODE_ENV === "production"
       ? (() => {
-          const { sVersion, aUrls } = collectPrecache(process.cwd());
-          return serviceWorkerSource(sVersion, aUrls);
+          const { sVersion, aUrls, M_hashes } = collectPrecache(process.cwd());
+          return serviceWorkerSource(sVersion, aUrls, M_hashes);
         })()
       : "/* Development: no service worker caching. */\n";
   return new Response(sSource, {

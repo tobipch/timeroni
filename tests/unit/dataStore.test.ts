@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
-import { DataStore, N_FIRST_SOLVES, type DataStoreDeps } from "@/lib/data/dataStore";
+import { DataStore, N_FIRST_SOLVES, N_READ_ROWS, type DataStoreDeps } from "@/lib/data/dataStore";
 import { TimeroniDb } from "@/lib/db/database";
 import type { Solve } from "@/lib/db/schema";
 import { S_WAL_KEY, SolveWal } from "@/lib/db/wal";
@@ -778,14 +778,15 @@ describe("start-up with a large session", () => {
     const a = (await store.addSolve(input))?.solve as Solve;
     // The read starts before the writes, and its rows arrive after them.
     const aStale = await db.solves.toArray();
+    const sEditedId = a.id;
     const { added, edited } = await new Promise<{ added: Promise<unknown>; edited: Promise<unknown> }>((resolve) => {
-      vi.spyOn(db.sessions, "toArray").mockImplementationOnce((() => db.sessions.toCollection().toArray()) as never);
-      const real = db.solves.where.bind(db.solves);
-      vi.spyOn(db.solves, "where").mockImplementationOnce(((s: string) => {
-        const collection = real(s).between([a.sessionId, 0], [a.sessionId, Infinity]);
-        const writes = { added: store.addSolve({ ...input, timeMs: 7777 }), edited: store.setPenalty(a.id, "plus2") };
+      const real = db.transaction.bind(db) as (...a: unknown[]) => Promise<unknown>;
+      const spy = vi.spyOn(db, "transaction").mockImplementation(((...a: unknown[]) => {
+        if (a[0] !== "r") return real(...a);
+        spy.mockRestore();
+        const writes = { added: store.addSolve({ ...input, timeMs: 7777 }), edited: store.setPenalty(sEditedId, "plus2") };
         resolve(writes);
-        return { between: () => Object.assign(collection, { toArray: () => Promise.all([writes.added, writes.edited]).then(() => aStale) }) };
+        return Promise.all([writes.added, writes.edited]).then(() => aStale);
       }) as never);
       channel.dispatchEvent(new MessageEvent("message", { data: { type: "changed" } }));
     });
@@ -795,6 +796,21 @@ describe("start-up with a large session", () => {
     const aNow = store.getSnapshot().solves;
     expect(aNow.map((s) => s.timeMs).sort()).toEqual([12340, 7777].sort());
     expect(aNow.find((s) => s.id === a.id)?.penalty).toBe("plus2");
+  });
+
+  it("reads large sessions in pages, also when many solves share one time", async () => {
+    const { store, db, newest } = await largeSession(300);
+    const nSame = 5;
+    // An import without times: more solves at the same moment than fit in one page.
+    const aSame = Array.from({ length: N_READ_ROWS * 2 + 500 }, (_, i) => ({ ...newest, id: `10000000-0000-4000-8000-${String(i).padStart(12, "0")}`, createdAt: nSame }));
+    await db.open();
+    await db.solves.bulkPut(aSame);
+    await store.init();
+    const nAll = N_READ_ROWS * 2 + 801;
+    expect(store.getSnapshot().solves).toHaveLength(nAll);
+    const aRead = await store.getSessionSolves(newest.sessionId);
+    expect(new Set(aRead.map((s) => s.id)).size).toBe(nAll);
+    expect(aRead.every((s, i) => i === 0 || (aRead[i - 1] as Solve).createdAt <= s.createdAt)).toBe(true);
   });
 
   it("counts today's solves from the database while incomplete", async () => {

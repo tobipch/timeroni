@@ -190,7 +190,9 @@ with 4 has no CLL or EG1 layer in 3).
 
 ## Prepared scramble (start-up speed)
 
-- The timer's prefetched next scramble is also kept in localStorage per queue key (`lib/scramble/scrambleStash.ts`,
+- The timer's prefetched next scrambles (a stock of `N_STOCK` = 3, searched one at a time with 3 s pauses and only on the timer, 2026-12-23) are also kept in localStorage per queue key (`lib/scramble/scrambleStash.ts`,
   `timeroni.nextScrambles.v1`, the 20 keys used last). The next app start, tab return or session switch shows it at
   once; cubing.js loads and searches the one after it in the background (before: 1.6 s for 3x3, 4.4 s for 4x4 at
   4x CPU). Taking a scramble removes it, also for other tabs, so none is shown twice.
+  With one scramble in stock, a second one right after opening the app (skip, short solve, reload) still waited for
+  the search to start up: 3x3 1.4 s, 4x4 3.2 s at 4x CPU; with three it is there at once.

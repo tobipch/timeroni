@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
+import { N_STOCK, ScrambleQueue } from "@/lib/scramble/scrambleQueue";
 import { scrambleStash } from "@/lib/scramble/scrambleStash";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -35,18 +35,32 @@ const shown = (queue: ScrambleQueue) => {
 };
 
 describe("scramble stash", () => {
-  it("gives every scramble once and keeps one per key", () => {
+  it("gives every scramble once, per key in the order they came", () => {
     expect(scrambleStash.take("333")).toBeNull();
     scrambleStash.put("333", "A");
     scrambleStash.put("333", "B");
     scrambleStash.put("444", "C");
+    expect([scrambleStash.count("333"), scrambleStash.count("444"), scrambleStash.count("555")]).toEqual([2, 1, 0]);
+    expect(scrambleStash.take("333")).toBe("A");
     expect(scrambleStash.take("333")).toBe("B");
     expect(scrambleStash.take("333")).toBeNull();
     expect(scrambleStash.take("444")).toBe("C");
   });
 
+  it("keeps the 20 keys used last with all their scrambles", () => {
+    for (let i = 0; i < 25; i++) for (const s of ["A", "B"]) scrambleStash.put(`k${i}`, s);
+    scrambleStash.put("k5", "C");
+    expect(scrambleStash.count("k4")).toBe(0);
+    expect(scrambleStash.count("k5")).toBe(3);
+    expect(scrambleStash.count("k6")).toBe(2);
+    scrambleStash.put("new", "A");
+    expect(scrambleStash.count("k6")).toBe(0);
+    expect(scrambleStash.count("k5")).toBe(3);
+  });
+
   it("survives broken and full storage", () => {
     mStorage.set("timeroni.nextScrambles.v1", "{broken");
+    expect(scrambleStash.count("333")).toBe(0);
     expect(scrambleStash.take("333")).toBeNull();
     expect(scrambleStash.put("333", "A")).toBe(true);
     expect(scrambleStash.take("333")).toBe("A");
@@ -58,6 +72,50 @@ describe("scramble stash", () => {
 });
 
 describe("ScrambleQueue with a stash", () => {
+  it("fills the stock one search at a time with pauses, not during a solve, and skips without waiting", async () => {
+    const aResolve: ((s: string) => void)[] = [];
+    const aTimers: (() => void)[] = [];
+    const generate = vi.fn(() => new Promise<string>((resolve) => aResolve.push(resolve)));
+    const queue = new ScrambleQueue(generate, "333", (fn) => aTimers.push(fn), scrambleStash);
+    const finish = async (s: string) => {
+      aResolve.shift()?.(s);
+      await flush();
+    };
+    const pauseOver = () => aTimers.shift()?.();
+    queue.setEvent("333");
+    await finish("A");
+    await finish("B");
+    for (const s of ["C", "D"]) {
+      // Nothing is searched before the pause is over.
+      expect(aResolve).toHaveLength(0);
+      expect(aTimers).toHaveLength(1);
+      pauseOver();
+      await finish(s);
+    }
+    // One shown, N_STOCK ready: nothing more is searched.
+    expect(shown(queue)).toBe("A");
+    expect(scrambleStash.count("333")).toBe(N_STOCK);
+    expect(aTimers).toHaveLength(0);
+    for (const s of ["B", "C", "D"]) {
+      queue.advance();
+      expect(shown(queue)).toBe(s);
+    }
+    // One search is under way for all three skips; an empty stock waits for it.
+    expect(aResolve).toHaveLength(1);
+    queue.advance();
+    expect(shown(queue)).toBe("loading");
+    await finish("E");
+    expect(shown(queue)).toBe("E");
+    await finish("F");
+    // A solve starts before the pause is over: the search waits for its end.
+    queue.pause();
+    pauseOver();
+    expect(aResolve).toHaveLength(0);
+    queue.resume();
+    pauseOver();
+    expect(aResolve).toHaveLength(1);
+  });
+
   it("shows the prepared scramble at once after a restart, never the same one twice", async () => {
     const generate = generator();
     const first = queueOf(generate);

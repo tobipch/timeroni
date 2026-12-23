@@ -32,7 +32,7 @@ describe("share target", () => {
   });
 
   it("the service worker answers the share POST", () => {
-    const sSource = serviceWorkerSource("abc", ["/"]);
+    const sSource = serviceWorkerSource("abc", ["/"], {});
     expect(sSource).toContain(`"sAction":"${S_SHARE_ACTION}"`);
     expect(sSource).toContain('request.method === "POST"');
   });

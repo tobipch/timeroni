@@ -2,8 +2,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { lastRoundOf, mergeRoomState, type RoomCallResult, type RoomIdentityBase, type RoomProblem, type RoomResponse, type RoomStateBase } from "@/lib/rooms/client";
 
-/** Polling interval (the server is polled; 30 requests a minute per device). */
+/** Polling intervals: normally, while only the others' results are missing (the next round should show at once),
+ * and during an own attempt (answers wait for its end anyway; the poll only says that the player is there). */
 const N_ROOM_POLL_MS = 2000;
+const N_ROOM_POLL_WAITING_MS = 1000;
+const N_ROOM_POLL_ATTEMPT_MS = 5000;
+/** Bigger groups stay at the normal interval: the server's limit per IP address (600 a minute) is for a whole club on one Wi-Fi. */
+const N_FAST_POLL_PLAYERS_MAX = 8;
 const N_POLL_MAX_MS = 15_000;
 
 /** What every in-room request carries: who, which room, and what the client already has. */
@@ -18,12 +23,12 @@ type RoomPoll = { action: "poll" } & RoomRequestBase;
 type RoomJoin = { action: "join"; pid: string; token: string; code: string; name: string };
 
 /**
- * A joined room of a rooms tool (Manchester Prestige, Cube Battle): polls every 2 s while the page is
+ * A joined room of a rooms tool (Manchester Prestige, Cube Battle): polls every 1-5 s while the page is
  * visible (at once when it becomes visible again, backing off on errors) and applies every answer. While
  * an attempt runs (`setPaused(true)`) answers are kept and shown only after the stop: no React work during
  * a solve. `act` sends an action built from the request base and the current state.
  */
-export function useRoom<S extends RoomStateBase, Req>(
+export function useRoom<S extends RoomStateBase & { nMyMs: number | null; members: readonly { bActive: boolean }[] }, Req>(
   call: (request: Req | RoomPoll | RoomJoin) => Promise<RoomCallResult<RoomResponse<S>>>,
   identity: RoomIdentityBase,
   initial: S,
@@ -34,6 +39,8 @@ export function useRoom<S extends RoomStateBase, Req>(
   const [problem, setProblem] = useState<RoomProblem | null>(null);
   const pausedRef = useRef(false);
   const leftRef = useRef(false);
+  /** Plans the next poll again (the own attempt started or ended, the own result is in). */
+  const replanRef = useRef<() => void>(() => undefined);
   const onGoneRef = useRef(onGone);
   const callRef = useRef(call);
   useEffect(() => {
@@ -50,7 +57,9 @@ export function useRoom<S extends RoomStateBase, Req>(
       return false;
     }
     setProblem(null);
+    const bWaited = stateRef.current.nMyMs !== null;
     stateRef.current = mergeRoomState(stateRef.current, result.response) ?? stateRef.current;
+    if (!bWaited && stateRef.current.nMyMs !== null) replanRef.current();
     if (!pausedRef.current) setState(stateRef.current);
     return true;
   }, []);
@@ -68,6 +77,11 @@ export function useRoom<S extends RoomStateBase, Req>(
     let bStopped = false;
     let bBusy = false;
     let nFails = 0;
+    const interval = () => {
+      if (pausedRef.current) return N_ROOM_POLL_ATTEMPT_MS;
+      const { nMyMs, members } = stateRef.current;
+      return nMyMs !== null && members.filter((m) => m.bActive).length <= N_FAST_POLL_PLAYERS_MAX ? N_ROOM_POLL_WAITING_MS : N_ROOM_POLL_MS;
+    };
     const schedule = (nMs: number) => {
       if (nTimeout !== null) window.clearTimeout(nTimeout);
       nTimeout = window.setTimeout(() => void tick(), nMs);
@@ -80,10 +94,14 @@ export function useRoom<S extends RoomStateBase, Req>(
       bBusy = false;
       if (bStopped) return;
       nFails = bOk ? 0 : nFails + 1;
-      schedule(bOk ? N_ROOM_POLL_MS : Math.min(N_POLL_MAX_MS, N_ROOM_POLL_MS * 2 ** nFails));
+      schedule(bOk ? interval() : Math.min(N_POLL_MAX_MS, N_ROOM_POLL_MS * 2 ** nFails));
     }
     const onVisibility = () => {
       if (document.visibilityState === "visible") schedule(0);
+    };
+    // Not while a poll is on its way or waits after an error: that one plans the next itself.
+    replanRef.current = () => {
+      if (!bStopped && !bBusy && nFails === 0) schedule(interval());
     };
     schedule(N_ROOM_POLL_MS);
     document.addEventListener("visibilitychange", onVisibility);
@@ -95,8 +113,10 @@ export function useRoom<S extends RoomStateBase, Req>(
   }, [act]);
 
   const setPaused = useCallback((bPaused: boolean) => {
+    if (pausedRef.current === bPaused) return;
     pausedRef.current = bPaused;
     if (!bPaused) setState(stateRef.current);
+    replanRef.current();
   }, []);
 
   /** The own leaving: from here on answers are ignored (the screen closes whatever the server says). */
