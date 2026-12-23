@@ -80,6 +80,10 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   Since 2026-12-22 (user request "as in the session") more than one can be deleted: the trainer state keeps the
   order of the last 50 attempts per set (`mLog`), after a delete the attempt before it shows, also after leaving
   and coming back. Older attempts than the round's own are only deleted, their case does not come again.
+- **Alg Trainer: setup moves** (user request 2026-12-23, variant A of four mockups): a small grey line "Setup ..."
+  under the algorithm, in the Algs list and on the card after an attempt (`lib/algs/setupMoves.ts`). It is the shown
+  algorithm backwards (also of an own one), rotations included, so the algorithm starts from exactly there; 5x5 and
+  FTO show the stored set-up without rotations. A test sets up every listed algorithm on the virtual puzzles.
 - **Alg Trainer rebuild** (user request, approved prototype 2, 2026-12-10). Navigation: puzzle list (3x3, One Handed, 2x2,
   Pyraminx, Skewb, 5x5, FTO) -> set list (description, case count) -> cases. It opens on the puzzle list (user
   request 2026-12-20; before: the cases of the last set, which stays marked in its set list). The way back is a

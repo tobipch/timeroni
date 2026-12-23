@@ -248,6 +248,8 @@ test("alg trainer: puzzle, set, cases; a set-up scramble, the case after the sto
   await expect(tool.getByTestId("alg-reveal-name")).toHaveText("T perm");
   // The most used algorithm.
   await expect(tool.getByTestId("alg-reveal-alg")).toHaveText("R U R' U' R' F R2 U' R' U' R U R' F'");
+  const reveal = tool.getByTestId("alg-reveal");
+  await expect(reveal.getByTestId("alg-setup")).toHaveText("Setup F R U' R' U R U R2 F' R U R U' R'");
 
   await tool.getByRole("button", { name: /Cases/ }).click();
   await expect(tool.getByRole("button", { name: "T perm" })).toContainText("(1)");
@@ -286,7 +288,8 @@ test("alg trainer: puzzle, set, cases; a set-up scramble, the case after the sto
   await expect(tool.getByTestId("alg-scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
   await solveOnce();
   await expect(tool.getByTestId("alg-reveal-alg")).toHaveText("U2 y2 L' U' L U L F' L2 U L U L' U' L F");
-  await expect(tool.getByTestId("alg-reveal")).toContainText("YOUR ALG");
+  await expect(reveal).toContainText("YOUR ALG");
+  await expect(reveal.getByTestId("alg-setup")).toHaveText("Setup F' L' U L U' L' U' L2 F L' U' L' U L y2 U2");
   await tool.getByRole("button", { name: /Cases/ }).click();
 
   // New puzzles: Skewb (random-state scramble of the case), FTO and 5x5 (the case's set-up).
@@ -302,6 +305,7 @@ test("alg trainer: puzzle, set, cases; a set-up scramble, the case after the sto
   await openSet("5x5", "L2E");
   await tool.getByRole("button", { name: "Algs", exact: true }).click();
   await expect(tool.getByTestId("alg-row")).toHaveCount(13);
+  await expect(tool.getByTestId("alg-setup")).toHaveCount(13);
 });
 
 test("alg trainer: each case once, redo later, summary, continue; swipe left deletes the last attempt", async ({ page }) => {

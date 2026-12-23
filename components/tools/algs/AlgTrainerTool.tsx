@@ -8,6 +8,7 @@ import { useToolTimer } from "@/components/tools/useToolTimer";
 import { getDataStore } from "@/lib/data/client";
 import { checkAlg } from "@/lib/algs/check";
 import { A_PUZZLES, caseSetup, getAlgSet, groupsOf, pickerPuzzleOf, setsOf, type AlgCase, type AlgSet, type PickerPuzzle } from "@/lib/algs/sets";
+import { setupMoves } from "@/lib/algs/setupMoves";
 import { trainSetName } from "@/lib/algs/setNames";
 import { addAttempt, dropLastAttempt, isLastOfRound, lastAttempt, loadTrainer, newRound, openRound, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withSelected, type Round, type TrainerState } from "@/lib/algs/trainer";
 import { scrambleForCase } from "@/lib/scramble/cubing";
@@ -37,6 +38,15 @@ function useEdits(): Edits {
   );
 }
 const algOf = (edits: Edits, set: AlgSet, c: AlgCase) => edits[editKey(set, c)] ?? c.sAlg;
+
+/** The moves that set up the case, small under its algorithm (user request). */
+function SetupLine({ set, c, sAlg, sClass }: { set: AlgSet; c: AlgCase; sAlg: string; sClass: string }) {
+  return (
+    <span className={`mt-0.5 block font-mono break-words text-muted ${sClass}`} data-testid="alg-setup">
+      <span className="font-sans">Setup</span> {setupMoves(set, c, sAlg)}
+    </span>
+  );
+}
 
 /** "T perm" for PLL, the case name elsewhere. */
 const caseLabel = (set: AlgSet, sName: string) => (set.sId === "pll" ? `${sName} perm` : sName);
@@ -400,6 +410,7 @@ function AlgsView({ set, aCases, edits }: { set: AlgSet; aCases: AlgCase[] | nul
                   </span>
                   {c.sNote && <span className="block text-xs text-muted">{c.sNote}</span>}
                   <code className="block font-mono text-[13px] break-words">{algOf(edits, set, c)}</code>
+                  <SetupLine set={set} c={c} sAlg={algOf(edits, set, c)} sClass="text-xs" />
                 </span>
               </button>
             ))}
@@ -653,6 +664,7 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
           <p className="font-mono text-[15px] break-words [word-spacing:2px]" data-testid="alg-reveal-alg">
             {algOf(edits, set, lastCase)}
           </p>
+          <SetupLine set={set} c={lastCase} sAlg={algOf(edits, set, lastCase)} sClass="mb-1 text-[13px]" />
           {sLastMoves !== null && (
             <p className="font-mono text-xs break-words text-muted" data-testid="alg-reveal-moves">
               Your turns ({sLastMoves.split(" ").length}): {sLastMoves}
