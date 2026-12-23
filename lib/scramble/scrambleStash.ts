@@ -14,8 +14,6 @@ const N_MAX_KEYS = 20;
 
 export interface ScrambleStash {
   take(sQueueKey: string): string | null;
-  /** The prepared scramble, left where it is. */
-  peek(sQueueKey: string): string | null;
   /** False when it could not be stored (storage full or blocked). */
   put(sQueueKey: string, sScramble: string): boolean;
   /** The scramble shown last for this key and not used yet; reading keeps it. */
@@ -40,15 +38,6 @@ export const scrambleStash: ScrambleStash = {
       return found[1];
     } catch (error) {
       // Blocked storage or broken JSON: a scramble is generated as usual; the next put replaces the entry.
-      console.warn("Prepared scramble not readable", error);
-      return null;
-    }
-  },
-  peek(sQueueKey) {
-    try {
-      return read().find((e) => e[0] === sQueueKey)?.[1] ?? null;
-    } catch (error) {
-      // As for take: a scramble is generated.
       console.warn("Prepared scramble not readable", error);
       return null;
     }

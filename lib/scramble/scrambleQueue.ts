@@ -112,10 +112,12 @@ export class ScrambleQueue {
     const nToken = ++this.nToken;
     const sEventId = this.eventId;
     const bPending = prefetch !== null && prefetch.value === null;
-    // From the stash even when the value is known here: another tab may have used it since.
-    const sReady = bPending ? null : prefetch && !prefetch.bStashed ? prefetch.value : (this.stash?.take(sEventId) ?? null);
+    // From the stash even when the value is known here: another tab may have used it since. While the next one
+    // is still being made, the one prepared on the last visit (if any) comes first.
+    const sReady = prefetch && !bPending && !prefetch.bStashed ? prefetch.value : (this.stash?.take(sEventId) ?? null);
     if (sReady !== null) {
       this.nRetry = 0;
+      if (bPending) this.prefetch = prefetch;
       this.setCurrent({ status: "ready", eventId: sEventId, scramble: sReady });
       this.maybePrefetch();
       return;
@@ -147,12 +149,6 @@ export class ScrambleQueue {
   private maybePrefetch(): void {
     if (this.bPaused || this.prefetch || this.current.status !== "ready") return;
     const sEventId = this.eventId;
-    // Still prepared from the last visit: nothing to generate (advance takes it from the stash).
-    const sPrepared = this.stash?.peek(sEventId) ?? null;
-    if (sPrepared !== null) {
-      this.prefetch = { promise: Promise.resolve(sPrepared), value: sPrepared, bTaken: false, bStashed: true };
-      return;
-    }
     const prefetch: Prefetch = { promise: this.generate(sEventId), value: null, bTaken: false, bStashed: false };
     this.prefetch = prefetch;
     prefetch.promise.then(

@@ -64,17 +64,22 @@ describe("ScrambleQueue with a stash", () => {
     first.setEvent("333");
     await flush();
     expect(shown(first)).toBe("333-1");
-    const second = queueOf(generate);
+    // The next one is still being made: the one prepared on the last visit comes first.
+    let resolve: (s: string) => void = () => undefined;
+    const making = vi.fn(() => new Promise<string>((r) => (resolve = r)));
+    const second = queueOf(making);
     second.setEvent("333");
     expect(shown(second)).toBe("333-1");
-    await flush();
-    // The prepared one is still there: nothing was generated again, and it shows at once.
-    expect(generate).toHaveBeenCalledTimes(2);
     second.advance();
     expect(shown(second)).toBe("333-2");
+    expect(making).toHaveBeenCalledTimes(1);
+    resolve("late");
+    await flush();
+    second.advance();
+    expect(shown(second)).toBe("late");
     const third = queueOf(generate);
     third.setEvent("333");
-    expect(shown(third)).toBe("333-2");
+    expect(shown(third)).toBe("late");
   });
 
   it("does not bring back a solved scramble when the app closes before the next one is there", async () => {
