@@ -249,3 +249,9 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   returns to the Tools list instead of leaving it. Deep links (`?tool=battle&room=ABCD`) replace the URL with
   `/tools#battle` without a new entry. A tool's header pill truncates the tool's name, never its controls (the
   Scramble Generator's puzzle picker read "3:" on a 320 px phone).
+
+## Timers in the tools (2026-12-23)
+
+- `useToolTimer` keeps the screen on (`components/useWakeLock.ts`, also used by the timer tab in every mode, Scramble
+  Only and Linear FMC) and sets `--time-chars`, so times over a minute shrink to `--time-room` (`globals.css`).
+- Versus: the scramble shrinks until all of it fits the half (`FittedScramble`), 7x7 and Megaminx included.

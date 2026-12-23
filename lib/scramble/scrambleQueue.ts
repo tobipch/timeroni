@@ -1,10 +1,11 @@
-import type { ScrambleStash } from "./scrambleStash";
+import { N_STOCK, type ScrambleStash } from "./scrambleStash";
 
 /**
  * Holds the current scramble and one prefetched next scramble per event.
  * Generation can be paused (during a solve); prefetching resumes afterwards.
  * With a stash the prefetched scrambles also survive the page: the next start (or event) shows one at once. It
  * is filled up to N_STOCK, so skipping scrambles or restarting twice in a row does not wait for the search.
+ * The shown scramble survives it too: it stays until it is solved or skipped (advance).
  * Failures are shown and retried automatically with growing delays.
  */
 
@@ -24,8 +25,6 @@ interface Prefetch {
   bStashed: boolean;
 }
 
-/** Scrambles kept ready per event (with a stash). */
-export const N_STOCK = 3;
 /** Pause between two searches for the stock: only the next scramble is urgent, the timer in use comes first. */
 const N_REFILL_DELAY_MS = 3000;
 
@@ -70,13 +69,17 @@ export class ScrambleQueue {
     if (eventId === this.eventId && this.nToken > 0 && this.current.status !== "error") return;
     this.eventId = eventId;
     this.prefetch = null;
-    this.load(null);
+    const sShown = this.stash?.shown(eventId) ?? null;
+    if (sShown !== null) this.show(sShown);
+    else this.load(null);
   }
 
   /** Moves to the next scramble (after a solve). */
   advance(): void {
     const prefetch = this.prefetch;
     this.prefetch = null;
+    // Used, even if the app is closed before the next one is there.
+    this.stash?.setShown(this.eventId, null);
     this.load(prefetch);
   }
 
@@ -106,6 +109,7 @@ export class ScrambleQueue {
 
   private setCurrent(slot: ScrambleSlot): void {
     this.current = slot;
+    if (slot.status === "ready") this.stash?.setShown(slot.eventId, slot.scramble);
     for (const listener of this.listeners) listener();
   }
 
@@ -113,11 +117,12 @@ export class ScrambleQueue {
     const nToken = ++this.nToken;
     const sEventId = this.eventId;
     const bPending = prefetch !== null && prefetch.value === null;
-    // From the stash even when the value is known here: another tab may have used it since.
+    // From the stash even when the value is known here: another tab may have used it since. While the next one
+    // is still being made, the one prepared on the last visit (if any) comes first.
     const sReady = prefetch && !bPending && !prefetch.bStashed ? prefetch.value : (this.stash?.take(sEventId) ?? null);
     if (sReady !== null) {
       this.nRetry = 0;
-      // Shown from the stock while the search still runs: its scramble goes into the stock.
+      // Its scramble goes into the stock.
       if (bPending) this.prefetch = prefetch;
       this.setCurrent({ status: "ready", eventId: sEventId, scramble: sReady });
       this.maybePrefetch();

@@ -30,7 +30,8 @@ export function solveKey(solve: { createdAt: number; timeMs: number; scramble: s
 
 /**
  * Works out the records to write. Duplicates are skipped: backup records by id (a stored record is
- * only replaced when the file's copy is newer, as for the write-ahead log), csTimer solves (no ids)
+ * only replaced when the file's copy is newer, as for the write-ahead log; one in the trash that the backup
+ * still has is brought back: that is what a backup is imported for), csTimer solves (no ids)
  * by solveKey against everything stored and everything earlier in the file. csTimer sessions go into an existing
  * session with the same name and event (so importing twice adds nothing), otherwise into a new one.
  */
@@ -46,12 +47,22 @@ export function planImport(parsed: ParsedImport, aExistingSessions: readonly Ses
   if (parsed.format === "backup") {
     for (const session of parsed.sessions) {
       const existing = mSessions.get(session.id);
-      if (!existing || existing.updatedAt < session.updatedAt) sessions.push(session);
-      const entry: ImportSessionSummary = { sName: session.name, event: session.event, bNewSession: !existing, bKnownEvent: true, nNew: 0, nDuplicates: 0 };
+      const bRestoreSession = existing !== undefined && existing.deleted && !session.deleted;
+      if (bRestoreSession) sessions.push({ ...session, updatedAt: deps.nNow });
+      else if (!existing || existing.updatedAt < session.updatedAt) sessions.push(session);
+      const entry: ImportSessionSummary = { sName: session.name, event: session.event, bNewSession: !existing || bRestoreSession, bKnownEvent: true, nNew: 0, nDuplicates: 0 };
       for (const solve of parsed.solves) {
         if (solve.sessionId !== session.id) continue;
         // Backups carry ids: a solve is a duplicate when its id is stored already (and not older).
         const existingSolve = mSolves.get(solve.id);
+        if (existingSolve && existingSolve.deleted && !solve.deleted) {
+          // A newer date than the deletion, so it also wins on the other devices.
+          const restored = { ...solve, updatedAt: deps.nNow };
+          solves.push(restored);
+          mSolves.set(solve.id, restored);
+          entry.nNew++;
+          continue;
+        }
         if (existingSolve && existingSolve.updatedAt >= solve.updatedAt) {
           entry.nDuplicates++;
           continue;
@@ -67,7 +78,7 @@ export function planImport(parsed: ParsedImport, aExistingSessions: readonly Ses
 
   const created: Session[] = [];
   for (const foreign of parsed.sessions) {
-    let target = [...mSessions.values()].find((s) => !s.deleted && s.name === foreign.sName && s.event === foreign.event);
+    let target = [...mSessions.values()].find((s) => !s.deleted && s.name === foreign.sName && s.event === foreign.event && s.type !== "compsim");
     const bNewSession = !target;
     if (!target) {
       // Solves with phases (Timeroni's own csTimer export): a multiphase session with that many phases.

@@ -196,3 +196,7 @@ with 4 has no CLL or EG1 layer in 3).
   4x CPU). Taking a scramble removes it, also for other tabs, so none is shown twice.
   With one scramble in stock, a second one right after opening the app (skip, short solve, reload) still waited for
   the search to start up: 3x3 1.4 s, 4x4 3.2 s at 4x CPU; with three it is there at once.
+- The scramble on the screen stays until it is solved or skipped (bug hunt 2026-12-23: a tab switch, a reload or a
+  phone closing the app swapped it in the middle of scrambling; FMC lost its scramble while the clock ran on):
+  `timeroni.shownScrambles.v1`, per queue key, dropped by `advance()`. Two windows on the same event may show the same
+  scramble. A lock lasts while the timer tab is left and opened again, not over a reload.

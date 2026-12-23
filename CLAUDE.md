@@ -40,7 +40,7 @@ app/                  layout (AppShell, metadata, theme script), fonts.ts (Recur
                       api/auth/[...nextauth] (Auth.js), api/account (configured? signed-in user), api/sync,
                       /admin + api/admin (basic numbers for admins)
 components/           ErrorBoundary, Modal (native <dialog>, portalled to body, close button; bSheet = bottom sheet), VirtualList (fixed row height), Icons (own SVGs),
-                      PuzzleIcon (puzzle / session type icons), fitText (font size that fits long values), QrCode
+                      PuzzleIcon (puzzle / session type icons), fitText (font size that fits long values), QrCode, useWakeLock (screen stays on)
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
                       InstallHint (install banner per device) + InstallGuide (steps), SetupHint (Setup banner in the installed app), useServiceWorker, useAppearance, useSessionValuesMigration
 components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PenaltyBar,
@@ -108,7 +108,7 @@ lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, use
                       battle.ts (Cube Battle rooms), rooms.ts (shared room model: join, poll, leave, results,
                       round close, sweep), roomRoute.ts (shared POST handler of the rooms APIs), env.ts, clientIp.ts (hashed IP for rate limits), roomLimits.ts,
                       db/schema.ts (Drizzle, MariaDB), db/client.ts (mysql2 pool, strict sql_mode); migrations in drizzle/
-lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), scrambleStash.ts (next scramble kept for the next start), batch.ts (generator),
+lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), scrambleStash.ts (shown and next scramble kept for the next start), multiStash.ts (MultiBLD attempt), batch.ts (generator),
                       redo.ts ("Redo scramble" handoff to the timer)
 lib/share/            solveImage.ts ("Share Solve" PNG card)
 lib/platform/         installTarget.ts (install case per device, banner snooze; pure) + install.ts (install event), haptics.ts (triggerHaptic), btTimer.ts (GAN timer over Web Bluetooth), smartCube.ts (GAN / MoYu smart cube connection + tracking store), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,

@@ -61,14 +61,19 @@ test.describe("prepared scramble", () => {
   // The route below must see the request (the worker would answer it from its cache).
   test.use({ serviceWorkers: "block" });
 
-  test("the next start shows the prepared scramble without waiting for cubing.js", async ({ page, context }) => {
+  test("the next start keeps the scramble, and the prepared one follows without waiting for cubing.js", async ({ page, context }) => {
     await openTimer(page);
     const stored = () => page.evaluate(() => localStorage.getItem("timeroni.nextScrambles.v1") ?? "");
     await expect.poll(stored, { timeout: 20_000 }).toMatch(/333/);
     const sNext = (JSON.parse(await stored()) as [string, string][])[0]?.[1] ?? "";
-    // cubing.js never arrives: the scramble can only come from the store.
+    const sShown = (await page.getByTestId("scramble").textContent()) ?? "";
+    // cubing.js never arrives: the scrambles can only come from the store.
     await context.route("**/vendor/cubing/scramble.js", () => undefined);
     await page.reload();
+    await expect(page.getByTestId("scramble")).toHaveText(sShown);
+    await startSolve(page);
+    await pointer(page, "pointerdown");
+    await pointer(page, "pointerup");
     await expect(page.getByTestId("scramble")).toHaveText(sNext);
     expect(await stored()).not.toContain(sNext);
   });

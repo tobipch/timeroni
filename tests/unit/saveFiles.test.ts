@@ -22,4 +22,25 @@ describe("saveFiles on a phone", () => {
     vi.stubGlobal("navigator", { canShare: () => true, share: () => Promise.reject(new DOMException("closed", "AbortError")) });
     await expect(saveFiles([file])).resolves.toBe("cancelled");
   });
+
+  it("downloads files the share sheet refuses although it was tapped (Chrome on Android: JSON, ODS)", async () => {
+    const click = vi.fn();
+    const elLink = { href: "", download: "", click, remove: () => undefined };
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    vi.stubGlobal("document", { createElement: () => elLink, body: { append: () => undefined } });
+    vi.stubGlobal("window", { setTimeout: () => 0 });
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
+    const share = vi.fn(() => Promise.reject(new DOMException("Permission denied", "NotAllowedError")));
+    vi.stubGlobal("navigator", { canShare: () => true, share, userActivation: { isActive: true } });
+    await expect(saveFiles([file])).resolves.toBe("saved");
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(elLink.download).toBe("a.json");
+
+    // The tap was over while the files were built: once more from the "Save Export" tap, then the download.
+    vi.stubGlobal("navigator", { canShare: () => true, share, userActivation: { isActive: false } });
+    const error = await saveFiles([file]).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ShareNeedsTapError);
+    await expect((error as ShareNeedsTapError).share()).resolves.toBe("saved");
+    expect(click).toHaveBeenCalledTimes(2);
+  });
 });

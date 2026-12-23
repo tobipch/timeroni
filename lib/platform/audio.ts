@@ -1,6 +1,6 @@
 /**
  * Inspection alerts via Web Speech or a short beep. iOS only allows audio after
- * a user gesture, so unlockAudio() is called on the first press. If audio fails,
+ * a user gesture, so unlockAudio() is called on presses and releases. If audio fails,
  * the visual warning still shows.
  */
 export type AlertMode = "voice" | "beep" | "off";
@@ -15,13 +15,17 @@ function getAudioContext(): AudioContext | null {
   return audioContext;
 }
 
+/**
+ * Called from every press and release: iOS counts only the end of a touch as a gesture, and it stops the audio
+ * again whenever the app was in the background ("suspended" / "interrupted"), so one try is not enough.
+ */
 export function unlockAudio(): void {
-  if (bUnlocked) return;
-  bUnlocked = true;
   const ctx = getAudioContext();
-  if (ctx && ctx.state === "suspended") {
+  if (ctx && ctx.state !== "running") {
     ctx.resume().catch((error: unknown) => console.info("Audio unlock failed:", error));
   }
+  if (bUnlocked || navigator.userActivation?.isActive === false) return;
+  bUnlocked = true;
   if (typeof speechSynthesis !== "undefined") {
     // An empty utterance inside the gesture unlocks speech on iOS.
     const utterance = new SpeechSynthesisUtterance("");
