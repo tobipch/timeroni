@@ -4,6 +4,7 @@ import { signIn, signOut } from "next-auth/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getAccount, getServerAccount, getServerSyncStatus, getSyncEngine, getSyncStatus, subscribeAccount, subscribeSyncStatus } from "@/lib/sync/client";
 import type { SyncStatus } from "@/lib/sync/engine";
+import { WcaAvatar } from "./WcaAvatar";
 
 const M_STATUS: Record<SyncStatus, string> = {
   off: "Not syncing",
@@ -74,12 +75,7 @@ export function AccountCard() {
     body = (
       <div className="flex flex-col gap-3 py-2">
         <div className="flex items-center gap-3">
-          {user.image ? (
-            // eslint-disable-next-line @next/next/no-img-element -- external WCA avatar (no image optimisation needed for a 40 px thumbnail)
-            <img src={user.image} alt="" width={40} height={40} className="h-10 w-10 rounded-full object-cover" referrerPolicy="no-referrer" />
-          ) : (
-            <span aria-hidden="true" className="h-10 w-10 rounded-full bg-surface-2" />
-          )}
+          <WcaAvatar sUrl={user.image} sClassName="h-10 w-10" />
           <div className="min-w-0">
             <p className="truncate font-semibold" data-testid="account-name">
               {user.name}

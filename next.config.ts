@@ -12,7 +12,7 @@ const S_CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
-  // WCA avatars (signed-in account): uploaded pictures and the default avatar.
+  // WCA avatars (signed-in account): uploaded pictures (the default one is drawn by WcaAvatar).
   "img-src 'self' data: blob: https://avatars.worldcubeassociation.org https://www.worldcubeassociation.org",
   "font-src 'self'",
   "connect-src 'self'",
