@@ -260,6 +260,8 @@ test("hold time 0: the press shows ready (green) at once, chrome and time stay u
   });
   await openTimer(page);
   await solve(page);
+  // The prepared scramble shows at once, so cubing.js may still be loading: the colour's frames come too late then.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("timeroni.nextScrambles.v1") ?? ""), { timeout: 20_000 }).toContain("333");
   const sTime = await page.getByTestId("time").textContent();
   const aSeen = await page.evaluate(async () => {
     const el = document.querySelector("[data-testid=timer-surface]");
