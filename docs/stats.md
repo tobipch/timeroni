@@ -30,7 +30,7 @@ and conventions apply here too.
   shrunk to fit); no "to PB" line or deltas (user: the comparison is visible in the cards). A current value
   that equals or beats its best (and LAST when it is the best single) is drawn in gradient text
   (`data-pb`). The "best" custom stat is left out (SINGLE row). Rows open Stats Detail / Time Detail; "-" =
-  not enough solves. SOLVE COUNT / SESSION MEAN blocks removed;
+  not enough solves (CURRENT windows: "88 to go", docs/timer.md). SOLVE COUNT / SESSION MEAN blocks removed;
   the number of solves stands at the right of the title "Stats" (user request 2026-12-24; MultiBLD has ATTEMPTS).
   Then AVERAGE PHASES (multiphase; each phase its own colour in bar and legend dots, blue / orange / green /
   purple / yellow / pink / teal / red, user request); TIME TREND (`TrendCard`, Trend | Spread pills):

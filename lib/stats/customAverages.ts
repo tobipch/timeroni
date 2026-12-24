@@ -90,6 +90,11 @@ export function currentStat(spec: StatSpec, aNewestFirst: readonly TimedResult[]
   }
 }
 
+/** "88 to go": how many solves an ao / mo / wo still needs before it has a value; null when it has enough. */
+export function toGoText(spec: StatSpec, nSolves: number): string | null {
+  return "nSize" in spec && nSolves < spec.nSize ? `${spec.nSize - nSolves} to go` : null;
+}
+
 /**
  * Value of a window stat (ao / mo / wo) for the window ending at `nEnd` (index in the oldest-first
  * solves), as it was right after that solve; null for other kinds or when fewer solves came before.

@@ -6,6 +6,8 @@ export interface StatRow {
   sId: string;
   sLabel: string;
   sValue: string | null;
+  /** Small grey text instead of the "-" when there is no value ("88 to go"). */
+  sHint?: string | null;
   /** CURRENT only: the value is the session's best (shown in the gradient). */
   bPb?: boolean;
   onOpen?: () => void;
@@ -35,8 +37,8 @@ function Rows({ aRows, sPrefix, bColoured }: { aRows: StatRow[]; sPrefix: string
       {aRows.map((row) => {
         const value =
           row.sValue === null ? (
-            <span className={`text-base font-medium ${bColoured ? "text-white/60" : "text-muted"}`} data-testid={`${sPrefix}-${row.sId}`}>
-              -
+            <span className={`${row.sHint ? "text-xs leading-[27px] whitespace-nowrap tabular-nums" : "text-base font-medium"} ${bColoured ? "text-white/60" : "text-muted"}`} data-testid={`${sPrefix}-${row.sId}`}>
+              {row.sHint ?? "-"}
             </span>
           ) : (
             <span

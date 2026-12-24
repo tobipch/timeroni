@@ -21,11 +21,11 @@ test.afterEach(async ({ page }) => {
 test("timer stats card: ao5; the mean is in the Stats tab", async ({ page }) => {
   await enterTimes(page, ["1000", "1200", "1100", "1300"]);
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 4");
-  await expect(page.getByTestId("stat-ao5")).toHaveText("-");
+  await expect(page.getByTestId("stat-ao5")).toHaveText("1 to go");
   await enterTimes(page, ["900", "DNF"]);
   // ao5 of 12, 11, 13, 9, DNF -> 11, 12, 13 = 12.00.
   await expect(page.getByTestId("stat-ao5")).toHaveText("12.000");
-  await expect(page.getByTestId("stat-ao12")).toHaveText("-");
+  await expect(page.getByTestId("stat-ao12")).toHaveText("6 to go");
   // The timer shows the first three of the list.
   await expect(page.getByTestId("stat-mean")).toHaveCount(0);
   // As in CubeTime, tapping AO5 opens the Stats Detail of the current average. The iOS install hint
@@ -162,7 +162,7 @@ test("stats page: BEST / CURRENT cards, Stats Detail, trend, spread", async ({ p
   await page.getByRole("link", { name: "Stats" }).click();
   await expect(page.getByRole("heading", { name: "Stats", exact: true })).toBeVisible();
   // Default stats AO5 AO12 AO100 MEAN: CURRENT has LAST first and MEAN last (no best, so no BEST row).
-  await expect(page.getByTestId("current-card").getByTestId(/^current-\w+$/)).toHaveText(["13.500+", "12.500", "-", "-", "11.417"]);
+  await expect(page.getByTestId("current-card").getByTestId(/^current-\w+$/)).toHaveText(["13.500+", "12.500", "5 to go", "93 to go", "11.417"]);
   await expect(page.getByTestId("best-card").getByTestId(/^best-\w+$/)).toHaveText(["9.000", "11.000", "-", "-"]);
   // Mean of 10, 12, 11, 13, 9, 13.5 = 68.5 / 6 = 11.41666 -> 11.417
   await expect(page.getByTestId("current-mean")).toHaveText("11.417");
@@ -300,7 +300,7 @@ test("stats page works with a single solve and with only DNFs", async ({ page })
   await page.getByRole("link", { name: "Stats" }).click();
   await expect(page.getByTestId("current-last")).toHaveText("DNF");
   await expect(page.getByTestId("current-last")).not.toHaveAttribute("data-pb");
-  await expect(page.getByTestId("current-ao5")).toHaveText("-");
+  await expect(page.getByTestId("current-ao5")).toHaveText("3 to go");
   // afterEach checks that no error reached the console.
 });
 

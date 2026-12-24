@@ -13,7 +13,7 @@ import { getServerSettings, getSettings, subscribeSettings } from "@/lib/setting
 import { buildRounds, compsimStats, type Round } from "@/lib/stats/compsim";
 import { sessionData } from "@/lib/stats/sessionCache";
 import { accuracyBuckets, phaseMeans, smoothRates } from "@/lib/stats/summary";
-import { bestStat, currentStat, parseStat, sessionStats, statLabel, type StatSpec } from "@/lib/stats/customAverages";
+import { bestStat, currentStat, parseStat, sessionStats, statLabel, toGoText, type StatSpec } from "@/lib/stats/customAverages";
 import { formatResult } from "@/lib/timer/time";
 import { DNF } from "@/lib/stats/average";
 import type { TrendWindow } from "@/lib/stats/charts";
@@ -111,6 +111,8 @@ export function StatsScreen() {
         sId,
         kind: spec.kind,
         sCurrent,
+        // Not while the solves are still being read (they count as none until then).
+        sToGo: data.bSolvesComplete ? toGoText(spec, data.solves.length) : null,
         sBest: best ? formatStat(best.nValue, nDp) : null,
         // The current window is the best one (exact values; DNF windows never count).
         bPb: nCurrentMs !== null && nCurrentMs !== DNF && best !== null && best.nValue !== DNF && nCurrentMs <= best.nValue + 1e-6,
@@ -119,7 +121,7 @@ export function StatsScreen() {
         onOpenBest: open(best?.nValue, best?.nIndex),
       };
     });
-  }, [session, data.solves, stats.values, nDp, aOldestFirst.length]);
+  }, [session, data.solves, data.bSolvesComplete, stats.values, nDp, aOldestFirst.length]);
   // Trend lines: the session's Ao / Mo stats (user request 2026-12-21); BLD and comp sim chart singles /
   // round results only.
   const aTrendWindows = useMemo<TrendWindow[]>(() => {
@@ -146,6 +148,7 @@ export function StatsScreen() {
       sId: c.sId,
       sLabel: statLabel(c.sId),
       sValue: c.sCurrent,
+      sHint: c.sToGo,
       bPb: c.bPb,
       onOpen: c.onOpenCurrent,
     })),

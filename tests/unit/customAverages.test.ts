@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { averageOfValues, DNF } from "@/lib/stats/average";
-import { bestStat, currentStat, parseStat, sessionStats, statNote, windowStatAt, type StatSpec } from "@/lib/stats/customAverages";
+import { bestStat, currentStat, parseStat, sessionStats, statNote, toGoText, windowStatAt, type StatSpec } from "@/lib/stats/customAverages";
 import type { Penalty } from "@/lib/timer/time";
 
 const solve = (timeMs: number, penalty: Penalty = "none") => ({ timeMs, penalty });
@@ -47,6 +47,16 @@ describe("custom stats", () => {
     expect(statNote(parseStat("ao67") as StatSpec)).toBe("trims 3");
     expect(statNote(parseStat("ao12") as StatSpec)).toBe("trims 1");
     expect(statNote(parseStat("wo50") as StatSpec)).toBe("fastest 25");
+  });
+});
+
+describe("toGoText", () => {
+  it("counts the missing solves of ao / mo / wo, nothing once there are enough or for other stats", () => {
+    expect(toGoText({ kind: "ao", nSize: 100 }, 92)).toBe("8 to go");
+    expect(toGoText({ kind: "wo", nSize: 50 }, 0)).toBe("50 to go");
+    expect(toGoText({ kind: "mo", nSize: 3 }, 2)).toBe("1 to go");
+    expect(toGoText({ kind: "ao", nSize: 5 }, 5)).toBeNull();
+    expect(toGoText({ kind: "mean" }, 0)).toBeNull();
   });
 });
 

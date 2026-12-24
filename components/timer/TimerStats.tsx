@@ -9,7 +9,7 @@ import { formatStat, precisionFor } from "@/lib/stats/format";
 import { formatMulti, multiSummary } from "@/lib/stats/multi";
 import { buildRounds } from "@/lib/stats/compsim";
 import { bpaWpa, targetForNext } from "@/lib/stats/prediction";
-import { bestStat, currentStat, N_TIMER_STATS, parseStat, sessionStats, statLabel, type StatSpec } from "@/lib/stats/customAverages";
+import { bestStat, currentStat, N_TIMER_STATS, parseStat, sessionStats, statLabel, toGoText, type StatSpec } from "@/lib/stats/customAverages";
 import { sessionData } from "@/lib/stats/sessionCache";
 import type { AverageKey } from "@/lib/stats/summary";
 import { RecordCrown } from "./RecordCrown";
@@ -21,6 +21,8 @@ import { formatMs } from "@/lib/timer/time";
 interface Cell {
   sLabel: string;
   sValue: string;
+  /** Small grey text instead of the "-" ("88 to go"). */
+  sHint?: string | null;
   sTestId: string;
 }
 
@@ -70,9 +72,15 @@ function StatRow({ cell, onClick, bBest, recordTier: tier, bColumn }: { cell: Ce
         {cell.sLabel}
       </span>
       <span className={`@container flex h-8 min-w-0 items-center ${bColumn ? "w-full justify-center" : "flex-1 justify-end"}`}>
-        <span className={`font-mono leading-none font-bold whitespace-nowrap tabular-nums ${sColour}`} style={{ fontSize: fitFontSize(cell.sValue, 28) }} data-testid={cell.sTestId}>
-          {cell.sValue}
-        </span>
+        {bPlaceholder && cell.sHint ? (
+          <span className="text-xs whitespace-nowrap text-muted tabular-nums" data-testid={cell.sTestId}>
+            {cell.sHint}
+          </span>
+        ) : (
+          <span className={`font-mono leading-none font-bold whitespace-nowrap tabular-nums ${sColour}`} style={{ fontSize: fitFontSize(cell.sValue, 28) }} data-testid={cell.sTestId}>
+            {cell.sValue}
+          </span>
+        )}
       </span>
       {bBest && !bPlaceholder && <span className="sr-only">personal best</span>}
     </Tag>
@@ -187,7 +195,7 @@ export function TimerStats({ session, solves, records = null, bWide = false, onC
     const size = session ? averageSize(session.event) : null;
     const bWcaAverage = size !== null && "nSize" in spec && spec.nSize === size.nSize && spec.kind === (size.bMean ? "mo" : "ao");
     const tier = bWcaAverage && session ? recordTier(nWcaAverageMs, "average", records, session.event) : null;
-    return { cell: { sLabel: statLabel(sId), sValue, sTestId: `stat-${sId}` }, onClick, bBest, tier };
+    return { cell: { sLabel: statLabel(sId), sValue, sHint: session ? toGoText(spec, solves.length) : null, sTestId: `stat-${sId}` }, onClick, bBest, tier };
   });
   return (
     <>

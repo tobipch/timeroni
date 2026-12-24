@@ -70,7 +70,8 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   other with the label left and the value as large as it fits, up to 28 px (user request 2026-12-23: the digits
   were 2 mm high, too small with the phone on the table; full-width card: next to each other). Default AO5 AO12 AO100, blindfolded events
   (3/4/5BLD) AO5 SUCCESS (non-DNF share, "66.00%") WO50 (`weightedOfValues`: mean of the fastest 25 of the last 50,
-  DNF below 50 % success, "-" below 50 solves; not tappable). Which three and their order: long press on the card,
+  DNF below 50 % success; not tappable). An Ao / Mo / Wo without enough solves shows "88 to go" small and grey
+  instead of "-" (`toGoText`, user request 2026-12-24; also in CURRENT of the Stats tab). Which three and their order: long press on the card,
   "Customise averages" (its rows say "on the timer"); the rest of the list, e.g. MEAN, is in the Stats tab. At the
   session's best (ties count) label and value use the gradient. Comp sim BPA WPA / TO REACH TARGET ("Guaranteed",
   "Not Possible" or the time; "..." until 4 solves of the round). Cards min(180 px, (width - 48) / 2) x 120.
