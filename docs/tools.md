@@ -192,6 +192,14 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   gets the focus only by a tap, and the keyboard closes after "Send": it would cover the next scramble. **Waiting**: once
   the own time is sent, "Waiting for Ben..." replaces the scramble and its image, so nobody scrambles the old one again.
   Typing and waiting are in `RoomTimer`, so Manchester Prestige has them too.
+  **Comparisons** (user request 2026-12-24, mock-ups D2 and M1 chosen; `components/tools/battle/Compare.tsx`): from 1100 px
+  on, one table stands right of the room with a column per player: wins, ao5, mean and best on top (the best of each
+  row in the accent colour), every round below (newest first, at most 100, the winner's time bold, the event's name
+  where it differs from the current one). It replaces the "Standings" button. More players: smaller type, then it
+  scrolls sideways. Together: no wins, a "Sum" column. On narrower screens the waiting box shows the last 3 rounds and
+  the standings once the own time is sent (`waitingInfo` of `RoomTimer`); with more than 4 columns only the standings,
+  with everyone's last time. "Earlier rounds" in the standings sheet lists everyone's times, not only the winner's.
+  Not in a tournament (its bracket and match have the screen).
 - **Tournament** (third mode of Cube Battle, user request and approved prototype 2026-12-23): knockout for 2 to 16
   players in the room, a match goes to 1 / 2 / 3 / 5 wins (default 2). Pure rules in `lib/battle/tournament.ts`, state in the JSON column
   `cb_rooms.cup` (migration 0004; the last id, averages, tournament), mode "cup". Draw "By average" (the

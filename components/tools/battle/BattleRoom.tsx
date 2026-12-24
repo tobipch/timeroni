@@ -19,6 +19,7 @@ import { generateScramble } from "@/lib/scramble/cubing";
 import { A_TIMED_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
 import { usePrecision } from "@/lib/settings/settings";
 import { formatAverageMs, formatMs } from "@/lib/timer/time";
+import { CompareTable, RoundsTable, StandingsTable, WaitingCompare } from "./Compare";
 import { InviteSheet } from "./InviteSheet";
 import { CupMatch, CupOverview, CupSetup } from "./Tournament";
 import { N_SCRAMBLE_BACKUP_MS, useBattleRoom } from "./useBattleRoom";
@@ -371,16 +372,14 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
   const team = teamStats(state.rounds, aPids, state.event);
   const sProblem = room.problem === "offline" ? "No connection. Retrying..." : room.problem === "rate" ? "Too many requests. Wait a moment." : room.problem ? "Something went wrong. Retrying..." : null;
   const sEventName = eventName(state.event);
-  const nameOf = (sPid: string) => aActive.find((a) => a.pid === sPid)?.name ?? "";
+  const compare = { state, aPlayers: aActive, format, formatAverage };
   const mWins = new Map(aTable.map((row) => [row.pid, row.nWins]));
   const nMaxWins = Math.max(0, ...mWins.values());
   const mLast = new Map((lastRound?.entries ?? []).map((e) => [e.pid, e.ms]));
   const n = aActive.length;
   const [sTile, sName, sSub] = n <= 4 ? ["h-16", "text-[15px]", "text-[17px]"] : n <= 8 ? ["h-14", "text-sm", "text-[15px]"] : ["h-[42px]", "text-[13px]", "text-[13px]"];
-  const bAo5 = aTable.some((row) => row.nAo5 !== null);
   const sLastText = !lastRound ? null : lastRound.mode === "team" ? format(teamSum(lastRound.entries)) : null;
   const M_TITLE: Record<SheetId, string> = { event: "Event", results: bTeam ? "Team results" : "Standings", menu: `Room ${state.code}` };
-  const S_TH = "pb-1 text-right text-xs font-medium text-muted";
 
   const eventButton = (
     <button
@@ -433,8 +432,8 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
     );
   }
 
-  return (
-    <div className={S_ROOM_COLUMN} data-testid="cb-room">
+  const column = (
+    <div className={`${S_ROOM_COLUMN} ${bCup ? "" : "w-full min-[1100px]:mx-0 min-[1100px]:shrink-0"}`} data-testid="cb-room">
       <RoomBar sCode={state.code} sRoom="Room" sCodeLabel="Copy the code" sCloseLabel="Back to the tools" sMenuLabel="Room menu" sTestId="cb-code" onCode={() => void copyCode()} onClose={onClose} onMenu={() => setSheet("menu")}>
         <button type="button" className="h-11 rounded-[14px] bg-accent px-4 font-bold text-white" onClick={() => setInvite(true)}>
           Invite
@@ -496,7 +495,7 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
               </>
             )}
           </span>
-          <button type="button" className="-my-1.5 flex h-11 items-center gap-0.5 font-bold text-accent-text" onClick={() => setSheet("results")}>
+          <button type="button" className="-my-1.5 flex h-11 items-center gap-0.5 font-bold text-accent-text min-[1100px]:hidden" onClick={() => setSheet("results")}>
             {bTeam ? "Results" : "Standings"}
             <ChevronRightIcon />
           </button>
@@ -549,6 +548,7 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
               onOwnResult={() => undefined}
               footer={saveSwitch}
               note={saveNote}
+              waitingInfo={state.rounds.length > 0 ? <WaitingCompare {...compare} /> : undefined}
             />
           ) : (
             <p className="m-auto">You join from the next round.</p>
@@ -597,28 +597,7 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
               </dl>
             )}
             <section className={S_SHEET_CARD} data-testid={bTeam ? "cb-team-players" : "cb-standings"}>
-              <table className="w-full text-[15px]">
-                <thead>
-                  <tr>
-                    <th className={`${S_TH} !text-left`}>Player</th>
-                    {!bTeam && <th className={S_TH}>Wins</th>}
-                    {bAo5 && <th className={S_TH}>Ao5</th>}
-                    <th className={S_TH}>Mean</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {aTable.map((row) => (
-                    <tr key={row.pid} className="border-t border-muted/20">
-                      <td className="max-w-0 truncate py-1.5 font-bold" style={{ width: "40%" }}>
-                        {nameOf(row.pid)}
-                      </td>
-                      {!bTeam && <td className="text-right font-mono font-black text-accent-text">{row.nWins}</td>}
-                      {bAo5 && <td className="text-right font-mono">{formatAverage(row.nAo5)}</td>}
-                      <td className="text-right font-mono">{formatAverage(row.nMean)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <StandingsTable {...compare} />
               <p className="mt-1.5 text-[13px] text-muted">
                 {bTeam
                   ? `${team.nRounds} ${team.nRounds === 1 ? "round" : "rounds"} together with these ${n} players. A new line-up starts its own numbers.`
@@ -628,23 +607,7 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
             {state.rounds.length > 1 && (
               <section className={S_SHEET_CARD}>
                 <h3 className="font-bold">Earlier rounds</h3>
-                <ul className="text-[15px]" data-testid="cb-history">
-                  {state.rounds
-                    .slice(-1 - N_EARLIER_MAX, -1)
-                    .reverse()
-                    .map((r) => {
-                      const aWinners = ranking(r.entries).filter((e) => e.bWinner);
-                      const bTogether = r.mode === "team";
-                      return (
-                        <li key={r.n} className="grid grid-cols-[2.4rem_4.5rem_minmax(0,1fr)_auto] gap-2 border-t border-muted/20 py-1.5 first:border-t-0">
-                          <span className="font-mono text-muted">#{r.n}</span>
-                          <span className="truncate text-muted">{eventName(r.event)}</span>
-                          <span className="truncate">{bTogether ? `Sum of ${r.entries.length}` : aWinners.map((e) => e.name).join(" & ") || "nobody"}</span>
-                          <b className="font-mono">{format(bTogether ? teamSum(r.entries) : (aWinners[0]?.ms ?? N_CB_DNF))}</b>
-                        </li>
-                      );
-                    })}
-                </ul>
+                <RoundsTable aRounds={state.rounds.slice(-1 - N_EARLIER_MAX, -1).reverse()} aPlayers={aActive} state={state} format={format} sTestId="cb-history" />
               </section>
             )}
           </div>
@@ -683,6 +646,15 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
           {toast.sText}
         </div>
       )}
+    </div>
+  );
+  // A wide screen has room for everyone's times beside the room (a tournament shows its bracket instead).
+  return bCup ? (
+    column
+  ) : (
+    <div className="flex min-h-full justify-center min-[1100px]:pr-4">
+      {column}
+      <CompareTable {...compare} />
     </div>
   );
 }

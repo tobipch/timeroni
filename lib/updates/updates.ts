@@ -56,6 +56,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
     aItems: [
       { icon: "crown", area: "tools", sName: "Weekly Competition", sText: "The same scrambles for everyone, every week, all WCA events and FTO. Sign in with WCA, then Sessions > Tools." },
       { icon: "battle", area: "tools", sName: "Tournament in Cube Battle", sText: "Knockout with your friends: everyone gets a bracket and the winner of each match goes on. Pick Tournament in the room." },
+      { icon: "chart", area: "tools", sName: "Compare times in Cube Battle", sText: "On a computer, a table beside the timer shows everyone's times and averages. On a phone they show while you wait for the others." },
       { icon: "cube", area: "tools", sName: "Scramble image in Cube Battle", sText: "The room shows the scramble image as on your timer. Turn it on or off and pick the size in Settings." },
       { icon: "pencil", area: "tools", sName: "Type times without a click", sText: "In Cube Battle and Manchester Prestige, just type the digits on your keyboard and press Enter." },
       { icon: "target", area: "tools", sName: "Learn mode in the Alg Trainer", sText: "A few new cases every day, and the old ones come back just before you forget them. Pick a set, then Learn." },

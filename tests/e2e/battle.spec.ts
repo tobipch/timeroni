@@ -10,8 +10,14 @@ async function openBattle(page: Page): Promise<void> {
   await expect(page.getByTestId("battle")).toBeVisible();
 }
 
+/** Below 1100 px the results are behind "Standings"; wider, a big table shows them (rooms.spec). */
+async function narrow(page: Page): Promise<void> {
+  if ((page.viewportSize()?.width ?? 0) >= 1100) await page.setViewportSize({ width: 1000, height: 720 });
+}
+
 async function device(browser: Browser, sName: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
+  await narrow(page);
   await openBattle(page);
   await page.getByLabel("Your name").fill(sName);
   return page;
@@ -208,6 +214,7 @@ test.describe("server mocked", () => {
       if (request.action === "poll" && request.nVersion === nVersion) return route.fulfill({ json: { bUnchanged: true, nVersion } });
       await route.fulfill({ json: { bUnchanged: false, state: state(request.pid) } });
     });
+    await narrow(page);
     await openBattle(page);
     await page.getByLabel("Your name").fill("Tobi");
     await page.getByRole("button", { name: "Create room" }).click();

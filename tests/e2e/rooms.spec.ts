@@ -57,7 +57,7 @@ for (const tool of ["battle", "prestige"] as const) {
 }
 
 for (const colorScheme of ["dark", "light"] as const) {
-  test(`rooms and their sheets have no WCAG A/AA violations (${colorScheme})`, async ({ page }) => {
+  test(`rooms and their sheets have no WCAG A/AA violations (${colorScheme})`, async ({ page }, testInfo) => {
     test.setTimeout(90_000);
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     const aReport: string[] = [];
@@ -70,6 +70,14 @@ for (const colorScheme of ["dark", "light"] as const) {
       await expect(page.getByRole("dialog")).toHaveCount(0);
     };
 
+    // On a wide screen the big table replaces the "Standings" button: checked on its own, the rest narrower.
+    if (testInfo.project.name.startsWith("desktop")) {
+      await openRoom(page, "battle", 8);
+      await expect(page.getByTestId("cb-compare")).toBeVisible();
+      await check("battle wide");
+      await page.unrouteAll();
+      await page.setViewportSize({ width: 1000, height: 720 });
+    }
     await openRoom(page, "battle", 8);
     await check("battle");
     for (const sButton of ["Event: 3x3", "Standings", "Room menu"]) {
@@ -170,6 +178,9 @@ test("battle: digits go straight into the field, and who is done sees the wait i
   await expect(page.getByTestId("cb-scramble")).toHaveCount(0);
   await expect(page.getByTestId("cb-image")).toHaveCount(0);
   await expect(page.getByTestId("cb-time")).toHaveText("12.340");
+  // Phone: the last rounds and the standings in the box; a wide screen has them in the big table.
+  await expect(page.getByTestId("cb-waiting-compare")).toBeVisible({ visible: isMobile });
+  if (isMobile) await expect(page.getByTestId("cb-waiting-rounds").locator("tbody tr")).toHaveCount(3);
   // The next round: the field is there again, focused on a computer; a phone keeps its keyboard closed.
   nMyMs = null;
   nRound = 5;
@@ -183,4 +194,24 @@ test("battle: Timer Mode Typing opens the field at once", async ({ page }) => {
   await withSettings(page, { timerMode: "typing" });
   await openRoom(page, "battle", 3);
   await expect(page.getByRole("textbox", { name: "Enter time" })).toBeVisible();
+});
+
+test("battle: a wide screen shows everyone's times beside the room, a narrow one does not", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openRoom(page, "battle", 3);
+  const table = page.getByTestId("cb-compare");
+  await expect(table.getByRole("columnheader", { name: "Anna" })).toBeVisible();
+  // Newest round first; Tobi's 9.814 (round 1) is his best and that round's winner.
+  const rows = page.getByTestId("cb-compare-rounds").getByRole("row").filter({ hasText: /^\d/ });
+  await expect(rows).toHaveCount(3);
+  await expect(rows.last().locator("[data-winner]")).toHaveText("9.814");
+  await expect(table.getByRole("row", { name: /^Best/ })).toContainText("9.814");
+  await expect(page.getByRole("button", { name: "Standings" })).toBeHidden();
+  const size = await page.getByTestId("battle").evaluate((el) => ({ nOver: el.scrollHeight - el.clientHeight, nWide: el.scrollWidth - el.clientWidth }));
+  expect(size).toEqual({ nOver: 0, nWide: 0 });
+  await page.setViewportSize({ width: 1000, height: 720 });
+  await expect(table).toBeHidden();
+  await page.getByRole("button", { name: "Standings" }).click();
+  // Earlier rounds with everyone's time, not only the winner's.
+  await expect(page.getByTestId("cb-history").locator("tbody tr").last()).toContainText("11.207");
 });

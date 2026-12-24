@@ -62,6 +62,8 @@ interface Props {
   footer?: ReactNode;
   /** A line under the time that is not about this result (Cube Battle: where the last time was saved). */
   note?: ReactNode;
+  /** Phones: fills the box while the others still solve (Cube Battle: the last rounds and the standings). */
+  waitingInfo?: ReactNode;
   /** Weekly Competition: every attempt counts, so a result cannot be thrown away ("Redo"). */
   bFinal?: boolean;
   /** Weekly Competition: a result that is not sent yet (kept over a reload). */
@@ -92,7 +94,7 @@ const A_ACTIVE = new Set(["inspecting", "holding", "ready", "running", "stopped"
  * touch area, Space on a keyboard, or a typed time. A result is sent only on "Send" (penalty, redo). It
  * fills the height its parent gives it (scramble, time, one row of controls).
  */
-export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, sPuzzle, bCanStart, nMyMs, aWaitingFor, nRound, onSubmit, onActive, onOwnResult, bBlocked = false, footer, note, bFinal = false, initialPending = null, onPending, onRunning, bNoInspection = false }: Props) {
+export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, sPuzzle, bCanStart, nMyMs, aWaitingFor, nRound, onSubmit, onActive, onOwnResult, bBlocked = false, footer, note, waitingInfo, bFinal = false, initialPending = null, onPending, onRunning, bNoInspection = false }: Props) {
   const elRoot = useRef<HTMLDivElement>(null);
   const elSurface = useRef<HTMLDivElement>(null);
   const elTime = useRef<HTMLDivElement>(null);
@@ -218,7 +220,7 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, sPuzzle
               {sScramble ? <ScrambleText sScramble={sScramble} sWidth="(min(100vw, 36rem) - 4.25rem)" /> : t.scrambleLoading}
             </p>
           )}
-          <div className="mp-timer-body flex flex-1 flex-col items-center justify-center gap-2 rounded-[20px] bg-surface-2 px-2 py-3 text-center">
+          <div className="mp-timer-body flex flex-1 flex-col items-center justify-center gap-2 rounded-[20px] bg-surface-2 px-2 py-3 text-center" data-info={(bWaiting && waitingInfo !== undefined) || undefined}>
             <div ref={elTime} className="time-display leading-none" data-testid={`${sTestPrefix}-time`}>
               {formatTime(0)}
             </div>
@@ -230,6 +232,11 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, sPuzzle
             )}
             {shownMs === null && bCanStart && <p className="hide-when-active text-[15px] text-muted">{t.tapStart}</p>}
             {note && <div className="hide-when-active text-[13px] text-muted">{note}</div>}
+            {bWaiting && waitingInfo !== undefined && (
+              <div className="pointer-events-auto min-h-0 w-full flex-1 basis-0 overflow-y-auto px-2 min-[1100px]:hidden" tabIndex={0} role="group" aria-label="Results so far">
+                {waitingInfo}
+              </div>
+            )}
             {sPuzzle && bShowScrambleImage && sScramble !== null && !bWaiting && (
               // Takes the height that is left. Below 56 px it would be a speck: it wraps into a second, clipped column.
               <div className={`hide-when-active flex w-full flex-1 flex-col flex-wrap content-start overflow-hidden ${M_IMAGE[scrambleImageSize]}`} data-testid={`${sTestPrefix}-image`}>
