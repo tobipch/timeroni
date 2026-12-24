@@ -1,4 +1,5 @@
 "use client";
+import { mergeLearn } from "@/lib/algs/learn";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { FlowResult } from "@/components/export/FlowResult";
@@ -71,6 +72,7 @@ export function ImportScreen() {
     const result = await getDataStore().importData(parsed);
     // Own Alg Trainer algorithms from a backup: added where this device has none for the case.
     if (parsed.format === "backup" && Object.keys(parsed.algEdits).length) updateSettings({ algEdits: { ...parsed.algEdits, ...getSettings().algEdits } });
+    if (parsed.format === "backup" && Object.keys(parsed.algLearn).length) updateSettings({ algLearn: mergeLearn(getSettings().algLearn, parsed.algLearn) });
     setStep({ sName: "finished", plan: result });
   };
 

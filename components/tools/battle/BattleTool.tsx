@@ -113,7 +113,7 @@ export function BattleTool({ sInvite = null, onClose }: { sInvite?: string | nul
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+24px)]">
         <div className="mx-auto flex max-w-xl flex-col gap-3">
           <p className="text-muted">
-            Battle friends on their own phones. Everyone in the room gets the same scramble and the fastest time wins the round. Anyone in the room can switch the event.
+            Battle friends on their own phones. Everyone in the room gets the same scramble and the fastest time wins the round. Or add up your times together, or start a tournament.
           </p>
           <form className="flex flex-col gap-2 rounded-xl bg-surface p-3.5 shadow-sm" onSubmit={(e) => void onSubmit(e, true)}>
             <label htmlFor="cb-name" className="text-sm font-semibold">

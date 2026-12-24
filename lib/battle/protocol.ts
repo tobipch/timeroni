@@ -1,6 +1,7 @@
 import * as z from "zod/mini";
 import { codeSchema, msSchema, nameSchema, pidSchema, tokenSchema } from "@/lib/prestige/protocol";
 import { A_EVENT_IDS } from "@/lib/scramble/events";
+import { A_CUP_DRAWS, A_CUP_WINS, N_CUP_MAX_PLAYERS } from "@/lib/battle/tournament";
 import { A_CB_MODES, N_SCRAMBLE_MAX, RE_SCRAMBLE } from "@/lib/battle/rules";
 
 /**
@@ -16,6 +17,13 @@ export const scrambleSchema = z.string().check(z.minLength(1), z.maxLength(N_SCR
 const auth = { pid: pidSchema, token: tokenSchema };
 const inRoom = { ...auth, code: codeSchema };
 const known = { nSinceRound: z._default(z.number().check(z.int(), z.gte(0), z.lte(1e9)), 0), nVersion: z._default(z.number().check(z.int(), z.gte(0)), 0) };
+const cupWinsSchema = z.union(A_CUP_WINS.map((n) => z.literal(n)));
+const cupPlace = {
+  nId: z.number().check(z.int(), z.gte(1)),
+  nCupRound: z.number().check(z.int(), z.gte(0), z.lte(8)),
+  nIndex: z.number().check(z.int(), z.gte(0), z.lt(N_CUP_MAX_PLAYERS)),
+  nSolve: z.number().check(z.int(), z.gte(1)),
+};
 const openRound = { nRound: z.number().check(z.int(), z.gte(1)) };
 
 export const cbRequestSchema = z.discriminatedUnion("action", [
@@ -29,6 +37,14 @@ export const cbRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("event"), ...inRoom, ...known, event: eventSchema }),
   /** Battle (fastest wins) or together (the sum of everyone's times): for everyone, from the open round on. */
   z.object({ action: z.literal("mode"), ...inRoom, ...known, mode: modeSchema }),
+  /** Tournament: the caller's average in the event (its own session), for the draw. */
+  z.object({ action: z.literal("cupAverage"), ...inRoom, ...known, event: eventSchema, ms: z.number().check(z.int(), z.gte(1), z.lte(3_600_000)) }),
+  /** Everyone who is in the room now takes part. */
+  z.object({ action: z.literal("cupStart"), ...inRoom, ...known, nTo: cupWinsSchema, draw: z.enum(A_CUP_DRAWS) }),
+  z.object({ action: z.literal("cupScramble"), ...inRoom, ...known, ...cupPlace, scramble: scrambleSchema }),
+  z.object({ action: z.literal("cupSubmit"), ...inRoom, ...known, ...cupPlace, ms: msSchema }),
+  /** Ends a tournament (also a finished one): back to its settings, for everyone. */
+  z.object({ action: z.literal("cupEnd"), ...inRoom, ...known, nId: z.number().check(z.int(), z.gte(1)) }),
   z.object({ action: z.literal("leave"), ...inRoom, ...known, target: z.optional(pidSchema) }),
 ]);
 export type CbRequest = z.input<typeof cbRequestSchema>;
@@ -40,6 +56,28 @@ const memberSchema = z.object({ pid: z.string(), name: z.string(), bActive: z.bo
 /** The last event switch: who, to what, and the round it started. */
 const noticeSchema = z.object({ pid: z.string(), name: z.string(), event: z.string(), nRound: z.number().check(z.int()) });
 
+const cupMatchSchema = z.object({
+  a: z.nullable(z.string()),
+  b: z.nullable(z.string()),
+  bFree: z.boolean(),
+  nA: z.number(),
+  nB: z.number(),
+  nSolve: z.number(),
+  last: z.nullable(z.object({ nSolve: z.number(), nAMs: z.number(), nBMs: z.number(), winner: z.nullable(z.string()) })),
+  winner: z.nullable(z.string()),
+  bLeft: z.boolean(),
+  sScramble: z.nullable(z.string()),
+  aDone: z.array(z.string()),
+  nMyMs: z.nullable(z.number()),
+});
+const cupSchema = z.object({
+  nId: z.number(),
+  event: eventSchema,
+  nTo: cupWinsSchema,
+  aPlayers: z.array(z.object({ pid: z.string(), name: z.string() })),
+  aRounds: z.array(z.array(cupMatchSchema)),
+});
+
 const cbRoomStateSchema = z.object({
   code: z.string(),
   nVersion: z.number().check(z.int()),
@@ -49,6 +87,10 @@ const cbRoomStateSchema = z.object({
   /** The open round's scramble (null until a device sent one). */
   sScramble: z.nullable(z.string()),
   notice: z.nullable(noticeSchema),
+  /** The tournament, running or finished; it stays while the room is in another mode. */
+  cup: z._default(z.nullable(cupSchema), null),
+  /** Averages in the room's event for the draw (own session of each player, else the rounds of this room). */
+  mAverages: z._default(z.record(z.string(), z.number()), {}),
   members: z.array(memberSchema),
   aSubmitted: z.array(z.string()),
   nMyMs: z.nullable(z.number().check(z.int())),

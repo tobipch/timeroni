@@ -135,8 +135,10 @@ export const cbRooms = mysqlTable("cb_rooms", {
   event: varchar("event", { length: 16 }).notNull(),
   scramble: text("scramble"),
   notice: json("notice"),
-  /** "battle" (fastest wins) or "team" (everyone together: the sum of all times counts). */
+  /** "battle" (fastest wins), "team" (everyone together: the sum of all times counts) or "cup" (tournament). */
   mode: varchar("mode", { length: 16 }).notNull().default("battle"),
+  /** Tournament: the averages for the draw and the running or last one (lib/server/battle.ts, CupStore). */
+  cup: json("cup"),
 });
 
 export const cbMembers = mysqlTable(

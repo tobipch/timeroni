@@ -9,7 +9,8 @@ import type { CbIdentity } from "@/lib/battle/client";
 import { lastRoundOf, type RoomProblem } from "@/lib/rooms/client";
 import type { CbRoomState } from "@/lib/battle/protocol";
 import { isNewTeamBest, N_CB_DNF, ranking, standings, teamStats, teamSum, type CbMode, type CbRound } from "@/lib/battle/rules";
-import { loadSaveChoice, sessionsFor, storeSaveChoice, targetSession, type SaveChoice } from "@/lib/battle/saveTimes";
+import { loadSaveChoice, recentAverageMs, sessionsFor, storeSaveChoice, targetSession, type SaveChoice } from "@/lib/battle/saveTimes";
+import { championOf } from "@/lib/battle/tournament";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { Penalty } from "@/lib/timer/time";
 import { launchConfetti } from "@/lib/platform/confetti";
@@ -19,7 +20,8 @@ import { A_TIMED_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
 import { usePrecision } from "@/lib/settings/settings";
 import { formatAverageMs, formatMs } from "@/lib/timer/time";
 import { InviteSheet } from "./InviteSheet";
-import { useBattleRoom } from "./useBattleRoom";
+import { CupMatch, CupOverview, CupSetup } from "./Tournament";
+import { N_SCRAMBLE_BACKUP_MS, useBattleRoom } from "./useBattleRoom";
 
 interface Props {
   identity: CbIdentity;
@@ -42,8 +44,6 @@ const T: RoomTimerTexts = {
   typedOff: "Back to the timer",
 };
 
-/** Other devices send the scramble only if the first player's did not arrive by then. */
-const N_SCRAMBLE_BACKUP_MS = 3000;
 const eventName = (sEvent: string): string => getEvent(sEvent as EventId).name;
 const A_COLORS = ["#365deb", "#d93f45", "#1f8a52", "#c45a10", "#7c43b0", "#0b7f94", "#b8327f", "#7f6151"];
 
@@ -61,6 +61,12 @@ function roundText(round: CbRound, format: (nMs: number) => string): string {
   const aWinners = ranking(round.entries).filter((e) => e.bWinner);
   return aWinners[0] ? `${aWinners.map((e) => e.name).join(" & ")} won round ${round.n} \u00b7 ${format(aWinners[0].ms)}` : `Round ${round.n}: nobody won`;
 }
+
+const M_MODE_NOTICE: Record<CbMode, string> = {
+  battle: "Now battling: the fastest time wins",
+  team: "Now playing together: the sum counts",
+  cup: "Now a tournament: win your match to go on",
+};
 
 type SheetId = "event" | "results" | "menu";
 type Format = (nMs: number) => string;
@@ -193,6 +199,8 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
   const format: Format = (nMs) => (nMs === N_CB_DNF ? "DNF" : formatMs(nMs, nDp));
   const formatAverage = (n: number | null) => (n === null ? "-" : Number.isFinite(n) ? formatAverageMs(n, nDp) : "DNF");
   const bTeam = state.mode === "team";
+  const bCup = state.mode === "cup";
+  const { cup } = state;
 
   const aActive = state.members.filter((m) => m.bActive);
   const aRequired = aActive.filter((m) => m.nSince <= state.nRound);
@@ -208,7 +216,7 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
     sendScrambleRef.current = room.sendScramble;
   });
   const bFirst = aActive[0]?.pid === identity.pid;
-  const bNeedScramble = state.sScramble === null && bMeActive;
+  const bNeedScramble = state.sScramble === null && bMeActive && !bCup;
   const { nRound, event } = state;
   useEffect(() => {
     if (!bNeedScramble) return;
@@ -246,7 +254,7 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
   if (shownMode !== state.mode) {
     setShownMode(state.mode);
     setOwnMode(null);
-    if (ownMode !== state.mode) setToast({ nKey: state.nVersion, sText: state.mode === "team" ? "Now playing together: the sum counts" : "Now battling: the fastest time wins" });
+    if (ownMode !== state.mode) setToast({ nKey: state.nVersion, sText: M_MODE_NOTICE[state.mode] });
   }
   useEffect(() => {
     if (!toast) return;
@@ -318,6 +326,32 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
     return bOk;
   };
 
+  // Tournament: the own match open on this device, and the own average for the draw.
+  const [cupMatch, setCupMatch] = useState<{ nId: number; nRound: number; nIndex: number } | null>(null);
+  const bInMatch = bCup && bMeActive && cup !== null && cupMatch?.nId === cup.nId;
+  const { sessions, activeSession } = useData();
+  const mySession = targetSession(sessions, activeSession, event, saveChoice.mSessions[event]);
+  const sMySessionId = mySession?.id;
+  const sendAverageRef = useRef(room.sendAverage);
+  useEffect(() => {
+    sendAverageRef.current = room.sendAverage;
+  });
+  const bDraw = bCup && cup === null && bMeActive;
+  useEffect(() => {
+    if (!bDraw || !sMySessionId) return;
+    let bCancelled = false;
+    getDataStore()
+      .getSessionSolves(sMySessionId)
+      .then((aSolves) => {
+        const nMs = recentAverageMs(aSolves, event);
+        if (!bCancelled && nMs !== null) void sendAverageRef.current(event, nMs);
+      })
+      .catch((cause: unknown) => getDataStore().logError("Cube Battle average", String(cause)));
+    return () => {
+      bCancelled = true;
+    };
+  }, [bDraw, sMySessionId, event]);
+
   const copyCode = async () => {
     try {
       await navigator.clipboard.writeText(state.code);
@@ -348,6 +382,57 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
   const M_TITLE: Record<SheetId, string> = { event: "Event", results: bTeam ? "Team results" : "Standings", menu: `Room ${state.code}` };
   const S_TH = "pb-1 text-right text-xs font-medium text-muted";
 
+  const eventButton = (
+    <button
+      type="button"
+      disabled={!bMeActive}
+      className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-surface px-3 text-[15px] font-extrabold shadow-sm"
+      aria-label={`Event: ${sEventName}`}
+      onClick={() => setSheet("event")}
+      data-testid="cb-event"
+    >
+      <span className="max-w-[7.5rem] truncate">{sEventName}</span>
+      <ChevronDownIcon />
+    </button>
+  );
+  const saveSwitch = <RoomSwitch sLabel="Add to my session" bOn={saveChoice.bOn} onChange={(bOn) => changeSaveChoice({ ...saveChoice, bOn })} />;
+  const saveNote = sSaveStatus && (
+    <p role="status" data-testid="cb-save-status">
+      {sSaveStatus}
+    </p>
+  );
+  const problemLine = sProblem && (
+    <p className="rounded-xl bg-holding/15 px-4 py-3 text-sm" role="alert">
+      {sProblem}
+    </p>
+  );
+
+  if (bInMatch) {
+    // A match has the whole screen; the room's bar and mode wait behind "Bracket".
+    return (
+      <div className={S_ROOM_COLUMN} data-testid="cb-room">
+        {problemLine}
+        <CupMatch
+          key={`${cupMatch.nId}-${cupMatch.nRound}-${cupMatch.nIndex}`}
+          room={room}
+          cup={cup}
+          nRound={cupMatch.nRound}
+          nIndex={cupMatch.nIndex}
+          sPid={identity.pid}
+          t={T}
+          format={format}
+          footer={saveSwitch}
+          note={saveNote}
+          onSaveTime={async (sEvent, sScramble, result) => {
+            if (saveChoice.bOn) await saveTime(sEvent, sScramble, result);
+          }}
+          onActive={room.setPaused}
+          onBack={() => setCupMatch(null)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className={S_ROOM_COLUMN} data-testid="cb-room">
       <RoomBar sCode={state.code} sRoom="Room" sCodeLabel="Copy the code" sCloseLabel="Back to the tools" sMenuLabel="Room menu" sTestId="cb-code" onCode={() => void copyCode()} onClose={onClose} onMenu={() => setSheet("menu")}>
@@ -357,36 +442,25 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
       </RoomBar>
       <InviteSheet sCode={state.code} bOpen={bInvite} onClose={() => setInvite(false)} />
 
-      <div className="flex shrink-0 gap-2">
-        <button
-          type="button"
-          disabled={!bMeActive}
-          className="flex h-11 items-center gap-1.5 rounded-[14px] bg-surface px-3.5 text-[15px] font-extrabold shadow-sm"
-          aria-label={`Event: ${sEventName}`}
-          onClick={() => setSheet("event")}
-          data-testid="cb-event"
-        >
-          <span className="max-w-[7.5rem] truncate">{sEventName}</span>
-          <ChevronDownIcon />
-        </button>
-        <Segmented
-          sLabel="Mode"
-          sTestId="cb-mode"
-          bDisabled={!bMeActive}
-          aOptions={[
-            ["battle", "Battle"],
-            ["team", "Together"],
-          ]}
-          value={state.mode}
-          onPick={switchMode}
-        />
-      </div>
-
-      {sProblem && (
-        <p className="rounded-xl bg-holding/15 px-4 py-3 text-sm" role="alert">
-          {sProblem}
-        </p>
+      {/* A running tournament needs no mode switch (nobody should end it by a wrong tap): see the room menu. */}
+      {!(bCup && cup) && (
+        <div className="flex shrink-0">
+          <Segmented
+            sLabel="Mode"
+            sTestId="cb-mode"
+            bDisabled={!bMeActive}
+            aOptions={[
+              ["battle", "Battle"],
+              ["team", "Together"],
+              ["cup", "Tournament"],
+            ]}
+            value={state.mode}
+            onPick={switchMode}
+          />
+        </div>
       )}
+
+      {problemLine}
       {!bMeActive && (
         <section className={S_ROOM_CARD} data-testid="cb-removed">
           <p className="mb-3">You are no longer in this room.</p>
@@ -396,8 +470,23 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
         </section>
       )}
 
-      <section className="flex shrink-0 flex-col gap-1" aria-label="Players this round">
-        <div className="flex h-8 items-center gap-2 text-sm whitespace-nowrap">
+      {bCup && cup && (
+        <CupOverview
+          key={cup.nId}
+          cup={cup}
+          sPid={identity.pid}
+          sEventName={eventName(cup.event)}
+          onMatch={(nCupRound, nIndex) => setCupMatch({ nId: cup.nId, nRound: nCupRound, nIndex })}
+          onNew={() => void room.endCup(cup.nId)}
+        />
+      )}
+      {bCup && !cup && bMeActive && (
+        <CupSetup eventButton={eventButton} state={state} sPid={identity.pid} format={format} onStart={room.startCup} />
+      )}
+
+      {!bCup && <section className="flex shrink-0 flex-col gap-1.5" aria-label="Players this round">
+        <div className="flex h-10 items-center gap-2.5 text-sm whitespace-nowrap">
+          {eventButton}
           <span className="min-w-0 flex-1 truncate text-muted" data-testid="cb-round">
             <b className="text-fg">Round {state.nRound}</b> &middot; {aRequired.filter((m) => setSubmitted.has(m.pid)).length} of {aRequired.length} done
             {bTeam && sLastText !== null && (
@@ -439,9 +528,9 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
             );
           })}
         </ul>
-      </section>
+      </section>}
 
-      {bMeActive && (
+      {bMeActive && !bCup && (
         <section className="flex min-h-[290px] flex-1 flex-col rounded-[26px] bg-surface p-3.5 shadow-sm">
           {bRequired ? (
             <RoomTimer
@@ -457,14 +546,8 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
               onSubmit={submit}
               onActive={room.setPaused}
               onOwnResult={() => undefined}
-              footer={<RoomSwitch sLabel="Add to my session" bOn={saveChoice.bOn} onChange={(bOn) => changeSaveChoice({ ...saveChoice, bOn })} />}
-              note={
-                sSaveStatus && (
-                  <p role="status" data-testid="cb-save-status">
-                    {sSaveStatus}
-                  </p>
-                )
-              }
+              footer={saveSwitch}
+              note={saveNote}
             />
           ) : (
             <p className="m-auto">You join from the next round.</p>
@@ -570,6 +653,18 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
             <SessionPicker sEvent={state.event} choice={saveChoice} onChoice={changeSaveChoice} />
             <p className="px-1 text-[13px] text-muted">{saveChoice.bOn ? "Each time you send is saved there too, with its scramble." : 'Turn on "Add to my session" under the timer to save your times there.'}</p>
             {bMeActive && n > 1 && <PlayerList aPlayers={aActive.filter((m) => m.pid !== identity.pid)} sRemove="Remove" removeLabel={(sPlayer) => `Remove ${sPlayer}`} onRemove={(sPid) => void room.kick(sPid)} />}
+            {bMeActive && bCup && cup && championOf(cup) === null && (
+              <button
+                type="button"
+                className={S_DANGER}
+                onClick={() => {
+                  setSheet(null);
+                  void room.endCup(cup.nId);
+                }}
+              >
+                End the tournament for everyone
+              </button>
+            )}
             <button type="button" className={S_DANGER} onClick={() => void leave()}>
               Leave room
             </button>

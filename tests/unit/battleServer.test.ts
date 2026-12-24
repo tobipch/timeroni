@@ -185,4 +185,87 @@ describe("Cube Battle server", () => {
     await rejects(send(full, { action: "create", ...B, name: "B" }, 1000, () => 0), "server");
     // Two in-process databases with every migration: slower than the default 5 s on CI runners.
   }, 30_000);
+
+  describe("tournament", () => {
+    const D = player("d");
+    async function cupRoom(db: Db) {
+      const sCode = await room(db);
+      state(await send(db, { action: "join", ...C, code: sCode, name: "Cleo" }));
+      state(await send(db, { action: "mode", ...A, code: sCode, mode: "cup" }));
+      return sCode;
+    }
+
+    it("collects averages, draws by them and starts once", async () => {
+      const db = await serverDb();
+      const sCode = await room(db);
+      // Ben has times in the room, Anna sends her own average, Cleo has none.
+      state(await send(db, { action: "submit", ...A, code: sCode, nRound: 1, ms: 9000 }));
+      state(await send(db, { action: "submit", ...B, code: sCode, nRound: 1, ms: 12_000 }));
+      state(await send(db, { action: "join", ...C, code: sCode, name: "Cleo" }));
+      // Only in tournament mode.
+      expect(state(await send(db, { action: "cupStart", ...A, code: sCode, nTo: 1, draw: "average" })).cup).toBeNull();
+      expect(state(await send(db, { action: "mode", ...A, code: sCode, mode: "cup" }))).toMatchObject({ mode: "cup", cup: null, mAverages: { [A.pid]: 9000, [B.pid]: 12_000 } });
+      const drawn = state(await send(db, { action: "cupAverage", ...A, code: sCode, event: "333", ms: 13_000 }));
+      expect(drawn.mAverages).toEqual({ [A.pid]: 13_000, [B.pid]: 12_000 });
+      // An average of another event does not count here.
+      expect(state(await send(db, { action: "cupAverage", ...C, code: sCode, event: "222", ms: 3000 })).mAverages).not.toHaveProperty(C.pid);
+      const started = state(await send(db, { action: "cupStart", ...B, code: sCode, nTo: 2, draw: "average" }));
+      expect(started.cup).toMatchObject({ nId: 1, event: "333", nTo: 2 });
+      // Ben is the fastest: he skips the first round.
+      expect(started.cup?.aRounds[0]?.map((m) => [m.a, m.b, m.winner])).toEqual([[B.pid, null, B.pid], [A.pid, C.pid, null]]);
+      expect(state(await send(db, { action: "cupStart", ...C, code: sCode, nTo: 5, draw: "random" })).cup).toMatchObject({ nId: 1, nTo: 2 });
+    });
+
+    it("plays the matches to the podium; the open round of the battle waits", async () => {
+      const db = await serverDb();
+      const sCode = await cupRoom(db);
+      state(await send(db, { action: "cupAverage", ...B, code: sCode, event: "333", ms: 9000 }));
+      state(await send(db, { action: "cupAverage", ...A, code: sCode, event: "333", ms: 10_000 }));
+      state(await send(db, { action: "cupStart", ...A, code: sCode, nTo: 1, draw: "average" }));
+      const at = { code: sCode, nId: 1, nCupRound: 0, nIndex: 1, nSolve: 1 };
+      // Cleo is no player of Ben's match, and there is no scramble yet.
+      expect(state(await send(db, { action: "cupSubmit", ...A, ...at, ms: 9000 })).cup?.aRounds[0]?.[1]?.nMyMs).toBeNull();
+      expect(state(await send(db, { action: "cupScramble", ...B, ...at, scramble: "R" })).cup?.aRounds[0]?.[1]?.sScramble).toBeNull();
+      state(await send(db, { action: "cupScramble", ...A, ...at, scramble: "R U" }));
+      expect(state(await send(db, { action: "cupScramble", ...C, ...at, scramble: "F" })).cup?.aRounds[0]?.[1]?.sScramble).toBe("R U");
+      state(await send(db, { action: "cupSubmit", ...A, ...at, ms: 9000 }));
+      // Cleo sees that Anna is done, not her time.
+      const cleo = state(await send(db, { action: "poll", ...C, code: sCode }));
+      expect(cleo.cup?.aRounds[0]?.[1]).toMatchObject({ aDone: [A.pid], nMyMs: null });
+      expect(JSON.stringify(cleo.cup)).not.toContain("9000");
+      expect(state(await send(db, { action: "cupSubmit", ...C, ...at, ms: 8000 })).cup?.aRounds[1]?.[0]).toMatchObject({ a: B.pid, b: C.pid });
+      const final = { ...at, nCupRound: 1, nIndex: 0 };
+      state(await send(db, { action: "cupScramble", ...C, ...final, scramble: "R" }));
+      state(await send(db, { action: "cupSubmit", ...C, ...final, ms: N_CB_DNF }));
+      const done = state(await send(db, { action: "cupSubmit", ...B, ...final, ms: 20_000 }));
+      expect(done.cup?.aRounds[1]?.[0]).toMatchObject({ winner: B.pid, nA: 1, nB: 0 });
+      expect(done).toMatchObject({ nRound: 1, sScramble: "R U R'", rounds: [] });
+      // Back to the battle: its open round goes on. The tournament is still there afterwards.
+      expect(state(await send(db, { action: "mode", ...A, code: sCode, mode: "battle" }))).toMatchObject({ mode: "battle", cup: null, nRound: 1 });
+      expect(state(await send(db, { action: "mode", ...A, code: sCode, mode: "cup" })).cup?.nId).toBe(1);
+      // A new one gets a new id; a late request for the old one does nothing.
+      expect(state(await send(db, { action: "cupEnd", ...A, code: sCode, nId: 1 })).cup).toBeNull();
+      expect(state(await send(db, { action: "cupStart", ...A, code: sCode, nTo: 1, draw: "random" })).cup?.nId).toBe(2);
+      expect(state(await send(db, { action: "cupEnd", ...A, code: sCode, nId: 1 })).cup?.nId).toBe(2);
+    });
+
+    it("a player who leaves loses the match; someone who joins later watches", async () => {
+      const db = await serverDb();
+      const sCode = await cupRoom(db);
+      const started = state(await send(db, { action: "cupStart", ...A, code: sCode, nTo: 3, draw: "random" }, 1000, () => 0));
+      const match = started.cup?.aRounds[0]?.find((m) => m.b !== null);
+      state(await send(db, { action: "join", ...D, code: sCode, name: "Dan" }));
+      const gone = [A, B, C].find((p) => p.pid === match?.a) ?? A;
+      await send(db, { action: "leave", ...gone, code: sCode });
+      const seen = state(await send(db, { action: "poll", ...D, code: sCode }));
+      expect(seen.cup?.aPlayers).toHaveLength(3);
+      expect(seen.cup?.aRounds[0]?.find((m) => m.b !== null)).toMatchObject({ winner: match?.b, bLeft: true });
+    });
+
+    it("needs two players", async () => {
+      const db = await serverDb();
+      const sCode = state(await send(db, { action: "create", ...A, name: "Anna", mode: "cup" })).code;
+      expect(state(await send(db, { action: "cupStart", ...A, code: sCode, nTo: 1, draw: "random" })).cup).toBeNull();
+    });
+  });
 });

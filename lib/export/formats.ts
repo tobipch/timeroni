@@ -1,3 +1,4 @@
+import type { LearnState } from "@/lib/algs/learn";
 import type { Session, Solve } from "@/lib/db/schema";
 import type { EventId } from "@/lib/scramble/events";
 import type { Penalty } from "@/lib/timer/time";
@@ -284,9 +285,9 @@ export const N_BACKUP_VERSION = 1;
 
 /**
  * Timeroni's own format: sessions and all their solves (also those in the trash), every field, and the
- * user's own Alg Trainer algorithms (optional field, older backups have none).
+ * user's own Alg Trainer algorithms and learn progress (optional fields, older backups have none).
  */
-export function backupJson(aExported: readonly ExportSession[], nNow: number, algEdits: Readonly<Record<string, string>> = {}): string {
+export function backupJson(aExported: readonly ExportSession[], nNow: number, algEdits: Readonly<Record<string, string>> = {}, algLearn: LearnState = {}): string {
   return JSON.stringify(
     {
       format: S_BACKUP_FORMAT,
@@ -295,6 +296,7 @@ export function backupJson(aExported: readonly ExportSession[], nNow: number, al
       sessions: aExported.map((e) => e.session),
       solves: aExported.flatMap((e) => e.solves),
       ...(Object.keys(algEdits).length ? { algEdits } : {}),
+      ...(Object.keys(algLearn).length ? { algLearn } : {}),
     },
     null,
     1,
@@ -307,7 +309,7 @@ export function backupJson(aExported: readonly ExportSession[], nNow: number, al
  * The file for one format: CSV is one file per session (several are zipped, as CubeTime's folder).
  * Only the backup keeps solves that are in the trash.
  */
-export function buildExport(format: ExportFormatId, aAll: readonly ExportSession[], nNow: number, algEdits: Readonly<Record<string, string>> = {}): ExportFile {
+export function buildExport(format: ExportFormatId, aAll: readonly ExportSession[], nNow: number, algEdits: Readonly<Record<string, string>> = {}, algLearn: LearnState = {}): ExportFile {
   const aExported = format === "backup" ? aAll : aAll.map((e) => ({ ...e, solves: e.solves.filter((s) => !s.deleted) }));
   switch (format) {
     case "csv": {
@@ -339,6 +341,6 @@ export function buildExport(format: ExportFormatId, aAll: readonly ExportSession
     case "cstimer":
       return { sName: "Timeroni Export (csTimer).json", sMime: "application/json", data: encoder.encode(csTimerJson(aExported)) };
     case "backup":
-      return { sName: "Timeroni Backup.json", sMime: "application/json", data: encoder.encode(backupJson(aExported, nNow, algEdits)) };
+      return { sName: "Timeroni Backup.json", sMime: "application/json", data: encoder.encode(backupJson(aExported, nNow, algEdits, algLearn)) };
   }
 }

@@ -5,8 +5,9 @@ import { averageOfValues, DNF, meanOfValues } from "@/lib/stats/average";
  * their own device, the fastest time wins the round. Pure rules, shared by the server and the client.
  */
 
-/** Battle: the fastest time wins. Team ("Together", user request): everyone's times add up to one sum. */
-export const A_CB_MODES = ["battle", "team"] as const;
+/** Battle: the fastest time wins. Team ("Together", user request): everyone's times add up to one sum. Cup: the
+ * tournament (lib/battle/tournament.ts); the room's open round waits meanwhile. */
+export const A_CB_MODES = ["battle", "team", "cup"] as const;
 export type CbMode = (typeof A_CB_MODES)[number];
 
 /** A DNF result (stored as -1 ms, as in Manchester Prestige). */

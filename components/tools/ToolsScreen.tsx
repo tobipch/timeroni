@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { BattleIcon, CamelIcon, ChevronLeftIcon, ChevronRightIcon, CrownSolidIcon, CubeIcon, FunctionIcon, GridIcon, SmartCubeIcon, SolverIcon, StackIcon, TargetIcon, TimerIcon, VersusIcon } from "@/components/Icons";
 import { loadTrainer } from "@/lib/algs/trainer";
 import { S_BATTLE_KEY } from "@/lib/battle/client";
+import { dueCount, learnDay } from "@/lib/algs/learn";
 import { loadProgress } from "@/lib/goals/client";
 import { S_PRESTIGE_KEY } from "@/lib/prestige/client";
 import { getSettings, usePrecision } from "@/lib/settings/settings";
@@ -99,6 +100,9 @@ function useLiveStatus(nDp: TimePrecision, bListShown: boolean): { mText: Partia
     const mNext: Partial<Record<ToolId, string>> = {};
     const algs = algTrainerStatus(loadTrainer());
     if (algs) mNext.algs = `${algs.sSet} \u00b7 mean ${formatAverageMs(algs.nMeanMs, nDp)}`;
+    // Learn mode: cases that are due are more useful than the mean.
+    const nDue = dueCount(getSettings().algLearn, learnDay(Date.now(), getSettings().nDayStartHour));
+    if (nDue > 0) mNext.algs = `${nDue} ${nDue === 1 ? "case" : "cases"} to repeat today`;
     const sBattle = storedRoom(readStorage(S_BATTLE_KEY));
     if (sBattle) mNext.battle = `In room ${sBattle}`;
     const sPrestige = storedRoom(readStorage(S_PRESTIGE_KEY));

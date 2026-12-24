@@ -44,7 +44,7 @@ components/           ErrorBoundary, Modal (native <dialog>, portalled to body, 
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
                       InstallHint (install banner per device) + InstallGuide (steps), SetupHint (Setup banner in the installed app), useServiceWorker, useAppearance, useSessionValuesMigration
 components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PenaltyBar,
-                      PbLine ("New PB" / "PB n!" above the time), ManualEntry, UndoToast, CountEntry (FMC / MultiBLD entry, EventClock)
+                      PbLine ("New PB" / "PB n!" above the time), OldScrambleCard, ManualEntry, UndoToast, CountEntry (FMC / MultiBLD entry, EventClock)
 components/session/   SessionsScreen (CubeTime list, cards, long-press menu, New Session / Customise),
                       SessionPill (header, playground puzzle picker), TargetInput
 components/times/     TimesScreen (CubeTime grid, search, sort/filter menu, select mode, long-press menu,
@@ -59,8 +59,8 @@ components/stats/     StatsScreen, StatsCards (BEST | CURRENT), CompsimBlocks, S
 components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, useToolTimer (timer machine of every tool),
                       TimerOnlyTool, ScrambleOnlyTool, ScrambleGeneratorTool, CalculatorTool, RoomTimer (timer of the rooms
                       tools), useRoom (rooms polling, pause, actions), RoomParts (one-screen frame of the rooms tools); goals/ (GoalsTool),
-                      solver/ (SolverTool), algs/ (AlgTrainerTool, CaseDiagram), LinearFmcTool (smart cube); versus/ (Versus),
-                      battle/ (Cube Battle: BattleTool lobby, BattleRoom, InviteSheet, useBattleRoom actions), prestige/ (Manchester Prestige: PrestigeTool
+                      solver/ (SolverTool), algs/ (AlgTrainerTool, LearnView, algParts, CaseDiagram), LinearFmcTool (smart cube); versus/ (Versus),
+                      battle/ (Cube Battle: BattleTool lobby, BattleRoom, Tournament (setup, bracket, match, podium), InviteSheet, useBattleRoom actions), prestige/ (Manchester Prestige: PrestigeTool
                       lobby, PrestigeRoom, StoryCard (hero, story sheets), RoundResult (count the sum), HistorySheet, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts /
                       fxArt.ts scenes, sound.ts, usePrestigeRoom actions)
                       weekly/ (Weekly Competition: WeeklyTool grid, WeeklyEvent solves + timer + ranking, CountAttempts FMC / MultiBLD)
@@ -85,7 +85,7 @@ lib/solver/           firstSteps.ts (optimal cross / xcross / xxcross / eocross 
 lib/algs/             pll.ts (21 PLL cases), sets.ts (puzzles, sets, corner shapes, case setups), cube.ts (state codes,
                       AUF, top stickers), pyraminx.ts (moves, sticker model, net), skewb.ts, fto.ts, nxn.ts (5x5)
                       (models, set-ups, nets), check.ts (own algorithm check), data/*.ts (cases; *Algs.ts the
-                      alternatives), trainer.ts (device state per set, weighted pick)
+                      alternatives), trainer.ts (device state per set, weighted pick), learn.ts (Learn mode: levels, due days, merge)
 lib/db/               schema.ts (Zod model), database.ts (Dexie schema versions), wal.ts (write-ahead log)
 lib/data/             dataStore.ts (local-first data layer), client.ts (singleton + useData hook)
 lib/export/           formats.ts (CSV, ODS, csTimer JSON, Timeroni backup), zip.ts (stored zip), run.ts,
@@ -96,7 +96,7 @@ lib/sync/             syncNudge.ts (sync card rules), protocol.ts (wire format +
 lib/prestige/         Manchester Prestige: rules.ts (rounding, Wiise / Marokanner, sum, Root / PB segments),
                       story.ts (levels, events, seeded journey, storyState), secret.ts (secret journey), i18n.ts (Swiss German / English),
                       protocol.ts (Zod wire format; also the shared room schemas), client.ts (identity, API call)
-lib/battle/           Cube Battle: rules.ts (winners, ranking, standings), protocol.ts (Zod wire format), client.ts (identity, API call)
+lib/battle/           Cube Battle: rules.ts (winners, ranking, standings), tournament.ts (bracket, matches), protocol.ts (Zod wire format), client.ts (identity, API call)
 lib/weekly/           Weekly Competition: rules.ts (weeks, formats, WCA units, ranking, unrealistic results), protocol.ts (Zod wire format),
                       client.ts (API call, open attempt on the device, tile text)
 lib/rooms/            client.ts (rooms tools in the browser: device identity, postRoomApi, state merge)
@@ -114,7 +114,7 @@ lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, use
                       round close, sweep), roomRoute.ts (shared POST handler of the rooms APIs), env.ts, clientIp.ts (hashed IP for rate limits), roomLimits.ts,
                       db/schema.ts (Drizzle, MariaDB), db/client.ts (mysql2 pool, strict sql_mode); migrations in drizzle/
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), scrambleStash.ts (shown and next scramble kept for the next start), multiStash.ts (MultiBLD attempt), batch.ts (generator),
-                      redo.ts ("Redo scramble" handoff to the timer)
+                      redo.ts ("Redo scramble" handoff to the timer), oldScrambles.ts (old scrambles that come back)
 lib/share/            solveImage.ts ("Share Solve" PNG card)
 lib/platform/         installTarget.ts (install case per device, banner snooze; pure) + install.ts (install event), haptics.ts (triggerHaptic), btTimer.ts (GAN timer over Web Bluetooth), smartCube.ts (GAN / MoYu smart cube connection + tracking store), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
                       saveFiles.ts (share sheet on touch devices, downloads elsewhere)

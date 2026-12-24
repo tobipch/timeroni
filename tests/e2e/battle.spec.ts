@@ -134,6 +134,46 @@ test("two devices battle: same scramble, winner, event switch for everyone", asy
   expect(consoleProblems(b)).toEqual([]);
 });
 
+test("a tournament of two: draw, match with the same scramble, points, podium", async ({ browser }) => {
+  test.skip(!bDb, "needs E2E_DATABASE_URL (MariaDB) for the rooms");
+  test.setTimeout(90_000);
+  const a = await device(browser, "Anna");
+  await a.getByRole("button", { name: "Create room" }).click();
+  const sCode = (await a.getByTestId("cb-code").textContent()) ?? "";
+  await a.getByRole("button", { name: "Tournament" }).click();
+  await expect(a.getByTestId("cup-setup")).toContainText("Invite at least one more player.");
+  await expect(a.getByRole("button", { name: "Start tournament" })).toBeDisabled();
+
+  const b = await device(browser, "Ben");
+  await b.getByLabel("Or room code").fill(sCode);
+  await b.getByRole("button", { name: "Join" }).click();
+  await expect(a.getByTestId("cup-players").getByRole("listitem")).toHaveCount(2, { timeout: 10_000 });
+  await a.getByRole("button", { name: "Start tournament" }).click();
+
+  await a.getByRole("button", { name: "Start against Ben" }).click();
+  await b.getByRole("button", { name: "Start against Anna" }).click({ timeout: 10_000 });
+  for (const [n, sBen] of ["9.87", "8.00"].entries()) {
+    await expect(a.getByTestId("cb-scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+    const sScramble = (await a.getByTestId("cb-scramble").textContent()) ?? "";
+    await expect(b.getByTestId("cb-scramble")).toHaveText(sScramble, { timeout: 10_000 });
+    await sendRoomTime(a, "12.50");
+    // Ben sees that Anna is done, not her time.
+    await expect(b.getByTestId("cup-foe")).toContainText("done", { timeout: 10_000 });
+    await sendRoomTime(b, sBen);
+    await expect(b.getByTestId("cup-result")).toContainText(n === 0 ? "Your point" : "You won the final!", { timeout: 10_000 });
+    await expect(a.getByTestId("cup-result")).toContainText(n === 0 ? "Point for Ben" : "Ben wins the match", { timeout: 10_000 });
+    await expect(a.getByTestId("cup-foe")).toContainText(sBen);
+    for (const page of [a, b]) await page.getByRole("button", { name: n === 0 ? "Next solve" : "Continue", exact: true }).click();
+  }
+  await expect(b.getByTestId("cup-end")).toContainText("You win the tournament!");
+  await expect(a.getByTestId("cup-end")).toContainText("Ben wins the tournament");
+  await expect(a.getByTestId("cup-place-2")).toContainText("Anna");
+  await a.getByRole("button", { name: "New tournament" }).click();
+  await expect(b.getByTestId("cup-setup")).toBeVisible({ timeout: 10_000 });
+  expect(consoleProblems(a)).toEqual([]);
+  expect(consoleProblems(b)).toEqual([]);
+});
+
 test.describe("server mocked", () => {
   // The service worker would pass /api/battle on past page.route (WebKit).
   test.use({ serviceWorkers: "block" });

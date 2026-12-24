@@ -125,6 +125,17 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   to the bottom. FTO (`fto.ts`): CIF-like notation with wide (w) and slice (s) turns; a set-up is reduced to
   face turns by search (net rotation must be identity). 5x5 (`nxn.ts`): general NxN model, SiGN (r = second
   layer on N>3), set-ups with rotations folded into the face names ("3R", "2L'").
+- **Learn mode** (Alg Trainer, tabs Train | Learn | Algs, user request and approved prototype 2026-12-23): spaced
+  repetition per set. Rules in `lib/algs/learn.ts` (pure): level 0 to 5, next day after 0 / 1 / 3 / 7 / 14 / 30 days;
+  "Knew it" +1, "Slow" keeps the level (at least 1), "Forgot" back to 0 and again in the same round; from level 4 a
+  case counts as learned. New cases per day 0 to 10 (`nLearnPerDay`, default 2, for all sets), in the order of
+  the set; a new case is shown with its algorithm first and asked two cards later. A case's sheet: "Learn it
+  today", "I know it already" (level 4), "Start again". The question shows only the case and its set-up; the timer
+  is optional ("Show algorithm"), the answer's buttons wait 350 ms so that the stop tap picks none. Times of Learn
+  are not stored; the smart cube is not used here. The day follows "Day Starts At". Progress: setting `algLearn` ("set:case" ->
+  [level, due day, last day, first day]), synced; two devices are merged per case (newer answer, on one day the higher level;
+  `settingsSync.ts` uploads again when the server lacked something), also in the backup. The Tools tile and the
+  set list show how many cases are due. Not built: the memo trainer (user: "useless").
 - **Cube Battle** (Tools, user request, approved prototype "Cube Battle"): Versus over rooms, each player on
   their own device. Same model as Manchester Prestige (own API `/api/battle`, MariaDB, polling, device id +
   token in localStorage `timeroni.battle.v1`, 4-letter codes, 90 s inactivity, empty rooms deleted (as Prestige), rate limits
@@ -173,6 +184,17 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   (page, bar, switch, segmented control, player list) and `RoomTimer` (fills its parent; "Enter time" opens
   the typing field and keeps it open for the next rounds). `tests/e2e/rooms.spec.ts` (server faked) checks 3, 8
   and 12 players on one phone screen without scrolling, and WCAG A/AA of rooms and sheets in both themes.
+- **Tournament** (third mode of Cube Battle, user request and approved prototype 2026-12-23): knockout for 2 to 16
+  players in the room, a match goes to 1 / 2 / 3 / 5 wins (default 2). Pure rules in `lib/battle/tournament.ts`, state in the JSON column
+  `cb_rooms.cup` (migration 0004; the last id, averages, tournament), mode "cup". Draw "By average" (the
+  fastest meet late and get the free places) or random. Averages: every device sends its ao12 (mean from 3 solves)
+  of the session "Add to my session" would use (`recentAverageMs`), else the times of this room count. All
+  matches run at the same time; both players get the same scramble (the first player's device makes it, the other
+  steps in after 3 s), the faster time gets the point, equal times and two DNFs are repeated. The other one's
+  time stays hidden on the server until both are in, and scrambles go only to the match's players. Who leaves the room or is inactive for 90 s
+  loses the open match. Who joins later watches. The battle's open round waits meanwhile and goes on afterwards;
+  while a tournament runs the mode switch is hidden (room menu: "End the tournament for everyone"). Both
+  semi-final losers are third. "Add to my session" works as in a battle.
 - **Manchester Prestige** (Tools, user request, approved prototype v3, variant A: own API + database (MariaDB) with
   polling): several players on their own devices solve a 3x3 at the same time (own cubing.js scramble per
   device and round). Times are rounded half up to whole seconds (+2 included), the group's sum counts, the

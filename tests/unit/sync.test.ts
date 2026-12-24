@@ -579,4 +579,30 @@ describe("SyncEngine scheduling and settings", () => {
     sync.applyRemote(remote);
     expect(settings).toMatchObject({ nHoldMs: 900, nSettingsUpdatedAt: 200, bSettingsDirty: false });
   });
+
+  it("learn progress of the Alg Trainer is merged per case and uploaded again when something was missing", () => {
+    const own = { "pll:T": [3, 20_007, 20_000, 19_000] as const };
+    let settings: Settings = { ...defaultSettings, nSettingsUpdatedAt: 100, algLearn: own };
+    const sync = createSettingsSync(
+      () => settings,
+      (patch) => {
+        settings = { ...settings, ...patch };
+      },
+    );
+    const remote = { kind: "settings" as const, id: "settings", updatedAt: 200, deleted: false, data: { ...defaultSettings, algLearn: { "pll:Y": [1, 20_001, 20_000, 20_000] } } };
+    sync.applyRemote(remote);
+    expect(Object.keys(settings.algLearn).sort()).toEqual(["pll:T", "pll:Y"]);
+    expect(settings.bSettingsDirty).toBe(true);
+    expect(settings.nSettingsUpdatedAt).toBeGreaterThan(200);
+    // A device with an older version of the app sends no progress: nothing is lost.
+    settings = { ...settings, bSettingsDirty: false };
+    const older: Partial<Settings> = { ...defaultSettings };
+    delete older.algLearn;
+    sync.applyRemote({ ...remote, updatedAt: settings.nSettingsUpdatedAt + 1, data: older });
+    expect(Object.keys(settings.algLearn)).toHaveLength(2);
+    // Nothing missing there: no upload.
+    settings = { ...settings, bSettingsDirty: false };
+    sync.applyRemote({ ...remote, updatedAt: settings.nSettingsUpdatedAt + 1, data: { ...defaultSettings, algLearn: settings.algLearn } });
+    expect(settings.bSettingsDirty).toBe(false);
+  });
 });

@@ -29,6 +29,13 @@
       "when": 1798069195155,
       "tag": "0003_weekly",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1798071128831,
+      "tag": "0004_cup",
+      "breakpoints": true
     }
   ]
 }

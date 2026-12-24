@@ -3,6 +3,7 @@ import { bldSpecSchema } from "../scramble/bldScrambles";
 import { stepSpecSchema } from "../scramble/stepSpec";
 import { A_THEME_IDS } from "./themes";
 import { goalsSchema } from "../goals/goals";
+import { learnStateSchema, N_MAX_NEW_PER_DAY } from "../algs/learn";
 
 /*
  * The settings model without React (also used by server code, e.g. the sync API). Data from
@@ -106,6 +107,9 @@ export const settingsSchema = z.object({
   goals: goalsSchema,
   /** Alg Trainer: the user's own algorithm per case ("set:case"); synced and in the backup. */
   algEdits: algEditsSchema,
+  /** Alg Trainer, Learn: progress per case ("set:case") and new cases per day; synced, merged per case, in the backup. */
+  algLearn: learnStateSchema,
+  nLearnPerDay: z.catch(z.pipe(z.number().check(z.int()), z.transform(clamp(0, N_MAX_NEW_PER_DAY))), 2),
   /** Record crowns (user request): NR / CR / WR crowns and pop-ups; the country from the WCA profile, or picked (ISO code). */
   bRecordCrowns: z.catch(z.boolean(), true),
   sRecordCountry: z.catch(z.string().check(z.regex(/^([A-Z]{2})?$/)), ""),
@@ -176,5 +180,5 @@ export const A_APPEARANCE_KEYS = [
 export const A_BACKGROUND_KEYS = ["nBgDim", "nBgBlur", "nBgCardOpacity", "bgScope"] as const satisfies readonly (keyof Settings)[];
 
 /** Settings that follow the user to other devices (General and Appearance; not device state). */
-export const A_SYNCED_KEYS = [...A_GENERAL_KEYS, ...A_APPEARANCE_KEYS, "bldScrambleSpec", "stepScrambleSpec", "goals", "algEdits"] as const;
+export const A_SYNCED_KEYS = [...A_GENERAL_KEYS, ...A_APPEARANCE_KEYS, "bldScrambleSpec", "stepScrambleSpec", "goals", "algEdits", "algLearn", "nLearnPerDay"] as const;
 

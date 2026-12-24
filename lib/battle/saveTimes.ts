@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
-import type { Session } from "@/lib/db/schema";
+import type { Session, Solve } from "@/lib/db/schema";
+import { averageOfValues, DNF, effectiveMs, meanOfValues } from "@/lib/stats/average";
 
 /**
  * Cube Battle times into a normal session (user request): off by default, a per-device choice. The target
@@ -47,4 +48,20 @@ export function sessionsFor(aSessions: readonly Session[], sEvent: string): Sess
 export function targetSession(aSessions: readonly Session[], active: Session | null, sEvent: string, sChosen: string | undefined): Session | null {
   const aFit = sessionsFor(aSessions, sEvent);
   return aFit.find((s) => s.id === sChosen) ?? aFit.find((s) => s.id === active?.id) ?? aFit[0] ?? null;
+}
+
+const N_AVERAGE_OF = 12;
+const N_AVERAGE_MIN = 3;
+
+/** The player's average for the draw of a tournament: ao12 of the newest solves, else their mean; null below three. */
+export function recentAverageMs(aSolves: readonly Solve[], sEvent: string): number | null {
+  const aNewest = aSolves
+    .filter((s) => s.event === sEvent && !s.deleted)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .slice(0, N_AVERAGE_OF)
+    .map(effectiveMs);
+  const nAo12 = aNewest.length === N_AVERAGE_OF ? averageOfValues(aNewest) : null;
+  if (nAo12 !== null && nAo12 !== DNF) return Math.round(nAo12);
+  const aOk = aNewest.filter((n) => n !== DNF);
+  return aOk.length < N_AVERAGE_MIN ? null : Math.round(meanOfValues(aOk) ?? 0) || null;
 }

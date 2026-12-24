@@ -188,6 +188,15 @@ with 4 has no CLL or EG1 layer in 3).
   sheet does not offer). Tests: `tests/unit/stepScrambles.test.ts` (every offered top count, exact counts,
   plain-search cross-check for Pyraminx), E2E in `sessions.spec.ts`.
 
+## Old scrambles (2026-12-24)
+
+User request: "very rarely" an old scramble comes back, then a pop-up says whether you improved; "only for events
+where scrambles actually matter". `lib/scramble/oldScrambles.ts` (pure): after a solve, 1 in 200, the next scramble
+is one from the same session that is at least 60 days old, solved once (each comes back once), no DNF, a full
+WCA scramble. Events: 2x2, 3x3, OH, 3BLD, Pyraminx, Skewb, Square-1, FTO. Not in comp sim. The scramble bar says
+nothing beforehand. Afterwards: faster -> card "Congrats, you improved!" (both times, date, difference; tap or
+the next solve closes it), else one quiet line under the time. No setting. The solve counts normally.
+
 ## Prepared scramble (start-up speed)
 
 - The timer's prefetched next scrambles (a stock of `N_STOCK` = 3, searched one at a time with 3 s pauses and only on the timer, 2026-12-23) are also kept in localStorage per queue key (`lib/scramble/scrambleStash.ts`,

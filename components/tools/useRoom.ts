@@ -33,6 +33,8 @@ export function useRoom<S extends RoomStateBase & { nMyMs: number | null; member
   identity: RoomIdentityBase,
   initial: S,
   onGone: (problem: RoomProblem) => void,
+  /** Only the others' results are missing: polls are faster. Default: the own result of the open round is in. */
+  isWaiting: (state: S) => boolean = (s) => s.nMyMs !== null,
 ) {
   const stateRef = useRef<S>(initial);
   const [state, setState] = useState<S>(initial);
@@ -43,9 +45,11 @@ export function useRoom<S extends RoomStateBase & { nMyMs: number | null; member
   const replanRef = useRef<() => void>(() => undefined);
   const onGoneRef = useRef(onGone);
   const callRef = useRef(call);
+  const isWaitingRef = useRef(isWaiting);
   useEffect(() => {
     onGoneRef.current = onGone;
     callRef.current = call;
+    isWaitingRef.current = isWaiting;
   });
 
   const handle = useCallback((result: RoomCallResult<RoomResponse<S>>): boolean => {
@@ -57,9 +61,9 @@ export function useRoom<S extends RoomStateBase & { nMyMs: number | null; member
       return false;
     }
     setProblem(null);
-    const bWaited = stateRef.current.nMyMs !== null;
+    const bWaited = isWaitingRef.current(stateRef.current);
     stateRef.current = mergeRoomState(stateRef.current, result.response) ?? stateRef.current;
-    if (!bWaited && stateRef.current.nMyMs !== null) replanRef.current();
+    if (!bWaited && isWaitingRef.current(stateRef.current)) replanRef.current();
     if (!pausedRef.current) setState(stateRef.current);
     return true;
   }, []);
@@ -79,8 +83,8 @@ export function useRoom<S extends RoomStateBase & { nMyMs: number | null; member
     let nFails = 0;
     const interval = () => {
       if (pausedRef.current) return N_ROOM_POLL_ATTEMPT_MS;
-      const { nMyMs, members } = stateRef.current;
-      return nMyMs !== null && members.filter((m) => m.bActive).length <= N_FAST_POLL_PLAYERS_MAX ? N_ROOM_POLL_WAITING_MS : N_ROOM_POLL_MS;
+      const { members } = stateRef.current;
+      return isWaitingRef.current(stateRef.current) && members.filter((m) => m.bActive).length <= N_FAST_POLL_PLAYERS_MAX ? N_ROOM_POLL_WAITING_MS : N_ROOM_POLL_MS;
     };
     const schedule = (nMs: number) => {
       if (nTimeout !== null) window.clearTimeout(nTimeout);

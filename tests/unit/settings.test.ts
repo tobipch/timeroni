@@ -60,6 +60,8 @@ describe("settings parsing", () => {
       nDayStartHour: 0,
       goals: [],
       algEdits: {},
+      algLearn: {},
+      nLearnPerDay: 2,
       bShowZenMode: false,
       bShowConfetti: true,
       bOverrideAppearance: false,

@@ -55,6 +55,9 @@ export const A_UPDATES: readonly UpdateDay[] = [
     sDate: "2026-12-24",
     aItems: [
       { icon: "crown", area: "tools", sName: "Weekly Competition", sText: "The same scrambles for everyone, every week, all WCA events and FTO. Sign in with WCA, then Sessions > Tools." },
+      { icon: "battle", area: "tools", sName: "Tournament in Cube Battle", sText: "Knockout with your friends: everyone gets a bracket and the winner of each match goes on. Pick Tournament in the room." },
+      { icon: "target", area: "tools", sName: "Learn mode in the Alg Trainer", sText: "A few new cases every day, and the old ones come back just before you forget them. Pick a set, then Learn." },
+      { icon: "history", area: "scrambles", sName: "Old scrambles", sText: "Very rarely you get a scramble from months ago again, and you see if you improved on it." },
     ],
   },
   {

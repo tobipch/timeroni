@@ -10,7 +10,7 @@ Export formats, import, backup reminder. Moved from CLAUDE.md; its rules and con
   columns plus Penalty; Time = raw seconds, Date = ISO UTC; one file per session, several zipped; text
   that starts like a formula gets a leading '), "ODF (MS Excel/Google Sheets)" (one sheet per session,
   own stored-zip writer), "JSON (csTimer)" (csTimer's session layout and scramble type ids), "JSON
-  (Timeroni backup)" (every field, also solves in the trash; optional `algEdits`, the Alg Trainer's own algorithms). Only the
+  (Timeroni backup)" (every field, also solves in the trash; optional `algEdits`, the Alg Trainer's own algorithms, and `algLearn`, its Learn progress, merged per case on import). Only the
   backup contains trashed solves.
   ODS: every line of a scramble or comment is its own paragraph (MultiBLD, relay).
   Phases (user request; CubeTime exports none): CSV and ODS add "Phase 1".."Phase n" (durations in

@@ -1,0 +1,1 @@
+ALTER TABLE `cb_rooms` ADD `cup` json;

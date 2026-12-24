@@ -20,7 +20,7 @@ export async function exportSessions(aSessions: readonly Session[], aFormats: re
     return result;
   };
   try {
-    return recordBackup(await saveFiles(A_EXPORT_FORMATS.filter((f) => aFormats.includes(f.id)).map((f) => buildExport(f.id, aExported, nNow, getSettings().algEdits))));
+    return recordBackup(await saveFiles(A_EXPORT_FORMATS.filter((f) => aFormats.includes(f.id)).map((f) => buildExport(f.id, aExported, nNow, getSettings().algEdits, getSettings().algLearn))));
   } catch (error: unknown) {
     // The share sheet needs a new tap: the backup counts once that one saves.
     if (error instanceof ShareNeedsTapError) {

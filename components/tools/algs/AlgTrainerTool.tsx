@@ -1,19 +1,22 @@
 "use client";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeftIcon, GridIcon } from "@/components/Icons";
 import { Modal } from "@/components/Modal";
 import { PuzzleIcon } from "@/components/PuzzleIcon";
 import { ToolHeader } from "@/components/tools/ToolHeader";
+import { useDayStart } from "@/components/stats/useDayStart";
 import { useToolTimer } from "@/components/tools/useToolTimer";
 import { getDataStore } from "@/lib/data/client";
+import { dueCount, learnDay } from "@/lib/algs/learn";
 import { checkAlg } from "@/lib/algs/check";
 import { A_PUZZLES, caseSetup, getAlgSet, groupsOf, pickerPuzzleOf, setsOf, type AlgCase, type AlgSet, type PickerPuzzle } from "@/lib/algs/sets";
-import { setupMoves } from "@/lib/algs/setupMoves";
 import { trainSetName } from "@/lib/algs/setNames";
 import { addAttempt, dropLastAttempt, isLastOfRound, lastAttempt, loadTrainer, newRound, openRound, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withSelected, type Round, type TrainerState } from "@/lib/algs/trainer";
 import { scrambleForCase } from "@/lib/scramble/cubing";
+import { algOf, caseLabel, editKey, SetupLine, shortName, useEdits, type Edits } from "./algParts";
 import { CaseDiagram } from "./CaseDiagram";
-import { getSettings, subscribeSettings, updateSettings, usePrecision } from "@/lib/settings/settings";
+import { LearnHome, LearnSession } from "./LearnView";
+import { getSettings, updateSettings, usePrecision } from "@/lib/settings/settings";
 import { formatAverageMs, formatMs } from "@/lib/timer/time";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { onSmartCubeEvent, setSmartCubeScramble, useSmartCube } from "@/lib/platform/smartCube";
@@ -24,34 +27,6 @@ interface Attempt {
   sCase: string;
   sScramble: string | null;
 }
-
-type Edits = Readonly<Record<string, string>>;
-const M_NO_EDITS: Edits = {};
-const editKey = (set: AlgSet, c: AlgCase) => `${set.sId}:${c.sName}`;
-
-/** The user's own algorithms (synced settings). */
-function useEdits(): Edits {
-  return useSyncExternalStore(
-    subscribeSettings,
-    () => getSettings().algEdits,
-    () => M_NO_EDITS,
-  );
-}
-const algOf = (edits: Edits, set: AlgSet, c: AlgCase) => edits[editKey(set, c)] ?? c.sAlg;
-
-/** The moves that set up the case, small under its algorithm (user request). */
-function SetupLine({ set, c, sAlg, sClass }: { set: AlgSet; c: AlgCase; sAlg: string; sClass: string }) {
-  return (
-    <span className={`mt-0.5 block font-mono break-words text-muted ${sClass}`} data-testid="alg-setup">
-      <span className="font-sans">Setup</span> {setupMoves(set, c, sAlg)}
-    </span>
-  );
-}
-
-/** "T perm" for PLL, the case name elsewhere. */
-const caseLabel = (set: AlgSet, sName: string) => (set.sId === "pll" ? `${sName} perm` : sName);
-/** In a section (Skewb EG2: "Pi U + skip"), a case is named by what follows the section's name. */
-const shortName = (c: AlgCase) => (c.sSub && c.sName.startsWith(`${c.sSub} / `) ? c.sName.slice(c.sSub.length + 3) : c.sName);
 
 /** The cases of a set, loaded on demand (ZBLL and the others are separate chunks). */
 function useCases(set: AlgSet): AlgCase[] | null {
@@ -76,15 +51,17 @@ type Level = "puzzles" | "sets" | "cases";
 /**
  * Alg Trainer (user request; rebuilt after the approved prototype "Alg Trainer rebuild"): pick the puzzle,
  * then the set, then the cases. Train: each attempt shows a scramble that sets up one of the chosen cases;
- * the case and its algorithm are revealed after the stop. Algs: every case with its algorithm; pick
+ * the case and its algorithm are revealed after the stop. Learn: a few new cases a day, asked again just
+ * before they would be forgotten (LearnView). Algs: every case with its algorithm; pick
  * another one or type your own (checked on a virtual puzzle), kept in the synced settings.
  */
 export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
   const [state, setState] = useState<TrainerState>(() => loadTrainer());
   // Opens on the puzzle list (user request), the last set stays marked there.
   const [level, setLevel] = useState<Level>("puzzles");
-  const [tab, setTab] = useState<"train" | "algs">("train");
+  const [tab, setTab] = useState<"train" | "learn" | "algs">("train");
   const [bTraining, setTraining] = useState(false);
+  const [bLearning, setLearning] = useState(false);
   const set = getAlgSet(state.sSet);
   const [puzzle, setPuzzle] = useState<PickerPuzzle>(() => pickerPuzzleOf(state.sSet));
   const aCases = useCases(set);
@@ -106,6 +83,8 @@ export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
       </ToolHeader>
       {bTraining && aCases ? (
         <TrainView set={set} aCases={aCases} state={state} edits={edits} onState={update} onBack={() => setTraining(false)} />
+      ) : bLearning && aCases ? (
+        <LearnSession set={set} sSetKey={state.sSet} aCases={aCases} edits={edits} onBack={() => setLearning(false)} />
       ) : (
         <>
           {level !== "puzzles" && (
@@ -131,9 +110,9 @@ export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
           )}
           {level === "cases" && (
             <div className="mx-auto mt-1 flex w-full max-w-xl gap-1 px-4" role="group" aria-label="View">
-              {(["train", "algs"] as const).map((s) => (
+              {(["train", "learn", "algs"] as const).map((s) => (
                 <button key={s} type="button" aria-pressed={tab === s} className={`flex-1 rounded-lg py-1.5 text-[15px] font-semibold ${tab === s ? "bg-accent text-white" : "bg-surface text-muted"}`} onClick={() => setTab(s)}>
-                  {s === "train" ? "Train" : "Algs"}
+                  {s === "train" ? "Train" : s === "learn" ? "Learn" : "Algs"}
                 </button>
               ))}
             </div>
@@ -159,6 +138,8 @@ export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
           {level === "cases" &&
             (tab === "train" ? (
               <PickView set={set} aCases={aCases} state={state} onState={update} onStart={() => setTraining(true)} />
+            ) : tab === "learn" ? (
+              <LearnHome set={set} sSetKey={state.sSet} aCases={aCases} edits={edits} onStart={() => setLearning(true)} />
             ) : (
               <AlgsView set={set} aCases={aCases} edits={edits} />
             ))}
@@ -190,6 +171,9 @@ function PuzzleList({ onPick }: { onPick: (p: PickerPuzzle) => void }) {
 }
 
 function SetList({ puzzle, sCurrent, onPick }: { puzzle: PickerPuzzle; sCurrent: string; onPick: (sKey: string) => void }) {
+  // Learn mode: how many cases of the set are due today.
+  const nToday = learnDay(useDayStart(), 0);
+  const dueOf = (sKey: string) => dueCount(getSettings().algLearn, nToday, sKey);
   return (
     <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-2 overflow-y-auto px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+24px)]">
       <p className="text-[13px] font-medium text-muted">SET</p>
@@ -206,7 +190,10 @@ function SetList({ puzzle, sCurrent, onPick }: { puzzle: PickerPuzzle; sCurrent:
             <b className="block text-[17px]">{s.sName}</b>
             <span className="block text-sm text-muted">{s.sDesc}</span>
           </span>
-          <span className="text-sm text-muted">{s.nCases} cases</span>
+          <span className="shrink-0 text-right text-sm text-muted">
+            {s.nCases} cases
+            {dueOf(sKey) > 0 && <b className="block text-accent-text">{dueOf(sKey)} to repeat</b>}
+          </span>
         </button>
       ))}
     </div>

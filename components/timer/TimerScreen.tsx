@@ -35,6 +35,7 @@ import { triggerHaptic } from "@/lib/platform/haptics";
 import { useWakeLock } from "@/components/useWakeLock";
 import { generateScramble } from "@/lib/scramble/cubing";
 import { countKindOf, getEvent } from "@/lib/scramble/events";
+import { oldScrambleOf, pickOldScramble } from "@/lib/scramble/oldScrambles";
 import { subscribeRedo, takeRedo } from "@/lib/scramble/redo";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
 import { scrambleStash } from "@/lib/scramble/scrambleStash";
@@ -42,6 +43,7 @@ import { parseScrambleKey, scrambleKey } from "@/lib/scramble/scrambleTypes";
 import { getServerSettings, getSettings, subscribeSettings, type Settings } from "@/lib/settings/settings";
 import { buildRounds } from "@/lib/stats/compsim";
 import { PbLine } from "./PbLine";
+import { OldScrambleCard, OldScrambleLine } from "./OldScrambleCard";
 import { RoundProgress } from "./RoundProgress";
 import { isBestSingle, topSingleRank } from "@/lib/stats/summary";
 import { isLikelyMisstart } from "@/lib/stats/misstart";
@@ -205,6 +207,8 @@ export function TimerScreen() {
     },
     [],
   );
+  /** Old scrambles (user request): the solve of this visit whose card may show; null once it is closed. */
+  const [sOldCardId, setOldCardId] = useState<string | null>(null);
   const [bCustomStats, setCustomStats] = useState(false);
   // CubeTime's zen mode: only the time stays; a close button ends it.
   const [bZen, setZen] = useState(false);
@@ -402,7 +406,14 @@ export function TimerScreen() {
       nudgeTimeoutRef.current = null;
       // Until the new solve is committed, nothing (penalty, delete) may act on the previous one.
       setLastSolveId(null);
-      if (!bLockedRef.current && !bOwnScramble) queue.advance();
+      if (!bLockedRef.current && !bOwnScramble) {
+        // Very rarely an old scramble comes back (never in comp sim rounds or with a scramble type).
+        const session = sessionRef.current;
+        const before = getDataStore().getSnapshot();
+        const sOld = session && session.type !== "compsim" && slot.eventId === session.event && before.bSolvesComplete ? pickOldScramble(before.solves, session.event, Date.now()) : null;
+        if (sOld !== null && sOld !== (slot.status === "ready" ? slot.scramble : "")) queue.show(sOld);
+        else queue.advance();
+      }
       queue.resume();
       getDataStore().resume();
       let saved: Awaited<ReturnType<ReturnType<typeof getDataStore>["addSolve"]>> = null;
@@ -420,6 +431,7 @@ export function TimerScreen() {
       } finally {
         bAwaitingSaveRef.current = false;
         setLastSolveId(saved ? saved.solve.id : null);
+        setOldCardId(saved ? saved.solve.id : null);
         if (saved) noteSolve(performance.now());
         // Only now: a delete waiting for this save must see the new solve id (WebKit ran it earlier).
         resolveSaved();
@@ -449,7 +461,8 @@ export function TimerScreen() {
         triggerHaptic("success");
       }
       stopPointRef.current = null;
-      if (saved && bBest) {
+      // Not on top of the card of an old scramble.
+      if (saved && bBest && !oldScrambleOf(aWithNew, saved.solve)) {
         syncNudgeDue(aWithNew.length - 1)
           .then((bDue) => {
             if (!bDue) return;
@@ -1062,6 +1075,12 @@ export function TimerScreen() {
     const { stats } = sessionData(data.solves);
     return nextForAo5Best(stats.values, stats.averages.ao5.best?.nValue ?? null, stats.bestSingle?.nValue ?? null, settings.nTimesDp);
   }, [data.solves, data.bSolvesComplete, bCompsim, countKind, settings.nTimesDp]);
+  // A solve on an old scramble: the card when it was faster, else a quiet line (user request).
+  const oldScramble = useMemo(
+    () => (bNewest && lastSolve && !bMisstart && !bCompsim ? oldScrambleOf(data.solves, lastSolve) : null),
+    [bNewest, lastSolve, bMisstart, bCompsim, data.solves],
+  );
+  const bOldCard = oldScramble !== null && oldScramble.bImproved && lastSolve !== null && sOldCardId === lastSolve.id;
   const nToday = countSince(data.solves, useDayStart());
   const bShowRank = nTopRank !== null && nTopRank > 1 && !bBestSingle;
   const pbLine =
@@ -1158,7 +1177,8 @@ export function TimerScreen() {
           </button>
         </p>
       )}
-      {nextForPb && !bMisstart && nextForPb.kind !== "impossible" && (
+      {oldScramble && !bOldCard && <OldScrambleLine old={oldScramble} nDp={settings.nTimesDp} />}
+      {nextForPb && !bMisstart && !oldScramble && nextForPb.kind !== "impossible" && (
         // Low screens have no room for it above the streak badge.
         <p className="hide-when-active text-[15px] text-muted [@media(max-height:620px)]:hidden" data-testid="pb-target">
           {nextForPb.kind === "any" ? "Any time" : <span className="font-mono font-bold text-fg">{formatMs(nextForPb.nMaxMs, settings.nTimesDp)}</span>}
@@ -1373,6 +1393,7 @@ export function TimerScreen() {
           </button>
         )}
 
+        {bOldCard && !countKind && <OldScrambleCard old={oldScramble} nDp={settings.nTimesDp} onClose={() => setOldCardId(null)} />}
         {shownRecordNews && <RecordToast news={shownRecordNews} onDismiss={dismissRecordNews} />}
         {/* A goal pop-up waits until the record pop-up is gone. */}
         {goalNews && !shownRecordNews && <GoalToast news={goalNews} onDismiss={dismissGoalNews} />}
