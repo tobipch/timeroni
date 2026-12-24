@@ -63,7 +63,7 @@ let nNextRequest = 0;
 const M_PENDING = new Map<number, { resolve: (s: string) => void; reject: (e: Error) => void }>();
 
 /** Square-1 and FTO types and the searched step scrambles (sType: the queue key): their solvers need up to seconds, so they run in a module worker. */
-function workerScramble(sKind: "square1" | "square1case" | "fto" | "steps", sType: string): Promise<string> {
+function workerScramble(sKind: "square1" | "fto" | "steps", sType: string): Promise<string> {
   if (!worker) {
     const created = new Worker(S_SOLVER_WORKER_URL, { type: "module" });
     created.onmessage = (event: MessageEvent<{ nId: number; sScramble?: string; sError?: string }>) => {
@@ -161,10 +161,9 @@ export function loadTwisty(): Promise<TwistyModule> {
   return loadOnce(() => pTwisty, (p) => (pTwisty = p), S_TWISTY_URL);
 }
 
-/** A scramble for an Alg Trainer case: random-state (3x3x3, 2x2x2 corners, Pyraminx, Skewb), another way to the case (Square-1) or the set-up (5x5, FTO). */
+/** A scramble for an Alg Trainer case: random-state (3x3x3, 2x2x2 corners, Pyraminx, Skewb) or the set-up (5x5, FTO, Square-1). */
 export async function scrambleForCase(setup: CaseSetup): Promise<string> {
   if ("sScramble" in setup) return setup.sScramble;
-  if (setup.puzzle === "sq1") return workerScramble("square1case", setup.sSetup);
   const mod = await loadOnce(() => pScramble, (p) => (pScramble = p), S_SCRAMBLE_URL);
   if (setup.puzzle === "222") return scramble2x2(setup.corners);
   if (setup.puzzle === "pyram") return mod.scrambleForPyraminxState(setup.state);

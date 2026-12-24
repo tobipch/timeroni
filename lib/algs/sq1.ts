@@ -192,8 +192,11 @@ const SOLVED = solvedSquare1();
 /** First units of the four corners and the four edges of a layer, counted within the layer (solved). */
 const M_PLACES = { top: { aCorners: [0, 3, 6, 9], aEdges: [2, 5, 8, 11], nAt: 0 }, bottom: { aCorners: [1, 4, 7, 10], aEdges: [0, 3, 6, 9], nAt: 12 } } as const;
 
+/** What has to be solved: everything (PBL, EP), the corners' places (CP) or only which layer the edges belong to (EO). */
+export type Sq1Goal = "all" | "corners" | "edgeLayers";
+
 /** One layer as a case: where its corners and edges sit, whichever way it is turned or coloured. Null: not solved up to that. */
-function layerKey(aUnits: readonly number[], layer: keyof typeof M_PLACES): string | null {
+function layerKey(aUnits: readonly number[], layer: keyof typeof M_PLACES, goal: Sq1Goal): string | null {
   const { aCorners, aEdges, nAt } = M_PLACES[layer];
   const pieceAt = (a: readonly number[], u: number) => a[nAt + (u % 12)] as number;
   const homeOf = (nPiece: number, aHome: readonly number[]) => aHome.findIndex((u) => pieceAt(SOLVED.aUnits, u) === nPiece);
@@ -201,8 +204,15 @@ function layerKey(aUnits: readonly number[], layer: keyof typeof M_PLACES): stri
   for (let r = 0; r < 12; r++) {
     // A corner has to start here, not end here.
     if (!aCorners.every((u) => pieceAt(aUnits, u + r) === pieceAt(aUnits, u + r + 1))) continue;
-    const aAt = [...aCorners.map((u) => homeOf(pieceAt(aUnits, u + r), aCorners)), ...aEdges.map((u) => homeOf(pieceAt(aUnits, u + r), aEdges))];
-    if (aAt.includes(-1)) continue;
+    const aCornersAt = aCorners.map((u) => homeOf(pieceAt(aUnits, u + r), aCorners));
+    const aEdgesAt = aEdges.map((u) => homeOf(pieceAt(aUnits, u + r), aEdges));
+    if (aCornersAt.includes(-1)) continue;
+    if (goal === "edgeLayers") {
+      aKeys.push(aEdgesAt.map((n) => (n === -1 ? "x" : "o")).join(""));
+      continue;
+    }
+    if (aEdgesAt.includes(-1)) continue;
+    const aAt = goal === "corners" ? aCornersAt : [...aCornersAt, ...aEdgesAt];
     for (let q = 0; q < 4; q++) aKeys.push(aAt.map((n) => (n + q) % 4).join(""));
   }
   return aKeys.sort()[0] ?? null;
@@ -210,18 +220,18 @@ function layerKey(aUnits: readonly number[], layer: keyof typeof M_PLACES): stri
 
 type Sq1Case = { sTop: string | null; sBottom: string | null };
 
-const caseOf = ({ aUnits }: Square1State): Sq1Case => ({ sTop: layerKey(aUnits, "top"), sBottom: layerKey(aUnits, "bottom") });
-const DONE = caseOf(SOLVED);
+const caseOf = ({ aUnits }: Square1State, goal: Sq1Goal): Sq1Case => ({ sTop: layerKey(aUnits, "top", goal), sBottom: layerKey(aUnits, "bottom", goal) });
 
 /** The case an algorithm solves; the middle layer is left out. */
-export const sq1Case = (sAlg: string): Sq1Case => caseOf(applySquare1(SOLVED, sq1Setup(sAlg)));
+export const sq1Case = (sAlg: string, goal: Sq1Goal = "all"): Sq1Case => caseOf(applySquare1(SOLVED, sq1Setup(sAlg)), goal);
 
 /**
  * Whether sAlg solves the case that sCaseAlg solves, from any of the 16 ways to hold the layers; how they are
  * turned at the end and the middle layer do not count. "blocked": a slice cannot be made.
  */
-export function sq1Solves(sCaseAlg: string, sAlg: string): boolean | "blocked" {
+export function sq1Solves(sCaseAlg: string, sAlg: string, goal: Sq1Goal = "all"): boolean | "blocked" {
   const start = applySquare1(SOLVED, sq1Setup(sCaseAlg));
+  const done = caseOf(SOLVED, goal);
   const sTurns = sq1Turns(sAlg).replace(/-?\d+,-?\d+/g, "($&)");
   for (let n = 0; n < 16; n++) {
     let end: Square1State;
@@ -232,8 +242,23 @@ export function sq1Solves(sCaseAlg: string, sAlg: string): boolean | "blocked" {
       if (n === 0) return "blocked";
       continue;
     }
-    const is = caseOf(end);
-    if (is.sTop === DONE.sTop && is.sBottom === DONE.sBottom) return true;
+    const is = caseOf(end, goal);
+    if (is.sTop === done.sTop && is.sBottom === done.sBottom) return true;
   }
   return false;
+}
+
+/**
+ * The scramble of a case: the algorithm with the fewest slices backwards, between two given turns of the layers.
+ * In the cube shape nothing shorter exists for nearly every PBL case (docs/tools.md). Only algorithms with as
+ * many slices as sShown, or an even number less, so that sShown leaves the middle layer solved.
+ */
+export function sq1Scramble(sShown: string, aAlgs: readonly string[], turns: readonly [Sq1Move, Sq1Move]): string {
+  const aWays = [sShown, ...aAlgs].flatMap((s) => {
+    const parsed = parseSq1(s);
+    return "sBad" in parsed ? [] : [{ aMoves: parsed.aMoves, nSlices: sq1Slices(parsed.aMoves) }];
+  });
+  const nParity = (aWays[0]?.nSlices ?? 0) % 2;
+  const best = aWays.filter((w) => w.nSlices % 2 === nParity).reduce((a, b) => (b.nSlices < a.nSlices ? b : a));
+  return sq1Text([turns[0], ...invertMoves(best.aMoves), turns[1]], false);
 }

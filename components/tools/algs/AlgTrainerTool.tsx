@@ -13,7 +13,7 @@ import { A_PUZZLES, caseSetup, getAlgSet, groupsOf, pickerPuzzleOf, setsOf, type
 import { trainSetName } from "@/lib/algs/setNames";
 import { addAttempt, dropLastAttempt, isLastOfRound, lastAttempt, loadTrainer, newRound, onTrainerSavedElsewhere, openRound, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withSelected, type Round, type TrainerState } from "@/lib/algs/trainer";
 import { scrambleForCase } from "@/lib/scramble/cubing";
-import { algOf, caseLabel, editKey, FoldedCases, SetupLine, shortName, useEdits, type Edits } from "./algParts";
+import { algOf, AlgText, caseLabel, editKey, FoldedCases, SetupLine, shortName, useEdits, type Edits } from "./algParts";
 import { CaseDiagram } from "./CaseDiagram";
 import { LearnHome, LearnSession } from "./LearnView";
 import { getSettings, updateSettings, usePrecision } from "@/lib/settings/settings";
@@ -402,7 +402,7 @@ function AlgsView({ set, aCases, edits }: { set: AlgSet; aCases: AlgCase[] | nul
           {bIsEdited(c) && <span className="rounded bg-accent px-1 text-[11px] font-semibold text-white">EDITED</span>}
         </span>
         {c.sNote && <span className="block text-xs text-muted">{c.sNote}</span>}
-        <code className="block font-mono text-[13px] break-words">{algOf(edits, set, c)}</code>
+        <code className="block font-mono text-[13px] break-words"><AlgText sAlg={algOf(edits, set, c)} /></code>
         <SetupLine set={set} c={c} sAlg={algOf(edits, set, c)} sClass="text-xs" />
       </span>
     </button>
@@ -485,7 +485,7 @@ function AlgSheet({ set, c, edits, onClose }: { set: AlgSet; c: AlgCase; edits: 
               () => setPick(i),
               <>
                 {set.puzzle === "sq1" && <CaseDiagram set={set} c={c} nSize={44} sAlg={sAlg} />}
-                <code className="min-w-0 flex-1 font-mono text-[14px] break-words">{sAlg}</code>
+                <code className="min-w-0 flex-1 font-mono text-[14px] break-words"><AlgText sAlg={sAlg} /></code>
                 {i === 0 && c.bSourced && <span className="shrink-0 rounded bg-accent px-1.5 text-[11px] font-semibold text-white">{set.sSource}</span>}
               </>,
             )}
@@ -694,7 +694,7 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
           </p>
           {lastCase.sNote && <p className="text-xs text-muted">{lastCase.sNote}</p>}
           <p className="font-mono text-[15px] break-words [word-spacing:2px]" data-testid="alg-reveal-alg">
-            {algOf(edits, set, lastCase)}
+            <AlgText sAlg={algOf(edits, set, lastCase)} />
           </p>
           <SetupLine set={set} c={lastCase} sAlg={algOf(edits, set, lastCase)} sClass="mb-1 text-[13px]" />
           {sLastMoves !== null && (

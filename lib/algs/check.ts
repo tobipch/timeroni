@@ -1,19 +1,20 @@
 import { ftoCase, ftoSolves, parseFto } from "./fto";
 import { nxnCase, nxnSolves, parseNxn, type NxnGoal } from "./nxn";
 import { applyPyraminxAlg, encodePyraminx, invertPyraminxAlg } from "./pyraminx";
-import { parseSq1, sq1Solves } from "./sq1";
+import { parseSq1, sq1Solves, type Sq1Goal } from "./sq1";
 import { parseSkewb, skewbCase, skewbSolves } from "./skewb";
 import type { AlgCase, AlgSet } from "./sets";
 import { solvedPyraminx } from "@/lib/scramble/pyraminx";
 
 /*
  * Checks a typed algorithm against a case (Alg Trainer, Algs tab): it has to solve the case on a virtual
- * puzzle, with turns of the top (and on 2x2 the bottom) before and after. OLL, COLL and CMLL only need
- * their part solved; Square-1 PBL leaves the middle layer out.
+ * puzzle, with turns of the top (and on 2x2 the bottom) before and after. OLL, COLL, CMLL and
+ * Square-1 EO and CP only need their part solved; Square-1 leaves the middle layer out.
  */
 
 export type AlgCheck = { bOk: true } | { bOk: false; sWhy: string };
 
+const M_SQ1_GOAL: Partial<Record<AlgSet["sId"], Sq1Goal>> = { sq1eo: "edgeLayers", sq1cp: "corners" };
 const M_GOAL: Partial<Record<AlgSet["sId"], NxnGoal>> = { oll: "oll", coll: "coll", cmll: "cmll" };
 
 const M_CACHE = new Map<string, unknown>();
@@ -51,7 +52,7 @@ export function checkAlg(set: AlgSet, c: AlgCase, sAlg: string): AlgCheck {
   } else if (set.puzzle === "sq1") {
     const parsed = parseSq1(sAlg);
     if ("sBad" in parsed) return bad(parsed.sBad);
-    const result = sq1Solves(c.sBase, sAlg);
+    const result = sq1Solves(c.sBase, sAlg, M_SQ1_GOAL[set.sId]);
     if (result === "blocked") return { bOk: false, sWhy: "A slice is blocked" };
     bSolves = result;
   } else if (set.puzzle === "fto") {

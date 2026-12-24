@@ -13,6 +13,9 @@ export const M_ALG_SET_NAMES = {
   skeg2: "EG2",
   l2e: "L2E",
   tcp: "TCP",
+  sq1eo: "EO",
+  sq1cp: "CP",
+  sq1ep: "EP",
   sq1pbl: "PBL",
 } as const;
 

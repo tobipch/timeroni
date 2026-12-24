@@ -32,6 +32,9 @@ function SliceText({ sMoves }: { sMoves: string }) {
   ));
 }
 
+/** An algorithm as text; Square-1 in plain turns ("1,0 / 3,3 / ...") breaks only after a slice. */
+export const AlgText = ({ sAlg }: { sAlg: string }) => (/\d,.*\//.test(sAlg) ? <SliceText sMoves={sAlg} /> : sAlg);
+
 /** The order new cases come in Learn: the short ones of a very large set first (Square-1 PBL, the sheet's advice). */
 export function learnOrder(set: AlgSet, aCases: readonly AlgCase[]): string[] {
   const aNames = (a: readonly AlgCase[]) => a.map((c) => c.sName);

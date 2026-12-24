@@ -16,6 +16,9 @@ import { applySquare1, solvedSquare1 } from "./square1";
 export interface Square1Polygon {
   aPoints: readonly (readonly [number, number])[];
   sColour: string;
+  /** Of a layer's piece: an edge (else a corner), and a sticker on the side (else on the top / bottom). */
+  bEdge?: boolean;
+  bSide?: boolean;
 }
 
 type Side = "U" | "D" | "F" | "R" | "B" | "L";
@@ -82,7 +85,7 @@ function layerPolygons(aUnits: readonly number[], bBottom: boolean, nCentreY: nu
     const bCorner = piece.aSides.length === 2;
     const nTurn = unitStart(u) - (bCorner ? 15 : -15);
     (bCorner ? CORNER : EDGE).forEach((a, i) => {
-      aOut.push({ aPoints: place(a, nTurn, nCentreY), sColour: M_COLOURS[i === 0 ? piece.sFace : (piece.aSides[i - 1] as Side)] });
+      aOut.push({ aPoints: place(a, nTurn, nCentreY), sColour: M_COLOURS[i === 0 ? piece.sFace : (piece.aSides[i - 1] as Side)], bEdge: !bCorner, bSide: i > 0 });
     });
   }
   return aOut;

@@ -302,6 +302,22 @@ test("alg trainer: puzzle, set, cases; a set-up scramble, the case after the sto
   await start.click();
   await expect(tool.getByTestId("alg-scramble")).toHaveText(/^(U|R|L|B|F|D|BR|BL)/);
   await tool.getByRole("button", { name: /Cases/ }).click();
+  // Square-1 EO, CP and EP: the algorithm shown backwards, there at once.
+  await openSet("Square-1", "EO");
+  await expect(tool.getByTestId("alg-selected-count")).toHaveText("7 OF 7 CASES");
+  await tool.getByRole("button", { name: "None", exact: true }).click();
+  await tool.getByRole("button", { name: "I-I", exact: true }).click();
+  await start.click();
+  await expect(tool.getByTestId("alg-scramble")).toHaveText(/^(\(-?\d, -?\d\) )?\/ \(-?\d, -?\d\) \/( \(-?\d, -?\d\))?$/);
+  await solveOnce();
+  await expect(tool.getByTestId("alg-reveal-alg")).toHaveText("1,0 / -1,-1 / 0,1");
+  await expect(reveal.getByTestId("alg-setup")).toHaveText("Setup 0,-1/1,1/-1,0");
+  await expect(reveal.getByTestId("alg-turns")).toHaveCount(0);
+  await tool.getByRole("button", { name: /Cases/ }).click();
+  await openSet("Square-1", "CP");
+  await expect(tool.getByTestId("alg-selected-count")).toHaveText("8 OF 8 CASES");
+  await openSet("Square-1", "EP");
+  await expect(tool.getByTestId("alg-selected-count")).toHaveText("49 OF 49 CASES");
   // Square-1 PBL: 967 cases folded by top case; the short ones are chosen at the start.
   await openSet("Square-1", "PBL");
   await expect(tool.getByTestId("alg-selected-count")).toHaveText("63 OF 967 CASES");
@@ -315,7 +331,7 @@ test("alg trainer: puzzle, set, cases; a set-up scramble, the case after the sto
   await tool.getByRole("button", { name: "Deselect Top Ga", exact: true }).click();
   await tool.getByRole("button", { name: "Ga/Gb", exact: true }).click();
   await start.click();
-  await expect(tool.getByTestId("alg-scramble")).toHaveText(/^\(?.*\) \/ .*\//, { timeout: 30_000 });
+  await expect(tool.getByTestId("alg-scramble")).toHaveText(/^(\(-?\d, -?\d\) )?\/( \(-?\d, -?\d\) \/){5}( \(-?\d, -?\d\))?$/);
   await solveOnce();
   await expect(tool.getByTestId("alg-reveal-name")).toHaveText("Ga/Gb");
   await expect(tool.getByTestId("alg-reveal-alg")).toHaveText("10 e' u E' F e' -10");

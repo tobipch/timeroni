@@ -8,7 +8,7 @@ import { A_GAP_DAYS, askLater, inDays, known, learnDay, learnKey, learnPlan, lea
 import type { AlgCase, AlgSet } from "@/lib/algs/sets";
 import { getServerSettings, getSettings, subscribeSettings, updateSettings, usePrecision } from "@/lib/settings/settings";
 import { formatMs } from "@/lib/timer/time";
-import { algOf, caseLabel, FoldedCases, learnOrder, SetupLine, shortName, type Edits } from "./algParts";
+import { algOf, AlgText, caseLabel, FoldedCases, learnOrder, SetupLine, shortName, type Edits } from "./algParts";
 import { CaseDiagram } from "./CaseDiagram";
 
 /* Learn tab of the Alg Trainer (user request, approved prototype "Learn mode", 2026-12-23). Rules: lib/algs/learn.ts. */
@@ -132,7 +132,7 @@ function CaseSheet({ set, sSetKey, c, edits, entry, nToday, onClose }: Props & {
       <div className="flex flex-col items-center gap-3 text-center" data-testid="learn-sheet">
         <CaseDiagram set={set} c={c} nSize={120} sAlg={algOf(edits, set, c)} />
         <div>
-          <p className="font-mono text-[17px] font-semibold break-words">{algOf(edits, set, c)}</p>
+          <p className="font-mono text-[17px] font-semibold break-words"><AlgText sAlg={algOf(edits, set, c)} /></p>
           <SetupLine set={set} c={c} sAlg={algOf(edits, set, c)} sClass="text-[13px]" />
         </div>
         <p className="flex items-center gap-2 text-[15px] text-muted">
@@ -227,7 +227,7 @@ function NewCard({ set, c, edits, top, onSeen }: Omit<Props, "sSetKey"> & { c: A
             <CaseDiagram set={set} c={c} nSize={150} sAlg={sAlg} />
           </div>
           <div>
-            <p className={S_ALG}>{sAlg}</p>
+            <p className={S_ALG}><AlgText sAlg={sAlg} /></p>
             <SetupLine set={set} c={c} sAlg={sAlg} sClass="mt-2 text-[15px]" />
             <p className="mt-4 text-[15px] text-muted [@media(max-height:500px)]:mt-2">Do it slowly a few times until it feels right.</p>
           </div>
@@ -283,7 +283,7 @@ function AskCard({ set, c, edits, top, nLevel, onRate }: Omit<Props, "sSetKey"> 
                   </p>
                 )}
               </div>
-              <p className={S_ALG}>{sAlg}</p>
+              <p className={S_ALG}><AlgText sAlg={sAlg} /></p>
             </div>
           </div>
         </div>

@@ -136,12 +136,23 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   a case is the pair of layers up to turns; the middle layer does not count. Shown: the sheet's notation, below it
   "Turns 1,0/5,-1/..." and "Setup". Picture: top from above, bottom from below (front up), turned as the shown
   algorithm needs them (checked against the sheet's angle column, 813 of 813), so every alternative has its own.
-  Scramble (`square1CaseScramble`, solver worker): own solver with 2-3 random turns first, always out of the cube
-  shape, about 11 slices, and the middle layer such that the algorithm shown leaves it solved; ways with two
-  slices that cancel ("/ /") are not taken, also in the Square-1 scramble types. Groups by slices of the
+  Scramble (user request: as short as possible, it may show the case, no waiting): the algorithm with the fewest
+  slices backwards (`sq1Scramble`) between random turns of both layers, made at once without a solver; only ways
+  with an even number of slices less than the algorithm shown, so that this one leaves the middle layer solved.
+  7.1 slices on average (10.7 with the first version, a solver detour). An exact search over all shapes (own C++
+  program, not kept) found nothing shorter for 953 cases; for 14 it did, two slices less (`M_SQ1PBL_SHORT`, used
+  for the scramble only). The Square-1 scramble types never contain two slices that cancel ("/ /"). Groups by slices of the
   default ("Up to 5 slices" = 63 cases chosen at the start and first in Learn, the sheet's advice). Sets
   with `aGroups` fold their cases by subgroup (`FoldedCases`): one list of 967 pictures is too long. Saved case
   lists hold 2000 names (500 before, "All" would have been lost), `algEdits` and `algLearn` 4000 entries.
+- **Square-1 EO, CP, EP** (user request 2026-12-24, from speedcubedb): Edge Orientation 7 cases, Corner Permutation 8,
+  Edge Permutation 49, listed before PBL; data `lib/algs/data/sq1steps.ts`, written once from the three pages (the
+  algorithms shown there, most voted first, plain turns). A case is the pair of layers up to turns: EO which edges
+  belong to the other layer, CP the corners, EP both (`Sq1Goal`, also for typed algorithms). Picture: EO without
+  side colours, CP with grey edges. Scramble of EO and CP: the algorithm shown backwards, so it solves the whole
+  puzzle; EP as PBL. Corrected against the site: the last turn of one 4-4 algorithm; EP names follow the PBL
+  sheet, as the site's Ua / Ub change sides between its pages; "O- / W" and "Ua / Ub" there repeat another case and
+  come from the sheet. The site's Parity page (5 cases) is not a set yet.
 - **Learn mode** (Alg Trainer, tabs Train | Learn | Algs, user request and approved prototype 2026-12-23): spaced
   repetition per set. Rules in `lib/algs/learn.ts` (pure): level 0 to 5, next day after 0 / 1 / 3 / 7 / 14 / 30 days;
   "Knew it" +1, "Slow" keeps the level (at least 1), "Forgot" back to 0 and again in the same round; from level 4 a

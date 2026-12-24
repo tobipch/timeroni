@@ -1,18 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { checkAlg } from "@/lib/algs/check";
 import { learnStateSchema } from "@/lib/algs/learn";
-import { caseSetup, getAlgSet, groupsOf, type AlgCase } from "@/lib/algs/sets";
-import { setupMoves } from "@/lib/algs/setupMoves";
-import { parseSq1, sq1Case, sq1Setup, sq1Turns } from "@/lib/algs/sq1";
+import { caseSetup, getAlgSet, groupsOf, type AlgCase, type AlgSet } from "@/lib/algs/sets";
+import { parseSq1, sq1Case, sq1Setup, sq1Slices, sq1Turns } from "@/lib/algs/sq1";
 import { parseTrainer, selectedOf, withSelected } from "@/lib/algs/trainer";
-import { applySquare1, solvedSquare1, square1CaseScramble, square1Scramble } from "@/lib/scramble/square1";
+import { applySquare1, solvedSquare1, square1Scramble } from "@/lib/scramble/square1";
 import { square1Layers } from "@/lib/scramble/square1Image";
 import { algEditsSchema } from "@/lib/settings/schema";
 import { seededRandom } from "./support/syncSamples";
 
 const set = getAlgSet("sq1pbl");
 const caseOf = (aCases: AlgCase[], sName: string) => aCases.find((c) => c.sName === sName) as AlgCase;
-const bSquareTop = (aUnits: readonly number[]) => [0, 1, 2].some((r) => [0, 3, 6, 9].every((u) => aUnits[(u + r) % 12] === aUnits[(u + r + 1) % 12]));
+const slices = (s: string) => s.split("/").length - 1;
+const algSlices = (sAlg: string) => {
+  const parsed = parseSq1(sAlg);
+  return "sBad" in parsed ? NaN : sq1Slices(parsed.aMoves);
+};
+const scrambleOf = (theSet: AlgSet, c: AlgCase, bTurns: boolean, rand: () => number, sAlg?: string): string => {
+  const setup = caseSetup(theSet, c, bTurns, rand, sAlg);
+  if (setup.puzzle !== "sq1") throw new Error("Square-1 set-up expected");
+  return setup.sScramble;
+};
 
 describe("Square-1 notation", () => {
   it("reads the sheet's short notation as turns", () => {
@@ -92,27 +100,27 @@ describe("Square-1 PBL", () => {
     expect(checkAlg(set, c, "10 Q")).toEqual({ bOk: false, sWhy: 'Unknown move "Q"' });
   });
 
-  it("the scramble makes the case; the algorithm shown solves the puzzle with its middle layer", async () => {
+  it("the scramble is the shortest way into the case; the algorithm shown solves it with the middle layer", async () => {
     const rand = seededRandom(5);
     const aCases = await set.load();
-    const solved = solvedSquare1();
-    for (const sName of ["-/Aa", "Adj/Opp", "Ga/Gb", "Z/H", "M/Db", "W/X"]) {
-      const c = caseOf(aCases, sName);
-      const exact = caseSetup(set, c, false, rand);
-      if (exact.puzzle !== "sq1") throw new Error("Square-1 set-up expected");
-      const sScramble = square1CaseScramble(exact.sSetup, rand);
-      expect(applySquare1(solved, `${sScramble} ${sq1Setup(setupMoves(set, c, c.sAlg))}`), sName).toEqual(solved);
-      // Not the algorithm backwards: it leaves the cube shape, and no two slices cancel.
-      let state = solved;
-      const aSquare = (sScramble.match(/\([^)]*\)|\//g) ?? []).map((s) => bSquareTop((state = applySquare1(state, s)).aUnits));
-      expect(aSquare).toContain(false);
-      expect(sScramble).not.toContain("/ /");
-      // Random turns of both layers keep the case.
-      const turned = caseSetup(set, c, true, rand);
-      if (turned.puzzle !== "sq1") throw new Error("Square-1 set-up expected");
-      const sBack = sq1Setup(turned.sSetup);
-      expect(checkAlg(set, c, sBack), sName).toEqual({ bOk: true });
+    let nTotal = 0;
+    for (const c of aCases) {
+      const sScramble = scrambleOf(set, c, true, rand);
+      nTotal += slices(sScramble);
+      expect(slices(sScramble), c.sName).toBeLessThanOrEqual(algSlices(c.sAlg));
+      expect(sScramble, c.sName).toMatch(/^(\(-?\d, -?\d\) )?\/( \(-?\d, -?\d\) \/)*( \(-?\d, -?\d\))?$/);
+      // Scrambled and solved from one of the ways to hold the layers, the middle layer is solved too.
+      expect((slices(sScramble) + algSlices(c.sAlg)) % 2, c.sName).toBe(0);
+      expect(checkAlg(set, c, sq1Setup(sScramble)), c.sName).toEqual({ bOk: true });
     }
+    // 7.13 on average (own exact search: nothing shorter exists for any of them).
+    expect(nTotal).toBe(6896);
+    // A shorter way than the sheet's algorithms, where there is one.
+    expect(slices(scrambleOf(set, caseOf(aCases, "Ga/Gd"), true, rand))).toBe(6);
+    // An own algorithm with an odd number of slices more: its own way back, so that the middle layer ends solved.
+    const c = caseOf(aCases, "Adj/Opp");
+    const sOwn = `6,0/6,0/6,0/${sq1Turns(c.sAlg)}`;
+    expect(slices(scrambleOf(set, c, false, rand, sOwn)) % 2).toBe(algSlices(sOwn) % 2);
   }, 60_000);
 
   it("the scramble types have no two slices that cancel either", () => {
@@ -129,5 +137,45 @@ describe("Square-1 PBL", () => {
     expect(selectedOf(kept, "sq1pbl", aCases)).toEqual(aAll);
     expect(Object.keys(algEditsSchema.parse(Object.fromEntries(aCases.map((c) => [`sq1pbl:${c.sName}`, c.sAlg]))))).toHaveLength(967);
     expect(Object.keys(learnStateSchema.parse(Object.fromEntries(aCases.map((c) => [`sq1pbl:${c.sName}`, [1, 2, 3, 4]]))))).toHaveLength(967);
+  });
+});
+
+describe("Square-1 EO, CP and EP", () => {
+  it("have every pair of layers of their step once", async () => {
+    for (const [sId, goal, nCases] of [["sq1eo", "edgeLayers", 7], ["sq1cp", "corners", 8], ["sq1ep", "all", 49]] as const) {
+      const aCases = await getAlgSet(sId).load();
+      const aKeys = aCases.map((c) => sq1Case(c.sAlg, goal));
+      expect(aKeys.every((k) => k.sTop && k.sBottom), sId).toBe(true);
+      expect(new Set(aKeys.map((k) => `${k.sTop}|${k.sBottom}`)).size, sId).toBe(nCases);
+      // All chosen at the start, as in every small set.
+      expect(selectedOf(parseTrainer({ sSet: sId }), sId, aCases)).toHaveLength(nCases);
+    }
+  });
+
+  it("EP cases have the names they have in PBL", async () => {
+    const mPbl = new Map((await set.load()).map((c) => [c.sName, sq1Case(c.sAlg)]));
+    for (const c of await getAlgSet("sq1ep").load()) expect(sq1Case(c.sAlg), c.sName).toEqual(mPbl.get(c.sName.replace(" / ", "/").replace("Solved", "-")));
+  });
+
+  it("the scramble is the algorithm shown backwards: it solves the whole puzzle", async () => {
+    const solved = solvedSquare1();
+    for (const sId of ["sq1eo", "sq1cp"] as const) {
+      const theSet = getAlgSet(sId);
+      for (const c of await theSet.load()) {
+        for (const sAlg of c.aAlgs) expect(applySquare1(solved, `${scrambleOf(theSet, c, false, Math.random, sAlg)} ${sq1Setup(sq1Setup(sAlg))}`), c.sName).toEqual(solved);
+      }
+    }
+  });
+
+  it("EO and CP accept algorithms that move what comes later, and refuse others", async () => {
+    const eo = getAlgSet("sq1eo");
+    const ii = caseOf(await eo.load(), "I-I");
+    // Another EO with a corner swap behind it.
+    expect(checkAlg(eo, ii, "(1,0)/(-1,-1)/(0,1)/(3,-3)/(-3,3)/")).toEqual({ bOk: true });
+    expect(checkAlg(eo, ii, "/3,-3/-3,3/")).toEqual({ bOk: false, sWhy: "Doesn't solve this case" });
+    const cp = getAlgSet("sq1cp");
+    const oo = caseOf(await cp.load(), "Opp / Opp");
+    expect(checkAlg(cp, oo, "/3,-3/-3,3/")).toEqual({ bOk: true });
+    expect(checkAlg(cp, oo, "/-3,0/3,3/0,-3/")).toEqual({ bOk: false, sWhy: "Doesn't solve this case" });
   });
 });

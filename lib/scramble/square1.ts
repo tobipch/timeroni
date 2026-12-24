@@ -400,16 +400,15 @@ function bHasIdleSlices(aMoves: readonly Move[]): boolean {
  * Moves that solve the state. Phase 2 is slow for some square states (millions of nodes), so, as
  * sq12phase does by trying many phase-1 solutions, each attempt gets a node budget, and a failed attempt
  * is followed by one that starts with 1-3 random turns and slashes (a different square state for phase
- * 2; starts already tried are skipped). The budget grows every 20 attempts, so every state ends. With
- * bDetour the first attempt starts with random turns too, out of the cube shape (scrambles of Alg Trainer
- * cases). Ways with two slices that cancel are not taken.
+ * 2; starts already tried are skipped). The budget grows every 20 attempts, so every state ends. Ways with
+ * two slices that cancel are not taken.
  */
-function solveSquare1(state: Square1State, rand: () => number = Math.random, bDetour = false): Move[] {
+function solveSquare1(state: Square1State, rand: () => number = Math.random): Move[] {
   const tried = new Set<string>();
   for (let nAttempt = 0; ; nAttempt++) {
     const aPrefix: Move[] = [];
     let start = state;
-    for (let n = bDetour ? 2 + Math.floor(rand() * 2) : nAttempt === 0 ? 0 : 1 + Math.floor(rand() * 3); n > 0; n--) {
+    for (let n = nAttempt === 0 ? 0 : 1 + Math.floor(rand() * 3); n > 0; n--) {
       const aLegal: { a: number; b: number }[] = [];
       for (let a = 0; a < 12; a++) for (let b = 0; b < 12; b++) if ((a || b) && bSlashLegal(turnSquare1(start, a, b))) aLegal.push({ a, b });
       const turn = aLegal[Math.floor(rand() * aLegal.length)] as { a: number; b: number };
@@ -417,7 +416,6 @@ function solveSquare1(state: Square1State, rand: () => number = Math.random, bDe
       start = slashSquare1(turnSquare1(start, turn.a, turn.b));
     }
     const p1 = solvePhase1(start, rand);
-    if (bDetour && !p1.aMoves.includes("/")) continue;
     const sKey = squareKey(p1.state);
     if (tried.has(sKey) && nAttempt < 1000) continue;
     tried.add(sKey);
@@ -546,12 +544,4 @@ export function randomSquare1State(sId: Square1TypeId, rand: () => number = Math
 /** A scramble for a type: the inverted solution of a random state of it. */
 export function square1Scramble(sId: Square1TypeId, rand: () => number = Math.random): string {
   return formatSquare1(invertSquare1(solveSquare1(randomSquare1State(sId, rand), rand)));
-}
-
-/**
- * A scramble for the case that sSetup makes on a solved puzzle (Alg Trainer). It goes through other shapes, so
- * it looks like any scramble and does not show the algorithm backwards.
- */
-export function square1CaseScramble(sSetup: string, rand: () => number = Math.random): string {
-  return formatSquare1(invertSquare1(solveSquare1(applySquare1(solvedSquare1(), sSetup), rand, true)));
 }
