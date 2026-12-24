@@ -9,7 +9,7 @@ Source of the descriptions: CubeLabsNZ/CubeTime, branch main, read 2026-11-29.
   overlay0 (cards) #FFFFFF / #1E1F21; overlay1 (groups) #F8F9FD / #121314; indent0 #D8DAE1 / #050505;
   indent1 #E4E6EE / #070708; accent #5179F6 / #4D74EA; red #FE5B5B, green #2BC773, orange #FF8D49,
   yellow #FFE411. Timer: normal = dark, held = red, can start = green, loading (no scramble) = grey.
-- Appearance follows the system; Settings can override (dark mode on/off).
+- Appearance follows the system; Settings can override (Timeroni: one button Dark | Light | System, user request).
 - Gradient: static #91B0FF -> #365DEB (top-left to bottom-right); optional dynamic gradient by time of day.
 - Font: Recursive (variable, SIL OFL), monospaced variant; weight 516 for text, +200 for the timer;
   casualness 0..1 and cursive as settings. Other UI text: system font.

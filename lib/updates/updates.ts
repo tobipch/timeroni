@@ -62,6 +62,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
       { icon: "target", area: "tools", sName: "Learn mode in the Alg Trainer", sText: "A few new cases every day, and the old ones come back just before you forget them. Pick a set, then Learn." },
       { icon: "crown", area: "timer", sName: "PR crowns", sText: "A time under your official WCA PR gets a purple crown, singles and averages. Only when signed in with WCA." },
       { icon: "chart", area: "stats", sName: "Number of solves in Stats", sText: "Stats shows at the top how many solves the session has." },
+      { icon: "contrast", area: "app", sName: "Dark, light or system", sText: "One button at the top of Settings > Appearance picks dark or light mode, or follows your device." },
       { icon: "history", area: "scrambles", sName: "Old scrambles", sText: "Very rarely you get a scramble from months ago again, and you see if you improved on it." },
     ],
   },

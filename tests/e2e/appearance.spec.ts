@@ -12,17 +12,20 @@ test("appearance follows the system and can be overridden before the first paint
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(240, 242, 250)");
 
   await openSettings(page, "Appearance");
-  await page.getByLabel("Override System Appearance").check();
-  await expect(page.getByLabel("Dark Mode")).toBeChecked();
+  const mode = page.getByRole("radiogroup", { name: "Dark or light mode" });
+  await expect(mode.getByRole("radio", { name: "System" })).toBeChecked();
+  await mode.getByRole("radio", { name: "Dark" }).click();
+  await expect(mode.getByRole("radio", { name: "Dark" })).toBeChecked();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(0, 0, 0)");
 
   // The inline script applies the stored override before React hydrates.
   await page.reload();
   expect(await page.locator("html").getAttribute("data-theme")).toBe("dark");
-  await page.getByLabel("Dark Mode").uncheck();
+  await expect(mode.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await mode.getByRole("radio", { name: "Light" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await page.getByLabel("Override System Appearance").uncheck();
+  await mode.getByRole("radio", { name: "System" }).click();
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
 });
 
