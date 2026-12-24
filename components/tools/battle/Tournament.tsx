@@ -1,16 +1,16 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronLeftIcon, CrownSolidIcon } from "@/components/Icons";
 import { S_PRIMARY, S_ROOM_CARD, Segmented } from "@/components/tools/RoomParts";
 import { RoomTimer, type RoomResult, type RoomTimerTexts } from "@/components/tools/RoomTimer";
+import { useScrambleForRoom } from "@/components/tools/useScrambleForRoom";
 import type { CbRoomState } from "@/lib/battle/protocol";
 import { N_CB_DNF } from "@/lib/battle/rules";
 import { A_CUP_WINS, championOf, currentRound, foeOf, isOpen, isOut, N_CUP_MAX_PLAYERS, N_CUP_MIN_PLAYERS, openMatchOf, podium, roundName, type CupDraw, type CupMatchView, type CupView, type CupWins } from "@/lib/battle/tournament";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { triggerHaptic } from "@/lib/platform/haptics";
-import { generateScramble } from "@/lib/scramble/cubing";
 import { getEvent, type EventId } from "@/lib/scramble/events";
-import { N_SCRAMBLE_BACKUP_MS, type BattleActions } from "./useBattleRoom";
+import type { BattleActions } from "./useBattleRoom";
 
 /*
  * Tournament in Cube Battle (user request, approved prototype "Tournament", 2026-12-23): its settings, the
@@ -50,7 +50,7 @@ export function CupSetup({ eventButton, state, sPid, format, onStart }: SetupPro
         </h3>
       </div>
       <section className={S_ROOM_CARD}>
-        <ul className="grid grid-cols-2 gap-x-5" data-testid="cup-players">
+        <ul className={`grid gap-x-5 ${aShown.length > 2 ? "grid-cols-2" : ""}`} data-testid="cup-players">
           {aShown.map((m) => {
             const nAverage = averageOf(m.pid);
             return (
@@ -258,32 +258,13 @@ export function CupMatch({ room, cup, nRound, nIndex, sPid, t, format, footer, n
   const bResult = winner !== null || (last !== null && last.nSolve > nSeen);
 
   // The first player's device makes the scramble; the other one steps in when it does not arrive.
-  const sendRef = useRef((s: string) => room.sendCupScramble(at, s));
-  useEffect(() => {
-    sendRef.current = (s: string) => room.sendCupScramble(at, s);
+  useScrambleForRoom({
+    bNeeded: winner === null && match.sScramble === null,
+    bFirst: match.a === sPid,
+    event,
+    sFor: `${nRound}:${nSolve}`,
+    send: (sScramble) => room.sendCupScramble(at, sScramble),
   });
-  const bNeedScramble = winner === null && match.sScramble === null;
-  const bFirst = match.a === sPid;
-  useEffect(() => {
-    if (!bNeedScramble) return;
-    let bCancelled = false;
-    const nTimeout = window.setTimeout(
-      () => {
-        generateScramble(event).then(
-          (sScramble) => {
-            if (!bCancelled) void sendRef.current(sScramble);
-          },
-          // The scramble worker failed: the other device provides one.
-          (cause: unknown) => console.warn("Tournament scramble failed:", cause),
-        );
-      },
-      bFirst ? 0 : N_SCRAMBLE_BACKUP_MS,
-    );
-    return () => {
-      bCancelled = true;
-      window.clearTimeout(nTimeout);
-    };
-  }, [bNeedScramble, bFirst, event, nSolve]);
 
   const nWon = bResult && last !== null ? (last.winner === sPid ? 1 : last.winner === null ? 0 : -1) : 0;
   useEffect(() => {

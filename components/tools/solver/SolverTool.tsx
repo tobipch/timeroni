@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { WrenchIcon } from "@/components/Icons";
 import { ToolHeader } from "@/components/tools/ToolHeader";
 import { getDataStore } from "@/lib/data/client";
@@ -43,6 +43,8 @@ export function SolverTool({ onClose }: { onClose: () => void }) {
   const [filter, setFilter] = useState<ColourFilter>("all");
   const [results, setResults] = useState<{ sKey: string; a: StepSolution[] }>({ sKey: "", a: [] });
   const [bGenerating, setGenerating] = useState(false);
+  /** Counts requests: a scramble that arrives after a puzzle change is not for the shown puzzle. */
+  const nRequest = useRef(0);
 
   const aMoves = parseMoves(sScramble);
   const sMovesKey = aMoves ? formatMoves(aMoves) : null;
@@ -80,16 +82,23 @@ export function SolverTool({ onClose }: { onClose: () => void }) {
 
   const choosePuzzle = (next: SolverPuzzle) => {
     if (next === puzzle) return;
+    nRequest.current++;
+    setGenerating(false);
     setPuzzle(next);
     setStep(next === "222" ? "face" : "cross");
     setScramble(shownPuzzle === next ? (shown?.sScramble ?? "") : "");
   };
   const newScramble = () => {
+    const nId = ++nRequest.current;
     setGenerating(true);
     generateScramble(puzzle)
-      .then(setScramble)
+      .then((s) => {
+        if (nId === nRequest.current) setScramble(s);
+      })
       .catch((error: unknown) => getDataStore().logError("Solver scramble", String(error)))
-      .finally(() => setGenerating(false));
+      .finally(() => {
+        if (nId === nRequest.current) setGenerating(false);
+      });
   };
   const nBest = aResults.length > 0 ? Math.min(...aResults.map((r) => r.aMoves.length)) : null;
 

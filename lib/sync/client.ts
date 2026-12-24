@@ -2,6 +2,7 @@ import { getDataStore } from "@/lib/data/client";
 import { getSettings, subscribeSettings, updateSettings } from "@/lib/settings/settings";
 import { accountResponseSchema, type AccountResponse } from "./account";
 import { SyncEngine, SyncHttpError } from "./engine";
+import { timeoutSignal } from "@/lib/platform/timeoutSignal";
 import { syncResponseSchema, type SyncRequest, type SyncResponse } from "./protocol";
 import { countSignal } from "@/lib/signals/collect";
 import { createSettingsSync } from "./settingsSync";
@@ -11,6 +12,9 @@ export type AccountState = { status: "loading" } | { status: "unknown" } | ({ st
 
 /** Debounce after a local change (spec: about 5 s, never during a solve - the engine checks that). */
 const N_CHANGE_DELAY_MS = 5000;
+/** A request that hangs would hold the sync of every tab (one at a time): given up and repeated after this long. */
+const N_SYNC_TIMEOUT_MS = 60_000;
+const N_ACCOUNT_TIMEOUT_MS = 20_000;
 
 let engine: SyncEngine | null = null;
 let account: AccountState = { status: "loading" };
@@ -23,6 +27,7 @@ async function send(request: SyncRequest): Promise<SyncResponse> {
     body: JSON.stringify(request),
     credentials: "same-origin",
     cache: "no-store",
+    signal: timeoutSignal(N_SYNC_TIMEOUT_MS),
   });
   // Signed out on the server (session expired): the account card must offer the sign-in again.
   if (response.status === 401 && account.status === "ready") setAccount({ ...account, user: null });
@@ -96,7 +101,7 @@ function setAccount(next: AccountState): void {
 /** Asks the server who is signed in; offline the account stays unknown (local data is unaffected). */
 async function loadAccount(): Promise<void> {
   try {
-    const response = await fetch("/api/account", { cache: "no-store", credentials: "same-origin" });
+    const response = await fetch("/api/account", { cache: "no-store", credentials: "same-origin", signal: timeoutSignal(N_ACCOUNT_TIMEOUT_MS) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const parsed = accountResponseSchema.parse(await response.json());
     setAccount({ status: "ready", ...parsed });

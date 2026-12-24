@@ -54,6 +54,21 @@ test("Learn: new cases are shown, asked again and planned; the progress stays", 
   expect(consoleProblems(page)).toEqual([]);
 });
 
+test("Learn with the phone on its side: picture and algorithm are in view", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openTimer(page);
+  await openLearn(page);
+  await page.getByTestId("learn-start").click();
+  const picture = (sCard: string) => page.getByTestId(sCard).locator("svg[width='150']");
+  await expect(picture("learn-new")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("learn-new").getByText("x R' U R' D2 R U' R' D2 R2 x'", { exact: true })).toBeInViewport({ ratio: 1 });
+  for (let n = 0; n < 2; n++) await page.getByRole("button", { name: "Ask me later today" }).click();
+  await expect(picture("learn-ask")).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Show algorithm" }).click();
+  await expect(picture("learn-answer")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("learn-answer").getByText("x R' U R' D2 R U' R' D2 R2 x'", { exact: true })).toBeInViewport({ ratio: 1 });
+});
+
 /** One solve from months ago on a full scramble. */
 async function seedOld(page: Page, nTimeMs: number) {
   await page.evaluate(

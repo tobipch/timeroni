@@ -164,6 +164,11 @@ describe("Weekly Competition server", () => {
     expect((await event(ANNA, { action: "result", ...start, nTimeMs: 9000, penalty: "none" }, nEnd + N_MINUTE)).aAttempts).toEqual(["9.00"]);
     await refused(send(ANNA, { action: "start", ...start, n: 2 }, nEnd), "over");
     await refused(send(ANNA, { action: "result", ...start, nTimeMs: 9000, penalty: "none" }, nEnd + N_WEEK_GRACE_MS), "over");
+    // Started, but never finished: during the grace time it can still be sent, then the ranking takes its place.
+    await send(BEN, { action: "start", ...start }, nEnd - N_MINUTE);
+    const look = (nNow: number) => event(BEN, { action: "event", week: N_WEEK, event: "skewb" }, nNow);
+    expect((await look(nEnd + N_WEEK_GRACE_MS - 1)).open).toMatchObject({ n: 1 });
+    expect(await look(nEnd + N_WEEK_GRACE_MS)).toMatchObject({ open: null, aRanking: [{ sName: "Anna" }] });
     const list = (await send(BEN, { action: "list", week: N_WEEK }, nEnd)) as WeeklyOverview;
     expect(list.events.find((e) => e.event === "333")).toMatchObject({ nPlace: 2, sWinner: "Anna" });
     // One solve of five is a DNF average, but it is listed.

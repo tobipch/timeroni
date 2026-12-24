@@ -1,4 +1,5 @@
 import * as z from "zod/mini";
+import { timeoutSignal } from "@/lib/platform/timeoutSignal";
 import { pidSchema, tokenSchema, type MpErrorCode } from "@/lib/prestige/protocol";
 
 /**
@@ -10,6 +11,9 @@ import { pidSchema, tokenSchema, type MpErrorCode } from "@/lib/prestige/protoco
 export type RoomProblem = MpErrorCode | "offline";
 export type RoomCallResult<T> = { bOk: true; response: T } | { bOk: false; code: RoomProblem };
 export type RoomResponse<S> = { bUnchanged: true; nVersion: number } | { bUnchanged: false; state: S };
+/** A request without an answer counts as "no connection" after this long; polling goes on then. */
+const N_TIMEOUT_MS = 15_000;
+
 export interface RoomStateBase {
   code: string;
   nVersion: number;
@@ -62,9 +66,9 @@ export function loadRoomIdentity<T extends RoomIdentityBase>(sKey: string, schem
 export async function postRoomApi<T>(sUrl: string, request: unknown, schema: z.ZodMiniType<T>): Promise<RoomCallResult<T>> {
   let res: Response;
   try {
-    res = await fetch(sUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), cache: "no-store" });
+    res = await fetch(sUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), cache: "no-store", signal: timeoutSignal(N_TIMEOUT_MS) });
   } catch {
-    // Network error: the caller retries.
+    // Network error or no answer in time: the caller retries.
     return { bOk: false, code: "offline" };
   }
   let body: unknown;
@@ -82,11 +86,15 @@ export async function postRoomApi<T>(sUrl: string, request: unknown, schema: z.Z
   return parsed.success ? { bOk: true, response: parsed.data } : { bOk: false, code: "server" };
 }
 
-/** A new answer on top of the state the client has: rounds after nSinceRound are added. */
+/**
+ * A new answer on top of the state the client has: rounds after nSinceRound are added. Answers can arrive in
+ * another order than they were asked for (a slow poll after the own result): an older one changes nothing.
+ */
 export function mergeRoomState<S extends RoomStateBase>(current: S | null, response: RoomResponse<S>): S | null {
   if (response.bUnchanged) return current;
   const next = response.state;
   if (!current || current.code !== next.code) return next;
+  if (next.nVersion < current.nVersion) return current;
   const nFirst = next.rounds[0]?.n ?? Infinity;
   return { ...next, rounds: [...current.rounds.filter((r) => r.n < nFirst), ...next.rounds] };
 }

@@ -30,7 +30,9 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   each); the winner half glows with confetti, an own SVG crown and "NAME WINS", the loser dims with "+diff", "+1"
   pops beside the score (outside: left of player 1's, right of player 2's); 2.2 s later the next round. Penalties of a player's last result can be changed
   until they start again (the score is derived from the rounds). Per half small AO5 / AO12 (BLD: SUCCESS) /
-  MEAN. Reaching the target ends the session with an overlay. `tests/e2e/versus.spec.ts`.
+  MEAN. Reaching the target ends the session with an overlay; its "Correct a penalty" goes back to the halves, so a
+  forgotten +2 / DNF on the deciding solve can still be set (audit 2026-12-24). Versus and the Alg Trainer take over
+  what another tab saved (`storage` event), so two open tabs do not overwrite each other. `tests/e2e/versus.spec.ts`.
 - **Goals** (Tools, user request, approved prototype "Timeroni Tools" without its 30-day calendar / challenge
   grouping): daily goals (`settings.goals`, synced, Zod per goal, max 20): N solves, AoN sub X (3-100), single
   sub X, mean sub X over at least N solves, N minutes solving; each has an event and linked sessions (same
@@ -155,6 +157,9 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   `lib/server/rooms.ts` (members, results, join / poll / leave, round close, sweep, version), `lib/server/roomRoute.ts`
   (POST: size, Zod, rate limits, errors), `lib/rooms/client.ts` (identity, call, merge) and `useRoom` (polling, pause; after the
   own leave late answers are ignored, else a poll on its way reports the deleted empty room in the lobby).
+  Connection problems (audit 2026-12-24): a request ends after 15 s, an answer older than the shown version is dropped
+  (`mergeRoomState`), and the round's scramble (`useScrambleForRoom`: first player at once, the others after 3 s) is
+  made and sent again every 4 s until the room has one.
   Invite (user choice 2026-12-07, mobile quick access): "Invite" in the room opens a sheet with a QR code (`components/QrCode.tsx`,
   uqr, dark on white for cameras) and the link `/tools?tool=battle&room=CODE` (Copy Link / Share Link). The link
   opens Cube Battle with the code filled in and joins at once when this device has a name (else the name field

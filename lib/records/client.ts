@@ -3,6 +3,7 @@ import * as z from "zod/mini";
 import { getDataStore } from "@/lib/data/client";
 import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
+import { timeoutSignal } from "@/lib/platform/timeoutSignal";
 import { regionRecordsSchema, type RegionRecords } from "./records";
 
 /*
@@ -17,6 +18,7 @@ const S_OLD_KEY = "timeroni.records.v1";
 const N_MAX_AGE_MS = 24 * 3600_000;
 /** After a failed fetch, wait before the next try (offline, WCA down). */
 const N_RETRY_MS = 10 * 60_000;
+const N_TIMEOUT_MS = 30_000;
 
 const cacheSchema = z.object({ sQuery: z.string().check(z.maxLength(40)), nFetchedAt: z.number().check(z.int(), z.gte(0)), records: regionRecordsSchema });
 type Cache = z.infer<typeof cacheSchema>;
@@ -65,7 +67,7 @@ async function refresh(sQuery: string): Promise<void> {
   sInFlight = sQuery;
   try {
     // The device keeps its own copy for a day; a browser copy could be of an older version without the PRs.
-    const response = await fetch(`/api/records?${sQuery}`, { cache: "no-cache" });
+    const response = await fetch(`/api/records?${sQuery}`, { cache: "no-cache", signal: timeoutSignal(N_TIMEOUT_MS) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     writeCache({ sQuery, nFetchedAt: Date.now(), records: regionRecordsSchema.parse(await response.json()) });
     failed = null;

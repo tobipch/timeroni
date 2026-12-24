@@ -1,4 +1,5 @@
 import { getInstallTarget } from "@/lib/platform/install";
+import { timeoutSignal } from "@/lib/platform/timeoutSignal";
 import { feedbackDeviceId, markFeedbackSent } from "./hint";
 import type { FeedbackDevice, FeedbackRequest } from "./protocol";
 
@@ -9,6 +10,8 @@ export function feedbackDevice(sUa: string, nMaxTouchPoints: number): FeedbackDe
   return /Android/.test(sUa) ? "Android" : "Computer";
 }
 
+const N_TIMEOUT_MS = 20_000;
+
 /** Sends one feedback; the result is null, or the message to show (the text stays in the field). */
 export async function sendFeedback(sText: string): Promise<string | null> {
   const body: FeedbackRequest = {
@@ -18,14 +21,14 @@ export async function sendFeedback(sText: string): Promise<string | null> {
     sDeviceId: feedbackDeviceId(),
   };
   try {
-    const response = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const response = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: timeoutSignal(N_TIMEOUT_MS) });
     if (response.ok) {
       markFeedbackSent(Date.now());
       return null;
     }
     return response.status === 429 ? "That's the limit for today. Please try again tomorrow." : "Could not send. Please try again later.";
   } catch {
-    // fetch rejects only without a connection.
+    // fetch rejects only without a connection (or without an answer in time).
     return "No connection. Please try again when you are online.";
   }
 }

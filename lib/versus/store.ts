@@ -25,6 +25,20 @@ const S_EMPTY: VersusState = { aSessions: [], sActiveId: null, bSaveFailed: fals
 function load(): void {
   if (bLoaded || typeof window === "undefined") return;
   bLoaded = true;
+  readStorage();
+  // Another tab saved a session: take it over, or the next change here would write this tab's old copy over it.
+  window.addEventListener("storage", (e) => {
+    if (e.key !== S_KEY && e.key !== null) return;
+    // Each tab keeps its own open session.
+    const { sActiveId } = state;
+    state = S_EMPTY;
+    readStorage();
+    state = { ...state, sActiveId: state.aSessions.some((s) => s.id === sActiveId) ? sActiveId : null };
+    for (const listener of listeners) listener();
+  });
+}
+
+function readStorage(): void {
   try {
     const sRaw = window.localStorage.getItem(S_KEY);
     if (!sRaw) return;

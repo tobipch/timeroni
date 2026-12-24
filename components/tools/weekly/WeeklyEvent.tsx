@@ -146,11 +146,11 @@ export function WeeklyEvent({ nWeek, event, bAdmin, onClose }: { nWeek: number; 
       return answer.state;
     }
     setProblem(answer.code);
-    // Somewhere else the event went on: show how it stands now.
-    if (answer.code === "changed") {
+    // Somewhere else the event went on, or the week ended while the page was open: show how it stands now.
+    if (answer.code === "changed" || answer.code === "over") {
       const now = await callWeekly({ action: "event", week: nWeek, event });
       if (now.bOk) show(now.state);
-      setProblem("changed");
+      setProblem(answer.code);
     }
     return null;
   };

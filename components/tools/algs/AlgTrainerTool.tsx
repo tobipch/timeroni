@@ -11,7 +11,7 @@ import { dueCount, learnDay } from "@/lib/algs/learn";
 import { checkAlg } from "@/lib/algs/check";
 import { A_PUZZLES, caseSetup, getAlgSet, groupsOf, pickerPuzzleOf, setsOf, type AlgCase, type AlgSet, type PickerPuzzle } from "@/lib/algs/sets";
 import { trainSetName } from "@/lib/algs/setNames";
-import { addAttempt, dropLastAttempt, isLastOfRound, lastAttempt, loadTrainer, newRound, openRound, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withSelected, type Round, type TrainerState } from "@/lib/algs/trainer";
+import { addAttempt, dropLastAttempt, isLastOfRound, lastAttempt, loadTrainer, newRound, onTrainerSavedElsewhere, openRound, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withSelected, type Round, type TrainerState } from "@/lib/algs/trainer";
 import { scrambleForCase } from "@/lib/scramble/cubing";
 import { algOf, caseLabel, editKey, SetupLine, shortName, useEdits, type Edits } from "./algParts";
 import { CaseDiagram } from "./CaseDiagram";
@@ -22,6 +22,9 @@ import { triggerHaptic } from "@/lib/platform/haptics";
 import { onSmartCubeEvent, setSmartCubeScramble, useSmartCube } from "@/lib/platform/smartCube";
 import { algGoal } from "@/lib/smartcube/goals";
 import { SmartCubeLine, TrackedScramble } from "@/components/timer/SmartCubeLine";
+
+/** No scramble (the search worker failed to load): the next try. */
+const N_SCRAMBLE_RETRY_MS = 5000;
 
 interface Attempt {
   sCase: string;
@@ -70,6 +73,8 @@ export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
     setState(next);
     saveTrainer(next);
   };
+  // The set stays the one open here.
+  useEffect(() => onTrainerSavedElsewhere(() => setState((own) => ({ ...loadTrainer(), sSet: own.sSet }))), []);
   const sPuzzleName = A_PUZZLES.find((p) => p.puzzle === puzzle)?.sName ?? "";
 
   return (
@@ -526,11 +531,18 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
     if (!sCase || !c) return;
     const nId = ++nRequest.current;
     setAttempt({ sCase, sScramble: null });
-    scrambleForCase(caseSetup(set, c, trainer.bAuf))
-      .then((sScramble) => {
-        if (nId === nRequest.current) setAttempt({ sCase, sScramble });
-      })
-      .catch((error: unknown) => getDataStore().logError("Alg Trainer scramble", String(error)));
+    const make = () => {
+      if (nId !== nRequest.current) return;
+      scrambleForCase(caseSetup(set, c, trainer.bAuf))
+        .then((sScramble) => {
+          if (nId === nRequest.current) setAttempt({ sCase, sScramble });
+        })
+        .catch((error: unknown) => {
+          getDataStore().logError("Alg Trainer scramble", String(error));
+          window.setTimeout(make, N_SCRAMBLE_RETRY_MS);
+        });
+    };
+    make();
   };
   const nextRef = useRef(next);
   useEffect(() => {

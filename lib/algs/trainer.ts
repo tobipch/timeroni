@@ -55,6 +55,15 @@ export function loadTrainer(): TrainerState {
   }
 }
 
+/** Calls back when another tab saved the trainer's state: writing this tab's old copy later would drop its times. */
+export function onTrainerSavedElsewhere(listener: () => void): () => void {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === S_KEY || e.key === null) listener();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}
+
 export function saveTrainer(state: TrainerState): void {
   try {
     localStorage.setItem(S_KEY, JSON.stringify(state));

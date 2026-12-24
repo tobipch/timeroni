@@ -137,7 +137,8 @@ async function eventState(db: Db, deps: WeeklyDeps, user: WeeklyUser, nWeek: num
   const aEntries = await loadEntries(db, nWeek, event);
   const mine = aEntries.find((entry) => entry.sUserId === user.sId);
   const aDone = doneOf(mine?.aAttempts ?? []);
-  const open = mine?.aAttempts.find((a) => a.doneAt === null);
+  // After the grace time an open attempt cannot be finished any more: the ranking shows instead of its timer.
+  const open = nNow < weekEndMs(nWeek) + N_WEEK_GRACE_MS ? mine?.aAttempts.find((a) => a.doneAt === null) : undefined;
   const bOver = nNow >= weekEndMs(nWeek);
   const bFinished = aDone.length >= weeklyFormat(event).nAttempts;
   let aScrambles: string[] = [];

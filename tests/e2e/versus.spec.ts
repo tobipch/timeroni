@@ -98,6 +98,12 @@ test("versus: two players, same scramble, score, celebration, session to 2 point
   await expect(page.getByTestId("versus-score")).toHaveText(/^0:2/);
   const win = page.getByTestId("versus-session-win");
   await expect(win).toContainText("BOB WINS THE SESSION", { timeout: 10_000 });
+  // The deciding penalty can still be corrected: Bob's DNF gives Ann the round, and the game goes on.
+  await win.getByRole("button", { name: "Correct a penalty" }).click();
+  await page.getByRole("group", { name: "Bob: penalty" }).getByRole("button", { name: "DNF" }).click();
+  await expect(page.getByTestId("versus-score")).toHaveText(/^1:1/);
+  await expect(page.getByTestId("versus-round")).toHaveText("Round 3", { timeout: 10_000 });
+  await page.getByRole("group", { name: "Bob: penalty" }).getByRole("button", { name: "OK" }).click();
   await win.getByRole("button", { name: "Back to the list" }).click();
 
   // The list keeps the session and its score across a reload (of the Tools list; /tools#versus reopens the tool).

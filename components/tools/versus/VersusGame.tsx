@@ -194,6 +194,9 @@ export function VersusGame({ session, onClose }: { session: VersusSession; onClo
   const openRound = last && (!last.results[0] || !last.results[1]) ? last : null;
   const winner = sessionWinner(session);
   const [nA, nB] = score(session.rounds);
+  // The end can hang on a forgotten +2: the result steps aside for the penalty buttons.
+  const [bCorrecting, setCorrecting] = useState(false);
+  if (bCorrecting && winner === null) setCorrecting(false);
 
   // A new round when none is open, nothing is being celebrated and a scramble is there.
   useEffect(() => {
@@ -283,12 +286,12 @@ export function VersusGame({ session, onClose }: { session: VersusSession; onClo
         </span>
       </div>
       <VersusHalf {...halfProps(1)} />
-      {winner !== null && !celebration && <SessionWin session={session} winner={winner} nA={nA} nB={nB} onClose={onClose} />}
+      {winner !== null && !celebration && !bCorrecting && <SessionWin session={session} winner={winner} nA={nA} nB={nB} onCorrect={() => setCorrecting(true)} onClose={onClose} />}
     </div>
   );
 }
 
-function SessionWin({ session, winner, nA, nB, onClose }: { session: VersusSession; winner: RoundOutcome; nA: number; nB: number; onClose: () => void }) {
+function SessionWin({ session, winner, nA, nB, onCorrect, onClose }: { session: VersusSession; winner: RoundOutcome; nA: number; nB: number; onCorrect: () => void; onClose: () => void }) {
   useEffect(() => {
     launchConfetti(window.innerWidth / 2, window.innerHeight / 2);
     triggerHaptic("success");
@@ -303,6 +306,9 @@ function SessionWin({ session, winner, nA, nB, onClose }: { session: VersusSessi
       </p>
       <button type="button" className="rounded-xl bg-accent px-6 py-2.5 font-semibold text-white" onClick={onClose}>
         Back to the list
+      </button>
+      <button type="button" className="h-11 px-4 font-semibold text-accent-text" onClick={onCorrect}>
+        Correct a penalty
       </button>
     </div>
   );

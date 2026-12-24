@@ -1,4 +1,5 @@
 import * as z from "zod/mini";
+import { timeoutSignal } from "@/lib/platform/timeoutSignal";
 import { weeklyErrorSchema, weeklyResponseSchema, type WeeklyError, type WeeklyEventState, type WeeklyOverview, type WeeklyRequest } from "./protocol";
 import { A_WEEKLY_EVENTS, timeLeftText, weeklyFormat, weekOf, type WeeklyEventId } from "./rules";
 
@@ -9,14 +10,17 @@ export type WeeklyResult<T> = { bOk: true; state: T } | { bOk: false; code: Week
 
 type Answer<R extends WeeklyRequest> = R extends { action: "list" } ? WeeklyOverview : WeeklyEventState;
 
+/** Longer than the server may take (60 s): the first person of the week waits for the scrambles. */
+const N_TIMEOUT_MS = 65_000;
+
 export async function callWeekly<R extends WeeklyRequest>(request: R): Promise<WeeklyResult<Answer<R>>> {
   let response: Response;
   let body: unknown;
   try {
-    response = await fetch("/api/weekly", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), cache: "no-store" });
+    response = await fetch("/api/weekly", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), cache: "no-store", signal: timeoutSignal(N_TIMEOUT_MS) });
     body = await response.json();
   } catch {
-    // No connection, or a page instead of JSON (a hotel Wi-Fi): the caller offers to try again.
+    // No connection, no answer in time, or a page instead of JSON (a hotel Wi-Fi): the caller offers to try again.
     return { bOk: false, code: "offline" };
   }
   if (!response.ok) {

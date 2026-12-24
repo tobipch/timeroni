@@ -274,6 +274,9 @@ export function FmcEntry({ sSessionId, sScramble, lastSolve, onSave }: { sSessio
   );
 }
 
+/** A scramble could not be made (the search worker failed to load): the next try. */
+const N_SCRAMBLE_RETRY_MS = 5000;
+
 export interface MultiEntryResult {
   solved: number;
   attempted: number;
@@ -301,6 +304,7 @@ export function MultiEntry({ sSessionId, lastSolve, onSave }: { sSessionId: stri
   // One 3BLD scramble per cube, made one after the other; a new count or a saved attempt starts over.
   useEffect(() => {
     let bCurrent = true;
+    let nRetry = 0;
     const open = loadMultiAttempt(sSessionId);
     const aMade: string[] = open?.nCubes === nCubes ? [...open.aScrambles] : [];
     const next = () => {
@@ -313,11 +317,15 @@ export function MultiEntry({ sSessionId, lastSolve, onSave }: { sSessionId: stri
           saveMultiAttempt({ sSessionId, nCubes, aScrambles: aMade });
           next();
         })
-        .catch((error: unknown) => getDataStore().logError("MultiBLD scrambles", String(error)));
+        .catch((error: unknown) => {
+          getDataStore().logError("MultiBLD scrambles", String(error));
+          if (bCurrent) nRetry = window.setTimeout(next, N_SCRAMBLE_RETRY_MS);
+        });
     };
     next();
     return () => {
       bCurrent = false;
+      window.clearTimeout(nRetry);
     };
   }, [nCubes, sBatch, sSessionId]);
 

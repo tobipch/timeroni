@@ -54,7 +54,7 @@ conventions apply here too.
     `bSettingsDirty` until uploaded; device state (active session, hints, backup reminder) stays local.
   - Triggers (`startSync` in AppShell): start, every data / settings change (5 s debounce), `online`,
     `visibilitychange`; never while a solve runs (`isPaused`; an answer arriving during a solve is dropped and the round repeated); one sync across tabs (Web Locks,
-    `ifAvailable`); backoff 2 s ... 5 min; 401 = signed out. Status in the Settings Account card (Synced /
+    `ifAvailable`); a request without an answer ends after 60 s (else it would hold the lock of every tab); backoff 2 s ... 5 min; 401 = signed out. Status in the Settings Account card (Synced /
     Changes waiting / Syncing / Offline / Sync failed) with Sync Now and Sign Out.
   - Without `AUTH_WCA_ID`, `AUTH_WCA_SECRET`, `AUTH_SECRET` and a database URL the API answers 503 and the
     card says "Sign-in is not available yet." Empty trash stays local (tombstones remain on the server). With an

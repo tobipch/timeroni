@@ -302,3 +302,18 @@ test.describe("server mocked", () => {
     expect((aPollsWaiting[4] ?? Infinity) - (aPollsWaiting[0] ?? 0)).toBeLessThan(7000);
   });
 });
+
+test("a scramble that does not reach the server is sent again", async ({ browser }) => {
+  test.skip(!bDb, "needs E2E_DATABASE_URL (MariaDB) for the rooms");
+  const a = await device(browser, "Anna");
+  let nLost = 0;
+  await a.route("**/api/battle", async (route) => {
+    const { action } = route.request().postDataJSON() as { action: string };
+    if (action !== "scramble" || nLost > 0) return route.fallback();
+    nLost++;
+    await route.abort();
+  });
+  await a.getByRole("button", { name: "Create room" }).click();
+  await expect(a.getByTestId("cb-scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+  expect(nLost).toBe(1);
+});

@@ -40,7 +40,7 @@ function Dots({ nLevel }: { nLevel: number }) {
 
 function ProgressBar({ nPart }: { nPart: number }) {
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-muted/25" aria-hidden="true">
+    <div className="h-2 w-full shrink-0 overflow-hidden rounded-full bg-muted/25" aria-hidden="true">
       <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${nPart * 100}%` }} />
     </div>
   );
@@ -195,7 +195,11 @@ export function LearnSession({ set, sSetKey, aCases, edits, onBack }: Props & { 
   );
 }
 
-const S_CARD_COLUMN = "mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col items-center gap-4 overflow-y-auto px-4 pt-1 pb-4 text-center";
+/** Phone on its side: the picture is smaller (it had shrunk away completely) and stands beside the timer. */
+const S_PICTURE = "shrink-0 [@media(max-height:500px)]:[&>svg]:size-[120px]";
+/** The picture above its texts, on a phone on its side next to them. */
+const S_CARD_BODY = "flex flex-col items-center gap-4 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-8";
+const S_CARD_COLUMN = "mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col items-center gap-4 [@media(max-height:500px)]:gap-2 overflow-y-auto px-4 pt-1 pb-4 text-center";
 const S_ALG = "font-mono text-[22px] leading-snug font-semibold text-balance break-words [word-spacing:2px]";
 
 function NewCard({ set, c, edits, top, onSeen }: Omit<Props, "sSetKey"> & { c: AlgCase; top: ReactNode; onSeen: () => void }) {
@@ -205,15 +209,19 @@ function NewCard({ set, c, edits, top, onSeen }: Omit<Props, "sSetKey"> & { c: A
       <div className={S_CARD_COLUMN} data-testid="learn-new">
         {top}
         <div>
-          <p className="text-[15px] text-muted">New case</p>
+          <p className="text-[15px] text-muted [@media(max-height:500px)]:hidden">New case</p>
           <h2 className="text-[28px] leading-tight font-bold">{caseLabel(set, c.sName)}</h2>
         </div>
-        <CaseDiagram set={set} c={c} nSize={150} />
-        <div>
-          <p className={S_ALG}>{sAlg}</p>
-          <SetupLine set={set} c={c} sAlg={sAlg} sClass="mt-2 text-[15px]" />
+        <div className={S_CARD_BODY}>
+          <div className={S_PICTURE}>
+            <CaseDiagram set={set} c={c} nSize={150} />
+          </div>
+          <div>
+            <p className={S_ALG}>{sAlg}</p>
+            <SetupLine set={set} c={c} sAlg={sAlg} sClass="mt-2 text-[15px]" />
+            <p className="mt-4 text-[15px] text-muted [@media(max-height:500px)]:mt-2">Do it slowly a few times until it feels right.</p>
+          </div>
         </div>
-        <p className="text-[15px] text-muted">Do it slowly a few times until it feels right.</p>
       </div>
       <footer className={S_FOOTER}>
         <button type="button" className={`${S_MAIN_BUTTON} bg-accent text-white`} onClick={onSeen}>
@@ -252,16 +260,22 @@ function AskCard({ set, c, edits, top, nLevel, onRate }: Omit<Props, "sSetKey"> 
       <>
         <div className={S_CARD_COLUMN} data-testid="learn-answer">
           {top}
-          <CaseDiagram set={set} c={c} nSize={150} />
-          <div>
-            <h2 className="text-[28px] leading-tight font-bold">{caseLabel(set, c.sName)}</h2>
-            {answer.nMs !== null && (
-              <p className="font-mono text-xl" data-testid="learn-time">
-                {formatMs(answer.nMs, nDp)}
-              </p>
-            )}
+          <div className={S_CARD_BODY}>
+            <div className={S_PICTURE}>
+              <CaseDiagram set={set} c={c} nSize={150} />
+            </div>
+            <div className="flex flex-col gap-4">
+              <div>
+                <h2 className="text-[28px] leading-tight font-bold">{caseLabel(set, c.sName)}</h2>
+                {answer.nMs !== null && (
+                  <p className="font-mono text-xl" data-testid="learn-time">
+                    {formatMs(answer.nMs, nDp)}
+                  </p>
+                )}
+              </div>
+              <p className={S_ALG}>{sAlg}</p>
+            </div>
           </div>
-          <p className={S_ALG}>{sAlg}</p>
         </div>
         <footer className={S_FOOTER}>
           <p className="pb-2.5 text-center text-[15px] text-muted">How did it go?</p>
@@ -288,16 +302,20 @@ function AskCard({ set, c, edits, top, nLevel, onRate }: Omit<Props, "sSetKey"> 
     <div ref={elRoot} className="timer-root relative flex min-h-0 flex-1 flex-col overflow-hidden" data-phase="idle" data-testid="learn-ask">
       <div ref={elSurface} className="absolute inset-0" aria-hidden="true" data-testid="learn-surface" />
       <div className="pointer-events-none relative mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col items-center gap-3 px-4 pt-1 text-center">
-        <div className="hide-when-active flex w-full flex-col items-center gap-4">
-          {top}
-          <CaseDiagram set={set} c={c} nSize={150} />
-          <SetupLine set={set} c={c} sAlg={sAlg} sClass="text-[15px]" />
-        </div>
-        <div className="flex min-h-[110px] flex-1 flex-col items-center justify-center gap-2">
-          <div ref={elTime} className="time-display leading-none">
-            {formatMs(0, nDp)}
+        <div className="hide-when-active flex w-full flex-col items-center gap-4">{top}</div>
+        <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-3 [@media(max-height:500px)]:flex-row">
+          <div className="hide-when-active flex flex-col items-center gap-4 [@media(max-height:500px)]:flex-1 [@media(max-height:500px)]:gap-2">
+            <div className={S_PICTURE}>
+              <CaseDiagram set={set} c={c} nSize={150} />
+            </div>
+            <SetupLine set={set} c={c} sAlg={sAlg} sClass="text-[15px]" />
           </div>
-          <p className="hide-when-active text-[15px] text-muted">Hold and release to start, tap to stop</p>
+          <div className="flex min-h-[110px] flex-1 flex-col items-center justify-center gap-2">
+            <div ref={elTime} className="time-display leading-none">
+              {formatMs(0, nDp)}
+            </div>
+            <p className="hide-when-active text-[15px] text-muted">Hold and release to start, tap to stop</p>
+          </div>
         </div>
       </div>
       <footer className={`hide-when-active pointer-events-auto relative ${S_FOOTER}`}>

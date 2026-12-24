@@ -7,9 +7,6 @@ import type { EventId } from "@/lib/scramble/events";
 import type { CbMode } from "@/lib/battle/rules";
 import { openMatchOf, type CupDraw, type CupWins } from "@/lib/battle/tournament";
 
-/** Other devices send the scramble only if the first player's did not arrive by then. */
-export const N_SCRAMBLE_BACKUP_MS = 3000;
-
 interface CupAt {
   nId: number;
   nCupRound: number;

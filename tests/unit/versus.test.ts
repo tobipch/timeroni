@@ -42,13 +42,13 @@ describe("versus store", () => {
   beforeEach(() => {
     // Node has no window: a Map-backed localStorage stands in.
     const mStore = new Map<string, string>();
-    vi.stubGlobal("window", {
+    vi.stubGlobal("window", Object.assign(new EventTarget(), {
       localStorage: {
         getItem: (k: string) => mStore.get(k) ?? null,
         setItem: (k: string, v: string) => void mStore.set(k, v),
         clear: () => mStore.clear(),
       },
-    });
+    }));
     resetVersusStoreForTests();
   });
 
@@ -88,15 +88,30 @@ describe("versus store", () => {
     expect(getVersusState().aSessions).toEqual([]);
   });
 
+  it("takes over what another tab saved, and keeps its own open session", () => {
+    const own = createVersusSession({ name: "Own", players: ["x", "y"], event: "333", nTarget: null });
+    const stored = JSON.parse(window.localStorage.getItem("timeroni.versus.v1") ?? "{}") as { aSessions: VersusSession[]; sActiveId: string | null };
+    const other = { ...own, id: "other", name: "Other tab" };
+    window.localStorage.setItem("timeroni.versus.v1", JSON.stringify({ aSessions: [other, ...stored.aSessions], sActiveId: "other" }));
+    window.dispatchEvent(Object.assign(new Event("storage"), { key: "timeroni.versus.v1" }));
+    expect(getVersusState().sActiveId).toBe(own.id);
+    startRound(own.id, "R U");
+    const after = JSON.parse(window.localStorage.getItem("timeroni.versus.v1") ?? "{}") as { aSessions: VersusSession[] };
+    expect(after.aSessions.map((s) => [s.name, s.rounds.length])).toEqual([["Other tab", 0], ["Own", 1]]);
+    // Something else changed: nothing happens.
+    window.dispatchEvent(Object.assign(new Event("storage"), { key: "other" }));
+    expect(getVersusState().aSessions).toHaveLength(2);
+  });
+
   it("a failed save is reported and the change stays in memory", () => {
-    vi.stubGlobal("window", {
+    vi.stubGlobal("window", Object.assign(new EventTarget(), {
       localStorage: {
         getItem: () => "not json",
         setItem: () => {
           throw new Error("quota");
         },
       },
-    });
+    }));
     resetVersusStoreForTests();
     const vError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     createVersusSession({ name: "A", players: ["x", "y"], event: "333", nTarget: null });

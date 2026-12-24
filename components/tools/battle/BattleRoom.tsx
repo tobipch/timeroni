@@ -5,6 +5,7 @@ import { Modal } from "@/components/Modal";
 import { PuzzleIcon } from "@/components/PuzzleIcon";
 import { PlayerList, RoomBar, RoomSwitch, S_DANGER, S_PRIMARY, S_ROOM_CARD, S_ROOM_COLUMN, S_SHEET_CARD, Segmented } from "@/components/tools/RoomParts";
 import { RoomTimer, type RoomTimerTexts } from "@/components/tools/RoomTimer";
+import { useScrambleForRoom } from "@/components/tools/useScrambleForRoom";
 import type { CbIdentity } from "@/lib/battle/client";
 import { lastRoundOf, type RoomProblem } from "@/lib/rooms/client";
 import type { CbRoomState } from "@/lib/battle/protocol";
@@ -15,14 +16,13 @@ import { getDataStore, useData } from "@/lib/data/client";
 import type { Penalty } from "@/lib/timer/time";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { triggerHaptic } from "@/lib/platform/haptics";
-import { generateScramble } from "@/lib/scramble/cubing";
 import { A_TIMED_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
 import { usePrecision } from "@/lib/settings/settings";
 import { formatAverageMs, formatMs } from "@/lib/timer/time";
 import { CompareTable, RoundsTable, StandingsTable, WaitingCompare } from "./Compare";
 import { InviteSheet } from "./InviteSheet";
 import { CupMatch, CupOverview, CupSetup } from "./Tournament";
-import { N_SCRAMBLE_BACKUP_MS, useBattleRoom } from "./useBattleRoom";
+import { useBattleRoom } from "./useBattleRoom";
 
 interface Props {
   identity: CbIdentity;
@@ -212,35 +212,14 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
   const aWaitingFor = aRequired.filter((m) => !setSubmitted.has(m.pid) && m.pid !== identity.pid).map((m) => m.name);
 
   // The open round has no scramble yet: the first active player's device makes one, the others step in later.
-  const sendScrambleRef = useRef(room.sendScramble);
-  useEffect(() => {
-    sendScrambleRef.current = room.sendScramble;
-  });
-  const bFirst = aActive[0]?.pid === identity.pid;
-  const bNeedScramble = state.sScramble === null && bMeActive && !bCup;
   const { nRound, event } = state;
-  useEffect(() => {
-    if (!bNeedScramble) return;
-    let bCancelled = false;
-    const nTimeout = window.setTimeout(
-      () => {
-        generateScramble(event).then(
-          (sScramble) => {
-            if (!bCancelled) void sendScrambleRef.current(nRound, event, sScramble);
-          },
-          (cause: unknown) => {
-            // The scramble worker failed: another device (or the next poll) provides it.
-            console.warn("Battle scramble failed:", cause);
-          },
-        );
-      },
-      bFirst ? 0 : N_SCRAMBLE_BACKUP_MS,
-    );
-    return () => {
-      bCancelled = true;
-      window.clearTimeout(nTimeout);
-    };
-  }, [bNeedScramble, bFirst, nRound, event]);
+  useScrambleForRoom({
+    bNeeded: state.sScramble === null && bMeActive && !bCup,
+    bFirst: aActive[0]?.pid === identity.pid,
+    event,
+    sFor: String(nRound),
+    send: (sScramble) => room.sendScramble(nRound, event, sScramble),
+  });
 
   // Someone else switched the event or the mode: a short notice.
   const [toast, setToast] = useState<{ nKey: number; sText: string } | null>(null);
