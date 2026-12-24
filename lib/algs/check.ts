@@ -1,6 +1,7 @@
 import { ftoCase, ftoSolves, parseFto } from "./fto";
 import { nxnCase, nxnSolves, parseNxn, type NxnGoal } from "./nxn";
 import { applyPyraminxAlg, encodePyraminx, invertPyraminxAlg } from "./pyraminx";
+import { parseSq1, sq1Solves } from "./sq1";
 import { parseSkewb, skewbCase, skewbSolves } from "./skewb";
 import type { AlgCase, AlgSet } from "./sets";
 import { solvedPyraminx } from "@/lib/scramble/pyraminx";
@@ -8,7 +9,7 @@ import { solvedPyraminx } from "@/lib/scramble/pyraminx";
 /*
  * Checks a typed algorithm against a case (Alg Trainer, Algs tab): it has to solve the case on a virtual
  * puzzle, with turns of the top (and on 2x2 the bottom) before and after. OLL, COLL and CMLL only need
- * their part solved.
+ * their part solved; Square-1 PBL leaves the middle layer out.
  */
 
 export type AlgCheck = { bOk: true } | { bOk: false; sWhy: string };
@@ -47,6 +48,12 @@ export function checkAlg(set: AlgSet, c: AlgCase, sAlg: string): AlgCheck {
     const parsed = parseSkewb(sAlg);
     if ("sBad" in parsed) return bad(parsed.sBad);
     bSolves = skewbSolves(cached(set, c, () => skewbCase(c.sBase)), sAlg);
+  } else if (set.puzzle === "sq1") {
+    const parsed = parseSq1(sAlg);
+    if ("sBad" in parsed) return bad(parsed.sBad);
+    const result = sq1Solves(c.sBase, sAlg);
+    if (result === "blocked") return { bOk: false, sWhy: "A slice is blocked" };
+    bSolves = result;
   } else if (set.puzzle === "fto") {
     const parsed = parseFto(sAlg);
     if ("sBad" in parsed) return bad(parsed.sBad);

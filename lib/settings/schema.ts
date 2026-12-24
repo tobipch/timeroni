@@ -18,7 +18,7 @@ export const algEditsSchema = z.catch(
       Object.fromEntries(
         Object.entries(m)
           .filter((e): e is [string, string] => /^[a-z0-9]{2,8}:.{1,32}$/.test(e[0]) && typeof e[1] === "string" && e[1].trim().length > 0 && e[1].length <= 300)
-          .slice(0, 2000),
+          .slice(0, 4000),
       ),
     ),
   ),

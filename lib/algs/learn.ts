@@ -31,7 +31,7 @@ export const learnStateSchema = z.catch(
     z.record(z.string(), z.unknown()),
     z.transform((m) => {
       const out: Record<string, LearnEntry> = {};
-      for (const [sKey, raw] of Object.entries(m).slice(0, 3000)) {
+      for (const [sKey, raw] of Object.entries(m).slice(0, 4000)) {
         const parsed = entrySchema.safeParse(raw);
         if (parsed.success && /^[a-z0-9]{2,8}:.{1,40}$/.test(sKey)) out[sKey] = parsed.data;
       }

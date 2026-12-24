@@ -87,7 +87,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   algorithm backwards (also of an own one), rotations included, so the algorithm starts from exactly there; 5x5 and
   FTO show the stored set-up without rotations. A test sets up every listed algorithm on the virtual puzzles.
 - **Alg Trainer rebuild** (user request, approved prototype 2, 2026-12-10). Navigation: puzzle list (3x3, One Handed, 2x2,
-  Pyraminx, Skewb, 5x5, FTO) -> set list (description, case count) -> cases. It opens on the puzzle list (user
+  Pyraminx, Skewb, Square-1, 5x5, FTO) -> set list (description, case count) -> cases. It opens on the puzzle list (user
   request 2026-12-20; before: the cases of the last set, which stays marked in its set list). The way back is a
   labelled button ("< Puzzles" on a set list, "< 3x3" on the cases; user report "I can't exit from an event,
   I'm stuck": the bare chevron next to the puzzle name did not read as a button). The Start button ("Start .
@@ -102,7 +102,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   user's sheets) and "Your own": live check (`lib/algs/check.ts`: parse, then the algorithm must reach the
   set's goal from the case state up to AUF, with y / U pre-moves as the set allows), Save only when it solves,
   "Reset to default"; picking the default removes the edit. Edits live in the setting `algEdits` ("set:case" ->
-  algorithm, max 2000, Zod drops bad entries one by one), sync like the other settings and go into the
+  algorithm, max 4000, Zod drops bad entries one by one), sync like the other settings and go into the
   Timeroni backup (optional `algEdits`; import merges, the device's own edits win). The reveal after an attempt
   shows the edited algorithm with the tag "YOUR ALG"; TCP also shows the recognition note.
   Defaults of the old sets: the top-voted speedcubedb algorithm, deduplicated alternatives by votes (AUF / y
@@ -115,8 +115,8 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   set's default choice), **5x5 L2E** 13
   (speedcubedb; only the case is scrambled: the case's set-up from solved with random U turns around it, no
   3x3 scramble on top, user decision), **FTO TCP** 18 (user's document; our own diagrams, its images are not
-  copied; recognition text kept as note; set-up from solved with random U turns). FTO L3T and Square-1 OBL /
-  PBL were left out (no sheet). Data in `lib/algs/data/{skns,skeg2,l2e,tcp}.ts` and `*Algs.ts`, written once by
+  copied; recognition text kept as note; set-up from solved with random U turns). FTO L3T and Square-1 OBL were left out
+  (no sheet). Data in `lib/algs/data/{skns,skeg2,l2e,tcp}.ts` and `*Algs.ts`, written once by
   a throw-away script from the sheets and speedcubedb; edit the files directly.
   Skewb model (`lib/algs/skewb.ts`): sheet notation R / B / F / L = top corners, r / b / f / l the bottom
   corners under them, every plain move clockwise, S = R' F R F', H = F R' F' R. The sheets do not state their
@@ -127,6 +127,21 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   to the bottom. FTO (`fto.ts`): CIF-like notation with wide (w) and slice (s) turns; a set-up is reduced to
   face turns by search (net rotation must be identity). 5x5 (`nxn.ts`): general NxN model, SiGN (r = second
   layer on N>3), set-ups with rotations folded into the face names ("3R", "2L'").
+- **Square-1 PBL** (user request 2026-12-24 with the sheet "Daniel's Public PBL Doc", Karnaukh and others): 967 cases
+  (44 top x 44 bottom of the same parity, without solved), 2445 algorithms, puzzle after Skewb. Data
+  `lib/algs/data/sq1pbl.ts`, written once from the sheet's tabs (tab = top case, row = bottom case; its "Raw Algs"
+  tab lists the moves that set a case up, not the solutions). Every algorithm was run on the virtual puzzle; 20 of
+  the sheet's lines use shorthand its help does not explain (`FF`, `bJJ+E2`, `OaOpp`) and were left out, each of
+  those cases has others. `lib/algs/sq1.ts` reads Karnaukh notation and plain turns (own algorithms: either),
+  a case is the pair of layers up to turns; the middle layer does not count. Shown: the sheet's notation, below it
+  "Turns 1,0/5,-1/..." and "Setup". Picture: top from above, bottom from below (front up), turned as the shown
+  algorithm needs them (checked against the sheet's angle column, 813 of 813), so every alternative has its own.
+  Scramble (`square1CaseScramble`, solver worker): own solver with 2-3 random turns first, always out of the cube
+  shape, about 11 slices, and the middle layer such that the algorithm shown leaves it solved; ways with two
+  slices that cancel ("/ /") are not taken, also in the Square-1 scramble types. Groups by slices of the
+  default ("Up to 5 slices" = 63 cases chosen at the start and first in Learn, the sheet's advice). Sets
+  with `aGroups` fold their cases by subgroup (`FoldedCases`): one list of 967 pictures is too long. Saved case
+  lists hold 2000 names (500 before, "All" would have been lost), `algEdits` and `algLearn` 4000 entries.
 - **Learn mode** (Alg Trainer, tabs Train | Learn | Algs, user request and approved prototype 2026-12-23): spaced
   repetition per set. Rules in `lib/algs/learn.ts` (pure): level 0 to 5, next day after 0 / 1 / 3 / 7 / 14 / 30 days;
   "Knew it" +1, "Slow" keeps the level (at least 1), "Forgot" back to 0 and again in the same round; from level 4 a

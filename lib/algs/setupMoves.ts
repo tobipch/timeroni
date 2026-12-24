@@ -1,4 +1,5 @@
 import type { AlgCase, AlgSet } from "./sets";
+import { sq1Setup } from "./sq1";
 
 /** The opposite turn of one move; nOrder = turns until the layer is back (0: only the direction flips). */
 function invertMove(sMove: string, nOrder: number): string {
@@ -17,6 +18,7 @@ function invertMove(sMove: string, nOrder: number): string {
  */
 export function setupMoves(set: AlgSet, c: AlgCase, sAlg: string): string {
   if (c.sSetup) return c.sSetup;
+  if (set.puzzle === "sq1") return sq1Setup(sAlg, true);
   const bThirds = set.puzzle === "skewb" || set.puzzle === "pyram";
   return sAlg
     .replace(/[\u2018\u2019]/g, "'")

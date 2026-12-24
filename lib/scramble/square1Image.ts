@@ -71,6 +71,29 @@ const CORNER: Point[][] = [
   [[h, -h], [h, -h * t], [H, -H * t], [H, -H]],
 ];
 
+/** Polygons of one layer, centred at x = 0 and nCentreY. */
+function layerPolygons(aUnits: readonly number[], bBottom: boolean, nCentreY: number): Square1Polygon[] {
+  const aOut: Square1Polygon[] = [];
+  for (let u = bBottom ? 12 : 0; u < (bBottom ? 24 : 12); u++) {
+    const p = aUnits[u] as number;
+    const nPrevUnit = u < 12 ? (u + 11) % 12 : 12 + ((u - 1) % 12);
+    if (aUnits[nPrevUnit] === p) continue;
+    const piece = A_PIECES[p] as (typeof A_PIECES)[number];
+    const bCorner = piece.aSides.length === 2;
+    const nTurn = unitStart(u) - (bCorner ? 15 : -15);
+    (bCorner ? CORNER : EDGE).forEach((a, i) => {
+      aOut.push({ aPoints: place(a, nTurn, nCentreY), sColour: M_COLOURS[i === 0 ? piece.sFace : (piece.aSides[i - 1] as Side)] });
+    });
+  }
+  return aOut;
+}
+
+/** Top (seen from above) and bottom (from below, front up), each around 0, 0 and N_OUTER to every side (Alg Trainer). */
+export function square1Layers(sScramble: string): { aTop: Square1Polygon[]; aBottom: Square1Polygon[] } {
+  const { aUnits } = applySquare1(solvedSquare1(), sScramble);
+  return { aTop: layerPolygons(aUnits, false, 0), aBottom: layerPolygons(aUnits, true, 0) };
+}
+
 /** Polygons of the puzzle after a scramble (throws on an illegal slash, as applySquare1). */
 export function square1Polygons(sScramble: string): Square1Polygon[] {
   const { aUnits, nMiddle } = applySquare1(solvedSquare1(), sScramble);
@@ -81,17 +104,5 @@ export function square1Polygons(sScramble: string): Square1Polygon[] {
   const strip = (x0: number, x1: number): Point[] => [[x0, nTop], [x1, nTop], [x1, nTop + N_MIDDLE], [x0, nTop + N_MIDDLE]];
   aOut.push({ aPoints: strip(-H, nCut), sColour: M_COLOURS.F });
   aOut.push(nMiddle === 0 ? { aPoints: strip(nCut, H), sColour: M_COLOURS.F } : { aPoints: strip(nCut, nCut + H + nCut), sColour: M_COLOURS.B });
-  for (let u = 0; u < 24; u++) {
-    const p = aUnits[u] as number;
-    const nPrevUnit = u < 12 ? (u + 11) % 12 : 12 + ((u - 1) % 12);
-    if (aUnits[nPrevUnit] === p) continue;
-    const piece = A_PIECES[p] as (typeof A_PIECES)[number];
-    const bCorner = piece.aSides.length === 2;
-    const nCentreY = u < 12 ? 0 : N_BOTTOM_Y;
-    const nTurn = unitStart(u) - (bCorner ? 15 : -15);
-    (bCorner ? CORNER : EDGE).forEach((a, i) => {
-      aOut.push({ aPoints: place(a, nTurn, nCentreY), sColour: M_COLOURS[i === 0 ? piece.sFace : (piece.aSides[i - 1] as Side)] });
-    });
-  }
-  return aOut;
+  return [...aOut, ...layerPolygons(aUnits, false, 0), ...layerPolygons(aUnits, true, N_BOTTOM_Y)];
 }

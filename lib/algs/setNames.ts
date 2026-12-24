@@ -13,7 +13,11 @@ export const M_ALG_SET_NAMES = {
   skeg2: "EG2",
   l2e: "L2E",
   tcp: "TCP",
+  sq1pbl: "PBL",
 } as const;
+
+/** Square-1 PBL, the cases chosen at the start: the sheet says to learn these first. */
+export const S_SQ1PBL_FIRST = "Up to 5 slices";
 
 /*
  * One Handed (user request 2026-12-20): the 3x3 sets with the same cases and algorithms, trained under their

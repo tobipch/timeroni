@@ -54,6 +54,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
   {
     sDate: "2026-12-24",
     aItems: [
+      { icon: "cube", area: "tools", sName: "Square-1 PBL in the Alg Trainer", sText: "All 967 cases with their algorithms, both layers in one picture. Train, learn or look them up: Alg Trainer > Square-1." },
       { icon: "camel", area: "tools", sName: "New secret in Manchester Prestige", sText: "Win the story on Hard or Extreme and you find an old ticket. It is good for one try, and nobody knows what is on it." },
       { icon: "crown", area: "tools", sName: "Weekly Competition", sText: "The same scrambles for everyone, every week, all WCA events and FTO. Sign in with WCA, then Sessions > Tools." },
       { icon: "battle", area: "tools", sName: "Tournament in Cube Battle", sText: "Knockout with your friends: everyone gets a bracket and the winner of each match goes on. Pick Tournament in the room." },

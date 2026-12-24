@@ -3,6 +3,8 @@ import { decodeState, topStickers, type Face, type TopStickers } from "@/lib/alg
 import { ftoNet, type FtoFace } from "@/lib/algs/fto";
 import { A_PYRAMINX_SPOTS, netCorners } from "@/lib/algs/pyraminx";
 import { pyraminxCaseStickers, type AlgCase, type AlgSet } from "@/lib/algs/sets";
+import { sq1Setup } from "@/lib/algs/sq1";
+import { square1Layers, type Square1Polygon } from "@/lib/scramble/square1Image";
 
 /** Cube colours held yellow top, green front. */
 const M_FACE_COLOUR: Record<Face, string> = {
@@ -164,11 +166,33 @@ function FtoNet({ sState, nSize }: { sState: string; nSize: number }) {
   );
 }
 
+/** One Square-1 layer as one path per colour (few elements: the picker shows many cases). */
+function sq1Paths(aPolygons: readonly Square1Polygon[], nX: number): ReactNode {
+  const mPaths = new Map<string, string>();
+  for (const { aPoints, sColour } of aPolygons) mPaths.set(sColour, `${mPaths.get(sColour) ?? ""}M${aPoints.map(([x, y]) => `${x + nX},${y}`).join("L")}Z`);
+  return [...mPaths].map(([sColour, d]) => <path key={sColour} d={d} fill={sColour} />);
+}
+
+/** Square-1: the top from above and, right of it, the bottom from below (front up), held as the algorithm starts. */
+function Sq1Layers({ sAlg, bTopOnly, nSize }: { sAlg: string; bTopOnly: boolean; nSize: number }) {
+  const { aTop, aBottom } = square1Layers(sq1Setup(sAlg));
+  const nHeight = bTopOnly ? nSize : Math.round(nSize * 0.76);
+  const nWidth = bTopOnly ? 206 : 432;
+  return (
+    <svg viewBox={`-103 -103 ${nWidth} 206`} width={Math.round((nHeight * nWidth) / 206)} height={nHeight} stroke="#000" strokeWidth="5" strokeLinejoin="round" className="shrink-0" data-wide={!bTopOnly || undefined} aria-hidden="true">
+      {sq1Paths(aTop, 0)}
+      {!bTopOnly && <g>{sq1Paths(aBottom, 226)}</g>}
+    </svg>
+  );
+}
+
 /**
  * The case as solvers see it: OLL in yellow / grey, CMLL with the top edges grey (they do not matter),
- * the other cube sets in full colour; Pyraminx, Skewb, 5x5 and FTO as nets.
+ * the other cube sets in full colour; Pyraminx, Skewb, 5x5 and FTO as nets; Square-1 as both layers, turned
+ * as the algorithm shown (sAlg) needs them.
  */
-export function CaseDiagram({ set, c, nSize = 64 }: { set: AlgSet; c: AlgCase; nSize?: number }) {
+export function CaseDiagram({ set, c, nSize = 64, sAlg = c.sAlg, bTopOnly = false }: { set: AlgSet; c: AlgCase; nSize?: number; sAlg?: string; bTopOnly?: boolean }) {
+  if (set.puzzle === "sq1") return <Sq1Layers sAlg={sAlg} bTopOnly={bTopOnly} nSize={nSize} />;
   if (set.puzzle === "pyram") return <PyraminxNet aStickers={pyraminxCaseStickers(c)} nSize={nSize} />;
   if (set.puzzle === "skewb") return <SkewbNet sState={c.sState} nSize={nSize} />;
   if (set.puzzle === "555") return <BigCubeNet sState={c.sState} nSize={nSize} />;

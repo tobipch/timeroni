@@ -8,7 +8,7 @@ import { A_GAP_DAYS, askLater, inDays, known, learnDay, learnKey, learnPlan, lea
 import type { AlgCase, AlgSet } from "@/lib/algs/sets";
 import { getServerSettings, getSettings, subscribeSettings, updateSettings, usePrecision } from "@/lib/settings/settings";
 import { formatMs } from "@/lib/timer/time";
-import { algOf, caseLabel, SetupLine, shortName, type Edits } from "./algParts";
+import { algOf, caseLabel, FoldedCases, learnOrder, SetupLine, shortName, type Edits } from "./algParts";
 import { CaseDiagram } from "./CaseDiagram";
 
 /* Learn tab of the Alg Trainer (user request, approved prototype "Learn mode", 2026-12-23). Rules: lib/algs/learn.ts. */
@@ -53,9 +53,21 @@ export function LearnHome({ set, sSetKey, aCases, edits, onStart }: Props & { aC
   const [open, setOpen] = useState<AlgCase | null>(null);
   if (aCases === null) return <p className="py-8 text-center text-sm text-muted">Loading cases...</p>;
   const nPerDay = settings.nLearnPerDay;
-  const plan = learnPlan(settings.algLearn, sSetKey, aCases.map((c) => c.sName), nPerDay, nToday);
+  const plan = learnPlan(settings.algLearn, sSetKey, learnOrder(set, aCases), nPerDay, nToday);
   const aParts = [...(plan.aNew.length ? [`${plan.aNew.length} new`] : []), ...(plan.aRepeat.length ? [`${plan.aRepeat.length} to repeat`] : [])];
   const S_STEP = "grid h-11 w-11 place-items-center text-2xl font-semibold text-accent-text disabled:opacity-30";
+  const levelOf = (c: AlgCase) => settings.algLearn[learnKey(sSetKey, c.sName)]?.[0] ?? 0;
+  const grid = (aIn: AlgCase[]) => (
+    <div className={`grid gap-2 ${set.aGroups ? "grid-cols-[repeat(auto-fill,minmax(92px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(76px,1fr))]"}`}>
+      {aIn.map((c) => (
+        <button key={c.sName} type="button" aria-label={caseLabel(set, c.sName)} className="flex flex-col items-center gap-1.5 rounded-xl bg-surface px-1 pt-2 pb-2.5" onClick={() => setOpen(c)} data-testid="learn-case">
+          <CaseDiagram set={set} c={c} nSize={52} sAlg={algOf(edits, set, c)} />
+          <span className="flex flex-1 items-center text-center text-sm leading-tight font-semibold">{shortName(c)}</span>
+          <Dots nLevel={levelOf(c)} />
+        </button>
+      ))}
+    </div>
+  );
   return (
     <>
       <div className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-4" data-testid="learn-home">
@@ -82,15 +94,13 @@ export function LearnHome({ set, sSetKey, aCases, edits, onStart }: Props & { aC
             </span>
           </div>
         </section>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(76px,1fr))] gap-2">
-          {aCases.map((c) => (
-            <button key={c.sName} type="button" aria-label={caseLabel(set, c.sName)} className="flex flex-col items-center gap-1.5 rounded-xl bg-surface px-1 pt-2 pb-2.5" onClick={() => setOpen(c)} data-testid="learn-case">
-              <CaseDiagram set={set} c={c} nSize={52} />
-              <span className="flex flex-1 items-center text-center text-sm leading-tight font-semibold">{shortName(c)}</span>
-              <Dots nLevel={settings.algLearn[learnKey(sSetKey, c.sName)]?.[0] ?? 0} />
-            </button>
-          ))}
-        </div>
+        {set.aGroups ? (
+          <FoldedCases aCases={aCases} icon={(c) => <CaseDiagram set={set} c={c} nSize={36} bTopOnly />} side={(aIn) => `${aIn.filter((c) => levelOf(c) >= N_LEARNED_LEVEL).length} / ${aIn.length} learned`}>
+            {grid}
+          </FoldedCases>
+        ) : (
+          grid(aCases)
+        )}
       </div>
       <footer className={S_FOOTER}>
         {aParts.length > 0 ? (
@@ -120,7 +130,7 @@ function CaseSheet({ set, sSetKey, c, edits, entry, nToday, onClose }: Props & {
   return (
     <Modal sTitle={caseLabel(set, c.sName)} bOpen onClose={onClose}>
       <div className="flex flex-col items-center gap-3 text-center" data-testid="learn-sheet">
-        <CaseDiagram set={set} c={c} nSize={120} />
+        <CaseDiagram set={set} c={c} nSize={120} sAlg={algOf(edits, set, c)} />
         <div>
           <p className="font-mono text-[17px] font-semibold break-words">{algOf(edits, set, c)}</p>
           <SetupLine set={set} c={c} sAlg={algOf(edits, set, c)} sClass="text-[13px]" />
@@ -154,7 +164,7 @@ function CaseSheet({ set, sSetKey, c, edits, entry, nToday, onClose }: Props & {
 
 /** Today's cards one after the other: new cases with their algorithm, the others as a question. */
 export function LearnSession({ set, sSetKey, aCases, edits, onBack }: Props & { aCases: AlgCase[]; onBack: () => void }) {
-  const [aQueue, setQueue] = useState<LearnItem[]>(() => learnQueue(learnPlan(getSettings().algLearn, sSetKey, aCases.map((c) => c.sName), getSettings().nLearnPerDay, today())));
+  const [aQueue, setQueue] = useState<LearnItem[]>(() => learnQueue(learnPlan(getSettings().algLearn, sSetKey, learnOrder(set, aCases), getSettings().nLearnPerDay, today())));
   const [nAt, setAt] = useState(0);
   /** Answered cases in the order of their first answer. */
   const [aDone, setDone] = useState<string[]>([]);
@@ -196,7 +206,7 @@ export function LearnSession({ set, sSetKey, aCases, edits, onBack }: Props & { 
 }
 
 /** Phone on its side: the picture is smaller (it had shrunk away completely) and stands beside the timer. */
-const S_PICTURE = "shrink-0 [@media(max-height:500px)]:[&>svg]:size-[120px]";
+const S_PICTURE = "shrink-0 [@media(max-height:500px)]:[&>svg:not([data-wide])]:size-[120px] [@media(max-height:500px)]:[&>svg[data-wide]]:h-auto [@media(max-height:500px)]:[&>svg[data-wide]]:w-[190px]";
 /** The picture above its texts, on a phone on its side next to them. */
 const S_CARD_BODY = "flex flex-col items-center gap-4 [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:gap-8";
 const S_CARD_COLUMN = "mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col items-center gap-4 [@media(max-height:500px)]:gap-2 overflow-y-auto px-4 pt-1 pb-4 text-center";
@@ -214,7 +224,7 @@ function NewCard({ set, c, edits, top, onSeen }: Omit<Props, "sSetKey"> & { c: A
         </div>
         <div className={S_CARD_BODY}>
           <div className={S_PICTURE}>
-            <CaseDiagram set={set} c={c} nSize={150} />
+            <CaseDiagram set={set} c={c} nSize={150} sAlg={sAlg} />
           </div>
           <div>
             <p className={S_ALG}>{sAlg}</p>
@@ -262,7 +272,7 @@ function AskCard({ set, c, edits, top, nLevel, onRate }: Omit<Props, "sSetKey"> 
           {top}
           <div className={S_CARD_BODY}>
             <div className={S_PICTURE}>
-              <CaseDiagram set={set} c={c} nSize={150} />
+              <CaseDiagram set={set} c={c} nSize={150} sAlg={sAlg} />
             </div>
             <div className="flex flex-col gap-4">
               <div>
@@ -306,9 +316,9 @@ function AskCard({ set, c, edits, top, nLevel, onRate }: Omit<Props, "sSetKey"> 
         <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-3 [@media(max-height:500px)]:flex-row">
           <div className="hide-when-active flex flex-col items-center gap-4 [@media(max-height:500px)]:flex-1 [@media(max-height:500px)]:gap-2">
             <div className={S_PICTURE}>
-              <CaseDiagram set={set} c={c} nSize={150} />
+              <CaseDiagram set={set} c={c} nSize={150} sAlg={sAlg} />
             </div>
-            <SetupLine set={set} c={c} sAlg={sAlg} sClass="text-[15px]" />
+            <SetupLine set={set} c={c} sAlg={sAlg} sClass="text-[15px]" bQuestion />
           </div>
           <div className="flex min-h-[110px] flex-1 flex-col items-center justify-center gap-2">
             <div ref={elTime} className="time-display leading-none">

@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { A_PLL_NAMES } from "./pll";
+import { S_SQ1PBL_FIRST } from "./setNames";
 
 /*
  * Alg Trainer state (device only, localStorage; not synced): the set in use, the chosen cases per set,
@@ -12,7 +13,9 @@ export const N_TIMES_KEPT = 50;
 /** Mean over this many of a case's newest times (picker, weighting). */
 const N_RECENT = 12;
 
-const caseNames = z.array(z.string().check(z.maxLength(32))).check(z.maxLength(500));
+/** More than the largest set (Square-1 PBL: 967): a list over the limit would lose the whole choice. */
+const N_NAMES_MAX = 2000;
+const caseNames = z.array(z.string().check(z.maxLength(32))).check(z.maxLength(N_NAMES_MAX));
 const setKey = z.string().check(z.regex(/^[a-z0-9]{2,8}$/));
 
 /**
@@ -21,7 +24,7 @@ const setKey = z.string().check(z.regex(/^[a-z0-9]{2,8}$/));
  */
 const roundSchema = z.object({
   aLeft: caseNames,
-  aDone: z.array(z.object({ s: z.string().check(z.maxLength(32)), n: z.number().check(z.int(), z.gte(0), z.lte(3_600_000)) })).check(z.maxLength(500)),
+  aDone: z.array(z.object({ s: z.string().check(z.maxLength(32)), n: z.number().check(z.int(), z.gte(0), z.lte(3_600_000)) })).check(z.maxLength(N_NAMES_MAX)),
 });
 export type Round = z.infer<typeof roundSchema>;
 
@@ -85,7 +88,7 @@ export function selectedOf(state: TrainerState, sSet: string, aCases: readonly {
   // A choice of renamed cases only (a set's data changed) falls back to the default; "None" stays empty.
   if (aChosen && aKept && (aKept.length > 0 || aChosen.length === 0)) return aKept;
   if (aCases.length <= 60) return aNames;
-  const sFirst = aCases[0]?.sGroup;
+  const sFirst = sSet === "sq1pbl" ? S_SQ1PBL_FIRST : aCases[0]?.sGroup;
   return aCases.filter((c) => c.sGroup === sFirst).map((c) => c.sName);
 }
 

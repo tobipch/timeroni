@@ -83,7 +83,7 @@ lib/goals/            goals.ts (Zod model in the settings, progress, titles), cl
 lib/solver/           firstSteps.ts (optimal cross / xcross / xxcross / eocross / first block / 2x2x2 / 2x2x3 /
                       eoline, 2x2 face / layer; tables + IDA*)
 lib/algs/             pll.ts (21 PLL cases), sets.ts (puzzles, sets, corner shapes, case setups), cube.ts (state codes,
-                      AUF, top stickers), pyraminx.ts (moves, sticker model, net), skewb.ts, fto.ts, nxn.ts (5x5)
+                      AUF, top stickers), pyraminx.ts (moves, sticker model, net), skewb.ts, fto.ts, sq1.ts (Karnaukh notation), nxn.ts (5x5)
                       (models, set-ups, nets), check.ts (own algorithm check), data/*.ts (cases; *Algs.ts the
                       alternatives), trainer.ts (device state per set, weighted pick), learn.ts (Learn mode: levels, due days, merge)
 lib/db/               schema.ts (Zod model), database.ts (Dexie schema versions), wal.ts (write-ahead log)
@@ -236,7 +236,7 @@ there (not here) in the same style. Add a new file and a row below for a new are
 - Phase 7 (settings and polish): done (2026-12-07). Gradient (accent) setting, font settings (preview,
   casualness, cursive), detailed time trend, no duplicate "Session 1" on new devices, accessibility
   check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`), Manchester Prestige tool, Cube Battle tool,
-  theme presets and background image, Goals / Solver / Alg Trainer tools (PLL, OLL, COLL, ZBLL, CMLL, CLL, EG, L4E) and daily stats, FMC /
+  theme presets and background image, Goals / Solver / Alg Trainer tools (PLL, OLL, COLL, ZBLL, CMLL, CLL, EG, L4E, Square-1 PBL) and daily stats, FMC /
   MultiBLD entry with event clock, empty room cleanup, record crowns, Help & About (privacy text for sync, record
   crowns and rooms; license list incl. the FTO solver's MIT notice). Left open on purpose (web limits): haptic
   intensity / type (only `vibrate`), "Show Previous Time" (iPad-only panel in CubeTime).

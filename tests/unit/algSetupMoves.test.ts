@@ -5,6 +5,8 @@ import { applyPyraminxAlg, encodePyraminx } from "@/lib/algs/pyraminx";
 import { A_ALG_SETS, getAlgSet, type AlgCase, type AlgSet } from "@/lib/algs/sets";
 import { setupMoves } from "@/lib/algs/setupMoves";
 import { skewbCase, solvedSkewb } from "@/lib/algs/skewb";
+import { sq1Setup } from "@/lib/algs/sq1";
+import { applySquare1, solvedSquare1 } from "@/lib/scramble/square1";
 import { solvedPyraminx } from "@/lib/scramble/pyraminx";
 
 /** The set-up on a solved puzzle gives a case that the algorithm solves. */
@@ -15,6 +17,10 @@ function setsUp(set: AlgSet, c: AlgCase, sAlg: string): boolean {
   if (set.puzzle === "pyram") {
     const state = applyPyraminxAlg(solvedPyraminx(), `${sSetup} ${sAlg}`);
     return state !== null && encodePyraminx(state) === encodePyraminx(solvedPyraminx());
+  }
+  if (set.puzzle === "sq1") {
+    // The set-up is written "1,0/3,3/"; read back and undone it has to be the algorithm.
+    return JSON.stringify(applySquare1(applySquare1(solvedSquare1(), sq1Setup(sAlg)), sq1Setup(sSetup))) === JSON.stringify(solvedSquare1());
   }
   if (set.puzzle === "skewb") return skewbCase(`${sSetup} ${sAlg}`).join() === solvedSkewb().join();
   const nSize = set.puzzle === "222" ? 2 : 3;
