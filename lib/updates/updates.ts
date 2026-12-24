@@ -52,6 +52,12 @@ export const N_RECENT_DAYS = 10;
 
 export const A_UPDATES: readonly UpdateDay[] = [
   {
+    sDate: "2026-12-24",
+    aItems: [
+      { icon: "crown", area: "tools", sName: "Weekly Competition", sText: "The same scrambles for everyone, every week, all WCA events and FTO. Sign in with WCA, then Sessions > Tools." },
+    ],
+  },
+  {
     sDate: "2026-12-23",
     aItems: [
       { icon: "crown", area: "timer", sName: "New PBs above the time", sText: "A new best single, ao5 or ao12 is written above the time, so you see it at a glance." },

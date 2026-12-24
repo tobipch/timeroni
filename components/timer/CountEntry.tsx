@@ -2,12 +2,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "@/components/Modal";
+import { SolutionNote } from "@/components/timer/SolutionNote";
 import { getDataStore } from "@/lib/data/client";
 import type { Solve } from "@/lib/db/schema";
 import { playClockAlert, unlockAudio } from "@/lib/platform/audio";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { generateScramble } from "@/lib/scramble/cubing";
-import { countFmcMoves, N_FMC_MAX_MOVES, solvesScramble } from "@/lib/scramble/fmc";
+import { countFmcMoves, N_FMC_MAX_MOVES } from "@/lib/scramble/fmc";
 import { loadMultiAttempt, saveMultiAttempt } from "@/lib/scramble/multiStash";
 import { clockText, clockView, loadClock, N_FMC_LIMIT_MS, saveClock, type EventClockState } from "@/lib/timer/eventClock";
 import { formatMulti, formatMultiTime, isMultiDnf, multiPoints, multiTimeLimitMs, N_MULTI_MAX_CUBES, N_MULTI_MIN_CUBES, parseMultiTime } from "@/lib/stats/multi";
@@ -48,9 +49,10 @@ function ClockButton({ sText, onClick }: { sText: string; onClick: () => void })
 
 /**
  * The running clock, full screen (the tab bar hides as for a tool). Wall clock based: it also ends while
- * the app was closed. FMC ends early with two taps; MultiBLD stops with a tap anywhere.
+ * the app was closed. FMC ends early with two taps; MultiBLD stops with a tap anywhere. Without onCancel (Weekly
+ * Competition) it cannot be cancelled.
  */
-function EventClock({ clock, onEnd, onCancel }: { clock: EventClockState; onEnd: (nElapsedMs: number, bLimit: boolean) => void; onCancel: () => void }) {
+export function EventClock({ clock, onEnd, onCancel }: { clock: EventClockState; onEnd: (nElapsedMs: number, bLimit: boolean) => void; onCancel?: () => void }) {
   const bDown = clock.kind === "fmc";
   const [nNow, setNow] = useState(() => Date.now());
   const [bConfirm, setConfirm] = useState(false);
@@ -139,16 +141,18 @@ function EventClock({ clock, onEnd, onCancel }: { clock: EventClockState; onEnd:
             {bConfirm ? "Tap again to finish" : "Finish early"}
           </button>
         )}
-        <button
-          type="button"
-          className="rounded-full px-4 py-2 text-sm font-semibold text-muted"
-          onClick={(e) => {
-            e.stopPropagation();
-            onCancel();
-          }}
-        >
-          Cancel
-        </button>
+        {onCancel && (
+          <button
+            type="button"
+            className="rounded-full px-4 py-2 text-sm font-semibold text-muted"
+            onClick={(e) => {
+              e.stopPropagation();
+              onCancel();
+            }}
+          >
+            Cancel
+          </button>
+        )}
       </div>
     </div>,
     document.body,
@@ -182,8 +186,6 @@ export function FmcEntry({ sSessionId, sScramble, lastSolve, onSave }: { sSessio
 
   const nMoves = Number(sMoves);
   const bMovesOk = /^\d+$/.test(sMoves) && nMoves >= 1 && nMoves <= N_FMC_MAX_MOVES;
-  const count = sSolution.trim() ? countFmcMoves(sSolution) : null;
-  const bSolves = count && count.aInvalid.length === 0 && sScramble ? solvesScramble(sScramble, sSolution) : null;
   const bCanSave = !bSaving && (bDnf || bMovesOk);
 
   const save = async () => {
@@ -196,17 +198,6 @@ export function FmcEntry({ sSessionId, sScramble, lastSolve, onSave }: { sSessio
     setDnf(false);
   };
   const step = (n: number) => setMoves(String(Math.min(N_FMC_MAX_MOVES, Math.max(1, (bMovesOk ? nMoves : 30) + (bMovesOk ? n : 0)))));
-
-  let sSolutionNote: ReactNode = null;
-  if (count && count.aInvalid.length > 0) sSolutionNote = <span className="text-holding">Not allowed here: {count.aInvalid.slice(0, 3).join(" ")} (face turns, wide moves like Rw, rotations)</span>;
-  else if (count)
-    sSolutionNote = (
-      <>
-        Solution: <b className="text-fg">{count.nMoves} moves</b>
-        {bSolves === true && <span className="text-ready"> &middot; solves the scramble</span>}
-        {bSolves === false && <span className="text-holding"> &middot; does not solve the scramble</span>}
-      </>
-    );
 
   return (
     <div className="flex w-full max-w-[340px] flex-col items-center gap-2.5" data-testid="fmc-entry">
@@ -252,7 +243,7 @@ export function FmcEntry({ sSessionId, sScramble, lastSolve, onSave }: { sSessio
         }}
       />
       <p className="min-h-5 text-center text-sm text-muted" data-testid="fmc-solution-note">
-        {sSolutionNote}
+        <SolutionNote sScramble={sScramble} sSolution={sSolution} />
       </p>
       <button type="button" className="w-[200px] rounded-xl bg-accent py-2.5 font-semibold text-white disabled:opacity-40" disabled={!bCanSave} onClick={() => void save()}>
         Save

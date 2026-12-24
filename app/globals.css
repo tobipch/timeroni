@@ -133,6 +133,10 @@
 html[data-bg-on] body {
   background: transparent;
 }
+/* Installed iPhone apps (iOS 26+) take the status bar's colour from this frame. */
+html:not([data-bg-on]) .page-frame {
+  background: var(--color-bg);
+}
 html[data-bg-on] .bg-surface,
 html[data-bg-on] .app-nav {
   background-color: color-mix(in srgb, var(--color-surface) var(--bg-card-opacity, 70%), transparent);

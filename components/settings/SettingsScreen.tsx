@@ -415,6 +415,10 @@ export function SettingsScreen() {
                     Record crowns ask Timeroni&apos;s server for the records of your country (your WCA ID or the chosen country is
                     sent; the server asks the WCA).
                   </li>
+                  <li>
+                    Weekly Competition is only for people signed in with WCA. Everyone who takes part sees your WCA name, WCA ID and your times
+                    of the competition; the server compares them with your official and your synced times to find unrealistic ones.
+                  </li>
                   <li>Cube Battle and Manchester Prestige send your player name and results to the room on the server.</li>
                   <li>
                     To stop abuse, the server counts requests to rooms, record crowns, speed numbers and problem counts per IP address. Only a hash of the address is

@@ -267,7 +267,9 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   absolutely positioned layer inside that scrolls, the same structure as the timer. Installed iPhone apps
   (iOS 26+) fill the status bar from the fixed element at the top centre; with an in-flow `h-dvh` page or a
   fixed frame that scrolls itself, iOS painted a black band there, while on the timer the background shows
-  through up to the camera (user report 2026-12-07).
+  through up to the camera (user report 2026-12-07). While no background image shows, the frame has the page's
+  background colour (`.page-frame`): with a see-through frame the status bar over Times was teal, a colour the app does
+  not have, most likely kept from the timer's background picture (user report 2026-12-24; to confirm on the iPhone).
 - Lighthouse PWA category no longer exists (removed in Lighthouse 12); installability is checked with
   Chrome's `Page.getInstallabilityErrors` in `tests/e2e/pwa.spec.ts`, offline start is tested there too.
 - **Bug hunt round 2 (2026-12-17)**: Times trash and selection mode are URL hash views (`/times#trash`,

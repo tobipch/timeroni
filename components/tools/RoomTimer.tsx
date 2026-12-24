@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { CloseIcon } from "@/components/Icons";
 import { useToolTimer } from "@/components/tools/useToolTimer";
 import { N_MP_DNF } from "@/lib/prestige/rules";
-import type { SolveResult } from "@/lib/timer/machine";
 import { parseManualTime } from "@/lib/timer/manualEntry";
 import type { Penalty } from "@/lib/timer/time";
 
@@ -21,6 +20,12 @@ export interface RoomTimerTexts {
   typedPh: string;
   /** Back from typing to the timer. */
   typedOff: string;
+}
+
+/** The time and its penalty, which can still be changed. */
+export interface RoomResult {
+  nTimeMs: number;
+  penalty: Penalty;
 }
 
 interface Props {
@@ -40,7 +45,7 @@ interface Props {
   aWaitingFor: string[];
   nRound: number;
   /** The effective result (ms, N_MP_DNF), and the time with its penalty (Cube Battle saves it to a session). */
-  onSubmit: (nMs: number, result: { nTimeMs: number; penalty: Penalty }) => Promise<boolean>;
+  onSubmit: (nMs: number, result: RoomResult) => Promise<boolean>;
   /** An attempt runs (true) or stopped (false). */
   onActive: (bActive: boolean) => void;
   /** An own result is known (after a stop or a typed time): the room shows its popup or legend. */
@@ -51,6 +56,15 @@ interface Props {
   footer?: ReactNode;
   /** A line under the time that is not about this result (Cube Battle: where the last time was saved). */
   note?: ReactNode;
+  /** Weekly Competition: every attempt counts, so a result cannot be thrown away ("Redo"). */
+  bFinal?: boolean;
+  /** Weekly Competition: a result that is not sent yet (kept over a reload). */
+  initialPending?: RoomResult | null;
+  /** The result waiting for "Send" changed (a stop, a penalty). */
+  onPending?: (result: RoomResult) => void;
+  /** The timer started. */
+  onRunning?: () => void;
+  bNoInspection?: boolean;
 }
 
 /** Type size of the scramble by its length: a 7x7 has to fit above the time as well. */
@@ -69,11 +83,11 @@ const A_ACTIVE = new Set(["inspecting", "holding", "ready", "running", "stopped"
  * touch area, Space on a keyboard, or a typed time. A result is sent only on "Send" (penalty, redo). It
  * fills the height its parent gives it (scramble, time, one row of controls).
  */
-export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanStart, nMyMs, aWaitingFor, nRound, onSubmit, onActive, onOwnResult, bBlocked = false, footer, note }: Props) {
+export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanStart, nMyMs, aWaitingFor, nRound, onSubmit, onActive, onOwnResult, bBlocked = false, footer, note, bFinal = false, initialPending = null, onPending, onRunning, bNoInspection = false }: Props) {
   const elRoot = useRef<HTMLDivElement>(null);
   const elSurface = useRef<HTMLDivElement>(null);
   const elTime = useRef<HTMLDivElement>(null);
-  const [pending, setPending] = useState<SolveResult | null>(null);
+  const [pending, setPending] = useState<RoomResult | null>(initialPending);
   const [bSending, setSending] = useState(false);
   const [sTyped, setTyped] = useState("");
   // Typing stays on from round to round once it was chosen.
@@ -100,9 +114,12 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
   const sRest = nPendingMs !== null ? formatTime(nPendingMs) : nMyMs !== null ? formatTime(nMyMs) : formatTime(0);
   useToolTimer(elRoot, elSurface, elTime, {
     bKeyboard: true,
+    bNoInspection,
     canStart: () => bStartableRef.current,
-    onResult: (result) => {
+    onResult: ({ nTimeMs, penalty }) => {
+      const result = { nTimeMs, penalty };
       setPending(result);
+      onPending?.(result);
       if (result.penalty !== "dnf") onOwnResultRef.current(effectiveMs(result.nTimeMs, result.penalty));
     },
     onPhase: (phase) => {
@@ -110,11 +127,12 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
       phaseRef.current = phase;
       const bNow = A_ACTIVE.has(phase);
       if (bWas !== bNow) onActiveRef.current(bNow);
+      if (phase === "running") onRunning?.();
     },
     sRestText: sRest,
   });
 
-  const send = async (result: { nTimeMs: number; penalty: Penalty }) => {
+  const send = async (result: RoomResult) => {
     setSending(true);
     const bOk = await onSubmit(effectiveMs(result.nTimeMs, result.penalty), result);
     setSending(false);
@@ -178,16 +196,21 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
                 // An inspection DNF has no time to fall back to.
                 disabled={pending.nTimeMs === 0 && p !== "dnf"}
                 className={`${S_BUTTON} font-mono disabled:opacity-40 ${pending.penalty === p ? "bg-fg text-bg" : "bg-surface-2"}`}
-                onClick={() => setPending({ ...pending, penalty: p })}
+                onClick={() => {
+                  setPending({ ...pending, penalty: p });
+                  onPending?.({ ...pending, penalty: p });
+                }}
               >
                 {p === "none" ? "OK" : p === "plus2" ? "+2" : "DNF"}
               </button>
             ))}
           </div>
           <div className="flex gap-2">
-            <button type="button" className={`${S_BUTTON} bg-surface-2`} onClick={() => setPending(null)}>
-              {t.redo}
-            </button>
+            {!bFinal && (
+              <button type="button" className={`${S_BUTTON} bg-surface-2`} onClick={() => setPending(null)}>
+                {t.redo}
+              </button>
+            )}
             <button type="button" disabled={bSending} className={`${S_BUTTON} bg-accent text-white disabled:opacity-60`} onClick={() => void send({ nTimeMs: pending.nTimeMs, penalty: pending.penalty })}>
               {t.send}
             </button>

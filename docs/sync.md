@@ -94,6 +94,9 @@ conventions apply here too.
   Dropped by the user (2026-12-06): solves stored in blocks on the server, cleaning up old tombstones,
   not syncing scrambles (never), Vercel Web Analytics (not for now).
   Tests: `admin.test.ts` (MariaDB), `tests/e2e/admin.spec.ts` (mocked API).
+- **Weekly Competition** (docs/tools.md): `POST /api/weekly` (list, event, start, result; signed in, 90 requests a minute per
+  account), tables `wc_scrambles`, `wc_attempts`, `wc_entries` (migration 0003; attempts and entries go with the account).
+  `/api/admin/weekly` lists and decides held back results. Other people see the WCA name, WCA ID and the times.
 - **Feedback** (user request 2026-12-22; Tobi picked variant "B" of three banner mock-ups): plain text, no sign-in.
   - Send: Settings > "Send Feedback" (`FeedbackSheet`) and the banner on the timer screen with the text field in it
     (`FeedbackHint`); both use `FeedbackForm` (unsent text is kept until a reload). `POST /api/feedback` stores text,

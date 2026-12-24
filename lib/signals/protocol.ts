@@ -25,7 +25,7 @@ export const A_COUNTERS = [
 export type Counter = (typeof A_COUNTERS)[number];
 
 /** Areas of the error log (the source given to logError); anything else is "other". */
-const A_ERROR_AREAS = ["app", "ui", "storage", "data", "sync", "scramble", "pwa", "import", "export", "sessions", "records", "goals", "solver", "alg trainer", "daily", "feedback", "other"] as const;
+const A_ERROR_AREAS = ["app", "ui", "storage", "data", "sync", "scramble", "pwa", "import", "export", "sessions", "records", "goals", "solver", "alg trainer", "daily", "feedback", "weekly", "other"] as const;
 export type ErrorArea = (typeof A_ERROR_AREAS)[number];
 
 export const A_BROWSERS = ["Chrome", "Safari", "Firefox", "Edge", "Samsung", "Other"] as const;

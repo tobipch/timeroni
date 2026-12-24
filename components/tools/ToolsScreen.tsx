@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
-import { BattleIcon, CamelIcon, ChevronLeftIcon, CubeIcon, FunctionIcon, GridIcon, SmartCubeIcon, SolverIcon, StackIcon, TargetIcon, TimerIcon, VersusIcon } from "@/components/Icons";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { BattleIcon, CamelIcon, ChevronLeftIcon, ChevronRightIcon, CrownSolidIcon, CubeIcon, FunctionIcon, GridIcon, SmartCubeIcon, SolverIcon, StackIcon, TargetIcon, TimerIcon, VersusIcon } from "@/components/Icons";
 import { loadTrainer } from "@/lib/algs/trainer";
 import { S_BATTLE_KEY } from "@/lib/battle/client";
 import { loadProgress } from "@/lib/goals/client";
@@ -9,6 +9,8 @@ import { S_PRESTIGE_KEY } from "@/lib/prestige/client";
 import { getSettings, usePrecision } from "@/lib/settings/settings";
 import { formatAverageMs, type TimePrecision } from "@/lib/timer/time";
 import { algTrainerStatus, goalsStatus, storedRoom, versusStatus } from "@/lib/tools/status";
+import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
+import { weeklyTileText } from "@/lib/weekly/client";
 import { openVersusSession, useVersus } from "@/lib/versus/store";
 import dynamic from "next/dynamic";
 import { PageMain } from "@/components/shell/PageMain";
@@ -29,9 +31,10 @@ const LinearFmcTool = dynamic(() => import("@/components/tools/LinearFmcTool").t
 const AlgTrainerTool = dynamic(() => import("@/components/tools/algs/AlgTrainerTool").then((m) => m.AlgTrainerTool));
 const VersusTool = dynamic(() => import("@/components/tools/versus/VersusTool").then((m) => m.VersusTool));
 const BattleTool = dynamic(() => import("@/components/tools/battle/BattleTool").then((m) => m.BattleTool));
+const WeeklyTool = dynamic(() => import("@/components/tools/weekly/WeeklyTool").then((m) => m.WeeklyTool));
 const PrestigeTool = dynamic(() => import("@/components/tools/prestige/PrestigeTool").then((m) => m.PrestigeTool));
 
-type ToolId = "timer" | "scramble" | "generator" | "calculator" | "goals" | "solver" | "algs" | "linearfmc" | "versus" | "battle" | "prestige";
+type ToolId = "weekly" | "timer" | "scramble" | "generator" | "calculator" | "goals" | "solver" | "algs" | "linearfmc" | "versus" | "battle" | "prestige";
 
 interface Tool {
   id: ToolId;
@@ -73,7 +76,7 @@ const A_GROUPS: { sTitle: string; aTools: Tool[] }[] = [
   },
 ];
 const A_TOOLS = A_GROUPS.flatMap((g) => g.aTools);
-const A_TOOL_IDS: readonly ToolId[] = A_TOOLS.map((t) => t.id);
+const A_TOOL_IDS: readonly ToolId[] = ["weekly", ...A_TOOLS.map((t) => t.id)];
 
 function readStorage(sKey: string): string | null {
   try {
@@ -120,6 +123,28 @@ function useLiveStatus(nDp: TimePrecision, bListShown: boolean): { mText: Partia
   return { mText: versusNow ? { ...mText, versus: versusNow.sText } : mText, sVersusId: versusNow?.sId ?? null };
 }
 
+/** The Weekly Competition at the top of the list (user decision 2026-12-23): days left and how many events are done. */
+function WeeklyTile({ onOpen }: { onOpen: () => void }) {
+  const account = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
+  const bSignedOut = account.status === "ready" && !account.user;
+  const [sText, setText] = useState("");
+  useEffect(() => {
+    // The date and the device state are only known on the client (the page is prerendered).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setText(weeklyTileText(bSignedOut, Date.now()));
+  }, [bSignedOut]);
+  return (
+    <button type="button" className="press-give mt-2 flex min-h-[76px] w-full items-center gap-4 rounded-2xl bg-accent px-4 py-3 text-left text-white shadow-sm" onClick={onOpen} data-testid="weekly-tile">
+      <CrownSolidIcon width="30" height="30" className="shrink-0" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[18px] leading-tight font-bold">Weekly Competition</span>
+        <span className="min-h-[1.25em] text-sm leading-tight">{sText}</span>
+      </span>
+      <ChevronRightIcon className="shrink-0" />
+    </button>
+  );
+}
+
 /** CubeTime's Tools list (opened from the Sessions tab); each tool opens full screen. */
 export function ToolsScreen() {
   // The open tool is the URL hash (/tools#calculator): the system Back closes it instead of leaving Tools.
@@ -139,13 +164,13 @@ export function ToolsScreen() {
     const sTool = params.get("tool");
     if (!sTool) return;
     window.history.replaceState(window.history.state, "", "/tools");
-    const found = A_TOOLS.find((t) => t.id === sTool);
+    const found = A_TOOL_IDS.find((id) => id === sTool);
     if (!found) return;
     // The URL is only known on the client (the page is prerendered), so the tool opens after mount.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setInvite(params.get("room"));
     // No history entry: Back from a deep-linked tool leaves as before.
-    replaceHash(found.id);
+    replaceHash(found);
   }, []);
 
   // The tab bar is hidden (also for focus and screen readers) while a tool covers the screen.
@@ -160,6 +185,7 @@ export function ToolsScreen() {
   }, [bOpen]);
 
   // An open tool covers the whole screen; the list is not rendered behind it (focus, screen readers).
+  if (tool === "weekly") return <WeeklyTool onClose={close} />;
   if (tool === "timer") return <TimerOnlyTool onClose={close} />;
   if (tool === "scramble") return <ScrambleOnlyTool onClose={close} />;
   if (tool === "generator") return <ScrambleGeneratorTool onClose={close} />;
@@ -182,6 +208,7 @@ export function ToolsScreen() {
           </Link>
           <h1 className="text-[17px] font-semibold">Tools</h1>
         </div>
+        <WeeklyTile onOpen={() => open("weekly")} />
         {A_GROUPS.map(({ sTitle, aTools }) => (
           <section key={sTitle} aria-label={sTitle}>
             <h2 className="mx-1 mt-3 mb-1.5 text-[13px] font-medium text-muted">{sTitle}</h2>

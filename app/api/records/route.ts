@@ -5,12 +5,10 @@ import { clientIpKey } from "@/lib/server/clientIp";
 import { getDb } from "@/lib/server/db/client";
 import { isDbPaused, isPrestigeConfigured } from "@/lib/server/env";
 import { takeRateLimit } from "@/lib/server/sync";
+import { wcaJson } from "@/lib/server/wca";
 
 export const dynamic = "force-dynamic";
 
-const S_WCA_API = "https://www.worldcubeassociation.org/api/v0";
-/** The WCA's records change a few times a week: refreshed at most once a day (Next's data cache). */
-const N_REVALIDATE_S = 86_400;
 const RE_WCA_ID = /^\d{4}[A-Z]{4}\d{2}$/;
 /** Requests per minute and IP address (the app asks once per WCA ID or country and caches the answer). */
 const N_RECORDS_IP_RATE_MAX = 30;
@@ -18,12 +16,6 @@ const N_RECORDS_IP_RATE_MAX = 30;
 const personSchema = z.object({
   person: z.object({ country_iso2: z.optional(z.string()), country: z.optional(z.object({ iso2: z.string() })) }),
 });
-
-async function wcaJson(sPath: string): Promise<unknown> {
-  const response = await fetch(`${S_WCA_API}${sPath}`, { next: { revalidate: N_REVALIDATE_S }, headers: { Accept: "application/json" } });
-  if (!response.ok) throw new Error(`WCA answered ${response.status}`);
-  return response.json();
-}
 
 /**
  * Record crowns: the NR / CR / WR of every event for one country, from the WCA's public API. The country

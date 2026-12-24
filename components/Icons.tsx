@@ -481,6 +481,15 @@ export function InfoCircleIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** The crown in the text colour (Weekly Competition). */
+export function CrownSolidIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" {...props}>
+      <path d="M2.5 8.2 8 13l4-7.5 4 7.5 5.5-4.8L19.4 19H4.6Z" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function ChevronRightIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon width="18" height="18" strokeWidth="2.2" {...props}>

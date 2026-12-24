@@ -26,7 +26,7 @@ the closest free icons; the Recursive font (SIL OFL) is allowed.
 | `node scripts/generate-icons.mjs` | Re-render the PNG icons from `scripts/icon.svg` |
 | `npm run db:generate` | New SQL migration in `drizzle/` after changing `lib/server/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations to `MARIADB_URL`, else `DATABASE_URL` (also runs before every `npm run build`; skipped without it) |
-| `E2E_DATABASE_URL=mysql://test:test@127.0.0.1:3306/e2e npx playwright test tests/e2e/sync.spec.ts tests/e2e/prestige.spec.ts tests/e2e/battle.spec.ts` | Sync, Manchester Prestige and Cube Battle E2E against a real MariaDB |
+| `E2E_DATABASE_URL=mysql://test:test@127.0.0.1:3306/e2e npx playwright test tests/e2e/sync.spec.ts tests/e2e/prestige.spec.ts tests/e2e/battle.spec.ts tests/e2e/weekly.spec.ts` | Sync, Manchester Prestige, Cube Battle and Weekly Competition E2E against a real MariaDB |
 | `node scripts/move-db.mjs check\|copy\|verify\|back` | Database move Neon <-> MariaDB (GitHub workflow "Move database"; docs/sync.md; to be removed with Neon, about 2027-01-21) |
 
 CI (`.github/workflows/ci.yml`): lint, typecheck, knip, unit tests with coverage, build, E2E (Chromium + WebKit) and
@@ -38,7 +38,7 @@ Lighthouse on every push. Real-device checks: `docs/device-checklist.md` (update
 app/                  layout (AppShell, metadata, theme script), fonts.ts (Recursive), / (timer), /times, /stats, /sessions, /settings, /tools, /export, /import, manifest.ts,
                       sw.js/route.ts (service worker, generated at build time), globals.css,
                       api/auth/[...nextauth] (Auth.js), api/account (configured? signed-in user), api/sync,
-                      /admin + api/admin (basic numbers for admins)
+                      /admin + api/admin (basic numbers for admins), api/weekly
 components/           ErrorBoundary, Modal (native <dialog>, portalled to body, close button; bSheet = bottom sheet), VirtualList (fixed row height), Icons (own SVGs),
                       PuzzleIcon (puzzle / session type icons), fitText (font size that fits long values), QrCode, useWakeLock (screen stays on)
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
@@ -63,6 +63,7 @@ components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, u
                       battle/ (Cube Battle: BattleTool lobby, BattleRoom, InviteSheet, useBattleRoom actions), prestige/ (Manchester Prestige: PrestigeTool
                       lobby, PrestigeRoom, StoryCard (hero, story sheets), RoundResult (count the sum), HistorySheet, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts /
                       fxArt.ts scenes, sound.ts, usePrestigeRoom actions)
+                      weekly/ (Weekly Competition: WeeklyTool grid, WeeklyEvent solves + timer + ranking, CountAttempts FMC / MultiBLD)
 components/updates/   UpdatesPage (Settings > Updates), useUnseenUpdate (red dot)
 components/feedback/  FeedbackForm (text field + Send), FeedbackSheet (Settings), FeedbackHint (banner on the timer)
 components/export/    ExportScreen (/export: pick sessions, pick formats, result), ImportScreen (/import: file,
@@ -96,6 +97,8 @@ lib/prestige/         Manchester Prestige: rules.ts (rounding, Wiise / Marokanne
                       story.ts (levels, events, seeded journey, storyState), secret.ts (secret journey), i18n.ts (Swiss German / English),
                       protocol.ts (Zod wire format; also the shared room schemas), client.ts (identity, API call)
 lib/battle/           Cube Battle: rules.ts (winners, ranking, standings), protocol.ts (Zod wire format), client.ts (identity, API call)
+lib/weekly/           Weekly Competition: rules.ts (weeks, formats, WCA units, ranking, unrealistic results), protocol.ts (Zod wire format),
+                      client.ts (API call, open attempt on the device, tile text)
 lib/rooms/            client.ts (rooms tools in the browser: device identity, postRoomApi, state merge)
 lib/smartcube/        tracker.ts (scramble -> cube-frame face turns, scramble progress, solved detection; pure), link.ts (bundle interface),
                       goals.ts (Alg Trainer goals), linearFmc.ts (Linear FMC counting, results)
@@ -106,7 +109,8 @@ lib/feedback/         User feedback: protocol.ts (Zod wire format, limits), hint
 lib/admin/            stats.ts (Zod model of the admin numbers, formatBytes)
 lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (Prestige rooms),
                       admin.ts (admin WCA IDs, touchLastSync, adminStats), signals.ts,
-                      battle.ts (Cube Battle rooms), rooms.ts (shared room model: join, poll, leave, results,
+                      weekly.ts (Weekly Competition: attempts, checks, hidden ranking, admin list), weeklyScrambles.ts (scrambles made on the
+                      server, cubing.js in Node), wca.ts (WCA API), battle.ts (Cube Battle rooms), rooms.ts (shared room model: join, poll, leave, results,
                       round close, sweep), roomRoute.ts (shared POST handler of the rooms APIs), env.ts, clientIp.ts (hashed IP for rate limits), roomLimits.ts,
                       db/schema.ts (Drizzle, MariaDB), db/client.ts (mysql2 pool, strict sql_mode); migrations in drizzle/
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), scrambleStash.ts (shown and next scramble kept for the next start), multiStash.ts (MultiBLD attempt), batch.ts (generator),
@@ -197,7 +201,7 @@ there (not here) in the same style. Add a new file and a row below for a new are
 | `docs/events.md` | Untimed events (FMC, MultiBLD) and comp sim rounds. |
 | `docs/stats.md` | Average rules, the Stats tab, daily stats, custom stats and record crowns. |
 | `docs/ui.md` | Settings, design system, themes, background image, motion, PWA / offline, CSP and the Times / Sessions tabs. |
-| `docs/tools.md` | The Tools list: Timer Only, Scramble Only / Generator, Calculator, Versus, Goals, Solver, Alg Trainer, Cube Battle, Manchester Prestige. |
+| `docs/tools.md` | The Tools list: Timer Only, Scramble Only / Generator, Calculator, Versus, Goals, Solver, Alg Trainer, Cube Battle, Manchester Prestige, Weekly Competition. |
 | `docs/data-io.md` | Export formats, import, backup reminder. |
 | `docs/sync.md` | WCA sign-in, sync protocol and storage, sync nudge, admin page, user feedback. |
 | `docs/cubetime-parity.md` | CubeTime reference: what CubeTime does, and the accepted exceptions. |

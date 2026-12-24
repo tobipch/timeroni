@@ -239,3 +239,51 @@ export const feedback = mysqlTable(
   },
   (t) => [index("feedback_at").on(t.at)],
 );
+
+/**
+ * Weekly Competition (user request 2026-12-24): the scrambles of a week (its Monday, 20261221), made on the server
+ * when an event is opened. MultiBLD: one row per cube.
+ */
+export const wcScrambles = mysqlTable(
+  "wc_scrambles",
+  { week: int("week").notNull(), event: varchar("event", { length: 16 }).notNull(), n: int("n").notNull(), scramble: text("scramble").notNull() },
+  (t) => [primaryKey({ columns: [t.week, t.event, t.n] })],
+);
+
+/** Attempts: the row is created when the scramble is shown, done_at stays null until there is a result. */
+export const wcAttempts = mysqlTable(
+  "wc_attempts",
+  {
+    week: int("week").notNull(),
+    event: varchar("event", { length: 16 }).notNull(),
+    userId: varchar("user_id", { length: 64 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    n: int("n").notNull(),
+    startedAt: bigint("started_at", { mode: "number" }).notNull(),
+    doneAt: bigint("done_at", { mode: "number" }),
+    ms: int("ms").notNull(),
+    penalty: varchar("penalty", { length: 8 }).notNull(),
+    solved: int("solved"),
+    cubes: int("cubes"),
+    solution: text("solution"),
+  },
+  (t) => [primaryKey({ columns: [t.week, t.event, t.userId, t.n] })],
+);
+
+/** Status of a person's event: ok, review (looks unrealistic), approved or removed (by an admin). */
+export const wcEntries = mysqlTable(
+  "wc_entries",
+  {
+    week: int("week").notNull(),
+    event: varchar("event", { length: 16 }).notNull(),
+    userId: varchar("user_id", { length: 64 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: varchar("status", { length: 16 }).notNull(),
+    /** What the result was compared with (WCA units), for the admin page. */
+    official: int("official"),
+    usual: int("usual"),
+  },
+  (t) => [primaryKey({ columns: [t.week, t.event, t.userId] }), index("wc_entries_status").on(t.status)],
+);

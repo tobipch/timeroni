@@ -1,7 +1,7 @@
 # Tools
 
 The Tools list: Timer Only, Scramble Only / Generator, Calculator, Versus, Goals, Solver, Alg Trainer, Cube
-Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions apply here too.
+Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules and conventions apply here too.
 
 - **Tools** (package 6c, CubeTime's ToolsList): "Tools" bubble top right in Sessions -> /tools (Sessions tab
   stays selected). List (user decision 2026-12-17, mock-up `tools-menu/runde-1`, variant C with
@@ -228,6 +228,30 @@ Battle, Manchester Prestige. Moved from CLAUDE.md; its rules and conventions app
   new story** (user request), as with a new line-up: the story json keeps the first rounds of all its stories
   (`aStarts`, no migration; rooms from before only know the last start), `segment` / `roundInfo` stop there; ending
   a story keeps Root and PB. The history marks where they started over.
+- **Weekly Competition** (Tools, user request, approved prototype "New ideas", built 2026-12-24; `components/tools/weekly/`,
+  `lib/weekly/`, `lib/server/weekly.ts`): the same scrambles for everyone from Monday 00:00 to Sunday 24:00 UTC, all 17
+  WCA events and FTO, only for people signed in with WCA. Wide accent tile above the groups of the Tools list ("4 days
+  left, 1 of 18 done"; no request from the list itself, the count is kept on the device).
+  - Formats: average of 5, mean of 3 (6x6, 7x7, FMC), best of 3 (4BLD, 5BLD), one attempt (MultiBLD, 2-60 cubes chosen
+    first). Values in the WCA's units (`lib/records`); ranked by result, then best single; equal ones share a place.
+  - Event page (user decision 2026-12-23: no separate solve page, no "ranking is hidden" card): own solves on top, the
+    timer below, after the last solve the ranking in its place. A tap on a person shows their single solves (best and
+    worst of an average of 5 in brackets). Until the last own solve the server does not send the ranking (user decision:
+    averages not visible before); once the week is over everyone sees it. The first scramble needs a tap on "Show
+    scramble", the next ones come by themselves. A shown scramble stays open (also on another device of the person) until
+    it has a result; missing solves of a finished week are DNFs. Results of started attempts are taken until 2 h after the end.
+  - Timer: `RoomTimer` with `bFinal` (no "Redo"), typed times allowed, never inspection for blind events. A result that is
+    not sent survives a reload (`timeroni.weekly.v1`); a reload while the timer runs makes the solve a DNF. FMC: the hour
+    runs from the scramble on, the server checks the solution and counts its moves. MultiBLD: scrambles, clock, solved cubes.
+  - Scrambles are made on the server when an event is first opened (`lib/server/weeklyScrambles.ts`, table `wc_scrambles`),
+    one at a time handed out, so nobody can choose or see them early. cubing.js runs in Node there (`next.config.ts`:
+    `serverExternalPackages` and `outputFileTracingIncludes`; its search worker cannot be bundled). First 4x4 about 3 s.
+  - Unrealistic times (user request): a time longer than the time since the scramble was shown, or a single faster than
+    the world record, is refused and can be corrected. A result more than a third faster than both the official WCA result
+    and the usual one in Timeroni (median of the newest 100 synced solves), better than the record average, or under twice
+    the record average without either of them, waits for an admin (`/admin`, "Weekly Competition"); the person is told.
+    Admins can also remove a result in the ranking and put it back. The WCA not reachable: these checks are skipped.
+  - The competition's times are not added to a session.
 - **Alg Trainer with a smart cube** (user request 2026-12-15, basics of algfolded): 3x3 sets PLL, OLL, COLL,
   ZBLL, CMLL, when a smart cube is connected (docs/timer.md "Smart cube"). The case scramble is followed on the
   cube in the trainer's frame (yellow on top, green in front: the cube's U / D and R / L swap names; the store

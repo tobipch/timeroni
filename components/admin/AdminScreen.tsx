@@ -4,6 +4,7 @@ import { FeedbackCard } from "./FeedbackCard";
 import { CountTrend } from "./CountTrend";
 import { SignalsCard } from "./SignalsCard";
 import { VitalsCard } from "./VitalsCard";
+import { WeeklyCard } from "./WeeklyCard";
 import { useCallback, useEffect, useState } from "react";
 import { adminStatsSchema, formatBytes, type AdminStats } from "@/lib/admin/stats";
 import { PageMain } from "@/components/shell/PageMain";
@@ -71,6 +72,7 @@ export function AdminScreen() {
     const nRows = data.nSolves + data.nDeletedSolves + data.nSessions;
     body = (
       <>
+        <WeeklyCard />
         <FeedbackCard />
         <SignalsCard signals={state.stats.signals} />
         <Card sTitle="Accounts (WCA sign-in)">

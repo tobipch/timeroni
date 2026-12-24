@@ -61,6 +61,8 @@ Last updated: Phase 4 (plus gestures and the new timer layout).
       survives a restart without a flash of the other theme.
 - [ ] Installed iOS app in light mode: check the status bar (style "black" is fixed in the manifest
       metadata; if the black strip looks wrong in light mode, decide between "default" and "black").
+- [ ] Background image on the timer only: open the timer, then Times: the status bar has the page's background
+      colour, not a colour of the picture.
 - [ ] Tab bar sits directly above the home indicator; selected tab shows the filled icon and capsule.
 - [ ] If there is a gap under the tab bar of the installed app: remove the app from the Home Screen and
       add it again (iOS keeps the status bar style from the time of installation), then compare

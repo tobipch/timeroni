@@ -35,6 +35,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Do not let `next dev` write AGENTS.md into the repo; CLAUDE.md is the project guide.
   agentRules: false,
+  // Weekly Competition: cubing.js starts its search worker from its own files, which Turbopack cannot bundle.
+  serverExternalPackages: ["cubing"],
+  outputFileTracingIncludes: { "/api/weekly": ["./node_modules/cubing/dist/**/*.js", "./node_modules/cubing/package.json", "./node_modules/random-uint-below/**/*", "./node_modules/@cubing/lazy-promise/**/*"] },
   async headers() {
     return [
       {
