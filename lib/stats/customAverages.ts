@@ -4,12 +4,15 @@ import { rollingWeighted, sessionMean } from "./summary";
 
 /**
  * Custom stats of a session (user request, approved mock-up): up to 5 entries for the Stats tab, the first
- * three also on the timer card. Ids: "ao<N>" (trimmed average), "mo<N>" (mean of N), "wo<N>" (BLD weighted
+ * three or four also on the timer card. Ids: "ao<N>" (trimmed average), "mo<N>" (mean of N), "wo<N>" (BLD weighted
  * average), "mean" (session mean), "best" (best single), "success" (BLD success rate).
  */
 export const N_MAX_CUSTOM_STATS = 5;
-/** The timer card shows this many, the first of the list, in large digits (user request 2026-12-23). */
-export const N_TIMER_STATS = 3;
+/**
+ * The timer card shows this many, the first of the list, in large digits (user request 2026-12-23): three
+ * beside or below the scramble image, four without it (user request 2026-12-24).
+ */
+export const timerStatCount = (bScrambleImage: boolean) => (bScrambleImage ? 3 : 4);
 const RE_STAT_ID = /^(?:(ao|mo|wo)(\d{1,4})|mean|best|success)$/;
 
 const A_DEFAULT_STATS = ["ao5", "ao12", "ao100", "mean"] as const;

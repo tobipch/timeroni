@@ -345,6 +345,33 @@ test("without the scramble image the stats card is one full-width row", async ({
   expect(Math.abs((ao5?.y ?? 0) - (ao100?.y ?? 1))).toBeLessThan(2);
 });
 
+test("without the scramble image the stats card shows four averages side by side, long ones shrink", async ({ page }) => {
+  await setSetting(page, "Show draw scramble on timer", false);
+  const card = page.getByTestId("timer-stats");
+  const values = card.locator("[data-testid^=stat-]");
+  // Around ten seconds, a minute, and over an hour.
+  for (const [nRound, nBaseMs] of [10_000, 61_000, 3_723_000].entries()) {
+    await seedSolves(page, Array.from({ length: 100 }, (_, i) => nBaseMs + ((i * 7919) % 900)), (nRound + 1) * 100);
+    await expect(page.getByTestId("stat-mean")).toHaveText(/^[\d:]+\.\d{3}$/);
+    expect(await values.evaluateAll((a) => a.map((el) => el.getAttribute("data-testid")))).toEqual(["stat-ao5", "stat-ao12", "stat-ao100", "stat-mean"]);
+    const box = await card.boundingBox();
+    if (!box) throw new Error("no card");
+    let nRight = box.x;
+    for (const value of await values.all()) {
+      const v = await value.boundingBox();
+      if (!v) throw new Error("no value");
+      expect(v.x).toBeGreaterThanOrEqual(nRight);
+      nRight = v.x + v.width;
+    }
+    expect(nRight).toBeLessThanOrEqual(box.x + box.width);
+  }
+  // The sheet marks the same four.
+  await card.click({ button: "right" });
+  const sheet = page.getByRole("dialog", { name: "Customise averages" });
+  await expect(sheet).toContainText("The first 4 are on the timer");
+  await expect(sheet.getByRole("listitem").filter({ hasText: "on the timer" })).toHaveCount(4);
+});
+
 test("custom averages: long press the card, add AO67, the card and the Stats tab show it", async ({ page }) => {
   await seedSolves(page, Array.from({ length: 70 }, (_, i) => 10_000 + i * 10));
   const card = page.getByTestId("timer-stats");

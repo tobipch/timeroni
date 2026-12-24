@@ -8,6 +8,7 @@ import { PenaltyBar } from "@/components/timer/PenaltyBar";
 import { ScrambleBar } from "@/components/timer/ScrambleBar";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
 import { CustomStatsSheet } from "@/components/session/CustomStatsSheet";
+import { timerStatCount } from "@/lib/stats/customAverages";
 import { BldMemoLine } from "@/components/timer/BldMemoLine";
 import { RecentAttempts } from "@/components/timer/RecentAttempts";
 import { TimerStats } from "@/components/timer/TimerStats";
@@ -1369,9 +1370,10 @@ export function TimerScreen() {
                     solves={data.solves}
                     records={records}
                     bWide={bWideStats}
+                    nStats={timerStatCount(bScrambleImage)}
                     onCustomise={session && session.type !== "compsim" && countKind !== "multi" ? () => setCustomStats(true) : undefined}
                   />}
-                  {session && session.type !== "compsim" && <CustomStatsSheet session={session} bOpen={bCustomStats} onClose={() => setCustomStats(false)} />}
+                  {session && session.type !== "compsim" && <CustomStatsSheet session={session} nOnTimer={timerStatCount(bScrambleImage)} bOpen={bCustomStats} onClose={() => setCustomStats(false)} />}
                 </ErrorBoundary>
               </div>
             )}

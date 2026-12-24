@@ -9,7 +9,7 @@ import { formatStat, precisionFor } from "@/lib/stats/format";
 import { formatMulti, multiSummary } from "@/lib/stats/multi";
 import { buildRounds } from "@/lib/stats/compsim";
 import { bpaWpa, targetForNext } from "@/lib/stats/prediction";
-import { bestStat, currentStat, N_TIMER_STATS, parseStat, sessionStats, statLabel, toGoText, type StatSpec } from "@/lib/stats/customAverages";
+import { bestStat, currentStat, parseStat, sessionStats, statLabel, toGoText, type StatSpec } from "@/lib/stats/customAverages";
 import { sessionData } from "@/lib/stats/sessionCache";
 import type { AverageKey } from "@/lib/stats/summary";
 import { RecordCrown } from "./RecordCrown";
@@ -93,6 +93,8 @@ interface Props {
   solves: readonly Solve[];
   /** Full width (no scramble image): one row of all values instead of 2 x 2. */
   bWide?: boolean;
+  /** Standard sessions: how many stats of the session's list (`timerStatCount`). */
+  nStats: number;
   /** Records of the user's country (record crowns), or null. */
   records?: RegionRecords | null;
   /** Long press / right click on the card (standard sessions): open "Customise averages". */
@@ -100,11 +102,11 @@ interface Props {
 }
 
 /**
- * Stats card on the timer. Standard sessions: the first three stats of the session's list, large. Comp sim: BPA WPA / TO REACH
+ * Stats card on the timer. Standard sessions: the first stats of the session's list (`nStats`), large. Comp sim: BPA WPA / TO REACH
  * TARGET ("Guaranteed", "Not Possible" or the slowest single that still reaches the target).
  * Re-renders only after a solve (never during one).
  */
-export function TimerStats({ session, solves, records = null, bWide = false, onCustomise }: Props) {
+export function TimerStats({ session, solves, records = null, bWide = false, nStats, onCustomise }: Props) {
   const bLongPressedRef = useRef(false);
   const longPress = useLongPress(() => {
     bLongPressedRef.current = true;
@@ -119,7 +121,7 @@ export function TimerStats({ session, solves, records = null, bWide = false, onC
   const [sDetailId, setDetailId] = useState<string | null>(null);
   // Best window per stat (AoN / MoN / WoN; null for the others), recomputed only when the solves change.
   const bBldSession = session !== null && /^\d{3}bf$/.test(session.event);
-  const sStatIds = sessionStats(session?.stats, bBldSession).slice(0, N_TIMER_STATS).join(",");
+  const sStatIds = sessionStats(session?.stats, bBldSession).slice(0, nStats).join(",");
   const aBestMs = useMemo(() => {
     if (session?.type === "compsim") return [];
     return sStatIds.split(",").map((sId) => {
@@ -210,7 +212,7 @@ export function TimerStats({ session, solves, records = null, bWide = false, onC
           e.preventDefault();
         }}
       >
-        <div className={`flex h-full px-3 ${bWide ? "gap-x-3" : "flex-col py-1.5"}`} data-testid="timer-stats">
+        <div className={`flex h-full px-3 ${bWide ? "gap-x-2" : "flex-col py-1.5"}`} data-testid="timer-stats">
           {cells.map(({ cell, onClick, bBest, tier }) => (
             <StatRow key={cell.sTestId} cell={cell} onClick={onClick} bBest={bBest} recordTier={tier} bColumn={bWide} />
           ))}

@@ -13,7 +13,7 @@ import { getServerSettings, getSettings, subscribeSettings } from "@/lib/setting
 import { buildRounds, compsimStats, type Round } from "@/lib/stats/compsim";
 import { sessionData } from "@/lib/stats/sessionCache";
 import { accuracyBuckets, phaseMeans, smoothRates } from "@/lib/stats/summary";
-import { bestStat, currentStat, parseStat, sessionStats, statLabel, toGoText, type StatSpec } from "@/lib/stats/customAverages";
+import { bestStat, currentStat, parseStat, sessionStats, statLabel, timerStatCount, toGoText, type StatSpec } from "@/lib/stats/customAverages";
 import { formatResult } from "@/lib/timer/time";
 import { DNF } from "@/lib/stats/average";
 import type { TrendWindow } from "@/lib/stats/charts";
@@ -187,7 +187,7 @@ export function StatsScreen() {
             </button>
           )}
         </div>
-        {session && session.type !== "compsim" && <CustomStatsSheet session={session} bOpen={bCustomStats} onClose={() => setCustomStats(false)} />}
+        {session && session.type !== "compsim" && <CustomStatsSheet session={session} nOnTimer={timerStatCount(settings.bShowScrambleImage && session.type !== "timeronly")} bOpen={bCustomStats} onClose={() => setCustomStats(false)} />}
 
         <ErrorBoundary name="Statistics">
           {bMulti ? (

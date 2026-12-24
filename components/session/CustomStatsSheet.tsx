@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Modal } from "@/components/Modal";
 import type { Session } from "@/lib/db/schema";
 import { getDataStore } from "@/lib/data/client";
-import { N_MAX_CUSTOM_STATS, N_MAX_STAT_SIZE, N_TIMER_STATS, parseStat, sessionStats, statLabel, statNote, type StatSpec } from "@/lib/stats/customAverages";
+import { N_MAX_CUSTOM_STATS, N_MAX_STAT_SIZE, parseStat, sessionStats, statLabel, statNote, type StatSpec } from "@/lib/stats/customAverages";
 
 const A_PRESETS = ["ao5", "ao12", "ao25", "ao50", "ao100", "ao1000", "mo3", "wo50", "best", "mean"];
 /** Weighted of (user request) is offered for every event; the success rate only for BLD. */
@@ -15,7 +15,7 @@ const S_ICON_BUTTON = "flex h-9 w-9 shrink-0 items-center justify-center rounded
  * preset chips (greyed out when already in the list), a field for any AoN / MoN / WoN and a reset
  * to the default. Changes apply at once; Done closes.
  */
-export function CustomStatsSheet({ session, bOpen, onClose }: { session: Session; bOpen: boolean; onClose: () => void }) {
+export function CustomStatsSheet({ session, nOnTimer, bOpen, onClose }: { session: Session; /** How many of the list the timer card shows. */ nOnTimer: number; bOpen: boolean; onClose: () => void }) {
   const bBld = /^\d{3}bf$/.test(session.event);
   const aIds = sessionStats(session.stats, bBld);
   const [sKind, setKind] = useState<"ao" | "mo" | "wo">("ao");
@@ -53,7 +53,7 @@ export function CustomStatsSheet({ session, bOpen, onClose }: { session: Session
     <Modal sTitle="Customise averages" bOpen={bOpen} onClose={onClose}>
       <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto overscroll-contain *:shrink-0" data-testid="custom-stats-sheet">
         <p className="text-sm text-muted">
-          For this session &middot; {aIds.length} of {N_MAX_CUSTOM_STATS}. The first {N_TIMER_STATS} are on the timer, all of them in Stats.
+          For this session &middot; {aIds.length} of {N_MAX_CUSTOM_STATS}. The first {nOnTimer} are on the timer, all of them in Stats.
         </p>
         <ul className="overflow-hidden rounded-lg" aria-label="Shown stats">
           {aIds.map((sId, i) => (
@@ -61,7 +61,7 @@ export function CustomStatsSheet({ session, bOpen, onClose }: { session: Session
               <span className="w-[5.5rem] shrink-0 font-mono font-bold">{statLabel(sId)}</span>
               <span className="min-w-0 flex-1 text-xs leading-tight text-muted">
                 {statNote(parseStat(sId) as StatSpec)}
-                {i < N_TIMER_STATS && <span className="block font-semibold text-accent-text">on the timer</span>}
+                {i < nOnTimer && <span className="block font-semibold text-accent-text">on the timer</span>}
               </span>
               <button type="button" aria-label={`Move ${statLabel(sId)} up`} className={S_ICON_BUTTON} disabled={i === 0} onClick={() => move(i, -1)}>
                 &#8593;
