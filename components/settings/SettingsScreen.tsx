@@ -7,6 +7,7 @@ import { AccountCard } from "./AccountCard";
 import { SettingsOverview } from "./SettingsOverview";
 import type { TutorialId } from "@/lib/tutorials/content";
 import { A_GROUPS, closeGroup, forgetOpenedFromCards, getGroup, subscribeHash } from "./settingsGroup";
+import { AppearanceSetting } from "./AppearanceSetting";
 import { FontPreview } from "./FontPreview";
 import { BackgroundSetting } from "./BackgroundSetting";
 import { GradientSetting } from "./GradientSetting";
@@ -327,6 +328,7 @@ export function SettingsScreen() {
         {group === "appearance" && (
           <>
             <Section sTitle="Appearance">
+              <AppearanceSetting settings={settings} onChange={save} />
               <ThemeSetting value={settings.themePreset} onChange={(id) => save({ themePreset: id })} />
               <GradientSetting bStatic={settings.bStaticGradient} onChange={(b) => save({ bStaticGradient: b })} />
               <Row sLabel="Graph Glow">
@@ -350,14 +352,6 @@ export function SettingsScreen() {
                   <option value="large">Large</option>
                 </select>
               </Row>
-              <Row sLabel="Override System Appearance">
-                <Toggle bChecked={settings.bOverrideAppearance} onChange={(b) => save({ bOverrideAppearance: b })} />
-              </Row>
-              {settings.bOverrideAppearance && (
-                <Row sLabel="Dark Mode">
-                  <Toggle bChecked={settings.bDarkMode} onChange={(b) => save({ bDarkMode: b })} />
-                </Row>
-              )}
               {/* CubeTime's "Font Settings" group. */}
               <h3 className="pt-4 pb-1 text-xs font-semibold tracking-wide text-muted uppercase">Font Settings</h3>
               <Row sLabel={`Scramble Size: ${settings.nScrambleFontSize}`}>

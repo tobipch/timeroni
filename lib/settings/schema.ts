@@ -116,7 +116,7 @@ export const settingsSchema = z.object({
   /** CubeTime "Show zen mode button" (default off) and "Show Confetti" (default on). */
   bShowZenMode: z.catch(z.boolean(), false),
   bShowConfetti: z.catch(z.boolean(), true),
-  /** CubeTime "Override System Appearance" + "Dark Mode". */
+  /** CubeTime "Override System Appearance" + "Dark Mode"; one button in Settings: Dark, Light, System. */
   bOverrideAppearance: z.catch(z.boolean(), false),
   bDarkMode: z.catch(z.boolean(), true),
   /** Backup reminder (spec): last full Timeroni backup and the time from which the reminder may show (0 = not set). */

@@ -86,8 +86,8 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
 - **Design system** (CubeTime palette, `app/globals.css`): Tailwind colours are CSS variables redefined per
   theme (bg = base, surface = overlay0 cards, surface-2 = overlay1 groups, muted = grey; red/green/orange/
   yellow and the gradient #91B0FF -> #365DEB; `accent` = fill behind white text, `accent-text` = accent-coloured
-  text, both nudged from CubeTime's values to reach WCAG AA). Light/dark follow the system; "Override System Appearance" +
-  "Dark Mode" set `html[data-theme]`, applied before the first paint by the inline script
+  text, both nudged from CubeTime's values to reach WCAG AA). Light/dark follow the system; the button Dark | Light | System at the
+  top of Settings > Appearance (`AppearanceSetting`, user request 2026-12-24; CubeTime has two switches, the stored fields are still its two) sets `html[data-theme]`, applied before the first paint by the inline script
   `lib/settings/themeScript.ts` and kept in sync (incl. theme-color metas) by `useAppearance`. Cards get a
   shadow in light mode only. Font: Recursive (OFL, `@fontsource-variable/recursive`, Latin subset with
   wght + MONO axes, ~70 KB) via next/font/local (`app/fonts.ts`); `.font-mono` / `.time-display` use the MONO
