@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
 import { DNF, effectiveMs, meanOfValues, averageOfValues, type TimedResult } from "@/lib/stats/average";
+import { bestOf, rollingAverage, rollingMean } from "@/lib/stats/rolling";
 import { isMultiDnf, multiPoints } from "@/lib/stats/multi";
 import { countryByIso2, M_WCA_CONTINENTS } from "./countries";
 
@@ -9,9 +10,11 @@ import { countryByIso2, M_WCA_CONTINENTS } from "./countries";
  * units: centiseconds (results over 10 minutes rounded to whole seconds, 9f2), FMC single = moves, FMC
  * mean = moves x 100, MultiBLD = 0DDTTTTTMM (99 - points, seconds, missed cubes). Smaller is better, a tie
  * counts (equalling a record is a record).
+ * "PR" (user request 2026-12-24): under the user's own official WCA personal record; only for a signed-in
+ * WCA profile, and only when really faster (equalling it is no improvement).
  */
 
-export type RecordTier = "nr" | "cr" | "wr";
+export type RecordTier = "pr" | "nr" | "cr" | "wr";
 export type RecordKind = "single" | "average";
 
 const pairSchema = z.object({ single: z.optional(z.nullable(z.number().check(z.int(), z.positive()))), average: z.optional(z.nullable(z.number().check(z.int(), z.positive()))) });
@@ -26,14 +29,32 @@ export type WcaRecords = z.infer<typeof wcaRecordsSchema>;
 
 const valuesSchema = z.object({ single: z.optional(z.number().check(z.int(), z.positive())), average: z.optional(z.number().check(z.int(), z.positive())) });
 type RecordValues = z.infer<typeof valuesSchema>;
+const eventKeySchema = z.string().check(z.regex(/^[a-z0-9]{2,8}$/));
 
-/** What a device needs: the three record levels of each event for one country. */
+const bestSchema = z.optional(z.nullable(z.object({ best: z.number() })));
+/** The part of GET /persons/<WCA ID> with the official personal records. */
+export const wcaPersonalSchema = z.object({ personal_records: z.optional(z.record(z.string(), z.object({ single: bestSchema, average: bestSchema }))) });
+
+/** The personal records of every event of a WCA profile. */
+export function personalValues(raw: z.infer<typeof wcaPersonalSchema>): Record<string, RecordValues> {
+  const personal: Record<string, RecordValues> = {};
+  for (const [sEvent, pair] of Object.entries(raw.personal_records ?? {})) {
+    if (!eventKeySchema.safeParse(sEvent).success) continue;
+    const parsed = valuesSchema.safeParse(clean({ single: pair.single?.best, average: pair.average?.best }));
+    if (parsed.success) personal[sEvent] = parsed.data;
+  }
+  return personal;
+}
+
+/** What a device needs: the three record levels of each event for one country, and the own PRs. */
 export const regionRecordsSchema = z.object({
   sCountryIso2: z.string().check(z.regex(/^[A-Z]{2}$/)),
   sCountryName: z.string().check(z.maxLength(80)),
   sContinentName: z.string().check(z.maxLength(40)),
   sContinentRecordName: z.string().check(z.maxLength(8)),
-  events: z.record(z.string().check(z.regex(/^[a-z0-9]{2,8}$/)), z.object({ nr: valuesSchema, cr: valuesSchema, wr: valuesSchema })),
+  events: z.record(eventKeySchema, z.object({ nr: valuesSchema, cr: valuesSchema, wr: valuesSchema })),
+  /** The user's official personal records; only with a WCA profile. */
+  personal: z.optional(z.record(eventKeySchema, valuesSchema)),
 });
 export type RegionRecords = z.infer<typeof regionRecordsSchema>;
 
@@ -116,15 +137,25 @@ export function averageValue(aNewestFirst: readonly (TimedResult & { scrambleTyp
   return { nMs, nValue: centis(nMs, true) };
 }
 
-/** The highest record tier a value reaches (at or under the record), or null. */
+/** No earlier WCA average (Ao5 / Mo3) of the solves is better. */
+export function isBestWcaAverage(aNewestFirst: readonly TimedResult[], sEvent: string, nMs: number): boolean {
+  const size = averageSize(sEvent);
+  if (!size) return false;
+  const aValues = aNewestFirst.map(effectiveMs);
+  const best = bestOf(size.bMean ? rollingMean(aValues, size.nSize) : rollingAverage(aValues, size.nSize));
+  return best !== null && nMs <= best.nValue + 1e-6;
+}
+
+/** The highest record tier a value reaches (at or under the record; a PR only when faster), or null. */
 export function recordTier(nValue: number | null, kind: RecordKind, records: RegionRecords | null, sEvent: string): RecordTier | null {
   const levels = records?.events[sEvent];
-  if (nValue === null || !levels) return null;
+  if (nValue === null || !records || !levels) return null;
   for (const tier of ["wr", "cr", "nr"] as const) {
     const nRecord = levels[tier][kind];
     if (nRecord !== undefined && nValue <= nRecord) return tier;
   }
-  return null;
+  const nPersonal = records.personal?.[sEvent]?.[kind];
+  return nPersonal !== undefined && nValue < nPersonal ? "pr" : null;
 }
 
 /** A record value as text: times with 2 decimals, FMC moves, MultiBLD "solved/attempted mm:ss". */
@@ -144,6 +175,7 @@ export function formatRecord(nValue: number, kind: RecordKind, sEvent: string): 
 
 /** "Switzerland NR", "Europe ER", "WR": the record a tier names. */
 export function recordName(tier: RecordTier, records: RegionRecords): string {
+  if (tier === "pr") return "WCA PR";
   if (tier === "wr") return "WR";
   return tier === "cr" ? `${records.sContinentName} ${records.sContinentRecordName}` : `${records.sCountryName} NR`;
 }
@@ -164,10 +196,14 @@ export function recordHits(single: number | null, average: number | null, record
     ["average", average],
   ] as const) {
     const tier = recordTier(nValue, kind, records, sEvent);
-    const nRecord = tier && records ? records.events[sEvent]?.[tier][kind] : undefined;
+    const nRecord = tier && records ? (tier === "pr" ? records.personal?.[sEvent] : records.events[sEvent]?.[tier])?.[kind] : undefined;
     if (tier && nValue !== null && nRecord !== undefined) aHits.push({ kind, tier, nValue, nRecord });
   }
   return aHits;
 }
 
-export const M_TIER_COLOUR: Record<RecordTier, string> = { nr: "#30d158", cr: "#ff9f0a", wr: "#ff453a" };
+export const M_TIER_COLOUR: Record<RecordTier, string> = { pr: "#bf5af2", nr: "#30d158", cr: "#ff9f0a", wr: "#ff453a" };
+
+const A_TIERS: readonly RecordTier[] = ["pr", "nr", "cr", "wr"];
+/** The highest tier among record hits. */
+export const topTier = (aHits: readonly RecordHit[]): RecordTier => A_TIERS[Math.max(0, ...aHits.map((hit) => A_TIERS.indexOf(hit.tier)))] ?? "pr";

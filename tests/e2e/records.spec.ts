@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { consoleProblems, expectPhase, openSettings, openTimer, pointer, setSetting, startSolve, swipe } from "./helpers";
+import { consoleProblems, expectPhase, openSettings, openTimer, pointer, seedSolves, setSetting, startSolve, swipe } from "./helpers";
 
 // Record crowns: /api/records is mocked (sample values in the server's format, not real WCA records).
 const RECORDS = {
@@ -110,4 +110,50 @@ test("record crowns: deleting the record solve hides the pop-up at once", async 
   // Well before the pop-up's own 5 s.
   await expect(page.getByTestId("record-toast")).toHaveCount(0, { timeout: 1000 });
   await expect(page.getByTestId("record-crown-single")).toHaveCount(0);
+});
+
+const signIn = (page: Page, sWcaId: string | null) =>
+  page.route("**/api/account", (route) => route.fulfill({ json: { bConfigured: true, user: sWcaId ? { id: "1", name: "Me", image: null, wcaId: sWcaId, bAdmin: false } : null } }));
+
+test("PR crowns: a time under the own WCA PR gets a purple crown, also next to a new PB", async ({ page }) => {
+  await signIn(page, "2020TEST01");
+  await page.route("**/api/sync", (route) => route.fulfill({ status: 503, json: {} }));
+  const aQueries: string[] = [];
+  await page.route("**/api/records?*", (route) => {
+    aQueries.push(new URL(route.request().url()).search);
+    return route.fulfill({ json: { ...RECORDS, personal: { "333": { single: 980, average: 1000 } } } });
+  });
+  await openTimer(page);
+  await setSetting(page, "Timer Mode", "Typing");
+  await expect.poll(() => aQueries).toContain("?wca=2020TEST01");
+  await page.getByRole("link", { name: "Timer" }).click();
+
+  // Equal to the PR is not under it.
+  await enterTimes(page, ["980"]);
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
+  await expect(page.getByTestId("record-crown-single")).toHaveCount(0);
+  await enterTimes(page, ["950"]);
+  await expect(page.getByTestId("record-crown-single")).toHaveAttribute("data-tier", "pr");
+  await expect(page.getByTestId("record-toast")).toContainText("Under your PR!");
+  await expect(page.getByTestId("record-line-single")).toHaveText("Single 9.500 \u00b7 WCA PR 9.80");
+  await page.getByTestId("record-toast").click();
+  // Under the PR but not the session's best: the crown, no pop-up.
+  await enterTimes(page, ["970"]);
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 3");
+  await expect(page.getByTestId("record-crown-single")).toHaveAttribute("data-tier", "pr");
+  await expect(page.getByTestId("record-toast")).toHaveCount(0);
+  // The Ao5 of 9.70, 9.80, 9.60 is under the PR average.
+  await enterTimes(page, ["1200", "960"]);
+  await expect(page.getByTestId("record-crown-stat-ao5")).toHaveAttribute("data-tier", "pr");
+  await expect(page.getByTestId("record-line-average")).toContainText("WCA PR 10.00");
+});
+
+test("Stats shows the number of solves of the session", async ({ page }) => {
+  await openTimer(page);
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByTestId("stats-solve-count")).toHaveText("0 solves");
+  await page.getByRole("link", { name: "Timer" }).click();
+  await seedSolves(page, Array.from({ length: 1234 }, (_, i) => 10_000 + i));
+  await page.getByRole("link", { name: "Stats" }).click();
+  await expect(page.getByTestId("stats-solve-count")).toHaveText("1,234 solves");
 });

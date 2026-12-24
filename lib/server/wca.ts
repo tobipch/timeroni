@@ -1,5 +1,4 @@
-import * as z from "zod/mini";
-import { wcaRecordsSchema } from "@/lib/records/records";
+import { personalValues, wcaPersonalSchema, wcaRecordsSchema } from "@/lib/records/records";
 
 /** The WCA's public API (record crowns, Weekly Competition). Public data only; nothing is stored. */
 
@@ -25,8 +24,6 @@ export interface WcaLookup {
 }
 
 const NONE: WcaPair = { nSingle: null, nAverage: null };
-const bestSchema = z.optional(z.nullable(z.object({ best: z.number() })));
-const personSchema = z.object({ personal_records: z.optional(z.record(z.string(), z.object({ single: bestSchema, average: bestSchema }))) });
 
 /** Unknown (null) when the WCA cannot be reached: the competition goes on without it. */
 async function orNone(sWhat: string, load: () => Promise<WcaPair>): Promise<WcaPair> {
@@ -48,7 +45,7 @@ export const wcaLookup: WcaLookup = {
     sWcaId === null || !/^\d{4}[A-Z]{4}\d{2}$/.test(sWcaId)
       ? Promise.resolve(NONE)
       : orNone("person", async () => {
-          const pair = personSchema.parse(await wcaJson(`/persons/${sWcaId}`)).personal_records?.[sEvent];
-          return { nSingle: pair?.single?.best ?? null, nAverage: pair?.average?.best ?? null };
+          const pair = personalValues(wcaPersonalSchema.parse(await wcaJson(`/persons/${sWcaId}`)))[sEvent];
+          return { nSingle: pair?.single ?? null, nAverage: pair?.average ?? null };
         }),
 };

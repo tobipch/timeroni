@@ -1,5 +1,5 @@
 "use client";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { statLabel } from "@/lib/stats/customAverages";
 import { formatStat } from "@/lib/stats/format";
 import type { NewBest } from "@/lib/stats/newBests";
@@ -23,10 +23,10 @@ function pbText(aBests: readonly NewBest[], nDp: Precision): string {
  * The line above the time: new bests of the shown solve, else its place ("PB 7!"). On the timer it is placed
  * in the middle between scramble and time (user request 2026-12-23: the same distance to both); neither moves
  * for it. Only a long scramble that leaves no room gives way (`--pb-room`). In typing mode (`bInline`) it is
- * part of the flow, which has equal gaps already.
+ * part of the flow, which has equal gaps already. `crown` stands left of it (a time under the WCA PR).
  */
-export function PbLine({ aBests, nRank, nDp, sScramble, bInline }: { aBests: readonly NewBest[]; nRank: number | null; nDp: Precision; sScramble: string | null; bInline: boolean }) {
-  const elLine = useRef<HTMLParagraphElement>(null);
+export function PbLine({ aBests, nRank, nDp, sScramble, bInline, crown }: { aBests: readonly NewBest[]; nRank: number | null; nDp: Precision; sScramble: string | null; bInline: boolean; crown?: ReactNode }) {
+  const elLine = useRef<HTMLDivElement>(null);
   const bNew = aBests.length > 0;
   const sText = bNew ? pbText(aBests, nDp) : `PB ${nRank}!`;
 
@@ -63,12 +63,11 @@ export function PbLine({ aBests, nRank, nDp, sScramble, bInline }: { aBests: rea
   }, [bInline, sText, sScramble]);
 
   return (
-    <p
-      ref={elLine}
-      data-testid={bNew ? "pb-line" : "pb-rank"}
-      className={`pb-rank hide-when-active pointer-events-none ${bNew ? "text-[15px]" : "text-xs"} ${bInline ? "relative" : "absolute inset-x-0 mx-auto w-fit"}`}
-    >
-      {sText}
-    </p>
+    <div ref={elLine} className={`hide-when-active pointer-events-none ${bInline ? "relative" : "absolute inset-x-0 mx-auto w-fit"}`}>
+      {crown && <span className="absolute top-1/2 right-full mr-1.5 -translate-y-1/2">{crown}</span>}
+      <p data-testid={bNew ? "pb-line" : "pb-rank"} className={`pb-rank relative ${bNew ? "text-[15px]" : "text-xs"}`}>
+        {sText}
+      </p>
+    </div>
   );
 }

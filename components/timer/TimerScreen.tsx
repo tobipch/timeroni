@@ -30,7 +30,7 @@ import { isSyncNudgeDue, markNudgeDismissed, markNudgeShown, N_NUDGE_DELAY_MS, N
 import { FmcEntry, MultiEntry } from "./CountEntry";
 import { RecordCrown, RecordToast, type RecordNews } from "./RecordCrown";
 import { useRecords } from "@/lib/records/client";
-import { averageSize, averageValue, M_TIER_COLOUR, recordHits, recordTier, singleValue, type RegionRecords } from "@/lib/records/records";
+import { averageSize, averageValue, isBestWcaAverage, M_TIER_COLOUR, recordHits, recordTier, singleValue, topTier, type RegionRecords } from "@/lib/records/records";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { useWakeLock } from "@/components/useWakeLock";
 import { generateScramble } from "@/lib/scramble/cubing";
@@ -446,9 +446,9 @@ export function TimerScreen() {
       // Only against the whole session (at start-up only the newest solves may be loaded yet).
       const bBest = saved !== null && getDataStore().getSnapshot().bSolvesComplete && (saved.solve.multi ? isBestMulti(aWithNew, saved.solve) : isBestSingle(aWithNew, saved.solve));
       // Record crowns: the single and the WCA average it completes (comp sim: the round it ends).
-      const news = saved ? recordNewsFor(saved.solve, aWithNew, sessionRef.current?.type === "compsim", recordsRef.current, settingsRef.current.nTimesDp) : null;
+      const news = saved ? recordNewsFor(saved.solve, aWithNew, sessionRef.current?.type === "compsim", recordsRef.current, settingsRef.current.nTimesDp, bBest) : null;
       if (news) setRecordNews(news);
-      const aConfetti = news ? [M_TIER_COLOUR[news.aHits.some((h) => h.tier === "wr") ? "wr" : news.aHits.some((h) => h.tier === "cr") ? "cr" : "nr"], "#ffffff"] : undefined;
+      const aConfetti = news ? [M_TIER_COLOUR[topTier(news.aHits)], "#ffffff"] : undefined;
       if (saved && settingsRef.current.bShowConfetti && (bBest || news)) {
         const elTimeNode = elTime.current;
         const rect = elTimeNode?.getBoundingClientRect();
@@ -1057,7 +1057,7 @@ export function TimerScreen() {
   const bMisstart = useMemo(() => bNewest && isLikelyMisstart(data.solves), [bNewest, data.solves]);
   // Best single of the session (ties count, never a DNF, as the confetti): a crown above the time.
   const bBestSingle = lastSolve !== null && !bMisstart && lastSolve.penalty !== "dnf" && isBestSingle(data.solves, lastSolve);
-  // A record single wears the record crown instead (NR / CR / WR, user request).
+  // A record single wears the record crown instead (NR / CR / WR, or under the own WCA PR, user requests).
   const singleTier = lastSolve && !bMisstart ? recordTier(singleValue(lastSolve), "single", records, lastSolve.event) : null;
   // "New PB: ao5 9.017" above the time (user request 2026-12-23); comp sim shows its rounds instead of averages.
   const aNewBests = useMemo(
@@ -1084,12 +1084,12 @@ export function TimerScreen() {
   const nToday = countSince(data.solves, useDayStart());
   const bShowRank = nTopRank !== null && nTopRank > 1 && !bBestSingle;
   const pbLine =
-    lastSolve && !singleTier && (aNewBests.length > 0 || bShowRank) ? (
-      <PbLine key={lastSolve.id} aBests={aNewBests} nRank={bShowRank ? nTopRank : null} nDp={precisionFor(lastSolve.event, settings.nTimesDp)} sScramble={sShownScramble} bInline={bManual} />
+    lastSolve && (!singleTier || singleTier === "pr") && (aNewBests.length > 0 || bShowRank) ? (
+      <PbLine key={lastSolve.id} aBests={aNewBests} nRank={bShowRank ? nTopRank : null} nDp={precisionFor(lastSolve.event, settings.nTimesDp)} sScramble={sShownScramble} bInline={bManual} crown={singleTier && <RecordCrown tier={singleTier} nWidth={22} nTagPx={8} bPop sTestId="record-crown-single" />} />
     ) : null;
   const timeElement = (
     <div className="relative">
-      {singleTier && lastSolve && (
+      {singleTier && lastSolve && !pbLine && (
         <RecordCrown
           key={lastSolve.id}
           tier={singleTier}
@@ -1493,15 +1493,22 @@ async function syncNudgeDue(nSessionSolvesBefore: number): Promise<boolean> {
   return nTotal >= N_NUDGE_MIN_SOLVES;
 }
 
-/** The record pop-up of a new solve: its single and the WCA average it completes, or null. */
-function recordNewsFor(solve: Solve, aNewestFirst: readonly Solve[], bCompsim: boolean, records: RegionRecords | null, nTimesDp: 2 | 3): RecordNews | null {
+/**
+ * The record pop-up of a new solve: its single and the WCA average it completes, or null. Times under the own
+ * PR are common for many (every one gets the crown): they only pop up when they are also the session's best.
+ */
+function recordNewsFor(solve: Solve, aNewestFirst: readonly Solve[], bCompsim: boolean, records: RegionRecords | null, nTimesDp: 2 | 3, bBestSingle: boolean): RecordNews | null {
   if (!records) return null;
   const aEvent = aNewestFirst.filter((s) => s.event === solve.event);
   // Comp sim: only a finished round is an average; elsewhere the newest Ao5 / Mo3 of the event.
   const round = bCompsim ? (buildRounds(aNewestFirst)[0] ?? null) : null;
   const aAverageOf = bCompsim ? (round && round.nResultMs !== null && round.solves.some((s) => s.id === solve.id) ? [...round.solves].reverse() : []) : aEvent;
   const average = averageValue(aAverageOf, solve.event);
-  const aHits = recordHits(singleValue(solve), average?.nValue ?? null, records, solve.event);
+  const isBestAverage = () =>
+    average !== null &&
+    getDataStore().getSnapshot().bSolvesComplete &&
+    (bCompsim ? buildRounds(aNewestFirst).every((r) => r.nResultMs === null || r.nResultMs >= average.nMs - 1e-6) : isBestWcaAverage(aEvent, solve.event, average.nMs));
+  const aHits = recordHits(singleValue(solve), average?.nValue ?? null, records, solve.event).filter((hit) => hit.tier !== "pr" || (hit.kind === "single" ? bBestSingle : isBestAverage()));
   if (aHits.length === 0) return null;
   const precision = precisionFor(solve.event, nTimesDp);
   return {

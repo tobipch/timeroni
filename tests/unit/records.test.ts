@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { A_WCA_COUNTRIES, countryByIso2 } from "@/lib/records/countries";
-import { averageSize, averageValue, buildRegionRecords, formatRecord, isOfficialScramble, recordHits, recordName, recordTier, singleValue, wcaRecordsSchema, type RegionRecords } from "@/lib/records/records";
+import { averageSize, averageValue, buildRegionRecords, formatRecord, isBestWcaAverage, isOfficialScramble, personalValues, topTier, wcaPersonalSchema, regionRecordsSchema, recordHits, recordName, recordTier, singleValue, wcaRecordsSchema, type RegionRecords } from "@/lib/records/records";
 
 // Sample values in the WCA's shape (not real records).
 const raw = wcaRecordsSchema.parse({
@@ -98,5 +98,49 @@ describe("record crowns", () => {
       { kind: "average", tier: "nr", nValue: 601, nRecord: 630 },
     ]);
     expect(recordHits(600, null, records, "333")).toEqual([]);
+  });
+});
+
+describe("PR crowns: times under the own WCA PR", () => {
+  const personal = personalValues(
+    wcaPersonalSchema.parse({ personal_records: { "333": { single: { best: 980, world_rank: 1 }, average: { best: 1150 } }, "444": { single: { best: 4200 } }, "222": { single: null, average: { best: -1 } }, "BAD!": { single: { best: 1 } } } }),
+  );
+  const own: RegionRecords = { ...records, personal };
+
+  it("reads the PRs of a WCA profile", () => {
+    expect(personal).toEqual({ "333": { single: 980, average: 1150 }, "444": { single: 4200 } });
+    expect(personalValues(wcaPersonalSchema.parse({}))).toEqual({});
+    expect(regionRecordsSchema.parse(JSON.parse(JSON.stringify(own))).personal).toEqual(personal);
+  });
+
+  it("only really faster times count, and a higher record wins", () => {
+    expect(recordTier(979, "single", own, "333")).toBe("pr");
+    expect(recordTier(980, "single", own, "333")).toBeNull();
+    expect(recordTier(1149, "average", own, "333")).toBe("pr");
+    expect(recordTier(540, "single", own, "333")).toBe("nr");
+    expect(recordTier(979, "single", records, "333")).toBeNull();
+    expect(recordTier(1, "average", own, "444")).toBeNull();
+  });
+
+  it("names the PR and finds the highest tier of a solve", () => {
+    const aHits = recordHits(540, 1100, own, "333");
+    expect(aHits).toEqual([
+      { kind: "single", tier: "nr", nValue: 540, nRecord: 548 },
+      { kind: "average", tier: "pr", nValue: 1100, nRecord: 1150 },
+    ]);
+    expect(topTier(aHits)).toBe("nr");
+    expect(topTier(aHits.slice(1))).toBe("pr");
+    expect(recordName("pr", own)).toBe("WCA PR");
+  });
+
+  it("knows whether a WCA average is the best of the session", () => {
+    const of = (...aTimes: number[]) => aTimes.map((timeMs) => ({ timeMs, penalty: "none" as const }));
+    // Newest first: the newest Ao5 is 10.00, the one before it 11.00.
+    const aSolves = of(9000, 10_000, 10_000, 10_000, 12_000, 13_000);
+    expect(isBestWcaAverage(aSolves, "333", 10_000)).toBe(true);
+    expect(isBestWcaAverage(of(20_000, 20_000, 10_000, 10_000, 10_000, 10_000, 10_000), "333", 13_333)).toBe(false);
+    expect(isBestWcaAverage(of(70_000, 60_000, 60_000, 60_000), "666", 63_334)).toBe(false);
+    expect(isBestWcaAverage(aSolves, "333mbf", 1)).toBe(false);
+    expect(isBestWcaAverage(of(1), "333", 1)).toBe(false);
   });
 });

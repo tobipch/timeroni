@@ -66,7 +66,7 @@ function RecordsInfo({ bManual }: { bManual: boolean }) {
   }
   return (
     <p className="py-2 text-sm text-muted" data-testid="records-info">
-      Green, orange and red crowns and a pop-up for solves at or under a national, continental or world record. {sText}
+      A purple crown for times under your WCA PR (only when signed in with WCA), green, orange and red crowns for a national, continental or world record. {sText}
     </p>
   );
 }
@@ -412,7 +412,7 @@ export function SettingsScreen() {
                     name, WCA ID and avatar, so your other devices get them. Sign Out keeps them on this device.
                   </li>
                   <li>
-                    Record crowns ask Timeroni&apos;s server for the records of your country (your WCA ID or the chosen country is
+                    Record crowns ask Timeroni&apos;s server for the records of your country and your official PRs (your WCA ID and the chosen country are
                     sent; the server asks the WCA).
                   </li>
                   <li>

@@ -164,7 +164,15 @@ export function StatsScreen() {
   return (
     <PageMain>
       <div className="mx-auto flex max-w-3xl flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-4">
-        <h1 className="pt-6 text-[34px] font-bold">Stats</h1>
+        <div className="flex items-baseline justify-between gap-3 pt-6">
+          <h1 className="text-[34px] font-bold">Stats</h1>
+          {/* User request 2026-12-24; MultiBLD has its own ATTEMPTS block. Not before every solve is loaded. */}
+          {data.bSolvesComplete && !bMulti && (
+            <p className="text-[17px] text-muted" data-testid="stats-solve-count">
+              <b className="font-bold text-fg tabular-nums">{data.solves.length.toLocaleString("en-US")}</b> {data.solves.length === 1 ? "solve" : "solves"}
+            </p>
+          )}
+        </div>
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <SessionPill />

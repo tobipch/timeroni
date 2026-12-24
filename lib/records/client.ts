@@ -11,7 +11,9 @@ import { regionRecordsSchema, type RegionRecords } from "./records";
  * country source changes (another WCA account, a country picked in Settings).
  */
 
-const S_KEY = "timeroni.records.v1";
+/** v2: with the personal records. */
+const S_KEY = "timeroni.records.v2";
+const S_OLD_KEY = "timeroni.records.v1";
 const N_MAX_AGE_MS = 24 * 3600_000;
 /** After a failed fetch, wait before the next try (offline, WCA down). */
 const N_RETRY_MS = 10 * 60_000;
@@ -42,6 +44,7 @@ function writeCache(next: Cache): void {
   cache = next;
   try {
     localStorage.setItem(S_KEY, JSON.stringify(next));
+    localStorage.removeItem(S_OLD_KEY);
   } catch (error) {
     // Storage full or blocked: the records still apply until the page closes.
     console.warn("Records not saved", error);
@@ -49,17 +52,18 @@ function writeCache(next: Cache): void {
   for (const listener of listeners) listener();
 }
 
-/** The query for the user's records: a country picked in Settings, else the signed-in WCA profile. */
+/** The query for the user's records: a country picked in Settings, else that of the signed-in WCA profile, which also gives the PRs. */
 function recordsQuery(sCountry: string, sWcaId: string | null | undefined): string | null {
-  if (sCountry) return `country=${sCountry}`;
-  return sWcaId ? `wca=${sWcaId}` : null;
+  const aParts = [...(sCountry ? [`country=${sCountry}`] : []), ...(sWcaId ? [`wca=${sWcaId}`] : [])];
+  return aParts.length > 0 ? aParts.join("&") : null;
 }
 
 async function refresh(sQuery: string): Promise<void> {
   if (sInFlight === sQuery) return;
   sInFlight = sQuery;
   try {
-    const response = await fetch(`/api/records?${sQuery}`);
+    // The device keeps its own copy for a day; a browser copy could be of an older version without the PRs.
+    const response = await fetch(`/api/records?${sQuery}`, { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     writeCache({ sQuery, nFetchedAt: Date.now(), records: regionRecordsSchema.parse(await response.json()) });
   } catch (error: unknown) {
@@ -86,19 +90,22 @@ export function useRecords(): RegionRecords | null {
   const current = useSyncExternalStore(subscribe, readCache, () => null);
   const sWcaId = account.status === "ready" ? account.user?.wcaId : null;
   const sQuery = settings.bRecordCrowns ? recordsQuery(settings.sRecordCountry, sWcaId) : null;
-  // While the account is still loading, a cached profile query stays valid.
-  const bWaiting = !settings.sRecordCountry && account.status !== "ready";
+  // While it is not known who is signed in (loading, offline), the cached records of the last profile stay valid.
+  const bKnown = account.status === "ready";
+  const bFits =
+    current !== null && sQuery !== null && bKnown
+      ? current.sQuery === sQuery
+      : current !== null && !bKnown && (settings.sRecordCountry ? current.sQuery.split("&")[0] === `country=${settings.sRecordCountry}` : current.sQuery.startsWith("wca="));
 
   useEffect(() => {
-    if (!sQuery || bWaiting) return;
-    const bStale = !current || current.sQuery !== sQuery || Date.now() - current.nFetchedAt > N_MAX_AGE_MS;
+    // Offline or the account check failed: only a picked country without records yet is asked for.
+    if (!sQuery || account.status === "loading" || (!bKnown && bFits)) return;
+    const bStale = !current || !bFits || Date.now() - current.nFetchedAt > N_MAX_AGE_MS;
     const bWait = failed !== null && failed.sQuery === sQuery && Date.now() - failed.nAt < N_RETRY_MS;
     if (bStale && !bWait) void refresh(sQuery);
-  }, [sQuery, bWaiting, current]);
+  }, [sQuery, account.status, bKnown, bFits, current]);
 
-  if (!settings.bRecordCrowns || !current) return null;
-  if (bWaiting) return current.sQuery.startsWith("wca=") ? current.records : null;
-  return current.sQuery === sQuery ? current.records : null;
+  return settings.bRecordCrowns && current && bFits ? current.records : null;
 }
 
 /** For Settings: the country and when the records were fetched. */

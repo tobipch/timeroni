@@ -30,7 +30,8 @@ and conventions apply here too.
   shrunk to fit); no "to PB" line or deltas (user: the comparison is visible in the cards). A current value
   that equals or beats its best (and LAST when it is the best single) is drawn in gradient text
   (`data-pb`). The "best" custom stat is left out (SINGLE row). Rows open Stats Detail / Time Detail; "-" =
-  not enough solves. SOLVE COUNT / SESSION MEAN blocks removed (count in Daily and the footnote).
+  not enough solves. SOLVE COUNT / SESSION MEAN blocks removed;
+  the number of solves stands at the right of the title "Stats" (user request 2026-12-24; MultiBLD has ATTEMPTS).
   Then AVERAGE PHASES (multiphase; each phase its own colour in bar and legend dots, blue / orange / green /
   purple / yellow / pink / teal / red, user request); TIME TREND (`TrendCard`, Trend | Spread pills):
   Trend = the whole session (`overviewTrend`): singles as thin dots (thinned to 700); one line for each of
@@ -112,8 +113,13 @@ and conventions apply here too.
   /api/records?wca=<WCA ID>` (country from `/api/v0/persons`) or `?country=<ISO>` proxies the WCA's public
   `/api/v0/records` (Next data cache, 1 day; no DB, no sign-in needed) and returns the three levels per event
   for one country (`buildRegionRecords`, WCA country table in `lib/records/countries.ts` from the WCA repo's
-  countries.real.json). Device cache localStorage `timeroni.records.v1` (Zod), refreshed after a day or when
+  countries.real.json). Device cache localStorage `timeroni.records.v2` (Zod), refreshed after a day or when
   the source changes, retry of the same source after 10 min (`useRecords`). Settings (General, synced): "Record Crowns"
   (`bRecordCrowns`, default on), "Record Country" (`sRecordCountry`, "" = from the WCA profile), info line.
+  **PR crowns** (user request 2026-12-24): signed in with WCA, a single or WCA average faster than the own official
+  PR (equal does not count) gets a purple crown "PR" (#bf5af2), the lowest tier. `/api/records?wca=` returns the
+  profile's `personal` records as well (with a picked country: `country=CH&wca=<ID>`, the country wins). Every such
+  time gets the crown; the pop-up and confetti only when it is also the best single / average of the session, because
+  many people are under their official PR at home all the time. The "New PB" line stays, with the crown left of it.
   E2E mocks /api/records (`tests/e2e/records.spec.ts`). Rate limit 30 / minute per IP (key `iprec:` + hashed IP,
   only with a database; security review 2026-12-07): each new WCA ID costs a request to the WCA.
