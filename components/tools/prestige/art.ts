@@ -4,10 +4,11 @@
  */
 import { camel, dayDunes, dunes, nightDunes, palm, sky, stars, W, E } from "./artParts";
 import { secretSceneSvg } from "./artSecret";
+import { wallisSceneSvg } from "./artWallis";
 
 /** The scene for a stage (own flat SVG: camels, palms, landscapes; no people). Static markup, no user data. */
 export function sceneSvg(k: string): string {
-  const secret = secretSceneSvg(k);
+  const secret = secretSceneSvg(k) ?? wallisSceneSvg(k);
   if (secret !== null) return secret;
   switch (k) {
     case "start":

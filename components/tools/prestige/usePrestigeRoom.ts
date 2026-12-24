@@ -2,7 +2,7 @@
 import { useRoom } from "@/components/tools/useRoom";
 import { callPrestige, type MpIdentity } from "@/lib/prestige/client";
 import type { MpRoomState } from "@/lib/prestige/protocol";
-import type { MpLevel } from "@/lib/prestige/story";
+import type { MpLevel, SecretStory } from "@/lib/prestige/story";
 import type { RoomProblem } from "@/lib/rooms/client";
 
 /** A joined Manchester Prestige room (polling and pause as in every rooms tool) and its actions. */
@@ -14,6 +14,7 @@ export function usePrestigeRoom(identity: MpIdentity, initial: MpRoomState, onGo
     submit: (nMs: number) => act((base, state) => ({ action: "submit", ...base, nRound: state.nRound, ms: nMs })),
     kick: (sTarget: string) => act((base) => ({ action: "leave", ...base, target: sTarget })),
     leave: () => leaveWith((base) => ({ action: "leave", ...base })),
-    setStory: (bOn: boolean, level?: MpLevel) => act((base) => ({ action: "story", ...base, bOn, level })),
+    setStory: (bOn: boolean, level?: MpLevel, secret?: SecretStory) => act((base) => ({ action: "story", ...base, bOn, level, secret })),
+    answerSpirit: (bUp: boolean) => act((base) => ({ action: "spirit", ...base, bUp })),
   };
 }

@@ -54,6 +54,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
   {
     sDate: "2026-12-24",
     aItems: [
+      { icon: "camel", area: "tools", sName: "New secret in Manchester Prestige", sText: "Win the story on Hard or Extreme and you find an old ticket. It is good for one try, and nobody knows what is on it." },
       { icon: "crown", area: "tools", sName: "Weekly Competition", sText: "The same scrambles for everyone, every week, all WCA events and FTO. Sign in with WCA, then Sessions > Tools." },
       { icon: "battle", area: "tools", sName: "Tournament in Cube Battle", sText: "Knockout with your friends: everyone gets a bracket and the winner of each match goes on. Pick Tournament in the room." },
       { icon: "chart", area: "tools", sName: "Compare times in Cube Battle", sText: "On a computer, a table beside the timer shows everyone's times and averages. On a phone they show while you wait for the others." },

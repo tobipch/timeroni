@@ -1,5 +1,5 @@
 /* Small own synth for the Manchester Prestige effects (no audio files). Silent where Web Audio is missing. */
-type SoundName = "w" | "m" | "w0" | "m0" | "fin";
+type SoundName = "w" | "m" | "w0" | "m0" | "fin" | "spirit";
 
 let ctx: AudioContext | null = null;
 
@@ -26,6 +26,7 @@ const M_SOUNDS: Record<SoundName, () => void> = {
     [1047, 1319, 1568].forEach((f) => tone(f, 0.6, 1.4, "triangle", 0.09));
   },
   m0: () => [1175, 1109, 932, 880, 784, 698, 622, 587].forEach((f, i) => tone(f, i * 0.11, 0.35, "sawtooth", 0.05)),
+  spirit: () => [440, 554, 659, 880, 1109].forEach((f, i) => tone(f, i * 0.18, 0.9, "sine", 0.1)),
   fin: () => {
     [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.16, 0.4));
     [523, 659, 784, 1047].forEach((f) => tone(f, 0.75, 1.8, "triangle", 0.08));

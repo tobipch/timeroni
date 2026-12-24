@@ -638,7 +638,7 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
 
       {toast && (
         <div
-          key={toast.nKey}
+          key={`toast-${toast.nKey}`}
           className="rise-in fixed top-[calc(env(safe-area-inset-top)+12px)] left-1/2 z-50 -translate-x-1/2 max-w-[92vw] truncate rounded-full bg-fg px-4 py-2 text-sm font-bold text-bg shadow-lg"
           role="status"
           data-testid="cb-notice"

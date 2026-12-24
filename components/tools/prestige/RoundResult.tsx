@@ -4,7 +4,9 @@ import { S_PRIMARY } from "@/components/tools/RoomParts";
 import { langIndex, type MpLang, type MpTexts } from "@/lib/prestige/i18n";
 import { averageOf, formatMpTime, kindOf, roundedSeconds, type MpKind, type MpRound, type RoundInfo } from "@/lib/prestige/rules";
 import { stageDef, type LogEntry } from "@/lib/prestige/story";
-import { Scene, signed, stageOutcome } from "./StoryCard";
+import { WALLIS_TEXTS } from "@/lib/prestige/wallis";
+import { Scene } from "./parts";
+import { signed, stageOutcome } from "./StoryCard";
 
 const M_TINT: Record<MpKind, string> = { ws: "bg-holding/20", w0: "mp-tag-w", w: "mp-tag-w", m0: "mp-tag-m", m: "mp-tag-m" };
 /** Up to this many players a row has room for the time's name; bigger groups get two columns. */
@@ -163,16 +165,19 @@ export function RoundResult({ t, lang, round, info, entry, nNext, bAsking, bRigh
               </div>
             )}
             {entry && (
-              <div className="flex shrink-0 items-center gap-3 overflow-hidden rounded-[18px] bg-[#1b2440] pr-3.5 text-white" data-testid="mp-stage-result">
+              <div className="shrink-0 overflow-hidden rounded-[18px] bg-[#1b2440] text-white" data-testid="mp-stage-result">
+                {entry.bStar === false && <b className="block bg-[#d3122a] px-3 py-1.5 text-center text-[17px] leading-tight font-black uppercase">{WALLIS_TEXTS.stamp[langIndex(lang)]}</b>}
+                <div className="flex items-center gap-3 pr-3.5">
                 <Scene sArt={stageDef(entry.stage).sArt} className="h-[72px] w-[88px] shrink-0" />
                 <span className="min-w-0 flex-1 py-1.5">
                   <b className="block">{stageDef(entry.stage).title[langIndex(lang)]}</b>
-                  <span className="block text-sm leading-snug text-white/85">{stageOutcome(t, entry)}</span>
+                  <span className="block text-sm leading-snug text-white/85">{stageOutcome(t, lang, entry)}</span>
                 </span>
                 <span className="flex items-center gap-2" role="img" aria-label={`${t.water} ${signed(entry.nDelta)}`}>
                   <b className={`font-mono text-[26px] ${entry.nDelta > 0 ? "text-[#7fd0f5]" : entry.nDelta < 0 ? "text-[#ff9d8a]" : "text-white/70"}`}>{signed(entry.nDelta)}</b>
                   <i className="h-5 w-[15px] rounded-[4px_4px_9px_9px] bg-[#4fb6ee]" />
                 </span>
+                </div>
               </div>
             )}
             <button type="button" className={S_PRIMARY} onClick={onNext} data-testid="mp-next">

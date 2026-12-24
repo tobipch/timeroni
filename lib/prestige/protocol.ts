@@ -1,6 +1,6 @@
 import * as z from "zod/mini";
 import { N_MP_DNF } from "@/lib/prestige/rules";
-import type { MpLevel } from "@/lib/prestige/story";
+import { A_SECRET_STORIES, type MpLevel } from "@/lib/prestige/story";
 
 /**
  * Wire format of /api/prestige (Manchester Prestige rooms). The server is authoritative: clients send
@@ -31,6 +31,7 @@ export const nameSchema = z.pipe(
 const N_MS_MAX = 3_600_000;
 export const msSchema = z.union([z.literal(N_MP_DNF), z.number().check(z.int(), z.gte(1), z.lte(N_MS_MAX))]);
 const levelSchema = z.enum(["easy", "medium", "hard", "extreme", "secret"]) satisfies z.ZodMiniType<MpLevel>;
+const secretSchema = z.enum(A_SECRET_STORIES);
 
 const auth = { pid: pidSchema, token: tokenSchema };
 const inRoom = { ...auth, code: codeSchema };
@@ -43,7 +44,10 @@ export const mpRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("poll"), ...inRoom, ...known }),
   z.object({ action: z.literal("submit"), ...inRoom, ...known, nRound: z.number().check(z.int(), z.gte(1)), ms: msSchema }),
   z.object({ action: z.literal("leave"), ...inRoom, ...known, target: z.optional(pidSchema) }),
-  z.object({ action: z.literal("story"), ...inRoom, ...known, bOn: z.boolean(), level: z.optional(levelSchema) }),
+  /** secret: only admins choose the secret story, for everyone else the server draws one. */
+  z.object({ action: z.literal("story"), ...inRoom, ...known, bOn: z.boolean(), level: z.optional(levelSchema), secret: z.optional(secretSchema) }),
+  /** Out of water, "Spirit on our side!": get up (bUp) or give up; the first answer counts for the room. */
+  z.object({ action: z.literal("spirit"), ...inRoom, ...known, bUp: z.boolean() }),
 ]);
 export type MpRequest = z.input<typeof mpRequestSchema>;
 export type MpParsedRequest = z.output<typeof mpRequestSchema>;
@@ -51,7 +55,16 @@ export type MpParsedRequest = z.output<typeof mpRequestSchema>;
 const entrySchema = z.object({ pid: z.string(), name: z.string(), ms: z.number().check(z.int()) });
 const roundSchema = z.object({ n: z.number().check(z.int()), roster: z.string(), entries: z.array(entrySchema) });
 const memberSchema = z.object({ pid: z.string(), name: z.string(), bActive: z.boolean(), nSince: z.number().check(z.int()) });
-const storySchema = z.object({ bOn: z.boolean(), nStart: z.number().check(z.int()), nSeed: z.number().check(z.int()), level: levelSchema, aStarts: z.optional(z.array(z.number().check(z.int()))) });
+const storySchema = z.object({
+  bOn: z.boolean(),
+  nStart: z.number().check(z.int()),
+  nSeed: z.number().check(z.int()),
+  level: levelSchema,
+  aStarts: z.optional(z.array(z.number().check(z.int()))),
+  bTicket: z.optional(z.boolean()),
+  secret: z.optional(secretSchema),
+  spirit: z.optional(z.object({ nRound: z.number().check(z.int()), bUp: z.boolean() })),
+});
 
 const roomStateSchema = z.object({
   code: z.string(),

@@ -1,5 +1,11 @@
 "use client";
 import type { MpLang, MpTexts } from "@/lib/prestige/i18n";
+import { sceneSvg } from "./art";
+
+/** Own static SVG markup (art.ts), no user data in it. */
+export function Scene({ sArt, className }: { sArt: string; className: string }) {
+  return <span className={`mp-scene-art block overflow-hidden ${className}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: sceneSvg(sArt) }} />;
+}
 
 /** Swiss German / English for this tool only (user request). */
 export function LangToggle({ lang, onLang }: { lang: MpLang; onLang: (lang: MpLang) => void }) {

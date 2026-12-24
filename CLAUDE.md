@@ -61,7 +61,7 @@ components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, u
                       tools), useRoom (rooms polling, pause, actions), RoomParts (one-screen frame of the rooms tools); goals/ (GoalsTool),
                       solver/ (SolverTool), algs/ (AlgTrainerTool, LearnView, algParts, CaseDiagram), LinearFmcTool (smart cube); versus/ (Versus),
                       battle/ (Cube Battle: BattleTool lobby, BattleRoom, Tournament (setup, bracket, match, podium), InviteSheet, useBattleRoom actions), prestige/ (Manchester Prestige: PrestigeTool
-                      lobby, PrestigeRoom, StoryCard (hero, story sheets), RoundResult (count the sum), HistorySheet, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts /
+                      lobby, PrestigeRoom, StoryCard (hero, story sheets), SecretStory (ticket, title / lost screens, star strip, spirit popup), RoundResult (count the sum), HistorySheet, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts / artWallis.ts /
                       fxArt.ts scenes, sound.ts, usePrestigeRoom actions)
                       weekly/ (Weekly Competition: WeeklyTool grid, WeeklyEvent solves + timer + ranking, CountAttempts FMC / MultiBLD)
 components/updates/   UpdatesPage (Settings > Updates), useUnseenUpdate (red dot)
@@ -94,7 +94,7 @@ lib/import/           parse.ts (Timeroni backup / csTimer JSON, Zod, size limits
 lib/sync/             syncNudge.ts (sync card rules), protocol.ts (wire format + version, Zod, merge rule), compactSolve.ts (server storage format), engine.ts (push/pull rounds, lock, backoff,
                       status), settingsSync.ts, client.ts (browser wiring, triggers, account), account.ts
 lib/prestige/         Manchester Prestige: rules.ts (rounding, Wiise / Marokanner, sum, Root / PB segments),
-                      story.ts (levels, events, seeded journey, storyState), secret.ts (secret journey), i18n.ts (Swiss German / English),
+                      story.ts (levels, events, seeded journey, storyState), secret.ts and wallis.ts (the two secret journeys), i18n.ts (Swiss German / English),
                       protocol.ts (Zod wire format; also the shared room schemas), client.ts (identity, API call)
 lib/battle/           Cube Battle: rules.ts (winners, ranking, standings), tournament.ts (bracket, matches), protocol.ts (Zod wire format), client.ts (identity, API call)
 lib/weekly/           Weekly Competition: rules.ts (weeks, formats, WCA units, ranking, unrealistic results), protocol.ts (Zod wire format),

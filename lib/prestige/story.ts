@@ -1,5 +1,6 @@
 import { averageOf, countUnder as under, fastestMs as fastest, isMarokanner, isWiise, N_MP_DNF, roundedSeconds, segment, segmentStats, sumOf, type MpRound } from "@/lib/prestige/rules";
 import { M_SECRET_EVENTS, SECRET_END, SECRET_START, secretJourney, type SecretKey } from "@/lib/prestige/secret";
+import { A_WALLIS_KEYS, M_WALLIS_EVENTS, WALLIS_END, type WallisKey } from "@/lib/prestige/wallis";
 
 /**
  * Story mode of Manchester Prestige (user request, approved prototype v3): a random journey through the
@@ -8,12 +9,16 @@ import { M_SECRET_EVENTS, SECRET_END, SECRET_START, secretJourney, type SecretKe
  * computes the same journey.
  */
 
-/** "secret" is unlocked by winning hard or extreme (the secret journey, lib/prestige/secret.ts). */
+/** "secret" needs a ticket: one try, won with hard or extreme (lib/prestige/secret.ts and wallis.ts). */
 export type MpLevel = "easy" | "medium" | "hard" | "extreme" | "secret";
-/** The levels everyone sees; the secret one only once it is unlocked on the device. */
+/** The levels everyone sees; the secret one only with a ticket (or for admins). */
 export const A_MP_LEVELS: readonly MpLevel[] = ["easy", "medium", "hard", "extreme"];
-/** Winning one of these unlocks the secret journey. */
+/** Winning one of these brings the room a ticket for one secret journey. */
 export const isUnlockLevel = (level: MpLevel): boolean => level === "hard" || level === "extreme";
+
+/** The secret stories; the server draws one when a ticket is opened (user decision: random). */
+export const A_SECRET_STORIES = ["walliselle", "wallis"] as const;
+export type SecretStory = (typeof A_SECRET_STORIES)[number];
 
 export interface MpStory {
   bOn: boolean;
@@ -23,6 +28,12 @@ export interface MpStory {
   level: MpLevel;
   /** First rounds of every story of the room, oldest first (missing in rooms from before 2026-12-22). */
   aStarts?: number[] | undefined;
+  /** The room holds a ticket for one secret journey; used up when it is opened. */
+  bTicket?: boolean | undefined;
+  /** Which secret story (level "secret"); missing in rooms from before the second one: "walliselle". */
+  secret?: SecretStory | undefined;
+  /** The group's answer to the spirit and the last closed round at that moment (rounds up to it no longer count). */
+  spirit?: { nRound: number; bUp: boolean } | undefined;
 }
 
 /** Where Root and PB started over because of a new story (oldest first). */
@@ -113,14 +124,18 @@ export interface StageDef {
   run: (round: MpRound, c: StageParams, bPb: boolean) => number;
   /** A West Sahara costs one more water here (and the stage's own -1 is forgiven by a compass). */
   bQuicksand?: boolean;
-  /** Act of the secret journey (1 = "Walliselle", 2 = "Vo Mello bis ge Schoppernau"). */
+  /** Act of the first secret journey (1 = "Walliselle", 2 = "Vo Mello bis ge Schoppernau"). */
   nAct?: 1 | 2;
+  /** The act's name (second secret journey). */
+  act?: Texts;
+  /** The stage's star is found (second secret journey: thirteen stars, one per stage). */
+  star?: (round: MpRound, c: StageParams) => boolean;
 }
 
 export type EventKey = "storm" | "scorpion" | "carpet" | "oasis" | "kasbah" | "pass" | "souk" | "night" | "tents" | "cross" | "wish" | "dune" | "quicksand" | "well" | "djinn" | "echo";
-export type StageKey = EventKey | SecretKey | "start" | "end" | "secretStart" | "secretEnd";
+export type StageKey = EventKey | SecretKey | WallisKey | "start" | "end" | "secretStart" | "secretEnd" | "wallisEnd";
 
-const isEndStage = (key: StageKey): boolean => key === "end" || key === "secretEnd";
+const isEndStage = (key: StageKey): boolean => key === "end" || key === "secretEnd" || key === "wallisEnd";
 
 /** The random events (the order matters: the seeded shuffle runs over it). */
 export const M_EVENTS: Record<EventKey, StageDef> = {
@@ -287,6 +302,8 @@ export function stageDef(key: StageKey): StageDef {
   if (key === "end") return END_STAGE;
   if (key === "secretStart") return SECRET_START;
   if (key === "secretEnd") return SECRET_END;
+  if (key === "wallisEnd") return WALLIS_END;
+  if (key in M_WALLIS_EVENTS) return M_WALLIS_EVENTS[key as WallisKey];
   return key in M_EVENTS ? M_EVENTS[key as EventKey] : M_SECRET_EVENTS[key as SecretKey];
 }
 
@@ -301,9 +318,10 @@ export function seededRandom(nSeed: number): () => number {
   };
 }
 
-/** Start, nPicks random events (at least one rest stop), the sea; the secret journey for the secret level. */
-export function journey(nSeed: number, nPicks: number, level: MpLevel = "easy"): StageKey[] {
+/** Start, nPicks random events (at least one rest stop), the sea; a secret journey for the secret level. */
+export function journey(nSeed: number, nPicks: number, level: MpLevel = "easy", secret: SecretStory = "walliselle"): StageKey[] {
   const random = seededRandom(nSeed);
+  if (level === "secret" && secret === "wallis") return [...A_WALLIS_KEYS, "wallisEnd"];
   if (level === "secret") return ["secretStart", ...secretJourney(random, nPicks), "secretEnd"];
   const aKeys = Object.keys(M_EVENTS) as EventKey[];
   for (let i = aKeys.length - 1; i > 0; i--) {
@@ -316,16 +334,20 @@ export function journey(nSeed: number, nPicks: number, level: MpLevel = "easy"):
 }
 
 /** Extra lines of a log entry. */
-type LogExtra = { type: "compass" } | { type: "ws"; nDelta: number } | { type: "root"; nDelta: number };
+type LogExtra = { type: "compass" } | { type: "ws"; nDelta: number } | { type: "root"; nDelta: number } | { type: "spirit" };
 
 export interface LogEntry {
   stage: StageKey;
   nDelta: number;
   aExtra: LogExtra[];
+  /** Second secret journey: whether the stage's star was found. */
+  bStar?: boolean;
 }
 
 export interface StoryState {
   level: MpLevel;
+  /** The secret story of a secret journey. */
+  secret: SecretStory | null;
   aStages: StageKey[];
   /** Index of the current stage. */
   nIndex: number;
@@ -335,6 +357,12 @@ export interface StoryState {
   /** Compasses left (each saves the group from one West Sahara). */
   nCompass: number;
   aLog: LogEntry[];
+  /** The round that decided the newest log entry (0 without one). */
+  nLastRound: number;
+  /** Second secret journey: one entry per stage, null = still to come. */
+  aStars: (boolean | null)[] | null;
+  /** The water is gone and the spirit asks: get up or give up? */
+  bAsk: boolean;
   bOver: boolean;
   bWon: boolean;
   /** Thresholds of the current stage. */
@@ -348,17 +376,34 @@ const N_DNF_RATE = 0.03;
 export function storyState(aRounds: readonly MpRound[], story: MpStory | null, nPlayersNow: number): StoryState | null {
   if (!story || !story.bOn) return null;
   const level = M_LEVELS[story.level];
-  const aStages = journey(story.nSeed, level.nPicks, story.level);
+  const secret = story.level === "secret" ? (story.secret ?? "walliselle") : null;
+  const bSpirit = secret === "wallis";
+  const aStages = journey(story.nSeed, level.nPicks, story.level, secret ?? undefined);
+  const aStars = secret === "wallis" ? A_WALLIS_KEYS.map((): boolean | null => null) : null;
   const aPrev = aRounds.filter((r) => r.n < story.nStart);
   const aStory = aRounds.filter((r) => r.n >= story.nStart);
   const nP0 = aStory[0]?.entries.length ?? nPlayersNow;
-  let nCompass = Math.round((1 - (1 - N_DNF_RATE) ** nP0 - N_DNF_RATE) * aStages.length);
+  let nCompass = Math.round((1 - (1 - N_DNF_RATE) ** nP0 - N_DNF_RATE) * (aStars ?? aStages).length);
   let nWater = Math.min(level.nCap, level.nWater);
   let nIndex = 0;
+  let nLastRound = 0;
   const aLog: LogEntry[] = [];
+  // Out of water, the spirit helps once: back up with 1 water, the same stage again.
+  const getUp = () => {
+    if (nWater <= 0 && story.spirit?.bUp === true && nLastRound <= story.spirit.nRound) {
+      nWater = 1;
+      aLog.at(-1)?.aExtra.push({ type: "spirit" });
+    }
+  };
   for (const round of aStory) {
     const key = aStages[nIndex];
-    if (key === undefined || isEndStage(key) || nWater <= 0) break;
+    if (key === undefined || isEndStage(key)) break;
+    if (nWater <= 0) {
+      // Rounds solved before the group answered do not count.
+      if (story.spirit && round.n <= story.spirit.nRound) continue;
+      getUp();
+      if (nWater <= 0) break;
+    }
     const aSegment = segment(
       aRounds.filter((r) => r.n <= round.n),
       round.roster,
@@ -387,15 +432,26 @@ export function storyState(aRounds: readonly MpRound[], story: MpStory | null, n
       aExtra.push({ type: "root", nDelta: level.nRootBonus });
     }
     nWater = Math.max(0, Math.min(level.nCap, nWater + nDelta));
-    aLog.push({ stage: key, nDelta, aExtra });
+    nLastRound = round.n;
     aPrev.push(round);
-    nIndex++;
+    if (!aStars) {
+      aLog.push({ stage: key, nDelta, aExtra });
+      nIndex++;
+      continue;
+    }
+    const bStar = nWater > 0 && def.star?.(round, params) === true;
+    aLog.push({ stage: key, nDelta, aExtra, bStar });
+    // Without water the group stays where it is: the spirit gives it the same stage again.
+    if (nWater > 0) aStars[nIndex++] = bStar;
   }
+  getUp();
+  const bAsk = bSpirit && nWater <= 0 && story.spirit === undefined;
   const stage = aStages[nIndex] ?? "end";
   const last = aRounds[aRounds.length - 1];
   const nRootNow = last ? segmentStats(segment(aRounds, last.roster, story.nStart)).nRoot : null;
   return {
     level: story.level,
+    secret,
     aStages,
     nIndex,
     stage,
@@ -403,7 +459,10 @@ export function storyState(aRounds: readonly MpRound[], story: MpStory | null, n
     nCap: level.nCap,
     nCompass,
     aLog,
-    bOver: nWater <= 0,
+    nLastRound,
+    aStars,
+    bAsk,
+    bOver: nWater <= 0 && !bAsk,
     bWon: isEndStage(stage) && nWater > 0,
     params: stageParams(aPrev, nPlayersNow, nRootNow, level),
   };

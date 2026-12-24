@@ -1,7 +1,8 @@
 import { testDb } from "./testDb";
 import { describe, expect, it } from "vitest";
 import { mpRequestSchema, type MpRequest, type MpResponse, type MpRoomState } from "@/lib/prestige/protocol";
-import { N_MP_DNF } from "@/lib/prestige/rules";
+import { N_MP_DNF, type MpRound } from "@/lib/prestige/rules";
+import { storyState, type MpStory } from "@/lib/prestige/story";
 import * as schema from "@/lib/server/db/schema";
 import { handlePrestige } from "@/lib/server/prestige";
 import { hashToken, N_INACTIVE_MS, N_ROOM_IDLE_MS, N_SEEN_WRITE_MS, RoomError } from "@/lib/server/rooms";
@@ -165,6 +166,74 @@ describe("Manchester Prestige server", () => {
     expect(off.story).toEqual({ bOn: false, nStart: 1, nSeed: 0, level: "hard", aStarts: [1] });
     const sCode2 = state(await send(db, { action: "create", ...C, name: "C" })).code;
     expect(state(await send(db, { action: "story", ...C, code: sCode2, bOn: true })).story?.level).toBe("easy");
+  });
+
+  /** Anna alone in a room, `aMs` solved one after the other. */
+  const solve = async (db: Db, sCode: string, nFrom: number, aMs: readonly number[]) => {
+    let last: MpRoomState | null = null;
+    for (const [i, ms] of aMs.entries()) last = state(await send(db, { action: "submit", ...A, code: sCode, nRound: nFrom + i, ms }));
+    if (!last) throw new Error("no rounds");
+    return last;
+  };
+  const admin = async (db: Db, request: MpRequest, random: () => number) => state(await handlePrestige(db, mpRequestSchema.parse(request), 1000, random, true));
+
+  it("a won hard journey brings one ticket; opening it draws a secret story and uses it up", async () => {
+    const db = await serverDb();
+    const sCode = state(await send(db, { action: "create", ...A, name: "Anna" })).code;
+    // Without a ticket nothing starts (an old app with the secret level unlocked for good may still ask).
+    expect(state(await send(db, { action: "story", ...A, code: sCode, bOn: true, level: "secret" })).story).toBeNull();
+    // A seed that getting faster every round wins, as the devices compute it.
+    const aMs = Array.from({ length: 13 }, (_, i) => 10000 - (i + 1) * 150);
+    const wonAfter = (nSeed: number) =>
+      aMs.findIndex((_, i) => {
+        const aRounds = aMs.slice(0, i + 1).map((ms, k): MpRound => ({ n: k + 1, roster: A.pid, entries: [{ pid: A.pid, name: "Anna", ms }] }));
+        return storyState(aRounds, { bOn: true, nStart: 1, nSeed, level: "hard" }, 1)?.bWon;
+      }) + 1;
+    const nSeed = Array.from({ length: 2000 }, (_, i) => i).find((n) => wonAfter(n) > 0) ?? -1;
+    const nWon = wonAfter(nSeed);
+    expect(nWon).toBeGreaterThan(5);
+    await send(db, { action: "story", ...A, code: sCode, bOn: true, level: "hard" }, 1000, () => nSeed / 2 ** 31);
+    expect((await solve(db, sCode, 1, aMs.slice(0, nWon - 1))).story?.bTicket).toBeUndefined();
+    const won = await solve(db, sCode, nWon, aMs.slice(nWon - 1, nWon));
+    expect(won.story).toMatchObject({ level: "hard", nSeed, bTicket: true });
+    // The ticket waits in the room, also through other stories and after ending one.
+    expect(state(await send(db, { action: "story", ...A, code: sCode, bOn: true, level: "easy" })).story?.bTicket).toBe(true);
+    expect(state(await send(db, { action: "story", ...A, code: sCode, bOn: false })).story?.bTicket).toBe(true);
+    // An admin's journey does not use it up.
+    expect((await admin(db, { action: "story", ...A, code: sCode, bOn: true, level: "secret", secret: "walliselle" }, () => 0.9)).story).toMatchObject({ secret: "walliselle", bTicket: true });
+    // The server draws; the wish of someone who is no admin does not count.
+    const open = state(await send(db, { action: "story", ...A, code: sCode, bOn: true, level: "secret", secret: "walliselle" }, 1000, () => 0.9));
+    expect(open.story).toMatchObject({ bOn: true, level: "secret", secret: "wallis" });
+    expect(open.story?.bTicket).toBeUndefined();
+    // Used up: a second tap changes nothing, whatever happens in the journey.
+    const again = state(await send(db, { action: "story", ...A, code: sCode, bOn: true, level: "secret" }, 1000, () => 0.1));
+    expect(again.story).toEqual(open.story);
+    expect(again.nVersion).toBe(open.nVersion);
+  });
+
+  it("admins open a secret story any time and may pick it, otherwise it is drawn", async () => {
+    const db = await serverDb();
+    const sCode = state(await send(db, { action: "create", ...A, name: "Anna" })).code;
+    const start = (secret: "walliselle" | "wallis" | undefined, nRandom: number) => admin(db, { action: "story", ...A, code: sCode, bOn: true, level: "secret", secret }, () => nRandom);
+    expect((await start("wallis", 0.1)).story?.secret).toBe("wallis");
+    expect((await start(undefined, 0.1)).story?.secret).toBe("walliselle");
+    expect((await start(undefined, 0.9)).story?.secret).toBe("wallis");
+  });
+
+  it("the spirit: the first answer counts for the room, only when it asks", async () => {
+    const db = await serverDb();
+    const sCode = state(await send(db, { action: "create", ...A, name: "Anna" })).code;
+    const spirit = async (bUp: boolean) => state(await send(db, { action: "spirit", ...A, code: sCode, bUp }));
+    expect((await spirit(true)).story).toBeNull();
+    await admin(db, { action: "story", ...A, code: sCode, bOn: true, level: "secret", secret: "wallis" }, () => 0.5);
+    expect((await spirit(true)).story?.spirit).toBeUndefined();
+    const dry = await solve(db, sCode, 1, [13000, 14000]);
+    const asks = (s: MpRoomState) => storyState(s.rounds, s.story as MpStory, 1)?.bAsk;
+    const all = state(await send(db, { action: "poll", ...A, code: sCode }));
+    expect([dry.story?.spirit, asks(all)]).toEqual([undefined, true]);
+    expect((await spirit(true)).story?.spirit).toEqual({ nRound: 2, bUp: true });
+    expect((await spirit(false)).story?.spirit).toEqual({ nRound: 2, bUp: true });
+    await rejects(send(db, { action: "spirit", ...C, code: sCode, bUp: true }), "auth");
   });
 
   it("deletes a room when the last player leaves", async () => {

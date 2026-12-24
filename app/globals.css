@@ -1115,8 +1115,22 @@ html[data-tool] :is(.app-nav, .app-banners) {
   background: linear-gradient(135deg, #1d3b2f, #2b2147);
   text-align: left;
 }
-.mp-level-secret {
-  background: linear-gradient(135deg, #2c6b4f, #5a3d8a);
+.mp-finale-wallis {
+  background: #8a1023;
+}
+/* The dancers stay visible: the title stands below the picture. */
+.mp-finale-wallis .mp-fin-text {
+  margin-top: 14px;
+}
+.mp-finale-wallis .mp-fin-title {
+  font-size: clamp(34px, 10vw, 60px);
+}
+.mp-finale-wallis .mp-secret-box {
+  background: #00000033;
+}
+/* "Ds Tanzu isch verbottu!" over the story card after a missed star (skipped with reduced motion). */
+.mp-wa-stamp {
+  display: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .mp-timer:is([data-phase="inspecting"], [data-phase="running"]) {
@@ -1159,6 +1173,76 @@ html[data-tool] :is(.app-nav, .app-banners) {
   .mp-secret-box {
     animation: mp-fade-in 1s 2.2s both;
   }
+  .mp-wa-stamp {
+    display: block;
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 88%;
+    padding: 10px 8px;
+    border: 5px solid #d3122a;
+    border-radius: 12px;
+    background: #fffffff2;
+    color: #d3122a;
+    font-size: clamp(22px, 7vw, 30px);
+    font-weight: 900;
+    line-height: 1.1;
+    text-align: center;
+    text-transform: uppercase;
+    pointer-events: none;
+    animation: mp-wa-stamp 2.8s forwards;
+  }
+  .mp-secret-screen {
+    animation: mp-fade-in 0.35s ease-out;
+  }
+  .mp-wa-pop {
+    animation: mp-wa-up 0.5s cubic-bezier(0.2, 1.3, 0.4, 1);
+  }
+  .mp-wa-now {
+    animation: mp-wa-glow 1.2s infinite alternate;
+  }
+  .mp-wa-lost {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: mp-wa-glow 1.4s infinite alternate;
+  }
+  .mp-wa-dance,
+  .mp-wa-slow {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: mp-wa-sway 1s infinite alternate ease-in-out;
+  }
+  .mp-wa-slow {
+    animation-duration: 3.4s;
+  }
+  .mp-wa-walk,
+  .mp-wa-bob {
+    animation: mp-wa-bob 0.6s infinite alternate;
+  }
+  .mp-wa-spin {
+    animation: mp-spin 40s linear infinite;
+  }
+  .mp-wa-snow {
+    animation: mp-wa-snow 14s linear infinite;
+  }
+  .mp-wa-flick {
+    animation: mp-wa-flick 1.6s infinite alternate;
+  }
+  .mp-wa-push {
+    animation: mp-wa-push 0.9s infinite alternate ease-in-out;
+  }
+  .mp-wa-note,
+  .mp-wa-float,
+  .mp-wa-flow {
+    animation: mp-wa-float 2s infinite alternate ease-in-out;
+  }
+  .mp-wa-flow {
+    animation-duration: 1.1s;
+  }
+  /* Nothing moves behind the timer during an attempt. */
+  body:has(.mp-timer:is([data-phase="inspecting"], [data-phase="holding"], [data-phase="ready"], [data-phase="running"])) :is(.mp-scene-art *, .mp-wa-now) {
+    animation-play-state: paused;
+  }
   .mp-fin-scene .wave {
     animation: mp-wave 6s linear infinite;
   }
@@ -1175,6 +1259,71 @@ html[data-tool] :is(.app-nav, .app-banners) {
   }
   .mp-fin-scene .gull {
     animation: mp-gull 8s linear infinite;
+  }
+}
+@keyframes mp-wa-stamp {
+  0% {
+    transform: translate(-50%, -50%) rotate(-14deg) scale(2.4);
+    opacity: 0;
+  }
+  10% {
+    transform: translate(-50%, -50%) rotate(-7deg) scale(1);
+    opacity: 1;
+  }
+  82% {
+    transform: translate(-50%, -50%) rotate(-7deg) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(-7deg) scale(1);
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes mp-wa-up {
+  from {
+    transform: translateY(60px) scale(0.9);
+  }
+}
+@keyframes mp-wa-glow {
+  to {
+    transform: scale(1.18);
+  }
+}
+@keyframes mp-wa-sway {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+@keyframes mp-wa-bob {
+  to {
+    transform: translateY(-2px);
+  }
+}
+@keyframes mp-wa-snow {
+  to {
+    transform: translateY(190px);
+  }
+}
+@keyframes mp-wa-flick {
+  to {
+    opacity: 0.72;
+  }
+}
+@keyframes mp-wa-push {
+  from {
+    transform: translateX(-4px);
+  }
+  to {
+    transform: translateX(4px);
+  }
+}
+@keyframes mp-wa-float {
+  to {
+    transform: translateY(-6px);
   }
 }
 @keyframes mp-full-in {

@@ -243,14 +243,33 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   full-screen legend (`MpLegend`: owl / lamp, rounding flip, confetti); queue: legends, then West Sahara /
   Root / PB, then the finale (`MpFinale`, once per journey: sea or Schoppernau, fireworks, stars, numbers).
   Sounds: own Web Audio synth (`sound.ts`), switch in the room (identity `bSound`). The timer box covers the
-  whole screen while inspecting / running / stopped (CSS on data-phase). Secret level (`secret`): a won hard or
-  extreme journey unlocks it on the device (identity `bSecret`, button in the finale, level chip from then on).
-  The secret journey follows Stiller Has "Walliselle" (act 1) and "Vo Mello bis ge Schoppernau" (act 2): short
+  whole screen while inspecting / running / stopped (CSS on data-phase). Secret level (`secret`): **one try, random
+  story** (user decision 2026-12-24, before that a win unlocked it for good on the device; those unlocks no longer count).
+  The round that wins a hard or extreme journey gives the *room* a ticket (`bTicket` in the story json, set by the server
+  in `finalize`, which computes the same `storyState` as the devices). The finale and the new-story sheet show it
+  (`SecretDoor`) without saying which story it holds; opening it draws one on the server (`secret`: `walliselle` | `wallis`)
+  and uses it up, win or lose. Without a ticket a `story` request for the secret level changes nothing (so two taps at the
+  same time, or an old app version, do no harm). Admins (`ADMIN_WCA_IDS`, checked on the server) can always open both and
+  pick; that leaves a ticket in the room. Every device shows the story's title screen at the start and a lost screen at
+  the end (`SecretScreen`).
+  The first secret journey (`secret.ts`, also for older rooms without `secret`) follows Stiller Has "Walliselle" (act 1) and "Vo Mello bis ge Schoppernau" (act 2): short
   allusions only, retold in own words (no lyric lines); stages in the songs' order, fixed: aarau, lucas
   (Lucas Hart, Skewb), oensinge (Karl Jenkins), gletsch (Ioannis Papadopoulos: brown beard, Greek flag,
-  yoghurt), rhy, mellau; the others are drawn (at least one rest); ~17-29 % win rate. Texts Swiss German (default) / English, switched in the tool
+  yoghurt), rhy, mellau; the others are drawn (at least one rest); ~17-29 % win rate.
+  The second one, **"Ds Tanzu isch verbottu"** (`wallis.ts`, `artWallis.ts`; user request, approved prototype), is about the
+  Valais and the legend of the couple that dances in the Aletsch ice: 13 stages in a fixed order, one for each star of
+  the flag, Walliserdeutsch and English, all texts in own words (the songs behind it are only alluded to). A star is found
+  when the stage's challenge is made (`StageDef.star`); arriving with water wins, the stars are the score (strip instead of
+  the progress bar). A missed star shows "Ds Tanzu isch verbottu!" in the result and stamped over the story card; the "no
+  dancing" sign stands in the scenes. The lost star is drawn only where it belongs to the story (user decision). The
+  delegate Thomas Pierroz appears in stage 5 (user request). **"Spirit on our side!"** (always English, user decision): the
+  first time the water is gone the story waits (`bAsk`) and every device shows the popup; the first answer counts (action
+  `spirit`, stored as `{nRound, bUp}`): the same stage again with 1 water, or the end. Once per journey, only in this
+  story; rounds solved before the answer do not count. Win rate about 14-35 % with the spirit's help. Scenes stand still
+  during an attempt. Siblings in `PrestigeRoom` need prefixed React keys (round and animation numbers can be equal; that
+  left the result sheet stuck on the screen until 2026-12-24). Texts Swiss German (default) / English, switched in the tool
   only; game names stay proper nouns. Non-ASCII letters in the texts are written as \u escapes (ASCII rule).
-  Tests: `prestige.test.ts`, `prestigeServer.test.ts` (MariaDB), `tests/e2e/prestige.spec.ts` (two devices,
+  Tests: `prestige.test.ts`, `prestigeServer.test.ts` (MariaDB), `tests/e2e/prestigeSecret.spec.ts` (fake room, no database), `tests/e2e/prestige.spec.ts` (two devices,
   needs E2E_DATABASE_URL; without it only the "not available" lobby).
   **One screen** (user request 2026-12-22, approved prototype; the same frame as Cube Battle): the story is the
   big picture on top (`StoryHero`: scene, stage, water, this round's challenge on amber; a tap opens the story

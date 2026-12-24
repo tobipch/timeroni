@@ -1,10 +1,12 @@
 "use client";
 import { Fragment, useEffect, useRef } from "react";
-import type { MpTexts } from "@/lib/prestige/i18n";
+import type { MpLang, MpTexts } from "@/lib/prestige/i18n";
 import { formatMpTime, roundedSeconds } from "@/lib/prestige/rules";
-import { isUnlockLevel, type StoryState } from "@/lib/prestige/story";
+import type { SecretStory, StoryState } from "@/lib/prestige/story";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { alpFinaleSvg, lantern, S_CARPET, S_LAMP, S_OWL, S_ZELLIGE, seaFinaleSvg } from "./fxArt";
+import { sceneSvg } from "./art";
+import { SecretDoor, secretLook, StarStrip } from "./SecretStory";
 
 /*
  * The big moments of Manchester Prestige (user request, approved prototype v4): a small popup for an own
@@ -46,7 +48,7 @@ export function MpToast({ kind, nMs, t }: { kind: "w" | "m"; nMs: number; t: MpT
       <Svg sMarkup={kind === "w" ? S_OWL : S_LAMP} className="mp-toast-icon" />
       <span>{kind === "w" ? t.toastW : t.toastM}</span>
       <span className="font-mono opacity-80">
-        {formatMpTime(nMs)} {"→"} {roundedSeconds(nMs)}
+        {formatMpTime(nMs)} {"\u2192"} {roundedSeconds(nMs)}
       </span>
     </div>
   );
@@ -87,7 +89,7 @@ export function MpLegend({ kind, nMs, sName, t, onClose }: { kind: "w0" | "m0"; 
         </b>
         <div className="mp-flip font-mono">
           <span className="mp-flip-from">{formatMpTime(nMs)}</span>
-          <span>{"→"}</span>
+          <span>{"\u2192"}</span>
           <span className="mp-flip-to">{roundedSeconds(nMs)}</span>
         </div>
         <p>{bW ? t.legendWsub : t.legendMsub}</p>
@@ -145,45 +147,57 @@ function Fireworks({ aColors }: { aColors: readonly string[] }) {
 
 const A_SEA_COLORS = ["#ffd75e", "#e4572e", "#4fb6e8", "#fff", "#4fc497"];
 const A_ALP_COLORS = ["#ffd75e", "#9ff0cf", "#fff", "#e98a6a"];
+const A_WALLIS_COLORS = ["#fff", "#d3122a", "#ffd75e", "#fff"];
 
 interface FinaleProps {
   t: MpTexts;
+  lang: MpLang;
   story: StoryState;
   nRoot: number | null;
   nPb: number | null;
-  /** Start the secret journey (offered after a won hard or extreme journey). */
-  onSecret: () => void;
+  /** The room holds a ticket for a secret journey (won with hard or extreme). */
+  bTicket: boolean;
+  bAdmin: boolean;
+  /** Open the ticket; admins pick the story. */
+  onSecret: (secret?: SecretStory) => void;
   onClose: () => void;
 }
 
-/** The journey is won: the sea (or Schoppernau after the secret one), fireworks, stars, the numbers. */
-export function MpFinale({ t, story, nRoot, nPb, onSecret, onClose }: FinaleProps) {
-  const bSecret = story.level === "secret";
+/** The journey is won: the sea (or the end of a secret one), fireworks, stars, the numbers. */
+export function MpFinale({ t, lang, story, nRoot, nPb, bTicket, bAdmin, onSecret, onClose }: FinaleProps) {
+  const look = story.secret && secretLook(story.secret, t, lang);
+  const bWallis = story.secret === "wallis";
   const nStars = story.nWater >= Math.ceil((story.nCap * 2) / 3) ? 3 : story.nWater >= Math.ceil(story.nCap / 3) ? 2 : 1;
-  const sTitle = bSecret ? t.finAlp : t.finSea;
+  const sTitle = look?.sEnd ?? t.finSea;
   return (
-    <div className={`mp-finale ${bSecret ? "mp-finale-alp" : ""}`} role="dialog" aria-modal="true" aria-label={sTitle} data-testid="mp-finale">
+    <div className={`mp-finale ${bWallis ? "mp-finale-wallis" : look ? "mp-finale-alp" : ""}`} role="dialog" aria-modal="true" aria-label={sTitle} data-testid="mp-finale">
       <div className="mp-fin-scene">
-        <Svg sMarkup={bSecret ? alpFinaleSvg() : seaFinaleSvg()} />
-        <Fireworks aColors={bSecret ? A_ALP_COLORS : A_SEA_COLORS} />
+        <Svg sMarkup={bWallis ? sceneSvg("wallis-end") : look ? alpFinaleSvg() : seaFinaleSvg()} />
+        <Fireworks aColors={bWallis ? A_WALLIS_COLORS : look ? A_ALP_COLORS : A_SEA_COLORS} />
       </div>
       <div className="mp-fin-text">
         <p className="text-xs font-bold tracking-wide uppercase opacity-75">{t.levels[story.level]}</p>
         <h2 className="mp-fin-title">
           <Letters sText={sTitle} />
         </h2>
-        <div className="mp-stars" aria-label={`${nStars} / 3`}>
-          {[0, 1, 2].map((i) => (
-            <span key={i} className={i < nStars ? "" : "mp-star-off"} style={{ animationDelay: `${1 + i * 0.25}s` }}>
-              {"★"}
-            </span>
-          ))}
-        </div>
-        <p className="mt-2.5 text-[17px]">{bSecret ? t.finAlpSub : t.finSeaSub}</p>
+        {story.aStars ? (
+          <div className="mt-3">
+            <StarStrip aStars={story.aStars} nNow={null} lang={lang} bCount />
+          </div>
+        ) : (
+          <div className="mp-stars" aria-label={`${nStars} / 3`}>
+            {[0, 1, 2].map((i) => (
+              <span key={i} className={i < nStars ? "" : "mp-star-off"} style={{ animationDelay: `${1 + i * 0.25}s` }}>
+                {"\u2605"}
+              </span>
+            ))}
+          </div>
+        )}
+        <p className="mt-2.5 text-[17px]">{look?.sEndText ?? t.finSeaSub}</p>
         <div className="mt-4 grid grid-cols-4 gap-2 text-center">
           {(
             [
-              [String(story.aStages.length), t.stagesT],
+              [String((story.aStars ?? story.aStages).length), t.stagesT],
               [`${story.nWater}/${story.nCap}`, t.waterLeft],
               [nRoot === null ? "-" : String(nRoot), "Root"],
               [nPb === null ? "-" : String(nPb), "PB"],
@@ -195,15 +209,13 @@ export function MpFinale({ t, story, nRoot, nPb, onSecret, onClose }: FinaleProp
             </div>
           ))}
         </div>
-        {isUnlockLevel(story.level) && (
+        {(bTicket || bAdmin) && (
           <div className="mp-secret-box" data-testid="mp-secret-box">
             <h3 className="text-[19px] font-bold">
-              {"✦"} {t.secretT}
+              {"\u2726"} {t.secretT}
             </h3>
-            <p className="mt-1 text-[15px]">{t.secretP}</p>
-            <button type="button" className="mt-2.5 rounded-lg bg-[#ffd75e] px-4 py-2 font-semibold text-[#2a1d14]" onClick={onSecret}>
-              {t.secretGo}
-            </button>
+            <p className="mt-1 mb-3 text-[15px]">{bAdmin ? t.adminPick : t.secretP}</p>
+            <SecretDoor t={t} lang={lang} bAdmin={bAdmin} onOpen={onSecret} />
           </div>
         )}
         <button type="button" className="mt-4 rounded-lg bg-white/15 px-5 py-2.5 font-semibold" onClick={onClose}>

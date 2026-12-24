@@ -14,3 +14,6 @@ export async function refuseNonAdmin(): Promise<Response | null> {
   if (!isAdmin((session.user as { wcaId?: string | null }).wcaId)) return adminError(403, "This page is only for admins.");
   return null;
 }
+
+/** Whether the request comes from a signed-in admin. */
+export const isAdminRequest = async (): Promise<boolean> => (await refuseNonAdmin()) === null;

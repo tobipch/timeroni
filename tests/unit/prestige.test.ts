@@ -4,6 +4,7 @@ import { mpRequestSchema, mpResponseSchema, nameSchema } from "@/lib/prestige/pr
 import { averageOf, formatMpTime, isMarokanner, isWiise, kindOf, N_MP_DNF, roundedSeconds, roundInfo, rosterKey, segment, segmentStats, stretchStart, sumOf, type MpRound } from "@/lib/prestige/rules";
 import { A_MP_LEVELS, isUnlockLevel, journey, M_EVENTS, M_LEVELS, seededRandom, stageDef, stageParams, storyStarts, storyState, type EventKey, type MpLevel, type MpStory } from "@/lib/prestige/story";
 import { M_SECRET_EVENTS, type SecretKey } from "@/lib/prestige/secret";
+import { A_WALLIS_KEYS, M_WALLIS_EVENTS, WALLIS_TEXTS, type WallisKey } from "@/lib/prestige/wallis";
 import { sceneSvg } from "@/components/tools/prestige/art";
 
 const e = (ms: number, pid = "a") => ({ pid, name: pid, ms });
@@ -320,5 +321,107 @@ describe("secret journey", () => {
     }).filter((state) => state?.bWon);
     expect(aWon.length).toBeGreaterThan(0);
     expect(aWon[0]?.stage).toBe("secretEnd");
+  });
+});
+
+describe("second secret journey: Ds Tanzu isch verbottu", () => {
+  const wallis: MpStory = { bOn: true, nStart: 1, nSeed: 7, level: "secret", secret: "wallis" };
+  /** Solo rounds with these times (ms), numbered from 1. */
+  const solo = (...aMs: number[]) => aMs.map((nMs, i) => round(i + 1, [nMs]));
+
+  it("has thirteen stages in a fixed order, with scenes, texts and acts; older rooms keep the first story", () => {
+    const a = journey(1, M_LEVELS.secret.nPicks, "secret", "wallis");
+    expect(a).toEqual([...A_WALLIS_KEYS, "wallisEnd"]);
+    expect(A_WALLIS_KEYS).toHaveLength(13);
+    for (const key of [...A_WALLIS_KEYS, "wallisEnd"] as const) {
+      const def = stageDef(key);
+      expect(sceneSvg(def.sArt), key).toMatch(/^<svg[\s\S]*<\/svg>$/);
+      expect(sceneSvg(def.sArt), key).not.toBe(sceneSvg("nowhere"));
+      expect(def.title[0] && def.title[1] && def.text[0] && def.text[1] && def.act?.[0], key).toBeTruthy();
+    }
+    for (const k of ["wallis-start", "wallis-over", "wallis-ticket"]) expect(sceneSvg(k)).not.toBe(sceneSvg("nowhere"));
+    // The same picture on every render (a new one would restart its animations).
+    expect(sceneSvg("wallis-end")).toBe(sceneSvg("wallis-end"));
+    expect(WALLIS_TEXTS.spiritTitle).toEqual(["Spirit on our side!", "Spirit on our side!"]);
+    const old = storyState([], { ...wallis, secret: undefined }, 1);
+    expect([old?.secret, old?.stage, old?.aStars]).toEqual(["walliselle", "secretStart", null]);
+  });
+
+  it("challenges and outcomes of the stages", () => {
+    const c = stageParams([round(1, [9000, 10000, 11000, 12000])], 4, 40, M_LEVELS.secret);
+    const cSolo = { ...c, nPlayers: 1, nRoot: null, nAllowed: 1 };
+    for (const k of A_WALLIS_KEYS) for (const params of [c, cSolo]) for (const n of [0, 1] as const) expect(M_WALLIS_EVENTS[k].challenge(params)[n].length, k).toBeGreaterThan(0);
+    const run = (k: WallisKey, aMs: number[], params = c) => [M_WALLIS_EVENTS[k].run(round(5, aMs), params, false), M_WALLIS_EVENTS[k].star?.(round(5, aMs), params)];
+    const fast = [8000, 8000, 9000, 9000];
+    const slow = [14000, 15000, 16000, 17000];
+    const dnf = [N_MP_DNF, 9000, 9000, 9000];
+    expect([run("sunna", fast), run("sunna", slow), run("sunna", dnf)]).toEqual([[1, true], [0, false], [0, false]]);
+    for (const k of ["rottu", "aletsch"] as const) expect([run(k, fast), run(k, slow)]).toEqual([[0, true], [-c.nHaz, false]]);
+    expect([run("raebbaerg", [9400, 9410, 9420, 9000]), run("raebbaerg", fast)]).toEqual([[2, true], [0, false]]);
+    expect([run("horu", fast), run("horu", slow)]).toEqual([[1, true], [0, false]]);
+    // The delegate: nobody over the usual time + 2 seconds, no DNF.
+    expect([run("pierroz", fast), run("pierroz", [8000, 8000, 8000, 14000]), run("pierroz", dnf)]).toEqual([[1, true], [-c.nPen, false], [-c.nPen, false]]);
+    expect([run("safran", [10000, 10000, 10000, 10000]), run("safran", slow), run("safran", fast, cSolo), run("safran", dnf, cSolo)]).toEqual([[1, true], [0, false], [0, true], [0, false]]);
+    expect([run("ringchue", fast), run("ringchue", slow)]).toEqual([[0, true], [-c.nPen, false]]);
+    expect(run("schwarznasu", dnf)).toEqual([c.nRest, true]);
+    expect([run("derfji", fast), run("derfji", [9500, 9510, 9000, 9000], { ...c, nAllowed: 1 })]).toEqual([[0, true], [-c.nPen, false]]);
+    expect([run("hitta", fast), run("hitta", dnf)]).toEqual([[1, true], [-1, false]]);
+    expect([run("giiger", fast), run("giiger", slow)]).toEqual([[0, true], [-c.nPen, false]]);
+    expect([run("iisch", fast), run("iisch", slow)]).toEqual([[0, true], [-c.nHaz - 1, false]]);
+  });
+
+  it("the spirit helps once: the same stage again with 1 water", () => {
+    // 13 s: no star at the first stage, then the Rhone takes the last water.
+    const aRounds = solo(13000, 14000);
+    const ask = storyState(aRounds, wallis, 1);
+    expect(ask).toMatchObject({ bAsk: true, bOver: false, nWater: 0, nIndex: 1, stage: "rottu", nLastRound: 2 });
+    expect(ask?.aStars?.slice(0, 3)).toEqual([false, null, null]);
+    const up: MpStory = { ...wallis, spirit: { nRound: 2, bUp: true } };
+    const back = storyState(aRounds, up, 1);
+    expect(back).toMatchObject({ bAsk: false, bOver: false, nWater: 1, stage: "rottu" });
+    expect(back?.aLog[1]?.aExtra).toEqual([{ type: "spirit" }]);
+    // The second try is made; its star counts.
+    const on = storyState([...aRounds, round(3, [9000])], up, 1);
+    expect(on).toMatchObject({ stage: "raebbaerg", nWater: 1, nLastRound: 3 });
+    expect(on?.aStars?.slice(0, 3)).toEqual([false, true, null]);
+    // Out of water again: over, no second question.
+    expect(storyState([...aRounds, round(3, [15000])], up, 1)).toMatchObject({ bAsk: false, bOver: true, stage: "rottu" });
+    expect(storyState(aRounds, { ...wallis, spirit: { nRound: 2, bUp: false } }, 1)).toMatchObject({ bAsk: false, bOver: true });
+    // Rounds solved before the answer do not count.
+    const late = storyState([...aRounds, round(3, [15000]), round(4, [9000])], { ...wallis, spirit: { nRound: 3, bUp: true } }, 1);
+    expect(late).toMatchObject({ stage: "raebbaerg", nWater: 1 });
+    // The other stories have no spirit.
+    expect(storyState(solo(13000, 14000, 30000, N_MP_DNF, N_MP_DNF), { ...wallis, level: "extreme", secret: undefined }, 1)?.bAsk).toBe(false);
+  });
+
+  it("the win rate stays in range with the spirit's help (1 to 10 players)", () => {
+    const random = seededRandom(99);
+    const gauss = () => Math.sqrt(-2 * Math.log(random() || 1e-9)) * Math.cos(2 * Math.PI * random());
+    for (const nPlayers of [1, 2, 6, 10]) {
+      let nWon = 0;
+      const nGames = 300;
+      for (let g = 0; g < nGames; g++) {
+        const nStart = 6;
+        let story: MpStory = { ...wallis, nStart };
+        const aRounds: MpRound[] = [];
+        for (let n = 1; n < 40; n++) {
+          aRounds.push(round(n, Array.from({ length: nPlayers }, () => (random() < 0.03 ? N_MP_DNF : Math.max(6000, Math.round((10.4 + gauss() * 1.1) * 1000))))));
+          const state = storyState(aRounds, story, nPlayers);
+          if (state?.bAsk) story = { ...story, spirit: { nRound: n, bUp: true } };
+          if (state?.bWon) nWon++;
+          if (state?.bWon || state?.bOver) break;
+        }
+      }
+      expect(nWon / nGames, `${nPlayers} players`).toBeGreaterThanOrEqual(0.07);
+      expect(nWon / nGames, `${nPlayers} players`).toBeLessThanOrEqual(0.42);
+    }
+  });
+
+  it("wins with the thirteenth star and ends the journey", () => {
+    const aRounds = Array.from({ length: 13 }, (_, i) => round(i + 1, [Math.max(3000, 11400 - i * 700)]));
+    const won = storyState(aRounds, { ...wallis, spirit: undefined }, 1);
+    expect(won).toMatchObject({ bWon: true, stage: "wallisEnd", nLastRound: 13 });
+    expect(won?.aStars).toHaveLength(13);
+    expect(won?.aStars?.at(-1)).toBe(true);
   });
 });

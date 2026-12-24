@@ -5,7 +5,8 @@ import { lastRoundOf, type RoomProblem } from "@/lib/rooms/client";
 import type { MpLang, MpTexts } from "@/lib/prestige/i18n";
 import type { MpRoomState } from "@/lib/prestige/protocol";
 import { formatMpTime, kindOf, N_MP_DNF, roundedSeconds, roundInfo, rosterKey, segment, segmentStats, stretchStart, sumOf } from "@/lib/prestige/rules";
-import { isUnlockLevel, storyStarts, storyState, type MpLevel } from "@/lib/prestige/story";
+import { storyStarts, storyState, type MpLevel, type SecretStory, type StoryState } from "@/lib/prestige/story";
+import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { generateScramble } from "@/lib/scramble/cubing";
@@ -19,6 +20,7 @@ import { playSound } from "./sound";
 import { HistorySheet } from "./HistorySheet";
 import { RuleList } from "./parts";
 import { RoundResult } from "./RoundResult";
+import { SecretScreen, SpiritPopup } from "./SecretStory";
 import { NewStorySheet, StoryBanner, StoryHero, StorySheet } from "./StoryCard";
 import { usePrestigeRoom } from "./usePrestigeRoom";
 
@@ -28,8 +30,8 @@ interface Props {
   t: MpTexts;
   lang: MpLang;
   onLang: (lang: MpLang) => void;
-  /** Device settings of the tool (sound, counting the sum, the unlocked secret journey). */
-  onIdentity: (patch: Partial<Pick<MpIdentity, "bSound" | "bSecret" | "bCount">>) => void;
+  /** Device settings of the tool (sound, counting the sum). */
+  onIdentity: (patch: Partial<Pick<MpIdentity, "bSound" | "bCount">>) => void;
   /** Back to the tools list; the place in the room stays. */
   onClose: () => void;
   /** The room is gone, the player left, or the device lost its place. */
@@ -44,8 +46,12 @@ interface Fx {
   nBefore: number | null;
 }
 
-/** What is shown one after the other: x.50 / x.49 legends, then West Sahara / Root / PB, then the finale. */
-type Moment = { type: "legend"; nKey: number; kind: "w0" | "m0"; nMs: number; sName: string | null } | { type: "fx"; nKey: number; fx: Fx } | { type: "finale"; nKey: number };
+/** What is shown one after the other: x.50 / x.49 legends, then West Sahara / Root / PB, then the finale or the title / end of a secret journey. */
+type Moment =
+  | { type: "legend"; nKey: number; kind: "w0" | "m0"; nMs: number; sName: string | null }
+  | { type: "fx"; nKey: number; fx: Fx }
+  | { type: "finale"; nKey: number; story: StoryState }
+  | { type: "secret"; nKey: number; kind: "start" | "over"; secret: SecretStory; aStars: StoryState["aStars"] };
 let nMomentKey = 0;
 
 type SheetId = "story" | "new" | "history" | "menu" | "rules" | "players";
@@ -93,6 +99,10 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
     queue.advance();
   }, [state.nRound, queue]);
 
+  // Admins (WCA sign-in) can always open the secret journeys and choose one; the server checks it.
+  const account = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
+  const bAdmin = account.status === "ready" && account.user?.bAdmin === true;
+
   const aActive = state.members.filter((m) => m.bActive);
   const aRequired = aActive.filter((m) => m.nSince <= state.nRound);
   const me = state.members.find((m) => m.pid === identity.pid);
@@ -136,11 +146,28 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
     const info = roundInfo(state.rounds, state.rounds.length - 1, aStarts);
     if (info?.event) aNew.push({ type: "fx", nKey: ++nMomentKey, fx: { kind: info.event, nRound: nLast, nSum: info.nSum, nBefore: info.before.nPb } });
     // The full story, not the one held back while counting.
-    if (state.story && nFinaleSeed !== state.story.nSeed && storyState(state.rounds, state.story, aRequired.length)?.bWon) {
+    const now = storyState(state.rounds, state.story, aRequired.length);
+    if (state.story && now?.bWon && nFinaleSeed !== state.story.nSeed) {
       setFinaleSeed(state.story.nSeed);
-      aNew.push({ type: "finale", nKey: ++nMomentKey });
+      aNew.push({ type: "finale", nKey: ++nMomentKey, story: now });
     }
     if (aNew.length) setMoments((a) => [...a, ...aNew]);
+  }
+  // A new story starts for the whole room; for a secret one every device shows which it is (not on entry).
+  const nSeed = state.story?.bOn ? state.story.nSeed : null;
+  const [nStartSeed, setStartSeed] = useState(nSeed);
+  if (nSeed !== nStartSeed) {
+    setStartSeed(nSeed);
+    const aTitle: Moment[] = story?.secret ? [{ type: "secret", nKey: ++nMomentKey, kind: "start", secret: story.secret, aStars: null }] : [];
+    // The last story's finale and its ticket are over then.
+    if (nSeed !== null) setMoments((a) => [...a.filter((m) => m.type !== "finale"), ...aTitle]);
+  }
+  // Lost: the one try is over (once per journey, not on entry).
+  const [nOverSeed, setOverSeed] = useState(story?.bOver ? nSeed : null);
+  if (story?.bOver && story.secret && nOverSeed !== nSeed) {
+    setOverSeed(nSeed);
+    const lost: Moment = { type: "secret", nKey: ++nMomentKey, kind: "over", secret: story.secret, aStars: story.aStars };
+    setMoments((a) => [...a, lost]);
   }
   const moment = bAsking ? null : (aMoments[0] ?? null);
   const next = () => setMoments((a) => a.slice(1));
@@ -158,6 +185,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
       triggerHaptic("success");
       return;
     }
+    if (moment.type === "secret") return;
     if (moment.type === "finale") {
       soundRef.current("fin");
       triggerHaptic("success");
@@ -171,11 +199,15 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
     const nTimeout = window.setTimeout(() => setMoments((a) => a.slice(1)), 3300);
     return () => window.clearTimeout(nTimeout);
   }, [moment]);
-  // Winning hard or extreme unlocks the secret journey on this device.
-  const bUnlock = moment?.type === "finale" && story !== null && isUnlockLevel(story.level) && !identity.bSecret;
+  // Out of water in the second secret journey: the spirit asks everyone, the first answer counts.
+  const bSpirit = bMeActive && moment === null && !bAsking && story?.bAsk === true;
   useEffect(() => {
-    if (bUnlock) onIdentity({ bSecret: true });
-  }, [bUnlock, onIdentity]);
+    if (!bSpirit) return;
+    soundRef.current("spirit");
+    triggerHaptic("success");
+  }, [bSpirit]);
+  // The round whose star was missed: stamped over the story once its result is closed.
+  const [nStamp, setStamp] = useState<number | null>(null);
 
   // The own result: a small popup for a Wiise / Marokanner, the legend for x.50 / x.49.
   const [toast, setToast] = useState<{ nKey: number; kind: "w" | "m"; nMs: number } | null>(null);
@@ -196,13 +228,9 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
       setToast({ nKey: ++nMomentKey, kind, nMs });
     }
   };
-  const startSecret = () => {
-    next();
-    void room.setStory(true, "secret");
-  };
-  const startStory = (level: MpLevel) => {
+  const startStory = (level: MpLevel, secret?: SecretStory) => {
     setSheet(null);
-    void room.setStory(true, level);
+    void room.setStory(true, level, secret);
   };
 
   // One bottom sheet; the last one stays rendered while it slides out.
@@ -233,9 +261,10 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
   const lastInfo = roundInfo(state.rounds, nLastIndex, aStarts);
   // The stage the last round decided: the newest log entry of the full story, if that round belongs to it.
   const fullStory = bAsking ? storyState(state.rounds, state.story, aRequired.length) : story;
-  const bStoryRound = fullStory !== null && state.story !== null && lastRound !== undefined && fullStory.aLog.length === state.rounds.filter((r) => r.n >= (state.story?.nStart ?? 0)).length;
+  const bStoryRound = fullStory !== null && lastRound !== undefined && fullStory.nLastRound === lastRound.n;
   const lastEntry = bStoryRound ? (fullStory.aLog.at(-1) ?? null) : null;
 
+  const bCovered = bSpirit || moment?.type === "secret";
   const nAll = aRequired.length;
   const sGrid = aActive.length <= 4 ? undefined : "grid-cols-4";
   const sTile = aActive.length <= 4 ? "h-10 text-[15px]" : aActive.length <= 8 ? "h-9 text-[15px]" : "h-8 text-sm [@media(max-height:700px)]:h-7";
@@ -244,7 +273,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
   return (
     <div className={S_ROOM_COLUMN} data-testid="mp-room">
       {/* The result lies over all of this: nothing under it takes focus or taps. */}
-      <div className="flex flex-1 flex-col gap-2.5" inert={result !== null}>
+      <div className="flex flex-1 flex-col gap-2.5" inert={result !== null || bCovered}>
         <RoomBar sCode={state.code} sRoom={t.room} sCodeLabel={t.copyCode} sCloseLabel={t.close} sMenuLabel={t.menu} sTestId="mp-code" onCode={() => void copyCode()} onClose={onClose} onMenu={() => setSheet("menu")}>
           <button type="button" className="h-11 rounded-[14px] bg-surface px-3.5 text-[15px] font-bold text-accent-text shadow-sm" onClick={() => setSheet("history")}>
             {t.history}
@@ -264,7 +293,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
           </section>
         )}
         {story ? (
-          <StoryHero t={t} lang={lang} story={story} nPlayers={aActive.length} onOpen={() => setSheet(bMeActive && (story.bOver || story.bWon) ? "new" : "story")} />
+          <StoryHero t={t} lang={lang} story={story} nPlayers={aActive.length} nStamp={result === null ? nStamp : null} onOpen={() => setSheet(bMeActive && (story.bOver || story.bWon) ? "new" : "story")} />
         ) : (
           bMeActive && <StoryBanner t={t} onStart={() => setSheet("new")} />
         )}
@@ -318,7 +347,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
                 sTestPrefix="mp"
                 sScramble={slot.status === "ready" ? slot.scramble : null}
                 bCanStart={state.nMyMs === null}
-                bBlocked={result !== null || sheet !== null}
+                bBlocked={result !== null || sheet !== null || bCovered}
                 nMyMs={state.nMyMs}
                 aWaitingFor={aWaitingFor}
                 nRound={state.nRound}
@@ -336,7 +365,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
 
       {result && lastRound && lastInfo && (
         <RoundResult
-          key={lastRound.n}
+          key={`round-${lastRound.n}`}
           t={t}
           lang={lang}
           round={lastRound}
@@ -350,7 +379,10 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
             triggerHaptic("success");
           }}
           onShow={() => setResult({ ...result, bAsking: false })}
-          onNext={() => setResult(null)}
+          onNext={() => {
+            setResult(null);
+            setStamp(lastEntry?.bStar === false && !story?.bOver ? lastRound.n : null);
+          }}
         />
       )}
 
@@ -369,7 +401,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
           />
         )}
         {/* Fresh on every opening: the level of the last story is picked. */}
-        {shown === "new" && sheet === "new" && <NewStorySheet t={t} first={state.story?.level ?? "easy"} bSecretOpen={identity.bSecret} onStart={startStory} />}
+        {shown === "new" && sheet === "new" && <NewStorySheet t={t} lang={lang} first={state.story?.level ?? "easy"} bTicket={state.story?.bTicket === true} bAdmin={bAdmin} onStart={startStory} />}
         {shown === "history" && <HistorySheet t={t} rounds={aKnown} aStarts={aStarts} stats={stats} nRounds={aSegment.length} />}
         {shown === "rules" && <RuleList t={t} />}
         {shown === "players" && (
@@ -408,10 +440,25 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
           </div>
         )}
       </Modal>
-      {moment?.type === "fx" && <FxOverlay key={moment.nKey} fx={moment.fx} t={t} />}
-      {moment?.type === "legend" && <MpLegend key={moment.nKey} kind={moment.kind} nMs={moment.nMs} sName={moment.sName} t={t} onClose={next} />}
-      {moment?.type === "finale" && story && <MpFinale key={moment.nKey} t={t} story={story} nRoot={stats.nRoot} nPb={stats.nPb} onSecret={startSecret} onClose={next} />}
-      {toast && <MpToast key={toast.nKey} kind={toast.kind} nMs={toast.nMs} t={t} />}
+      {moment?.type === "fx" && <FxOverlay key={`moment-${moment.nKey}`} fx={moment.fx} t={t} />}
+      {moment?.type === "legend" && <MpLegend key={`moment-${moment.nKey}`} kind={moment.kind} nMs={moment.nMs} sName={moment.sName} t={t} onClose={next} />}
+      {moment?.type === "finale" && (
+        <MpFinale
+          key={`moment-${moment.nKey}`}
+          t={t}
+          lang={lang}
+          story={moment.story}
+          nRoot={stats.nRoot}
+          nPb={stats.nPb}
+          bTicket={bMeActive && state.story?.bTicket === true}
+          bAdmin={bMeActive && bAdmin}
+          onSecret={(secret) => startStory("secret", secret)}
+          onClose={next}
+        />
+      )}
+      {moment?.type === "secret" && <SecretScreen key={`moment-${moment.nKey}`} t={t} lang={lang} kind={moment.kind} secret={moment.secret} aStars={moment.aStars} bAdmin={bAdmin} onClose={next} />}
+      {bSpirit && <SpiritPopup lang={lang} onAnswer={(bUp) => void room.answerSpirit(bUp)} />}
+      {toast && <MpToast key={`toast-${toast.nKey}`} kind={toast.kind} nMs={toast.nMs} t={t} />}
     </div>
   );
 }
