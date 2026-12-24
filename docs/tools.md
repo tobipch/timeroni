@@ -184,6 +184,14 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   (page, bar, switch, segmented control, player list) and `RoomTimer` (fills its parent; "Enter time" opens
   the typing field and keeps it open for the next rounds). `tests/e2e/rooms.spec.ts` (server faked) checks 3, 8
   and 12 players on one phone screen without scrolling, and WCAG A/AA of rooms and sheets in both themes.
+  **Feedback from desktop players** (user request 2026-12-24): the scramble image shows below the time when the timer
+  shows one ("Show Scramble Image" and its size, `sPuzzle` of `RoomTimer`; battle, together, tournament); it takes the
+  height that is left and disappears below 56 px. **Typing**: a digit pressed anywhere in the room opens "Enter time" with
+  that digit; "Timer Mode: Typing" opens the field from the start; the choice stays while the app is open, also from solve
+  to solve of a tournament. On a computer the field has the focus in every new round (Enter sends). On touch devices it
+  gets the focus only by a tap, and the keyboard closes after "Send": it would cover the next scramble. **Waiting**: once
+  the own time is sent, "Waiting for Ben..." replaces the scramble and its image, so nobody scrambles the old one again.
+  Typing and waiting are in `RoomTimer`, so Manchester Prestige has them too.
 - **Tournament** (third mode of Cube Battle, user request and approved prototype 2026-12-23): knockout for 2 to 16
   players in the room, a match goes to 1 / 2 / 3 / 5 wins (default 2). Pure rules in `lib/battle/tournament.ts`, state in the JSON column
   `cb_rooms.cup` (migration 0004; the last id, averages, tournament), mode "cup". Draw "By average" (the

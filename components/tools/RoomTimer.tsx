@@ -1,9 +1,13 @@
 "use client";
 import { ScrambleText } from "@/components/ScrambleText";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { CloseIcon } from "@/components/Icons";
+import { ScramblePreview } from "@/components/timer/ScramblePreview";
 import { useToolTimer } from "@/components/tools/useToolTimer";
 import { N_MP_DNF } from "@/lib/prestige/rules";
+import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
 import { parseManualTime } from "@/lib/timer/manualEntry";
 import type { Penalty } from "@/lib/timer/time";
 
@@ -37,6 +41,8 @@ interface Props {
   /** Prefix of the test ids ("mp", "cb"). */
   sTestPrefix: string;
   sScramble: string | null;
+  /** The scramble's puzzle: its image shows when the timer shows one ("Show Scramble Image", its size too). */
+  sPuzzle?: string;
   /** The player still owes a result for the open round. */
   bCanStart: boolean;
   /** Own result of the open round (sent). */
@@ -74,8 +80,11 @@ const N_NAMES_MAX = 3;
 const shortNames = (aNames: readonly string[]): string => aNames.slice(0, N_NAMES_MAX).join(", ") + (aNames.length > N_NAMES_MAX ? ` +${aNames.length - N_NAMES_MAX}` : "");
 
 const effectiveMs = (nTimeMs: number, penalty: Penalty): number => (penalty === "dnf" ? N_MP_DNF : nTimeMs + (penalty === "plus2" ? 2000 : 0));
-/** The field opens on a tap on "Enter time": straight into typing. */
-const focusOnMount = (el: HTMLInputElement | null): void => el?.focus({ preventScroll: true });
+/** A finger opens the screen keyboard with the focus: only when the player asks for it, it would cover the scramble. */
+const isTouch = (): boolean => matchMedia("(pointer: coarse)").matches;
+/** The player's choice between timer and typing, kept while the app is open (a tournament match has a timer per solve). */
+let bTypingChosen: boolean | null = null;
+const M_IMAGE = { small: "max-h-[120px] max-w-[180px]", medium: "max-h-[150px] max-w-[260px]", large: "max-h-[210px]" } as const;
 const A_ACTIVE = new Set(["inspecting", "holding", "ready", "running", "stopped"]);
 
 /**
@@ -83,15 +92,20 @@ const A_ACTIVE = new Set(["inspecting", "holding", "ready", "running", "stopped"
  * touch area, Space on a keyboard, or a typed time. A result is sent only on "Send" (penalty, redo). It
  * fills the height its parent gives it (scramble, time, one row of controls).
  */
-export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanStart, nMyMs, aWaitingFor, nRound, onSubmit, onActive, onOwnResult, bBlocked = false, footer, note, bFinal = false, initialPending = null, onPending, onRunning, bNoInspection = false }: Props) {
+export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, sPuzzle, bCanStart, nMyMs, aWaitingFor, nRound, onSubmit, onActive, onOwnResult, bBlocked = false, footer, note, bFinal = false, initialPending = null, onPending, onRunning, bNoInspection = false }: Props) {
   const elRoot = useRef<HTMLDivElement>(null);
   const elSurface = useRef<HTMLDivElement>(null);
   const elTime = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState<RoomResult | null>(initialPending);
   const [bSending, setSending] = useState(false);
   const [sTyped, setTyped] = useState("");
-  // Typing stays on from round to round once it was chosen.
-  const [bTyping, setTyping] = useState(false);
+  const { bShowScrambleImage, scrambleImageSize, timerMode } = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
+  // The setting "Timer Mode: Typing" counts here too; the player's own choice stays from round to round.
+  const [bTyping, setTypingState] = useState(bTypingChosen ?? timerMode === "typing");
+  const setTyping = (b: boolean) => {
+    bTypingChosen = b;
+    setTypingState(b);
+  };
   const bStartable = !bBlocked && bCanStart && pending === null && sScramble !== null && !bSending;
   const bStartableRef = useRef(bStartable);
   const phaseRef = useRef("idle");
@@ -132,6 +146,35 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
     sRestText: sRest,
   });
 
+  // On a computer the field has the focus as soon as a time can be typed (user request).
+  const elField = useRef<HTMLInputElement>(null);
+  const bAskedRef = useRef(false);
+  const bField = bCanStart && pending === null && bTyping;
+  useLayoutEffect(() => {
+    if (bField && !bBlocked && (bAskedRef.current || !isTouch())) elField.current?.focus({ preventScroll: true });
+    bAskedRef.current = false;
+  }, [bField, bBlocked, nRound]);
+  const bTypeable = !bBlocked && bCanStart && pending === null && !bSending;
+  // A digit typed anywhere starts the typing: the field opens with it and takes the focus.
+  useEffect(() => {
+    if (!bTypeable) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!/^\d$/.test(e.key) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || A_ACTIVE.has(phaseRef.current)) return;
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select") !== null) return;
+      // Entered here, not by the browser: a phone with a keyboard lost the first digit to the focus change.
+      e.preventDefault();
+      flushSync(() => {
+        setTyping(true);
+        setTyped((sText) => sText + e.key);
+      });
+      const el = elField.current;
+      el?.focus({ preventScroll: true });
+      el?.setSelectionRange(el.value.length, el.value.length);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [bTypeable]);
+
   const send = async (result: RoomResult) => {
     setSending(true);
     const bOk = await onSubmit(effectiveMs(result.nTimeMs, result.penalty), result);
@@ -139,6 +182,8 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
     if (bOk) {
       setPending(null);
       setTyped("");
+      // The next scramble must not wait behind the screen keyboard.
+      if (isTouch()) elField.current?.blur();
     }
   };
   const onTyped = (e: FormEvent) => {
@@ -150,6 +195,8 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
   };
 
   const shownMs = nPendingMs ?? nMyMs;
+  // Sent: the scramble is done, nobody should scramble it again (user request).
+  const bWaiting = nMyMs !== null && pending === null;
 
   const S_BUTTON = "h-11 flex-1 rounded-xl font-semibold";
 
@@ -159,12 +206,18 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
       <div ref={elRoot} className="mp-timer timer-root relative flex flex-1 flex-col overflow-hidden" style={{ padding: 0 }} data-phase="idle" data-testid={`${sTestPrefix}-timer`}>
         <div ref={elSurface} className="absolute inset-0" aria-hidden="true" data-testid={`${sTestPrefix}-surface`} />
         <div className="pointer-events-none relative flex flex-1 flex-col gap-2.5">
-          <p
-            className={`hide-when-active text-center font-mono leading-snug font-semibold text-balance whitespace-pre-line ${scrambleSize(sScramble ?? "")}`}
-            data-testid={`${sTestPrefix}-scramble`}
-          >
-            {sScramble ? <ScrambleText sScramble={sScramble} sWidth="(min(100vw, 36rem) - 4.25rem)" /> : t.scrambleLoading}
-          </p>
+          {bWaiting ? (
+            <p className="hide-when-active py-1 text-center text-[22px] leading-snug font-bold text-balance" role="status" data-testid={`${sTestPrefix}-sent`}>
+              {aWaitingFor.length ? t.waitingFor(shortNames(aWaitingFor)) : t.sent}
+            </p>
+          ) : (
+            <p
+              className={`hide-when-active text-center font-mono leading-snug font-semibold text-balance whitespace-pre-line ${scrambleSize(sScramble ?? "")}`}
+              data-testid={`${sTestPrefix}-scramble`}
+            >
+              {sScramble ? <ScrambleText sScramble={sScramble} sWidth="(min(100vw, 36rem) - 4.25rem)" /> : t.scrambleLoading}
+            </p>
+          )}
           <div className="mp-timer-body flex flex-1 flex-col items-center justify-center gap-2 rounded-[20px] bg-surface-2 px-2 py-3 text-center">
             <div ref={elTime} className="time-display leading-none" data-testid={`${sTestPrefix}-time`}>
               {formatTime(0)}
@@ -176,12 +229,18 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
               </p>
             )}
             {shownMs === null && bCanStart && <p className="hide-when-active text-[15px] text-muted">{t.tapStart}</p>}
-            {nMyMs !== null && pending === null && (
-              <p className="hide-when-active text-[15px] text-muted" data-testid={`${sTestPrefix}-sent`}>
-                {aWaitingFor.length ? t.waitingFor(shortNames(aWaitingFor)) : t.sent}
-              </p>
-            )}
             {note && <div className="hide-when-active text-[13px] text-muted">{note}</div>}
+            {sPuzzle && bShowScrambleImage && sScramble !== null && !bWaiting && (
+              // Takes the height that is left. Below 56 px it would be a speck: it wraps into a second, clipped column.
+              <div className={`hide-when-active flex w-full flex-1 flex-col flex-wrap content-start overflow-hidden ${M_IMAGE[scrambleImageSize]}`} data-testid={`${sTestPrefix}-image`}>
+                <span className="h-px w-full" />
+                <div className="min-h-0 w-full flex-[1_1_56px]">
+                  <ErrorBoundary name="Scramble image" bCompact>
+                    <ScramblePreview puzzle={sPuzzle} scramble={sScramble} />
+                  </ErrorBoundary>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -222,7 +281,7 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
             <CloseIcon />
           </button>
           <input
-            ref={focusOnMount}
+            ref={elField}
             className="h-11 min-w-0 flex-1 rounded-xl bg-surface-2 px-3"
             inputMode="decimal"
             autoComplete="off"
@@ -238,7 +297,10 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, bCanSta
       ) : (
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
           {bCanStart ? (
-            <button type="button" className="h-11 px-1 text-[15px] font-bold text-accent-text" onClick={() => setTyping(true)}>
+            <button type="button" className="h-11 px-1 text-[15px] font-bold text-accent-text" onClick={() => {
+                bAskedRef.current = true;
+                setTyping(true);
+              }}>
               {t.typed}
             </button>
           ) : (

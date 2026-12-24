@@ -9,7 +9,7 @@ import { A_CUP_WINS, championOf, currentRound, foeOf, isOpen, isOut, N_CUP_MAX_P
 import { launchConfetti } from "@/lib/platform/confetti";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { generateScramble } from "@/lib/scramble/cubing";
-import type { EventId } from "@/lib/scramble/events";
+import { getEvent, type EventId } from "@/lib/scramble/events";
 import { N_SCRAMBLE_BACKUP_MS, type BattleActions } from "./useBattleRoom";
 
 /*
@@ -332,7 +332,8 @@ export function CupMatch({ room, cup, nRound, nIndex, sPid, t, format, footer, n
             <h2 className={S_TITLE}>{sTitle}</h2>
             <p className="mt-1 text-[17px] text-muted">{sSub}</p>
           </div>
-          <button type="button" className={S_PRIMARY} onClick={() => (winner !== null ? onBack() : setSeen(last?.nSolve ?? 0))}>
+          {/* Focused: Enter goes on without the mouse. */}
+          <button type="button" autoFocus className={S_PRIMARY} onClick={() => (winner !== null ? onBack() : setSeen(last?.nSolve ?? 0))}>
             {winner !== null ? "Continue" : "Next solve"}
           </button>
         </>
@@ -343,6 +344,7 @@ export function CupMatch({ room, cup, nRound, nIndex, sPid, t, format, footer, n
             formatTime={format}
             sTestPrefix="cb"
             sScramble={match.sScramble}
+            sPuzzle={getEvent(event).puzzle}
             bCanStart={match.nMyMs === null}
             nMyMs={match.nMyMs}
             aWaitingFor={[sFoeName]}

@@ -35,7 +35,7 @@ const T: RoomTimerTexts = {
   scrambleLoading: "Generating scramble...",
   running: "Tap anywhere to stop",
   tapStart: "Hold and release to start",
-  waitingFor: (sNames) => `Sent. Waiting for ${sNames}...`,
+  waitingFor: (sNames) => `Waiting for ${sNames}...`,
   sent: "Sent.",
   redo: "Redo",
   send: "Send",
@@ -538,6 +538,7 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
               formatTime={format}
               sTestPrefix="cb"
               sScramble={state.sScramble}
+              sPuzzle={getEvent(state.event).puzzle}
               bCanStart={state.nMyMs === null}
               bBlocked={sheet !== null || bInvite}
               nMyMs={state.nMyMs}

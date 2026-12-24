@@ -93,7 +93,7 @@ test("two devices battle: same scramble, winner, event switch for everyone", asy
   await expect(a.getByTestId("cb-pending")).toBeVisible();
   await a.getByRole("button", { name: "Redo" }).click();
   await sendRoomTime(a, "12.50");
-  await expect(a.getByTestId("cb-sent")).toHaveText("Sent. Waiting for Ben...");
+  await expect(a.getByTestId("cb-sent")).toHaveText("Waiting for Ben...");
   await expect(b.getByTestId("cb-players")).toContainText("done", { timeout: 10_000 });
 
   await sendRoomTime(b, "9.87");

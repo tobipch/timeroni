@@ -125,3 +125,62 @@ test("rooms: a time over a minute stays on the phone screen while it runs", asyn
   expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
   expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(360);
 });
+
+/** Stores settings as the Settings screen would (the page is loaded again by openRoom's goto). */
+async function withSettings(page: Page, patch: object): Promise<void> {
+  await page.addInitScript((sPatch) => {
+    const sKey = "timeroni.settings.v1";
+    localStorage.setItem(sKey, JSON.stringify({ ...(JSON.parse(localStorage.getItem(sKey) ?? "{}") as object), ...(JSON.parse(sPatch) as object) }));
+  }, JSON.stringify(patch));
+}
+
+test("battle: the scramble image follows the timer's setting", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await openRoom(page, "battle", 3);
+  const image = page.getByTestId("cb-image").getByTestId("scramble-preview");
+  await expect(image).toBeVisible();
+  expect((await image.boundingBox())?.height).toBeGreaterThan(56);
+  await withSettings(page, { bShowScrambleImage: false });
+  await page.reload();
+  await page.goto("/tools?tool=battle");
+  await expect(page.getByTestId("cb-scramble")).toHaveText(S_SCRAMBLE);
+  await expect(page.getByTestId("cb-image")).toHaveCount(0);
+});
+
+test("battle: digits go straight into the field, and who is done sees the wait instead of the old scramble", async ({ page, isMobile }) => {
+  let nRound = 4;
+  let nMyMs: number | null = null;
+  await openRoom(page, "battle", 3);
+  await page.unrouteAll();
+  await page.route("**/api/battle", async (route) => {
+    const request = route.request().postDataJSON() as { action: string; ms?: number };
+    if (request.action === "submit") nMyMs = request.ms ?? null;
+    const base = roomState("battle", 3, nRound - 1);
+    await route.fulfill({ json: { bUnchanged: false, state: { ...base, nVersion: 100 + nRound * 2 + (nMyMs === null ? 0 : 1), aSubmitted: nMyMs === null ? ["p-1"] : ["p-1", S_ME], nMyMs } } });
+  });
+  await page.reload();
+  await page.goto("/tools?tool=battle");
+  await expect(page.getByTestId("cb-scramble")).toHaveText(S_SCRAMBLE);
+  // No click before: the first digit opens the field and is in it.
+  await page.keyboard.type("1234");
+  const field = page.getByRole("textbox", { name: "Enter time" });
+  await expect(field).toHaveValue("1234");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("cb-sent")).toHaveText("Waiting for Luca...");
+  await expect(page.getByTestId("cb-scramble")).toHaveCount(0);
+  await expect(page.getByTestId("cb-image")).toHaveCount(0);
+  await expect(page.getByTestId("cb-time")).toHaveText("12.340");
+  // The next round: the field is there again, focused on a computer; a phone keeps its keyboard closed.
+  nMyMs = null;
+  nRound = 5;
+  await expect(page.getByTestId("cb-scramble")).toHaveText(S_SCRAMBLE, { timeout: 10_000 });
+  await expect(field).toBeVisible();
+  if (isMobile) await expect(field).not.toBeFocused();
+  else await expect(field).toBeFocused();
+});
+
+test("battle: Timer Mode Typing opens the field at once", async ({ page }) => {
+  await withSettings(page, { timerMode: "typing" });
+  await openRoom(page, "battle", 3);
+  await expect(page.getByRole("textbox", { name: "Enter time" })).toBeVisible();
+});
