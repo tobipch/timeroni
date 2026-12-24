@@ -121,5 +121,7 @@ and conventions apply here too.
   profile's `personal` records as well (with a picked country: `country=CH&wca=<ID>`, the country wins). Every such
   time gets the crown; the pop-up and confetti only when it is also the best single / average of the session, because
   many people are under their official PR at home all the time. The "New PB" line stays, with the crown left of it.
+  Fix 2026-12-24: with only a WCA profile the route did not take the country from it (404, so no crowns at all); the
+  E2E mock hid it, `recordsRoute.test.ts` now tests the route. A failed fetch is tried again after 10 min while open.
   E2E mocks /api/records (`tests/e2e/records.spec.ts`). Rate limit 30 / minute per IP (key `iprec:` + hashed IP,
   only with a database; security review 2026-12-07): each new WCA ID costs a request to the WCA.

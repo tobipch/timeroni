@@ -26,8 +26,8 @@ export async function GET(request: Request): Promise<Response> {
   const params = new URL(request.url).searchParams;
   const sWcaId = params.get("wca") ?? "";
   let sIso2 = params.get("country") ?? "";
-  if (!RE_WCA_ID.test(sWcaId) && !countryByIso2(sIso2)) return Response.json({ sError: "Give a WCA ID or a country." }, { status: 400 });
-  const bGivenCountry = countryByIso2(sIso2) !== undefined;
+  const bGivenCountry = countryByIso2(sIso2) !== null;
+  if (!RE_WCA_ID.test(sWcaId) && !bGivenCountry) return Response.json({ sError: "Give a WCA ID or a country." }, { status: 400 });
   let personal: RegionRecords["personal"];
   try {
     // Every new WCA ID costs a request to the WCA: limited per IP address (needs the database; without it, no limit).

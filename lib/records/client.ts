@@ -25,6 +25,8 @@ let cache: Cache | null | undefined;
 /** The last failed fetch; another country is asked for at once. */
 let failed: { sQuery: string; nAt: number } | null = null;
 let sInFlight: string | null = null;
+/** Set after a failed fetch: another try while the app stays open. */
+let nRetryTimer: number | null = null;
 const listeners = new Set<() => void>();
 
 function readCache(): Cache | null {
@@ -66,9 +68,16 @@ async function refresh(sQuery: string): Promise<void> {
     const response = await fetch(`/api/records?${sQuery}`, { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     writeCache({ sQuery, nFetchedAt: Date.now(), records: regionRecordsSchema.parse(await response.json()) });
+    failed = null;
   } catch (error: unknown) {
     // Offline or the WCA unreachable: keep the old records and try again later.
     failed = { sQuery, nAt: Date.now() };
+    if (nRetryTimer !== null) window.clearTimeout(nRetryTimer);
+    nRetryTimer = window.setTimeout(() => {
+      nRetryTimer = null;
+      // Only when nothing else was asked for or loaded since.
+      if (failed?.sQuery === sQuery) void refresh(sQuery);
+    }, N_RETRY_MS);
     if (navigator.onLine) getDataStore().logError("Records", String(error));
   } finally {
     if (sInFlight === sQuery) sInFlight = null;
