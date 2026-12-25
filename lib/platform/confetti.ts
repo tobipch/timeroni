@@ -26,11 +26,16 @@ export function launchConfetti(nOriginX: number, nOriginY: number, aColours: rea
   elCanvas.height = window.innerHeight * nRatio;
   elCanvas.setAttribute("aria-hidden", "true");
   elCanvas.dataset.testid = "confetti";
-  Object.assign(elCanvas.style, { position: "fixed", inset: "0", width: "100%", height: "100%", pointerEvents: "none", zIndex: "60" });
+  Object.assign(elCanvas.style, { position: "fixed", inset: "0", width: "100%", height: "100%", pointerEvents: "none", zIndex: "60", margin: "0", padding: "0", border: "0", background: "none" });
   const ctx = elCanvas.getContext("2d");
   if (!ctx) return;
   ctx.scale(nRatio, nRatio);
   document.body.append(elCanvas);
+  // Above an open dialog (top layer) where the browser has popovers; behind it elsewhere.
+  if (typeof elCanvas.showPopover === "function") {
+    elCanvas.popover = "manual";
+    elCanvas.showPopover();
+  }
 
   const aPieces: Piece[] = Array.from({ length: N_PIECES }, (_, i) => {
     const nAngle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 0.9;

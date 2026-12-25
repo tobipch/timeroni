@@ -4,7 +4,7 @@
  */
 
 /** Day of the newest entry in updates.ts (a unit test keeps the two equal). */
-export const S_LATEST_UPDATE = "2026-12-24";
+export const S_LATEST_UPDATE = "2026-12-25";
 
 const S_KEY = "timeroni.updates.v1";
 let sCache: string | null = null;

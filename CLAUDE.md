@@ -65,6 +65,7 @@ components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, u
                       fxArt.ts scenes, sound.ts, usePrestigeRoom actions)
                       weekly/ (Weekly Competition: WeeklyTool grid, WeeklyEvent solves + timer + ranking, CountAttempts FMC / MultiBLD)
 components/updates/   UpdatesPage (Settings > Updates), useUnseenUpdate (red dot)
+components/christmas/ ChristmasGate (when to show), ChristmasPopup (25 December, docs/ui.md); lib/christmas/ (due once per year, local)
 components/feedback/  FeedbackForm (text field + Send), FeedbackSheet (Settings), FeedbackHint (banner on the timer)
 components/export/    ExportScreen (/export: pick sessions, pick formats, result), ImportScreen (/import: file,
                       preview, result), FlowResult (shared end screen)

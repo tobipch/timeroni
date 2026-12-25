@@ -12,6 +12,12 @@ const N_MIN_SCORE = 0.9;
 const sUrl = process.argv[2] ?? "http://localhost:3000/";
 const sDir = mkdtempSync(path.join(tmpdir(), "lighthouse-"));
 
+// The Christmas popup would count as the largest paint. The check measures the everyday start, so on
+// 25 December (UTC, as on CI) Chrome runs in a time zone where it is the 24th or the 26th.
+const now = new Date();
+const bChristmas = now.getUTCMonth() === 11 && now.getUTCDate() === 25;
+const env = bChristmas ? { ...process.env, TZ: now.getUTCHours() < 12 ? "Etc/GMT+12" : "Pacific/Kiritimati" } : process.env;
+
 const aScores = [];
 for (let i = 0; i < N_RUNS; i++) {
   const sOut = path.join(sDir, `run-${i}.json`);
@@ -28,7 +34,7 @@ for (let i = 0; i < N_RUNS; i++) {
       `--output-path=${sOut}`,
       "--quiet",
     ],
-    { stdio: "inherit" },
+    { stdio: "inherit", env },
   );
   const report = JSON.parse(readFileSync(sOut, "utf8"));
   const nScore = report.categories.performance.score;

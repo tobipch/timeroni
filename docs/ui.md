@@ -245,6 +245,12 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   liking", Start, X); X snoozes it with the install banner's steps (5 min, 1 h, 1 d, 3 d, 7 d, 30 d, then
   never; `nSetupHintDismissals` / `nSetupHintHiddenUntil`, device only). Start opens `#tutorial-setup` with
   `markOpenedFromPage()`, so closing the Setup (or Basics after it) returns to the timer.
+- **Christmas popup** (user request 2026-12-25, `components/christmas/`, `lib/christmas/`): on 25 December (local
+  time) once per device and year (`timeroni.christmas` = last year shown, not synced). Only on the timer screen
+  while the phase is idle and no other dialog is open, so never during an attempt or over a fresh result. A tap
+  on the present throws confetti. The popup is a separate chunk, loaded only on that day (precached, works
+  offline). The Playwright config marks it as shown for every other spec,
+  and `scripts/lighthouse.mjs` runs Chrome in another time zone on that day (the popup would count as the largest paint).
 - **Quick switch** (user request 2026-12-16, not in CubeTime; Tobi picked the compact tile variant "C"): a
   long press (or right click) on the Sessions tab opens a small menu right above the tab bar, centred on the
   tab with an arrow (next to the side bar on wide screens), screen dimmed and blurred, tab bar sharp

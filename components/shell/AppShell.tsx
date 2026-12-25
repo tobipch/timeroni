@@ -4,6 +4,7 @@ import { getDataStore } from "@/lib/data/client";
 import { startSync } from "@/lib/sync/client";
 import { startSignals } from "@/lib/signals/collect";
 import { startVitals } from "@/lib/vitals/collect";
+import { ChristmasGate } from "@/components/christmas/ChristmasGate";
 import { FeedbackHint } from "@/components/feedback/FeedbackHint";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppNav } from "./AppNav";
@@ -42,6 +43,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </ErrorBoundary>
       <PageTransition>{children}</PageTransition>
       <AppNav />
+      <ErrorBoundary name="Christmas">
+        <ChristmasGate />
+      </ErrorBoundary>
     </>
   );
 }

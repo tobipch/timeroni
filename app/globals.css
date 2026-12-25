@@ -484,6 +484,9 @@ html[data-tool] :is(.app-nav, .app-banners) {
       background-color: transparent;
     }
   }
+  .christmas-flake {
+    animation: christmas-snow linear infinite;
+  }
   .page-enter {
     animation: page-enter 160ms ease-out;
   }
@@ -1435,3 +1438,13 @@ html[data-tool] :is(.app-nav, .app-banners) {
 .heat-2 { background: color-mix(in srgb, var(--color-accent) 52%, var(--color-surface-2)); }
 .heat-3 { background: color-mix(in srgb, var(--color-accent) 76%, var(--color-surface-2)); }
 .heat-4 { background: var(--color-accent); }
+
+/* Christmas popup: the flakes fall through the picture; without motion they rest where they are. */
+@keyframes christmas-snow {
+  from {
+    top: -4%;
+  }
+  to {
+    top: 104%;
+  }
+}

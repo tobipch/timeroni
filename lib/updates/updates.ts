@@ -52,6 +52,10 @@ export const N_RECENT_DAYS = 10;
 
 export const A_UPDATES: readonly UpdateDay[] = [
   {
+    sDate: "2026-12-25",
+    aItems: [{ icon: "card", area: "app", sName: "Merry Christmas", sText: "On 25 December a present waits on the timer screen. Tap it." }],
+  },
+  {
     sDate: "2026-12-24",
     aItems: [
       { icon: "cube", area: "tools", sName: "Square-1 in the Alg Trainer", sText: "Edge Orientation, Corner Permutation, Edge Permutation and all 967 PBL cases, each with a short scramble." },

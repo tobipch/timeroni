@@ -12,6 +12,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${nPort}`,
     trace: "off",
+    // The Christmas popup counts as shown, so the suite also passes on 25 December (christmas.spec resets it).
+    storageState: { cookies: [], origins: [{ origin: `http://localhost:${nPort}`, localStorage: [{ name: "timeroni.christmas", value: "9999" }] }] },
   },
   projects: [
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
