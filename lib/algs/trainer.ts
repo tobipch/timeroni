@@ -175,10 +175,26 @@ export function withRound(state: TrainerState, sSet: string, round: Round | null
   return { ...state, mRounds };
 }
 
-/** A round that still has cases to come (a finished one is not continued). */
-export function openRound(state: TrainerState, sSet: string): Round | null {
+/**
+ * The running round with the cases chosen now (user request: the count follows the choice): cases no longer
+ * chosen are left out, done ones too. Null when no case is to come (a finished round is not continued).
+ */
+export function openRound(state: TrainerState, sSet: string, aSelected: Iterable<string>): Round | null {
   const round = state.mRounds[sSet];
-  return round && round.aLeft.length > 0 ? round : null;
+  if (!round) return null;
+  const chosen = new Set(aSelected);
+  const aLeft = round.aLeft.filter((s) => chosen.has(s));
+  return aLeft.length > 0 ? { aLeft, aDone: round.aDone.filter((d) => chosen.has(d.s)) } : null;
+}
+
+/** Cases chosen while a round runs come in it too, at random places; one it already has keeps its place or time. */
+export function withRoundCases(state: TrainerState, sSet: string, aAdded: readonly string[], rand: () => number = Math.random): TrainerState {
+  const round = state.mRounds[sSet];
+  if (!round) return state;
+  const known = new Set([...round.aLeft, ...round.aDone.map((d) => d.s)]);
+  const aLeft = [...round.aLeft];
+  for (const s of aAdded) if (!known.has(s)) aLeft.splice(Math.floor(rand() * (aLeft.length + 1)), 0, s);
+  return withRound(state, sSet, { ...round, aLeft });
 }
 
 /** The case at the front was solved in nMs. */

@@ -82,6 +82,9 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   Since 2026-12-22 (user request "as in the session") more than one can be deleted: the trainer state keeps the
   order of the last 50 attempts per set (`mLog`), after a delete the attempt before it shows, also after leaving
   and coming back. Older attempts than the round's own are only deleted, their case does not come again.
+  A running round follows the chosen cases (user request 2026-12-24): one taken out leaves it (also a done one, whose
+  time stays with the case), a new one joins at a random place, one chosen again is where it was (`openRound`,
+  `withRoundCases`).
 - **Alg Trainer: setup moves** (user request 2026-12-23, variant A of four mockups): a small grey line "Setup ..."
   under the algorithm, in the Algs list and on the card after an attempt (`lib/algs/setupMoves.ts`). It is the shown
   algorithm backwards (also of an own one), rotations included, so the algorithm starts from exactly there; 5x5 and

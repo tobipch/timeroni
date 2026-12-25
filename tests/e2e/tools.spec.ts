@@ -425,7 +425,13 @@ test("alg trainer: each case once, redo later, summary, continue; swipe left del
   await solveOnce();
   // Leave mid-round: the round is kept.
   await tool.getByRole("button", { name: /Cases/ }).click();
-  await expect(tool.getByRole("button", { name: /^Continue/ })).toHaveText(/2 \/ 2$/);
+  const goOn = tool.getByRole("button", { name: /^Continue/ });
+  await expect(goOn).toHaveText(/2 \/ 2$/);
+  // The round follows the chosen cases (user request): a new one joins, one taken out is gone.
+  await tool.getByRole("button", { name: "H perm" }).click();
+  await expect(goOn).toHaveText(/2 \/ 3$/);
+  await tool.getByRole("button", { name: "H perm" }).click();
+  await expect(goOn).toHaveText(/2 \/ 2$/);
   await tool.getByRole("button", { name: /^Continue/ }).click();
   await expect(progress).toHaveText("2 / 2");
   await solveOnce();

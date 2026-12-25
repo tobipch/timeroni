@@ -3,7 +3,7 @@ import { KPattern } from "cubing/kpuzzle";
 import { cube3x3x3 } from "cubing/puzzles";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { A_PLL_CASES, A_PLL_NAMES, M_PLL_GROUPS, pllCaseState } from "@/lib/algs/pll";
-import { addAttempt, addTime, dropLastAttempt, dropNewestTime, isLastOfRound, lastAttempt, loadTrainer, N_TIMES_KEPT, newRound, openRound, parseTrainer, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withSelected } from "@/lib/algs/trainer";
+import { addAttempt, addTime, dropLastAttempt, dropNewestTime, isLastOfRound, lastAttempt, loadTrainer, N_TIMES_KEPT, newRound, openRound, parseTrainer, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withRoundCases, withSelected } from "@/lib/algs/trainer";
 
 describe("PLL cases", () => {
   it("match the pattern cubing.js gets from each inverted algorithm", async () => {
@@ -144,8 +144,8 @@ describe("trainer state", () => {
     expect([...round.aLeft].sort()).toEqual(["A", "B", "C"]);
     expect(round.aLeft).toEqual(["B", "C", "A"]);
     let state = withRound(parseTrainer({ bOnce: true }), "oll", round);
-    expect(openRound(state, "oll")).toEqual(round);
-    expect(openRound(state, "pll")).toBeNull();
+    expect(openRound(state, "oll", ["A", "B", "C"])).toEqual(round);
+    expect(openRound(state, "pll", ["A", "B", "C"])).toBeNull();
 
     let r = roundSolved(round, "B", 3000);
     expect(roundSolved(r, "gone", 1)).toBe(r);
@@ -160,7 +160,7 @@ describe("trainer state", () => {
     expect(roundSummary(r).map((x) => x.s)).toEqual(["B", "A", "C"]);
     // A finished round is not continued; storing null drops it.
     state = withRound(state, "oll", r);
-    expect(openRound(state, "oll")).toBeNull();
+    expect(openRound(state, "oll", ["A", "B", "C"])).toBeNull();
     expect(withRound(state, "oll", null).mRounds).toEqual({});
     // Kept through a save; bad rounds are dropped.
     expect(parseTrainer(JSON.parse(JSON.stringify(state))).mRounds.oll).toEqual(r);
@@ -191,5 +191,23 @@ describe("trainer state", () => {
     expect(loadTrainer().bAuf).toBe(true);
     saveTrainer(parseTrainer({}));
     expect(console.warn).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a running round follows the chosen cases", () => {
+  const state = withRound(parseTrainer({ bOnce: true }), "oll", { aLeft: ["C", "D"], aDone: [{ s: "A", n: 900 }, { s: "B", n: 800 }] });
+
+  it("leaves out cases no longer chosen, and has them back as they were when chosen again", () => {
+    expect(openRound(state, "oll", ["A", "D"])).toEqual({ aLeft: ["D"], aDone: [{ s: "A", n: 900 }] });
+    // Nothing left to come: a new round starts.
+    expect(openRound(state, "oll", ["A", "B"])).toBeNull();
+    const back = withRoundCases(state, "oll", ["B", "C"]);
+    expect(openRound(back, "oll", ["A", "B", "C", "D"])).toEqual(state.mRounds.oll);
+  });
+
+  it("takes in newly chosen cases at a random place", () => {
+    expect(withRoundCases(state, "oll", ["E"], () => 0).mRounds.oll?.aLeft).toEqual(["E", "C", "D"]);
+    expect(withRoundCases(state, "oll", ["E"], () => 0.99).mRounds.oll?.aLeft).toEqual(["C", "D", "E"]);
+    expect(withRoundCases(state, "pll", ["E"])).toBe(state);
   });
 });

@@ -11,7 +11,7 @@ import { dueCount, learnDay } from "@/lib/algs/learn";
 import { checkAlg } from "@/lib/algs/check";
 import { A_PUZZLES, caseSetup, getAlgSet, groupsOf, pickerPuzzleOf, setsOf, type AlgCase, type AlgSet, type PickerPuzzle } from "@/lib/algs/sets";
 import { trainSetName } from "@/lib/algs/setNames";
-import { addAttempt, dropLastAttempt, isLastOfRound, lastAttempt, loadTrainer, newRound, onTrainerSavedElsewhere, openRound, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withSelected, type Round, type TrainerState } from "@/lib/algs/trainer";
+import { addAttempt, dropLastAttempt, isLastOfRound, lastAttempt, loadTrainer, newRound, onTrainerSavedElsewhere, openRound, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withRoundCases, withSelected, type Round, type TrainerState } from "@/lib/algs/trainer";
 import { scrambleForCase } from "@/lib/scramble/cubing";
 import { algOf, AlgText, caseLabel, editKey, FoldedCases, SetupLine, shortName, useEdits, type Edits } from "./algParts";
 import { CaseDiagram } from "./CaseDiagram";
@@ -221,13 +221,9 @@ function PickView({ set, aCases, edits, state, onState, onStart }: { set: AlgSet
   const aSelected = new Set(selectedOf(state, state.sSet, aAll));
   const setSelected = (a: Iterable<string>) => {
     const next = new Set(a);
-    onState(
-      withSelected(
-        state,
-        state.sSet,
-        aAll.map((c) => c.sName).filter((s) => next.has(s)),
-      ),
-    );
+    const aNames = aAll.map((c) => c.sName).filter((s) => next.has(s));
+    const aAdded = aNames.filter((s) => !aSelected.has(s));
+    onState(withRoundCases(withSelected(state, state.sSet, aNames), state.sSet, aAdded));
   };
   const toggle = (sName: string) => {
     const next = new Set(aSelected);
@@ -246,12 +242,9 @@ function PickView({ set, aCases, edits, state, onState, onStart }: { set: AlgSet
   };
   const namesOf = (f: (c: AlgCase) => boolean) => aAll.filter(f).map((c) => c.sName);
   const aSelectedNames = aAll.map((c) => c.sName).filter((s) => aSelected.has(s));
-  const round = aCases === null ? null : openRound(state, state.sSet);
-  /** Each case once: a new round of the chosen cases, or the stored one without cases that no longer exist. */
-  const startRound = (aLeft: readonly string[], kept?: Round) => {
-    const aKnown = aLeft.filter((s) => aAll.some((c) => c.sName === s));
-    const next = kept && aKnown.length > 0 ? { ...kept, aLeft: aKnown } : newRound(kept ? aSelectedNames : aKnown);
-    if (next.aLeft.length === 0) return;
+  const round = aCases === null ? null : openRound(state, state.sSet, aSelectedNames);
+  /** Each case once: a new round of the chosen cases, or the running one. */
+  const startRound = (next: Round) => {
     onState(withRound(state, state.sSet, next));
     onStart();
   };
@@ -367,15 +360,15 @@ function PickView({ set, aCases, edits, state, onState, onStart }: { set: AlgSet
         </div>
         {state.bOnce && round ? (
           <div className="flex gap-2">
-            <button type="button" className="flex-1 rounded-xl bg-surface-2 py-3 text-lg font-semibold" onClick={() => startRound(aSelectedNames)}>
+            <button type="button" className="flex-1 rounded-xl bg-surface-2 py-3 text-lg font-semibold" onClick={() => startRound(newRound(aSelectedNames))}>
               Start over
             </button>
-            <button type="button" className="flex-1 rounded-xl bg-accent py-3 text-lg font-semibold text-white" onClick={() => startRound(round.aLeft, round)}>
+            <button type="button" className="flex-1 rounded-xl bg-accent py-3 text-lg font-semibold text-white" onClick={() => startRound(round)}>
               Continue &middot; {round.aDone.length + 1} / {round.aDone.length + round.aLeft.length}
             </button>
           </div>
         ) : (
-          <button type="button" disabled={aSelected.size === 0 || aCases === null} className="rounded-xl bg-accent py-3 text-lg font-semibold text-white disabled:opacity-40" onClick={() => (state.bOnce ? startRound(aSelectedNames) : onStart())}>
+          <button type="button" disabled={aSelected.size === 0 || aCases === null} className="rounded-xl bg-accent py-3 text-lg font-semibold text-white disabled:opacity-40" onClick={() => (state.bOnce ? startRound(newRound(aSelectedNames)) : onStart())}>
             Start &middot; {aSelected.size} {aSelected.size === 1 ? "case" : "cases"}
           </button>
         )}
