@@ -89,6 +89,10 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   under the algorithm, in the Algs list and on the card after an attempt (`lib/algs/setupMoves.ts`). It is the shown
   algorithm backwards (also of an own one), rotations included, so the algorithm starts from exactly there; 5x5 and
   FTO show the stored set-up without rotations. A test sets up every listed algorithm on the virtual puzzles.
+- **Alg Trainer: group of a case** (user request 2026-12-25, FTO TCP "even, odd or the other one"): the group stands
+  beside the case's name wherever its algorithm shows (card after an attempt, Algs, round summary, Learn cards and sheet)
+  and small under the name in the grids. Left out where the name already says it ("Sune 3", L2E, EO). Not shown before
+  an attempt or on a Learn question: it would give part of the answer away.
 - **Alg Trainer rebuild** (user request, approved prototype 2, 2026-12-10). Navigation: puzzle list (3x3, One Handed, 2x2,
   Pyraminx, Skewb, Square-1, 5x5, FTO) -> set list (description, case count) -> cases. It opens on the puzzle list (user
   request 2026-12-20; before: the cases of the last set, which stays marked in its set list). The way back is a

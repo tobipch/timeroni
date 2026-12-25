@@ -13,7 +13,7 @@ import { A_PUZZLES, caseSetup, getAlgSet, groupsOf, pickerPuzzleOf, setsOf, type
 import { trainSetName } from "@/lib/algs/setNames";
 import { addAttempt, dropLastAttempt, isLastOfRound, lastAttempt, loadTrainer, newRound, onTrainerSavedElsewhere, openRound, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withRoundCases, withSelected, type Round, type TrainerState } from "@/lib/algs/trainer";
 import { scrambleForCase } from "@/lib/scramble/cubing";
-import { algOf, AlgText, caseLabel, editKey, FoldedCases, SetupLine, shortName, useEdits, type Edits } from "./algParts";
+import { algOf, AlgText, caseLabel, editKey, FoldedCases, GroupLine, GroupTag, SetupLine, shortName, useEdits, type Edits } from "./algParts";
 import { CaseDiagram } from "./CaseDiagram";
 import { LearnHome, LearnSession } from "./LearnView";
 import { getSettings, updateSettings, usePrecision } from "@/lib/settings/settings";
@@ -267,6 +267,7 @@ function PickView({ set, aCases, edits, state, onState, onStart }: { set: AlgSet
       >
         <CaseDiagram set={set} c={c} nSize={56} sAlg={algOf(edits, set, c)} />
         <span className="text-center text-sm leading-tight font-semibold">{shortName(c)}</span>
+        <GroupLine set={set} c={c} />
         <span className="font-mono text-xs text-muted">{nMean !== null ? `${formatAverageMs(nMean, nDp)} (${aTimes?.length ?? 0})` : "-"}</span>
       </button>
     );
@@ -390,8 +391,9 @@ function AlgsView({ set, aCases, edits }: { set: AlgSet; aCases: AlgCase[] | nul
     <button key={c.sName} type="button" aria-label={caseLabel(set, c.sName)} className="flex items-center gap-3 rounded-xl bg-surface p-2 text-left" onClick={() => setOpen(c)} data-testid="alg-row">
       <CaseDiagram set={set} c={c} nSize={48} sAlg={algOf(edits, set, c)} />
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <b>{caseLabel(set, c.sName)}</b>
+          <GroupTag set={set} c={c} />
           {bIsEdited(c) && <span className="rounded bg-accent px-1 text-[11px] font-semibold text-white">EDITED</span>}
         </span>
         {c.sNote && <span className="block text-xs text-muted">{c.sNote}</span>}
@@ -677,10 +679,11 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
         <CaseDiagram set={set} c={lastCase} nSize={64} sAlg={algOf(edits, set, lastCase)} />
         <div className="min-w-0 flex-1">
           <p className="flex items-baseline justify-between gap-2">
-            <span className="flex items-center gap-2">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2">
               <b className="text-lg" data-testid="alg-reveal-name">
                 {caseLabel(set, lastCase.sName)}
               </b>
+              <GroupTag set={set} c={lastCase} />
               {bOwn && <span className="rounded bg-accent px-1 text-[11px] font-semibold text-white">YOUR ALG</span>}
             </span>
             <span className="font-mono font-semibold" data-testid="alg-reveal-time">{formatMs(last.nMs, nDp)}</span>
@@ -790,7 +793,10 @@ function RoundSummary({ set, aCases, round, reveal, onAgain, onBack }: { set: Al
           return (
             <div key={r.s} className="flex items-center gap-3 rounded-xl bg-surface p-2" data-testid="alg-summary-row">
               {c && <CaseDiagram set={set} c={c} nSize={40} />}
-              <b className="min-w-0 flex-1">{caseLabel(set, r.s)}</b>
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+                <b>{caseLabel(set, r.s)}</b>
+                {c && <GroupTag set={set} c={c} />}
+              </span>
               <span className="font-mono font-semibold">{formatMs(r.n, nDp)}</span>
             </div>
           );

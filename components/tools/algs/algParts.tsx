@@ -67,6 +67,21 @@ export const caseLabel = (set: AlgSet, sName: string) => (set.sId === "pll" ? `$
 /** In a section (Skewb EG2: "Pi U + skip"), a case is named by what follows the section's name. */
 export const shortName = (c: AlgCase) => (c.sSub && c.sName.startsWith(`${c.sSub} / `) ? c.sName.slice(c.sSub.length + 3) : c.sName);
 
+/** The group of a case ("Even", "Adjacent"), null where the case or the set is already named after it ("Sune 3"). */
+export const groupLabel = (set: AlgSet, c: AlgCase): string | null => (c.sGroup === set.sName || c.sName.startsWith(`${c.sGroup} `) ? null : c.sGroup);
+
+/** The group beside a case's name (user request: seen at a glance wherever the algorithm shows). */
+export function GroupTag({ set, c }: { set: AlgSet; c: AlgCase }) {
+  const sGroup = groupLabel(set, c);
+  return sGroup && <span className="rounded bg-surface-2 px-1.5 py-0.5 font-sans text-[13px] leading-tight font-semibold" data-testid="alg-group">{sGroup}</span>;
+}
+
+/** The group under the name in the grids. */
+export function GroupLine({ set, c }: { set: AlgSet; c: AlgCase }) {
+  const sGroup = groupLabel(set, c);
+  return sGroup && <span className="text-center text-xs leading-tight text-muted" data-testid="alg-group">{sGroup}</span>;
+}
+
 /**
  * The subgroups of a very large set (Square-1 PBL: 22 or 21 cases per top case) as rows that open one by one;
  * nothing of a closed row is on the page. bOpenAll: search results, all open.

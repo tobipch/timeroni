@@ -8,7 +8,7 @@ import { A_GAP_DAYS, askLater, inDays, known, learnDay, learnKey, learnPlan, lea
 import type { AlgCase, AlgSet } from "@/lib/algs/sets";
 import { getServerSettings, getSettings, subscribeSettings, updateSettings, usePrecision } from "@/lib/settings/settings";
 import { formatMs } from "@/lib/timer/time";
-import { algOf, AlgText, caseLabel, FoldedCases, learnOrder, SetupLine, shortName, type Edits } from "./algParts";
+import { algOf, AlgText, caseLabel, FoldedCases, GroupLine, GroupTag, groupLabel, learnOrder, SetupLine, shortName, type Edits } from "./algParts";
 import { CaseDiagram } from "./CaseDiagram";
 
 /* Learn tab of the Alg Trainer (user request, approved prototype "Learn mode", 2026-12-23). Rules: lib/algs/learn.ts. */
@@ -63,6 +63,7 @@ export function LearnHome({ set, sSetKey, aCases, edits, onStart }: Props & { aC
         <button key={c.sName} type="button" aria-label={caseLabel(set, c.sName)} className="flex flex-col items-center gap-1.5 rounded-xl bg-surface px-1 pt-2 pb-2.5" onClick={() => setOpen(c)} data-testid="learn-case">
           <CaseDiagram set={set} c={c} nSize={52} sAlg={algOf(edits, set, c)} />
           <span className="flex flex-1 items-center text-center text-sm leading-tight font-semibold">{shortName(c)}</span>
+          <GroupLine set={set} c={c} />
           <Dots nLevel={levelOf(c)} />
         </button>
       ))}
@@ -131,6 +132,7 @@ function CaseSheet({ set, sSetKey, c, edits, entry, nToday, onClose }: Props & {
     <Modal sTitle={caseLabel(set, c.sName)} bOpen onClose={onClose}>
       <div className="flex flex-col items-center gap-3 text-center" data-testid="learn-sheet">
         <CaseDiagram set={set} c={c} nSize={120} sAlg={algOf(edits, set, c)} />
+        <GroupTag set={set} c={c} />
         <div>
           <p className="font-mono text-[17px] font-semibold break-words"><AlgText sAlg={algOf(edits, set, c)} /></p>
           <SetupLine set={set} c={c} sAlg={algOf(edits, set, c)} sClass="text-[13px]" />
@@ -220,7 +222,10 @@ function NewCard({ set, c, edits, top, onSeen }: Omit<Props, "sSetKey"> & { c: A
         {top}
         <div>
           <p className="text-[15px] text-muted [@media(max-height:500px)]:hidden">New case</p>
-          <h2 className="text-[28px] leading-tight font-bold">{caseLabel(set, c.sName)}</h2>
+          <div className="flex flex-wrap items-center justify-center gap-x-2">
+            <h2 className="text-[28px] leading-tight font-bold">{caseLabel(set, c.sName)}</h2>
+            <GroupTag set={set} c={c} />
+          </div>
         </div>
         <div className={S_CARD_BODY}>
           <div className={S_PICTURE}>
@@ -276,7 +281,10 @@ function AskCard({ set, c, edits, top, nLevel, onRate }: Omit<Props, "sSetKey"> 
             </div>
             <div className="flex flex-col gap-4">
               <div>
-                <h2 className="text-[28px] leading-tight font-bold">{caseLabel(set, c.sName)}</h2>
+                <div className="flex flex-wrap items-center justify-center gap-x-2">
+                  <h2 className="text-[28px] leading-tight font-bold">{caseLabel(set, c.sName)}</h2>
+                  <GroupTag set={set} c={c} />
+                </div>
                 {answer.nMs !== null && (
                   <p className="font-mono text-xl" data-testid="learn-time">
                     {formatMs(answer.nMs, nDp)}
@@ -358,7 +366,10 @@ function DoneToday({ set, sSetKey, aCases, aDone, onBack }: { set: AlgSet; sSetK
               c && (
                 <li key={s} className="flex min-h-14 items-center gap-3 border-t border-muted/20 first:border-t-0">
                   <CaseDiagram set={set} c={c} nSize={34} />
-                  <b className="min-w-0 truncate">{c.sName}</b>
+                  <span className="flex min-w-0 flex-col">
+                    <b className="truncate">{c.sName}</b>
+                    <span className="truncate text-xs text-muted">{groupLabel(set, c)}</span>
+                  </span>
                   <Dots nLevel={entry?.[0] ?? 0} />
                   <span className="ml-auto shrink-0 text-[15px] text-muted">{inDays((entry?.[1] ?? nToday) - nToday)}</span>
                 </li>
