@@ -1181,8 +1181,8 @@ export function TimerScreen() {
       {oldScramble && !bOldCard && <OldScrambleLine old={oldScramble} nDp={settings.nTimesDp} />}
       {nextForPb && !bMisstart && !oldScramble && nextForPb.kind !== "impossible" && (
         // Low screens have no room for it above the streak badge.
-        <p className="hide-when-active text-[15px] text-muted [@media(max-height:620px)]:hidden" data-testid="pb-target">
-          {nextForPb.kind === "any" ? "Any time" : <span className="font-mono font-bold text-fg">{formatMs(nextForPb.nMaxMs, settings.nTimesDp)}</span>}
+        <p className="hide-when-active font-mono text-sm text-muted [@media(max-height:620px)]:hidden" data-testid="pb-target">
+          {nextForPb.kind === "any" ? "Any time" : <span className="font-bold text-fg">{formatMs(nextForPb.nMaxMs, settings.nTimesDp)}</span>}
           {nextForPb.kind === "any" ? " is a new ao5 PB" : " or faster for an ao5 PB"}
         </p>
       )}

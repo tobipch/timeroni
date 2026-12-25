@@ -98,7 +98,7 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   "10.14 or faster for an ao5 PB" below the time while the next solve can make a new best ao5, "Any time is a new
   ao5 PB" when even a DNF would. Only from 12 solves and not when it would take a time faster than the best single;
   with 2 decimals the shown time is chosen so that everything that reads the same is fast enough. Not in comp
-  sim (it has its own target).
+  sim (it has its own target). Set in Recursive like the phases line above it (user request 2026-12-25).
 - **False start** (user request 2026-12-23; `lib/stats/misstart.ts`): the newest solve under a third of the median of the
   last 12 and under 60 % of the best single (from 5 earlier solves) shows "Too fast? Discard" below the time and gets
   no crown, PB line, record, confetti, goal or sync nudge. Discard moves it to the trash without asking (taps in
