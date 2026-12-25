@@ -291,7 +291,10 @@ function AskCard({ set, c, edits, top, nLevel, onRate }: Omit<Props, "sSetKey"> 
                   </p>
                 )}
               </div>
-              <p className={S_ALG}><AlgText sAlg={sAlg} /></p>
+              <div>
+                <p className={S_ALG}><AlgText sAlg={sAlg} /></p>
+                <SetupLine set={set} c={c} sAlg={sAlg} sClass="mt-2 text-[15px]" />
+              </div>
             </div>
           </div>
         </div>

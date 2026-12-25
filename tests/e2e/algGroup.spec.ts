@@ -33,4 +33,11 @@ test("Alg Trainer shows the group of a case: grid, after an attempt, Algs and Le
   await tool.getByRole("button", { name: "Learn", exact: true }).click();
   await tool.getByTestId("learn-start").click();
   await expect(tool.getByTestId("learn-new").getByTestId("alg-group")).toHaveText("Even");
+
+  // The answer shows group and set-up under the algorithm.
+  for (let n = 0; n < 2; n++) await tool.getByRole("button", { name: "Ask me later today" }).click();
+  await expect(tool.getByTestId("learn-ask").getByTestId("alg-group")).toHaveCount(0);
+  await tool.getByRole("button", { name: "Show algorithm" }).click();
+  await expect(tool.getByTestId("learn-answer").getByTestId("alg-group")).toHaveText("Even");
+  await expect(tool.getByTestId("learn-answer").getByTestId("alg-setup")).toHaveText("Setup R B' R' B");
 });

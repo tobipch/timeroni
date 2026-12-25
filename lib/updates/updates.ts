@@ -55,7 +55,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
     sDate: "2026-12-25",
     aItems: [
       { icon: "card", area: "app", sName: "Merry Christmas", sText: "On 25 December a present waits on the timer screen. Tap it." },
-      { icon: "grid", area: "tools", sName: "Group of every case in the Alg Trainer", sText: "Next to its name you see which group a case belongs to, such as Even, Odd or 2-Flip for FTO TCP." },
+      { icon: "grid", area: "tools", sName: "Groups in the Alg Trainer", sText: "Next to its name you see which group a case belongs to, such as Even, Odd or 2-Flip for FTO TCP." },
     ],
   },
   {
