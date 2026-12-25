@@ -9,8 +9,8 @@ function longDate(nMs: number): string {
 /** The quiet line under the time when the old solve was faster. */
 export function OldScrambleLine({ old, nDp }: { old: OldScramble; nDp: Precision }) {
   return (
-    <p className="hide-when-active text-center text-[15px] text-muted [@media(max-height:620px)]:hidden" data-testid="old-scramble-line">
-      You&apos;ve had this scramble before: <span className="whitespace-nowrap"><span className="font-mono text-fg">{formatMs(old.nOldMs, nDp)}</span> on {longDate(old.nOldAt)}</span>
+    <p className="hide-when-active text-center font-mono text-sm text-muted [@media(max-height:620px)]:hidden" data-testid="old-scramble-line">
+      You&apos;ve had this scramble before: <span className="whitespace-nowrap"><span className="text-fg">{formatMs(old.nOldMs, nDp)}</span> on {longDate(old.nOldAt)}</span>
     </p>
   );
 }
