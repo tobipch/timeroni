@@ -255,7 +255,8 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   long press (or right click) on the Sessions tab opens a small menu right above the tab bar, centred on the
   tab with an arrow (next to the side bar on wide screens), screen dimmed and blurred, tab bar sharp
   (`SessionQuickSwitch`). Tiles = puzzle icon over the session name, pin icon on pinned ones, active one
-  highlighted. Top row up to 3 pinned, bottom row up to 3 others; a row without sessions is left out and the
+  highlighted. Names are never cut off (user request 2026-12-26): they wrap in the tile and in the large name
+  shown while sliding, which is centred over the menu but kept inside the screen. Top row up to 3 pinned, bottom row up to 3 others; a row without sessions is left out and the
   menu is only as wide as its tiles. With a single session there is a "New" tile (opens "Add New Session" on
   the Sessions tab). A tap activates the session and stays on the current screen. Hold and slide (user
   request 2026-12-23): the menu opens after 300 ms, the finger can move on to a tile (its name stands large above the

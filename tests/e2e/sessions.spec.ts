@@ -706,3 +706,32 @@ test("relay: 2-4 without a choice; the scrambles behind a button, one readable c
     await page.screenshot({ path: process.env.RELAY_SHOT.replace(".png", "-minx.png") });
   }
 });
+
+test("quick switch: long names wrap in the tile and in the large name, nothing is cut off", async ({ page }) => {
+  const sLong = "3BLD v7.3 Summoning Springs";
+  const sWord = "W".repeat(50);
+  await createSession(page, sWord, "Standard", "5x5");
+  await createSession(page, sLong, "Standard", "3x3");
+  const menu = page.getByTestId("session-quick-switch");
+  const tab = await page.getByRole("link", { name: "Sessions" }).boundingBox();
+  if (!tab) throw new Error("no tab");
+  await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+  await page.mouse.down();
+  await expect(menu).toBeVisible();
+  const nWidth = await page.evaluate(() => window.innerWidth);
+  for (const sName of [sWord, sLong]) {
+    const elTile = menu.locator(`[data-slide-name="${sName}"]`);
+    expect(await elTile.locator("span", { hasText: sName }).evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    const box = await elTile.boundingBox();
+    if (!box) throw new Error("no tile");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 });
+    const elName = page.getByTestId("quick-switch-name");
+    await expect(elName).toHaveText(sName);
+    expect(await elName.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const nameBox = await elName.boundingBox();
+    expect(nameBox?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((nameBox?.x ?? 0) + (nameBox?.width ?? 0)).toBeLessThanOrEqual(nWidth);
+  }
+  await page.mouse.up();
+  await expect(menu).toHaveCount(0);
+});

@@ -19,7 +19,7 @@ const N_EDGE_PX = 8;
 const N_ORDER_WAIT_MS = 300;
 /** Tiles the sliding finger can let go on; the value is the name shown above the menu. */
 const S_SLIDE_ATTRIBUTE = "data-slide-name";
-const S_TILE = "relative flex w-[62px] flex-col items-center gap-1 rounded-[9px] px-0.5 pt-2 pb-1.5";
+const S_TILE = "relative flex w-[72px] flex-col items-center gap-1 rounded-[9px] px-0.5 pt-2 pb-1.5";
 
 /** The tile under the sliding finger. */
 const S_TARGET = "bg-accent text-white";
@@ -44,7 +44,7 @@ function Tile({ session, bActive, bTarget, onPick }: { session: Session; bActive
       onClick={onPick}
     >
       {session.type === "timeronly" ? <SessionTypeIcon type="timeronly" nSize={22} /> : <PuzzleIcon event={session.event} nSize={22} />}
-      <span className="max-w-full truncate text-[11px] leading-tight">{session.name}</span>
+      <span className="max-w-full text-center text-[11px] leading-tight [overflow-wrap:anywhere]">{session.name}</span>
       {bPinned && <PinIcon className="absolute top-1 right-1.5 text-muted" />}
     </button>
   );
@@ -65,6 +65,7 @@ export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose
   const [place, setPlace] = useState<Place | null>(null);
   const [slide, setSlide] = useState<{ sId: string; sName: string } | null>(null);
   const elMenu = useRef<HTMLDivElement>(null);
+  const elName = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     if (!bOpen) return;
@@ -152,6 +153,16 @@ export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose
     setPlace({ menu: { left: nLeft, bottom: window.innerHeight - nav.top + N_GAP_PX }, nArrowLeft: nCenter - nLeft - 6 });
   }, [bOpen, lists, bNewTile]);
 
+  // The large name is centred over the menu but never leaves the screen.
+  useLayoutEffect(() => {
+    const el = elName.current;
+    const menu = elMenu.current?.getBoundingClientRect();
+    if (!slide || !el || !menu) return;
+    const nCentred = menu.left + (menu.width - el.offsetWidth) / 2;
+    const nLeft = Math.max(N_EDGE_PX, Math.min(window.innerWidth - N_EDGE_PX - el.offsetWidth, nCentred));
+    el.style.left = `${nLeft - menu.left}px`;
+  }, [slide]);
+
   useEffect(() => {
     if (place) elMenu.current?.querySelector<HTMLElement>("[aria-current='true']")?.focus({ preventScroll: true });
   }, [place]);
@@ -181,7 +192,7 @@ export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose
       >
         {slide && (
           // Large above the menu: the finger covers the tile.
-          <p className="pointer-events-none absolute bottom-full left-1/2 mb-3 max-w-[calc(100vw-24px)] -translate-x-1/2 truncate rounded-full bg-accent px-4 py-1.5 text-lg font-semibold whitespace-nowrap text-white" data-testid="quick-switch-name">
+          <p ref={elName} className="pointer-events-none absolute bottom-full mb-3 w-max max-w-[calc(100vw-16px)] rounded-[20px] bg-accent px-4 py-1.5 text-center text-lg leading-snug font-semibold text-balance text-white [overflow-wrap:anywhere]" data-testid="quick-switch-name">
             {slide.sName}
           </p>
         )}
