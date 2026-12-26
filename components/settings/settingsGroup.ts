@@ -17,7 +17,7 @@ export type Group =
 
 /** parent: the page Back returns to (none = the Settings list). */
 export const A_GROUPS: readonly { id: Group; sTitle: string; parent?: Group }[] = [
-  { id: "sync", sTitle: "WCA Sync" },
+  { id: "sync", sTitle: "Account" },
   { id: "general", sTitle: "General" },
   { id: "appearance", sTitle: "Appearance" },
   { id: "bluetooth", sTitle: "Bluetooth" },

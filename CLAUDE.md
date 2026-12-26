@@ -52,7 +52,7 @@ components/times/     TimesScreen (CubeTime grid, search, sort/filter menu, sele
 components/tutorials/ TutorialsPage (+ GesturesPage), StoryViewer (story cards), scenes (animated mini timer screens),
                       TryIt (practice fields), SetupViewer (Setup: settings side by side), toolScenes (tool screenshots with tap marks)
 components/settings/  SettingsScreen (Account card, CubeTime cards General / Appearance / Help & About Us, then
-                      storage status and error log), AccountCard (WCA sign-in, sync status)
+                      storage status and error log), AccountCard (WCA sign-in, sync status; shown on the account page)
 components/stats/     StatsScreen, StatsCards (BEST | CURRENT), CompsimBlocks, StatsBlock, TrendCard (Trend | Spread) + DistributionChart (SVG/CSS),
                       TrendView (big trend sheet: periods, readout, list) + TrendPlot (its chart),
                       StatsDetail (average sheet), DailyBlock (heatmap, streak, day, last 7 days)
@@ -65,6 +65,7 @@ components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, u
                       fxArt.ts scenes, sound.ts, usePrestigeRoom actions)
                       weekly/ (Weekly Competition: WeeklyTool grid, WeeklyEvent solves + timer + ranking, CountAttempts FMC / MultiBLD)
 components/updates/   UpdatesPage (Settings > Updates), useUnseenUpdate (red dot)
+components/account/   AccountPage (Settings, account row: overview over all sessions): PracticeDays, FlameCard, CubingClock, EventBests + BestTrend, OddFactsCard, parts
 components/christmas/ ChristmasGate (when to show), ChristmasPopup (25 December, docs/ui.md); lib/christmas/ (due once per year, local)
 components/feedback/  FeedbackForm (text field + Send), FeedbackSheet (Settings), FeedbackHint (banner on the timer)
 components/export/    ExportScreen (/export: pick sessions, pick formats, result), ImportScreen (/import: file,
@@ -74,7 +75,7 @@ lib/timer/            machine.ts (pure state machine incl. multiphase, Bluetooth
 lib/stats/            average.ts (aoN, mean, trimming), rolling.ts (all windows, best), format.ts (formatStat),
                       trendView.ts (big time trend: periods, list, lines, axes, zoom),
                       summary.ts (session stats, quick stats, BLD, phases, isBestSingle), prediction.ts
-                      (BPA/WPA, target, time for an ao5 PB), newBests.ts (PB line), misstart.ts (false start), charts.ts (window trimming, distribution, overview trend),
+                      (BPA/WPA, target, time for an ao5 PB), newBests.ts (PB line), misstart.ts (false start), overview.ts (account overview), streak.ts (flames, longest flames), charts.ts (window trimming, distribution, overview trend),
                       shareText.ts (Copy Average text), compsim.ts (rounds, compsimStats), calculator.ts (Tools),
                       timeGroups.ts (Times tab groups, PR ranks, scrubber marks), daily.ts (day keys with day start, day summaries, streak, heatmap), multi.ts (MultiBLD
                       points, ranking, limit, summary)

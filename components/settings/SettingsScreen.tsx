@@ -3,7 +3,6 @@ import dynamic from "next/dynamic";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ChevronLeftIcon } from "@/components/Icons";
-import { AccountCard } from "./AccountCard";
 import { SettingsOverview } from "./SettingsOverview";
 import type { TutorialId } from "@/lib/tutorials/content";
 import { A_GROUPS, closeGroup, forgetOpenedFromCards, getGroup, subscribeHash } from "./settingsGroup";
@@ -31,7 +30,8 @@ import {
 import { PageMain } from "@/components/shell/PageMain";
 import { BluetoothSettings } from "./BluetoothSettings";
 
-// The tutorials (scenes, practice fields) and the updates list load only when they are opened.
+// The account overview, the tutorials (scenes, practice fields) and the updates list load only when they are opened.
+const AccountPage = dynamic(() => import("@/components/account/AccountPage").then((m) => m.AccountPage));
 const TutorialsPage = dynamic(() => import("@/components/tutorials/TutorialsPage").then((m) => m.TutorialsPage));
 const UpdatesPage = dynamic(() => import("@/components/updates/UpdatesPage").then((m) => m.UpdatesPage));
 const GesturesPage = dynamic(() => import("@/components/tutorials/TutorialsPage").then((m) => m.GesturesPage));
@@ -165,7 +165,7 @@ export function SettingsScreen() {
 
   return (
     <PageMain>
-      <div className="mx-auto flex max-w-xl flex-col gap-4 p-4 pt-[calc(env(safe-area-inset-top)+16px)]">
+      <div className={`mx-auto flex ${group === "sync" ? "max-w-5xl" : "max-w-xl"} flex-col gap-4 p-4 pt-[calc(env(safe-area-inset-top)+16px)]`}>
         {group === null ? (
           <>
             <h1 className="text-[34px] leading-tight font-bold">Settings</h1>
@@ -177,7 +177,7 @@ export function SettingsScreen() {
               <ChevronLeftIcon />
               {group === "gestures" ? "Tutorials" : "Settings"}
             </button>
-            <h1 className="text-[34px] leading-tight font-bold">{A_GROUPS.find((g) => g.id === group)?.sTitle}</h1>
+            <h1 className={group === "sync" ? "sr-only" : "text-[34px] leading-tight font-bold"}>{A_GROUPS.find((g) => g.id === group)?.sTitle}</h1>
             {bSaveFailed && (
               <p role="alert" className="text-sm text-warn-12">
                 Settings could not be saved on this device. They apply until you reload.
@@ -188,7 +188,7 @@ export function SettingsScreen() {
 
         {group === "sync" && (
           <ErrorBoundary name="Account" bCompact>
-            <AccountCard />
+            <AccountPage />
           </ErrorBoundary>
         )}
 

@@ -23,11 +23,26 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   About in its own block (`SettingsOverview`, own icons on solid coloured squares, no gradients). The account
   row reads "WCA Sync" / "Back up your solves" with a grey cloud-up icon until signed in, then the WCA avatar,
   name and the sync state. Without an own WCA picture (the WCA then sends a "missing_avatar" URL on another host) or
-  when it cannot be loaded, a neutral person is shown (`WcaAvatar`). Each row opens its group: WCA Sync = Account card, General, Appearance = Appearance
+  when it cannot be loaded, a neutral person is shown (`WcaAvatar`). Each row opens its group: account row = account overview (below), General, Appearance = Appearance
   + Background Image, About = Help & About Us + Storage + Error log. The open group is the URL hash (`#sync`,
   `#general`, `#appearance`, `#about`; `components/settings/settingsGroup.ts`), so reload, links (sign-in
   redirect, sync nudge, admin page) and the browser's Back work; the "< Settings" button and the Settings tab
   return to the list.
+- **Account overview** (user request 2026-12-26, approved prototype; `components/account/`, numbers in
+  `lib/stats/overview.ts`): the account row opens one page (`#sync`, title "Account" for screen readers only) with a
+  blue card (avatar, name, WCA ID, solves of all sessions, timer time, scramble moves, solves this year), the Account card
+  (sync status, Sync Now, Admin, Sign Out or the sign-in) and then, from the first solve on: practice days (year
+  heatmap, shades by rank `heatByRank` so one huge day does not make the others pale, current and longest streak), longest
+  flame streak, cubing clock (solves per hour, or speed against the mean of the same event, scramble type and
+  month; an hour needs 30 solves), solves per event with bests, trend and barriers, and odd facts (each left out
+  without enough solves). Works signed out (name "Your cubing") and offline; everything is computed on the device
+  from `getAllSolves()`, nothing is sent. Rules: bests, barriers, trend and facts take competition scrambles only
+  (`isOfficialScramble`); averages stay within one session, comp sim within one round; Timer Only solves count in
+  the totals but belong to no event. The official WCA single comes from the record crowns' data (`useRecords`), so it
+  needs sign-in and "Record Crowns" on.
+  Longest flame streak (user request): the highest number the streak badge ever showed in a session
+  (`longestSubMeanStreak`, mean of that moment, not today's; docs/timer.md), with its tier; BLD successes in a row
+  below. As on the timer, comp sim and MultiBLD have none.
 - **PWA / offline**: own small service worker instead of Serwist (Serwist's Turbopack integration pulls
   @swc/core + esbuild-wasm, ~60 MB, to produce the same thing). `app/sw.js/route.ts` is a static route
   that runs at build time, lists `.next/static`, `public/vendor`, `public/icons`, the manifest and the

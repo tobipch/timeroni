@@ -108,7 +108,7 @@ export async function openSettings(page: Page, sGroup: "WCA Sync" | "General" | 
   const groups = page.getByTestId("settings-groups");
   // The account row is named after the WCA user once signed in.
   await (sGroup === "WCA Sync" ? groups.getByTestId("account-row") : groups.getByRole("button", { name: sGroup, exact: true })).click();
-  await expect(page.getByRole("heading", { level: 1, name: sGroup, exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: sGroup === "WCA Sync" ? "Account" : sGroup, exact: true })).toBeVisible();
 }
 
 /** Changes a global setting (checkbox or select option label) in Settings and returns to the timer. */

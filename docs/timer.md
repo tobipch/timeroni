@@ -159,7 +159,7 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   right (absolute, layout never moves); a new tier every 3 (`streakTier`, max 10 from 30): 1 / 2 / 3 flames
   in orange with growing glow, then frames of bronze, silver, gold, platinum, emerald, ruby, diamond (with a
   sparkle) (`.streak-t1..10` in globals.css, own SVG flame); pops when a tier is reached; a tap shows
-  "n in a row faster than the mean (x)".
+  "n in a row faster than the mean (x)". The longest one of all sessions is on the account overview (docs/ui.md).
 - The timer shows the latest solve of the session after a reload (so swipes/penalties apply to it), and
   after a delete on the timer the solve before it, as it ended (time, +2 or DNF; user request).
   A shown DNF keeps its raw time in parentheses below it, above the phases, in the phase font (user

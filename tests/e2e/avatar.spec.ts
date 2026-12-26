@@ -22,7 +22,7 @@ for (const { sName, image, bLoads, bDummy } of [
     await expect(elRow.getByTestId("avatar-dummy")).toHaveCount(bDummy ? 1 : 0);
     await expect(elRow.locator("img")).toHaveCount(bDummy ? 0 : 1);
     await elRow.click();
-    const elCard = page.getByTestId("account-card");
+    const elCard = page.getByTestId("account-hero");
     await expect(elCard).toContainText("Cuber");
     await expect(elCard.getByTestId("avatar-dummy")).toHaveCount(bDummy ? 1 : 0);
     await expect(elCard.locator("img")).toHaveCount(bDummy ? 0 : 1);

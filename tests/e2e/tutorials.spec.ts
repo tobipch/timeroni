@@ -170,7 +170,7 @@ test("Setup: options side by side apply at once, summary jumps back, WCA Sync is
   await expect(page.getByTestId("setup-sync")).toContainText("Keep your solves safe");
   await setup.getByRole("button", { name: "Set up WCA Sync" }).click();
   await expect(page).toHaveURL(/\/settings#sync$/);
-  await expect(page.getByRole("heading", { level: 1, name: "WCA Sync" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();
 
   // Back from WCA Sync returns to the Settings list (the setup was replaced). The answers are real settings.
   await page.getByRole("button", { name: "Settings", exact: true }).click();

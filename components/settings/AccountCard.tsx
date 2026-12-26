@@ -4,7 +4,6 @@ import { signIn, signOut } from "next-auth/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getAccount, getServerAccount, getServerSyncStatus, getSyncEngine, getSyncStatus, subscribeAccount, subscribeSyncStatus } from "@/lib/sync/client";
 import type { SyncStatus } from "@/lib/sync/engine";
-import { WcaAvatar } from "./WcaAvatar";
 
 const M_STATUS: Record<SyncStatus, string> = {
   off: "Not syncing",
@@ -19,6 +18,7 @@ const M_STATUS: Record<SyncStatus, string> = {
 /**
  * Optional WCA account (spec, Phase 6): sign in to back up and sync sessions, solves and settings
  * between devices. Without it everything stays on this device. Only WCA ID, name and avatar are kept.
+ * Name and avatar stand in the blue card above it (components/account/AccountPage).
  */
 export function AccountCard() {
   const account = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
@@ -74,16 +74,7 @@ export function AccountCard() {
     const user = account.user;
     body = (
       <div className="flex flex-col gap-3 py-2">
-        <div className="flex items-center gap-3">
-          <WcaAvatar sUrl={user.image} sClassName="h-10 w-10" />
-          <div className="min-w-0">
-            <p className="truncate font-semibold" data-testid="account-name">
-              {user.name}
-            </p>
-            {user.wcaId && <p className="text-sm text-muted">{user.wcaId}</p>}
-          </div>
-        </div>
-        <p className="text-sm" role="status" data-testid="sync-status">
+        <p role="status" data-testid="sync-status">
           {M_STATUS[sync.status]}
           {sync.sError && sync.status === "error" ? `: ${sync.sError}` : ""}
         </p>

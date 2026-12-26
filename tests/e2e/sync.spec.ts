@@ -15,7 +15,7 @@ async function device(browser: Browser, sUserId: string): Promise<Page> {
 async function syncNow(page: Page) {
   await openSettings(page, "WCA Sync");
   const card = page.getByTestId("account-card");
-  await expect(card.getByTestId("account-name")).toHaveText("E2E Cuber");
+  await expect(page.getByTestId("account-name")).toHaveText("E2E Cuber");
   await card.getByRole("button", { name: "Sync Now" }).click();
   await expect(card.getByTestId("sync-status")).toHaveText("Synced", { timeout: 15_000 });
 }

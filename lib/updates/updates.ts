@@ -52,6 +52,10 @@ export const N_RECENT_DAYS = 10;
 
 export const A_UPDATES: readonly UpdateDay[] = [
   {
+    sDate: "2026-12-26",
+    aItems: [{ icon: "chart", area: "stats", sName: "Account overview", sText: "Practice days, longest flame streak, cubing clock, bests and odd facts of all your solves. Tap the top row in Settings." }],
+  },
+  {
     sDate: "2026-12-25",
     aItems: [
       { icon: "card", area: "app", sName: "Merry Christmas", sText: "On 25 December a present waits on the timer screen. Tap it." },

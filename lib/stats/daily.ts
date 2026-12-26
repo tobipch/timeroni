@@ -138,6 +138,40 @@ export function heatmapKeys(sToday: string, nWeeks: number): (string | null)[] {
   });
 }
 
+/** The longest run of days with solves, and its last day. */
+export function longestPracticeStreak(mDays: ReadonlyMap<string, DaySummary>): { nDays: number; sEnd: string } {
+  const best = { nDays: 0, sEnd: "" };
+  let n = 0;
+  let sNext = "";
+  for (const sKey of [...mDays.keys()].sort()) {
+    n = sKey === sNext ? n + 1 : 1;
+    sNext = shiftKey(sKey, 1);
+    if (n >= best.nDays) {
+      best.nDays = n;
+      best.sEnd = sKey;
+    }
+  }
+  return best;
+}
+
+/** A whole year as columns of Monday ... Sunday; null = not in this year or after today. */
+export function yearHeatmapKeys(nYear: number, sToday: string): (string | null)[] {
+  const sFirst = `${nYear}-01-01`;
+  const sLast = `${nYear}-12-31`;
+  const aKeys: (string | null)[] = Array.from({ length: weekdayOf(sFirst) }, () => null);
+  for (let sKey = sFirst; sKey <= sLast; sKey = shiftKey(sKey, 1)) aKeys.push(sKey > sToday ? null : sKey);
+  return aKeys;
+}
+
+/**
+ * Shades by rank among the days with solves (year heatmap): one huge day does not make all others pale.
+ */
+export function heatByRank(aCounts: readonly number[]): (nCount: number) => number {
+  const aSorted = aCounts.filter((n) => n > 0).sort((a, b) => a - b);
+  const [nLow, nMid, nHigh] = [0.25, 0.55, 0.85].map((nShare) => aSorted[Math.floor(aSorted.length * nShare)] ?? 0) as [number, number, number];
+  return (nCount) => (nCount <= 0 ? 0 : nCount >= nHigh ? 4 : nCount >= nMid ? 3 : nCount >= nLow ? 2 : 1);
+}
+
 /** Shade 0 (no solves) ... 4 (most) relative to the busiest day shown. */
 export function heatLevel(nCount: number, nMax: number): number {
   if (nCount <= 0 || nMax <= 0) return 0;

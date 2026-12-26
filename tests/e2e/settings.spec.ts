@@ -41,7 +41,7 @@ test("Settings: the list opens the groups WCA Sync, General, Appearance, Bluetoo
   await expect(page.getByTestId("display-info")).toContainText(/browser · \d+x\d+ of \d+ · safe 0\/0/);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await cards.getByTestId("account-row").click();
-  await expect(page.getByRole("heading", { level: 1, name: "WCA Sync" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Account", exact: true })).toBeVisible();
   await expect(page.getByTestId("account-card")).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await cards.getByRole("button", { name: "General" }).click();
