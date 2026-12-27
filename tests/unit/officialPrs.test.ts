@@ -42,14 +42,11 @@ describe("prNews", () => {
       solve("2026-12-19", 1000, { sessionId: "t" }),
     ];
     const [n] = news([pr({ previous: { nValue: 1100, sDate: "2026-07-01" } }), pr({ kind: "average", nValue: 1150 })], aSolves);
-    expect(n).toMatchObject({ event: "333", nSolves: 8, sFirstDay: "2026-11-20", sincePrevious: { nSolves: 9, sDate: "2026-07-01" } });
-    expect(n?.aDays).toHaveLength(30);
-    expect([n?.aDays[0], n?.aDays[20], n?.aDays[29]]).toEqual([1, 1, 6]);
+    expect(n).toMatchObject({ event: "333", nSolves: 8, nDays: 3 });
     const [single, average] = n?.aPrs ?? [];
     // 9.50 is better, 10.00 ties, four are slower and the DNF counts as worse.
-    expect(single?.home).toMatchObject({ nCount: 7, nBetter: 1, nWorse: 5 });
+    expect(single?.home).toMatchObject({ nCount: 7, nWorse: 5 });
     expect(single?.home?.nMean).toBeCloseTo(6950 / 6);
-    expect(single?.home?.chart?.aBins.reduce((a, b) => a + b, 0)).toBe(6);
     // Three ao5 only.
     expect(average?.home).toBeNull();
   });
@@ -57,25 +54,23 @@ describe("prNews", () => {
     expect(news([pr()], [1, 2, 3, 4].map((n) => solve("2026-12-19", n * 1000)))).toEqual([]);
     expect(news([pr()], Array.from({ length: 9 }, () => solve("2026-11-01", 9000)))).toEqual([]);
     const [fm] = news([pr({ sEvent: "333fm", nValue: 25 })], [solve("2026-12-19", 30000, { event: "333fm" })]);
-    expect(fm).toMatchObject({ nSolves: 1, nSolvingMs: 0 });
+    expect(fm).toMatchObject({ nSolves: 1, nDays: 1 });
     expect(news([pr({ sEvent: "magic" })], [])).toEqual([]);
   });
-  it("MultiBLD is ranked but not drawn; the most practised event comes first", () => {
+  it("MultiBLD is ranked without a mean; the most practised event comes first", () => {
     const aSolves = [
       ...[2, 3, 4, 5, 6].map((n) => solve("2026-12-18", 600_000, { event: "333mbf", multi: { solved: n, attempted: 6 } } as Partial<Solve>)),
       ...Array.from({ length: 9 }, () => solve("2026-12-18", 4000, { event: "222" })),
     ];
     const a = news([pr({ sEvent: "333mbf", nValue: 950060001 }), pr({ sEvent: "222", nValue: 400 }), pr({ sEvent: "222", nValue: 400, kind: "average" })], aSolves);
     expect(a.map((n) => n.event)).toEqual(["222", "333mbf"]);
-    expect(a[1]?.aPrs[0]?.home).toMatchObject({ nCount: 5, nMean: null, chart: null });
-    // All equal: nothing to draw.
-    expect(a[0]?.aPrs.map((p) => p.home?.chart)).toEqual([null, null]);
+    expect(a[1]?.aPrs[0]?.home).toMatchObject({ nCount: 5, nMean: null });
   });
   it("big cubes compare with means of 3, all DNF leaves no mean", () => {
     const aSolves = Array.from({ length: 8 }, (_, i) => solve("2026-12-18", 150_000 + i * 1000, { event: "666" }));
-    expect(news([pr({ sEvent: "666", kind: "average", nValue: 15_100 })], aSolves)[0]?.aPrs[0]?.home).toMatchObject({ nCount: 6, nBetter: 0, nWorse: 5 });
+    expect(news([pr({ sEvent: "666", kind: "average", nValue: 15_100 })], aSolves)[0]?.aPrs[0]?.home).toMatchObject({ nCount: 6, nWorse: 5 });
     const aDnf = Array.from({ length: 6 }, () => solve("2026-12-18", 60_000, { event: "333bf", penalty: "dnf" }));
-    expect(news([pr({ sEvent: "333bf" })], aDnf)[0]?.aPrs[0]?.home).toEqual({ nCount: 6, nBetter: 0, nWorse: 6, nMean: null, chart: null });
+    expect(news([pr({ sEvent: "333bf" })], aDnf)[0]?.aPrs[0]?.home).toEqual({ nCount: 6, nWorse: 6, nMean: null });
   });
 });
 

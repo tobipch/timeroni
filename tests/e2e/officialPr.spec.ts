@@ -47,8 +47,8 @@ test("a new official PR in a practised event: congratulation once, then on the a
   await expect(popup.getByTestId("official-single")).toContainText("9.41");
   await expect(popup.getByTestId("official-single")).toContainText("0.79 faster than 10.20");
   await expect(popup.getByTestId("official-average")).toContainText("Your first official average");
-  await expect(popup.getByTestId("official-practice")).toContainText("solves40");
-  await expect(popup.getByTestId("official-home-single")).toContainText("Better than 87% of your 40 solves at home.");
+  await expect(popup.getByTestId("official-practice")).toContainText("40 solves on 4 of the 30 days before");
+  await expect(popup.getByTestId("official-home-single")).toContainText("87%of your solves");
   // 2x2 was not practised.
   await expect(popup.getByRole("group", { name: "Event" })).toHaveCount(0);
   await expect(page.getByTestId("confetti")).toHaveCount(0, { timeout: 10_000 });

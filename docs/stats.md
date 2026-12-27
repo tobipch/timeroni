@@ -126,9 +126,10 @@ and conventions apply here too.
   **New official PRs** (user request 2026-12-27; `lib/official/`, `components/official/`): signed in with WCA, the timer
   congratulates once per device to a new official single or average in an event with practice in the 30 days before the
   competition (5 solves; FMC / MultiBLD one attempt). Shown while the timer waits, like the Christmas popup; for 30 days
-  after the competition it stays as a card on the account page. Contents: old and new PR, solves / time / days of
-  practice, solves since the old PR, and where the result lies among the singles and averages at home (same 30 days,
-  competition scrambles, a DNF is worse; MultiBLD ranked without a chart). Computed on the device (`prNews`, pure).
+  after the competition it stays as a card on the account page. Contents, kept short on purpose (user request
+  2026-12-27: simpler, no charts): old and new PR, solves and days of practice, and per PR the share of singles /
+  averages at home it beats and the mean at home (same 30 days, competition scrambles, a DNF is worse; MultiBLD without
+  a mean). Computed on the device (`prNews`, pure).
   How a new PR is found: the daily `personal` records of the crowns changed (or nothing is known yet), then one
   `GET /api/records/prs?wca=<ID>` reads the WCA's results and competitions of the person (`newOfficialPrs`; a tie is no
   new PR, a first result is one). So it needs "Record Crowns" on, and comes up to a day after the WCA posted the results.
