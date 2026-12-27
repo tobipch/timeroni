@@ -63,10 +63,14 @@ describe("isLikelyMisstart", () => {
     expect(isLikelyMisstart([solve(1_200), ...aUsual])).toBe(true);
     expect(isLikelyMisstart([solve(8_000), ...aUsual])).toBe(false);
   });
-  it("lucky 2x2 solves are none", () => {
+  it("nothing is too fast in 2x2, Skewb and Pyraminx with a usual time under 5 s", () => {
     const a2x2 = [3_000, 2_900, 3_300, 1_300, 3_100].map((n) => solve(n, { event: "222" }));
     expect(isLikelyMisstart([solve(900, { event: "222" }), ...a2x2])).toBe(false);
-    expect(isLikelyMisstart([solve(200, { event: "222" }), ...a2x2])).toBe(true);
+    expect(isLikelyMisstart([solve(600, { event: "222" }), ...a2x2])).toBe(false);
+    const slow = (event: Solve["event"]) => [9_000, 9_100, 9_200, 9_300, 9_400].map((n) => solve(n, { event }));
+    expect(isLikelyMisstart([solve(1_500, { event: "skewb" }), ...slow("skewb")])).toBe(true);
+    // Other fast events keep the hint.
+    expect(isLikelyMisstart([solve(700, { event: "clock" }), ...a2x2.map((s) => ({ ...s, event: "clock" as const }))])).toBe(true);
   });
   it("needs five earlier solves of the event with a time; never for DNFs and entered results", () => {
     expect(isLikelyMisstart([])).toBe(false);

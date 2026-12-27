@@ -5,6 +5,7 @@ import { getEvent, type EventId } from "@/lib/scramble/events";
 import { DNF, effectiveMs } from "@/lib/stats/average";
 import { longestPracticeStreak, type DaySummary } from "@/lib/stats/daily";
 import { rollingAverage, rollingMean } from "@/lib/stats/rolling";
+import { isLuckyEvent } from "@/lib/stats/misstart";
 import { longestSuccessStreak } from "@/lib/stats/streak";
 import type { MedalWeek } from "@/lib/weekly/protocol";
 import { A_WEEKLY_EVENTS, N_MEDAL_PEOPLE } from "@/lib/weekly/rules";
@@ -102,14 +103,18 @@ const N_FAST_EVENT = 1000;
 
 /**
  * A slip of the finger is no world record (as `isLikelyMisstart`, but it also looks at the solves after it, and
- * the first solves of an event have to wait for others to compare with).
+ * the first solves of an event have to wait for others to compare with). In short events (`isLuckyEvent`) only a time
+ * under half the world record is one.
  */
-function isBelievable(aValues: readonly (number | null)[], i: number, nWorld: number | undefined): boolean {
+function isBelievable(event: EventId, aValues: readonly (number | null)[], i: number, nWorld: number | undefined): boolean {
   const nValue = aValues[i] as number;
   if (nWorld !== undefined && nValue < nWorld / 2) return false;
   const aAround = [...aValues.slice(Math.max(0, i - N_AROUND), i), ...aValues.slice(i + 1, i + 1 + N_AROUND)].filter((n) => n !== null).sort((a, b) => a - b);
-  if (aAround.length < N_MIN_AROUND) return nWorld !== undefined && nWorld >= N_FAST_EVENT;
-  return !(nValue < (aAround[aAround.length >> 1] as number) / 3 && nValue < (aAround[2] as number) * 0.6);
+  const nMedian = aAround[aAround.length >> 1];
+  // Values are hundredths.
+  if (nMedian !== undefined && isLuckyEvent(event, nMedian * 10)) return true;
+  if (nMedian === undefined || aAround.length < N_MIN_AROUND) return nWorld !== undefined && nWorld >= N_FAST_EVENT;
+  return !(nValue < nMedian / 3 && nValue < (aAround[2] as number) * 0.6);
 }
 
 function eventResults(event: EventId, aSolves: readonly Solve[], records: RegionRecords | null): EventResults {
@@ -119,7 +124,7 @@ function eventResults(event: EventId, aSolves: readonly Solve[], records: Region
   const bEntered = event === "333fm" || event === "333mbf";
   const aSingles: Result[] = [];
   aValues.forEach((nValue, i) => {
-    if (nValue !== null && (bEntered || isBelievable(aValues, i, world?.single))) aSingles.push({ nValue, nAt: (aOfficial[i] as Solve).createdAt });
+    if (nValue !== null && (bEntered || isBelievable(event, aValues, i, world?.single))) aSingles.push({ nValue, nAt: (aOfficial[i] as Solve).createdAt });
   });
   const aAverages: Result[] = [];
   const size = averageSize(event);
