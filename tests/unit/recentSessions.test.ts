@@ -17,7 +17,7 @@ describe("pushRecentSession", () => {
 });
 
 describe("quickSwitchSessions", () => {
-  it("lists up to 3 pinned and 3 other sessions, by this device's history, then newest solve, then name", () => {
+  it("lists up to nPerRow pinned and as many other sessions, by this device's history, then newest solve, then name", () => {
     const aSessions = [
       session("p1", true),
       session("p2", true),
@@ -29,12 +29,12 @@ describe("quickSwitchSessions", () => {
       session("d"),
       session("gone", false, true),
     ];
-    const { aPinned, aRecent } = quickSwitchSessions(aSessions, ["p4", "c", "gone"], { a: 5, b: 9, p2: 1 });
+    const { aPinned, aRecent } = quickSwitchSessions(aSessions, ["p4", "c", "gone"], { a: 5, b: 9, p2: 1 }, 3);
     expect(aPinned.map((s) => s.id)).toEqual(["p4", "p2", "p1"]);
     expect(aRecent.map((s) => s.id)).toEqual(["c", "b", "a"]);
   });
 
   it("returns empty lists for no sessions", () => {
-    expect(quickSwitchSessions([], [], {})).toEqual({ aPinned: [], aRecent: [] });
+    expect(quickSwitchSessions([], [], {}, 5)).toEqual({ aPinned: [], aRecent: [] });
   });
 });

@@ -9,6 +9,31 @@ async function openQuickSwitch(page: Page) {
   await expect(page.getByTestId("session-quick-switch")).toBeVisible();
 }
 
+/** Adds pinned and other sessions named "Summoning" straight to the database. */
+async function seedSessions(page: Page, nPinned: number, nOther: number) {
+  await page.evaluate(
+    async ([nPins, nAll]) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open("timeroni");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error ?? new Error("open failed"));
+      });
+      const tx = db.transaction("sessions", "readwrite");
+      const store = tx.objectStore("sessions");
+      const base = await new Promise<object>((resolve) => {
+        const request = store.getAll();
+        request.onsuccess = () => resolve((request.result as object[])[0] ?? {});
+      });
+      for (let i = 0; i < nAll; i++) store.put({ ...base, id: crypto.randomUUID(), name: "Summoning", sortOrder: i + 2, bPinned: i < nPins });
+      await new Promise((resolve) => (tx.oncomplete = resolve));
+      db.close();
+    },
+    [nPinned, nPinned + nOther] as const,
+  );
+  await page.reload();
+  await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+}
+
 test("Times: a phase filter and a selection do not follow into another session", async ({ page }) => {
   await openTimer(page);
   await seedSolves(page, [9000, 10000, 11000, 12000, 13000]);
@@ -61,6 +86,32 @@ test("the quick switch closes when the page changes (Android back gesture)", asy
   await expect(page.getByTestId("session-quick-switch")).toHaveCount(0);
   await expect(page.getByTestId("quick-switch-backdrop")).toHaveCount(0);
 });
+
+for (const [nWidth, nPerRow] of [[390, 5], [375, 5], [360, 4], [320, 4]] as const) {
+  test(`the quick switch fills a ${nWidth} px phone with ${nPerRow} sessions per row, inside the screen`, async ({ page }) => {
+    await page.setViewportSize({ width: nWidth, height: 700 });
+    await openTimer(page);
+    await seedSessions(page, 7, 6);
+    await openQuickSwitch(page);
+    const menu = page.getByTestId("session-quick-switch");
+    for (const sRow of ["Pinned Sessions", "Recent Sessions"]) {
+      const tiles = menu.getByRole("group", { name: sRow }).getByRole("button");
+      await expect(tiles).toHaveCount(nPerRow);
+      const aY = await tiles.evaluateAll((a) => a.map((el) => el.getBoundingClientRect().top));
+      expect(new Set(aY).size).toBe(1);
+    }
+    const box = await menu.boundingBox();
+    expect(box?.x ?? -1).toBeGreaterThanOrEqual(7.5);
+    expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(nWidth - 7.5);
+    // No word is broken in the middle.
+    const nWordLines = await menu.getByText("Summoning", { exact: true }).first().evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    });
+    expect(nWordLines).toBe(1);
+  });
+}
 
 test.describe("iPhone Safari (not installed)", () => {
   test.use({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });

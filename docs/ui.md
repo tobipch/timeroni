@@ -271,7 +271,9 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   tab with an arrow (next to the side bar on wide screens), screen dimmed and blurred, tab bar sharp
   (`SessionQuickSwitch`). Tiles = puzzle icon over the session name, pin icon on pinned ones, active one
   highlighted. Names are never cut off (user request 2026-12-26): they wrap in the tile and in the large name
-  shown while sliding, which is centred over the menu but kept inside the screen. Top row up to 3 pinned, bottom row up to 3 others; a row without sessions is left out and the
+  shown while sliding, which is centred over the menu but kept inside the screen. Top row up to 5 pinned, bottom row up to 5 others over the full
+  width of a phone (user request 2026-12-27, before 3 + 3; Tobi picked "A" of four mockups); below 375 px width
+  4 + 4, because narrower tiles break words like "Summoning"; a row without sessions is left out and the
   menu is only as wide as its tiles. With a single session there is a "New" tile (opens "Add New Session" on
   the Sessions tab). A tap activates the session and stays on the current screen. Hold and slide (user
   request 2026-12-23): the menu opens after 300 ms, the finger can move on to a tile (its name stands large above the

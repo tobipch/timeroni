@@ -52,6 +52,10 @@ export const N_RECENT_DAYS = 10;
 
 export const A_UPDATES: readonly UpdateDay[] = [
   {
+    sDate: "2026-12-27",
+    aItems: [{ icon: "list", area: "timer", sName: "More sessions in the quick switch", sText: "Hold the Sessions tab: up to 5 pinned and 5 recent sessions instead of 3 and 3." }],
+  },
+  {
     sDate: "2026-12-26",
     aItems: [{ icon: "chart", area: "stats", sName: "Account overview", sText: "Practice days, longest flame streak, cubing clock, bests and odd facts of all your solves. Tap the top row in Settings." }],
   },

@@ -19,7 +19,11 @@ const N_EDGE_PX = 8;
 const N_ORDER_WAIT_MS = 300;
 /** Tiles the sliding finger can let go on; the value is the name shown above the menu. */
 const S_SLIDE_ATTRIBUTE = "data-slide-name";
-const S_TILE = "relative flex w-[72px] flex-col items-center gap-1 rounded-[9px] px-0.5 pt-2 pb-1.5";
+/** Five tiles per row fill the width of a phone; below this width they would cut words like "Summoning" in two. */
+const N_FIVE_TILES_MIN_WIDTH_PX = 375;
+const tilesPerRow = () => (window.innerWidth >= N_FIVE_TILES_MIN_WIDTH_PX ? 5 : 4);
+/** 72 px, a little less where five would not fit (32 px = screen edges, menu padding and gaps). */
+const S_TILE = "relative flex w-[72px] min-[375px]:max-w-[calc((100vw-32px)/5)] flex-col items-center gap-1 rounded-[9px] px-0.5 pt-2 pb-1.5";
 
 /** The tile under the sliding finger. */
 const S_TARGET = "bg-accent text-white";
@@ -52,7 +56,8 @@ function Tile({ session, bActive, bTarget, onPick }: { session: Session; bActive
 
 /**
  * Quick switch (user request, compact variant "C"): a long press on the Sessions tab shows a small menu right
- * above the tab bar with up to 3 pinned and up to 3 recently used sessions as tiles (puzzle icon over the name).
+ * above the tab bar with up to 5 pinned and up to 5 recently used sessions as tiles (puzzle icon over the name; 4 and
+ * 4 on narrow phones).
  * A tap activates the session and stays on the current screen; so does letting go on a tile with the finger that
  * opened the menu (user request 2026-12-23, hold and slide). Letting go elsewhere leaves the menu open. With a single session there is a "New" tile.
  */
@@ -131,7 +136,7 @@ export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose
   const lists = useMemo(() => {
     if (!bOpen || !mLastSolve) return null;
     const aHistory = getSettings().aRecentSessionIds;
-    return quickSwitchSessions(data.sessions, sActiveId === null ? aHistory : pushRecentSession(aHistory, sActiveId), mLastSolve);
+    return quickSwitchSessions(data.sessions, sActiveId === null ? aHistory : pushRecentSession(aHistory, sActiveId), mLastSolve, tilesPerRow());
   }, [bOpen, data.sessions, sActiveId, mLastSolve]);
   const bNewTile = data.sessions.filter((s) => !s.deleted).length < 2;
 
