@@ -69,6 +69,17 @@ describe("medals", () => {
     expect(one("rec", [...aSlow, solve("333", 8900, { sessionId: "t" })]).nTier).toBe(-1);
   });
 
+  it("believes lucky singles in short events when the usual time is under 5 s", () => {
+    const aUsual = [2500, 2600, 2400, 2700, 2550, 2650];
+    const cells = (event: EventId, aMs: number[], nMs: number) => one("rec", [...many(event, aMs), solve(event, nMs)]).table?.aRows.find((r) => r.event === event)?.aCells.map((c) => c.bDone);
+    expect(cells("pyram", [9000, 9100, 9200, 9300, 9400, 9500], 1900)).toEqual([false, false, false]);
+    expect(cells("pyram", [4500, 4600, 4700, 4400, 4300, 4800], 1300)).toEqual([true, true, false]);
+    expect(cells("222", [2000], 1900)).toEqual([true, false, false]);
+    expect(cells("222", aUsual, 700)).toEqual([true, true, false]);
+    // A double tap: under half the world record.
+    expect(cells("222", aUsual, 200)).toEqual([false, false, false]);
+  });
+
   it("No fluke needs an average within one session, without practice scrambles in between", () => {
     const aFast = [9000, 9500, 9700, 9900, 10_000];
     expect(one("avg", many("333", aFast)).nTier).toBe(2);

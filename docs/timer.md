@@ -102,7 +102,9 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
 - **False start** (user request 2026-12-23; `lib/stats/misstart.ts`): the newest solve under a third of the median of the
   last 12 and under 60 % of the best single (from 5 earlier solves) shows "Too fast? Discard" below the time and gets
   no crown, PB line, record, confetti, goal or sync nudge. Discard moves it to the trash without asking (taps in
-  the first 0.5 s are ignored, they were meant for the timer). It is only a hint: without a tap the solve stays.
+  the first 0.5 s are ignored, they were meant for the timer). It is only a hint: without a tap the solve stays. Never in
+  2x2, Skewb and Pyraminx with a median under 5 s (`isLuckyEvent`, user request 2026-12-27): lucky national record singles
+  lost their crown.
 - **Gestures** (only while the timer stands still; `lib/timer/gesture.ts`): moving more than half the
   "Gesture Activation Distance" (default 50 px) turns a press into a swipe (aborts the hold / just-started
   inspection, never starts the timer); at release the dominant axis >= the distance decides. Without the

@@ -50,7 +50,8 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   steps (tap a metal to see the medal in it) and, for the record medals, a table per event. No medal is about 3x3 alone.
   Rules: typed and imported solves count (user decision); only competition scrambles for records, averages and
   flames; Timer Only solves count for Solves, Hours and Every day only; averages within one session or comp sim round.
-  A result far away from the solves around it (accidental tap, `isBelievable`) is no record. The country is that of the
+  A result far away from the solves around it (accidental tap, `isBelievable`) is no record; not in 2x2, Skewb and Pyraminx with a usual
+  time under 5 s, where lucky singles are real (user request 2026-12-27), except under half the world record. The country is that of the
   record crowns (docs/stats.md); without it the record medals say what is missing. A record or official PR that is
   beaten later still counts for the solves of its time, as far as this device saw it (`lib/records/past.ts`,
   `timeroni.recordPast.v1`). Learned cases: the most ever learned at once. Weekly places come from the server (`medals`
