@@ -31,6 +31,7 @@ test("medals on the account page: rail, next upgrades, all medals and one with i
   const card = page.getByTestId("account-medals");
   await expect(card.getByTestId("medal-counts")).toContainText("1 Silver");
   await expect(card.getByTestId("medal-counts")).toContainText("2 Bronze");
+  await expect(card.getByRole("button", { name: /^Record breaker\s?, Silver$/ })).toBeVisible();
   // The last card of the page.
   expect(await card.evaluate((el) => el.parentElement?.lastElementChild === el)).toBe(true);
 
