@@ -7,8 +7,9 @@ const S_WCA_API = "https://www.worldcubeassociation.org/api/v0";
 const N_REVALIDATE_S = 86_400;
 const N_TIMEOUT_MS = 5000;
 
-export async function wcaJson(sPath: string): Promise<unknown> {
-  const response = await fetch(`${S_WCA_API}${sPath}`, { next: { revalidate: N_REVALIDATE_S }, headers: { Accept: "application/json" }, signal: AbortSignal.timeout(N_TIMEOUT_MS) });
+/** bFresh: past the data cache, which answers a rarely asked path with an old copy first (devices ask for a profile once a day). */
+export async function wcaJson(sPath: string, bFresh = false): Promise<unknown> {
+  const response = await fetch(`${S_WCA_API}${sPath}`, { ...(bFresh ? { cache: "no-store" } : { next: { revalidate: N_REVALIDATE_S } }), headers: { Accept: "application/json" }, signal: AbortSignal.timeout(N_TIMEOUT_MS) });
   if (!response.ok) throw new Error(`WCA answered ${response.status}`);
   return response.json();
 }

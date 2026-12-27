@@ -4,6 +4,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { fitFontSize } from "@/components/fitText";
 import { PuzzleIcon } from "@/components/PuzzleIcon";
 import { MedalsCard } from "@/components/medals/MedalsCard";
+import { OfficialPrCard } from "@/components/official/OfficialPrCard";
 import { RecapCard } from "@/components/recap/RecapCard";
 import { AccountCard } from "@/components/settings/AccountCard";
 import { WcaAvatar } from "@/components/settings/WcaAvatar";
@@ -115,6 +116,11 @@ export function AccountPage() {
     <>
       <Hero overview={overview} />
       <AccountCard />
+      {loaded && (
+        <ErrorBoundary name="Official PRs" bCompact>
+          <OfficialPrCard aSolves={loaded.aSolves} aSessions={loaded.aSessions} nDayStartHour={loaded.nDayStartHour} nNow={loaded.nNow} />
+        </ErrorBoundary>
+      )}
       {loaded && (
         <ErrorBoundary name="Recap" bCompact>
           <RecapCard aSolves={loaded.aSolves} aSessions={loaded.aSessions} nDayStartHour={loaded.nDayStartHour} nNow={loaded.nNow} />

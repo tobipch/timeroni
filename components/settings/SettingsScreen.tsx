@@ -410,7 +410,7 @@ export function SettingsScreen() {
                   </li>
                   <li>
                     Record crowns ask Timeroni&apos;s server for the records of your country and your official PRs (your WCA ID and the chosen country are
-                    sent; the server asks the WCA).
+                    sent; the server asks the WCA). When your official PRs change, it also asks for the competition. Your practice is compared on this device.
                   </li>
                   <li>
                     Weekly Competition is only for people signed in with WCA. Everyone who takes part sees your WCA name, WCA ID and your times

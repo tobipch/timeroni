@@ -1,17 +1,10 @@
 import * as z from "zod/mini";
 import { countryByIso2 } from "@/lib/records/countries";
 import { buildRegionRecords, personalValues, wcaPersonalSchema, wcaRecordsSchema, type RegionRecords } from "@/lib/records/records";
-import { clientIpKey } from "@/lib/server/clientIp";
-import { getDb } from "@/lib/server/db/client";
-import { isDbPaused, isPrestigeConfigured } from "@/lib/server/env";
-import { takeRateLimit } from "@/lib/server/sync";
+import { isWcaId, limitRecords } from "@/lib/server/recordsLimit";
 import { wcaJson } from "@/lib/server/wca";
 
 export const dynamic = "force-dynamic";
-
-const RE_WCA_ID = /^\d{4}[A-Z]{4}\d{2}$/;
-/** Requests per minute and IP address (the app asks once per WCA ID or country and caches the answer). */
-const N_RECORDS_IP_RATE_MAX = 30;
 
 const personSchema = z.object({
   person: z.object({ country_iso2: z.optional(z.string()), country: z.optional(z.object({ iso2: z.string() })) }),
@@ -27,15 +20,13 @@ export async function GET(request: Request): Promise<Response> {
   const sWcaId = params.get("wca") ?? "";
   let sIso2 = params.get("country") ?? "";
   const bGivenCountry = countryByIso2(sIso2) !== null;
-  if (!RE_WCA_ID.test(sWcaId) && !bGivenCountry) return Response.json({ sError: "Give a WCA ID or a country." }, { status: 400 });
+  if (!isWcaId(sWcaId) && !bGivenCountry) return Response.json({ sError: "Give a WCA ID or a country." }, { status: 400 });
   let personal: RegionRecords["personal"];
   try {
-    // Every new WCA ID costs a request to the WCA: limited per IP address (needs the database; without it, no limit).
-    if (isPrestigeConfigured() && !isDbPaused() && !(await takeRateLimit(getDb(), `iprec:${clientIpKey(request)}`, Date.now(), N_RECORDS_IP_RATE_MAX))) {
-      return Response.json({ sError: "Too many requests. Try again in a minute." }, { status: 429, headers: { "Cache-Control": "no-store" } });
-    }
-    if (RE_WCA_ID.test(sWcaId)) {
-      const profile = await wcaJson(`/persons/${sWcaId}`);
+    const limited = await limitRecords(request);
+    if (limited) return limited;
+    if (isWcaId(sWcaId)) {
+      const profile = await wcaJson(`/persons/${sWcaId}`, true);
       personal = personalValues(wcaPersonalSchema.parse(profile));
       const { person } = personSchema.parse(profile);
       if (!bGivenCountry) sIso2 = person.country_iso2 ?? person.country?.iso2 ?? "";

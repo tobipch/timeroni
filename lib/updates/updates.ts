@@ -60,6 +60,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
   {
     sDate: "2026-12-27",
     aItems: [
+      { icon: "crown", area: "app", sName: "Official PRs", sText: "A PR at a competition in an event you practised? The timer congratulates you and shows your practice. Needs WCA sign-in." },
       { icon: "medal", area: "stats", sName: "Medals", sText: "14 medals that go from bronze to diamond. Tap the top row in Settings and scroll down. A setting shows them on the timer." },
       { icon: "list", area: "timer", sName: "More sessions in the quick switch", sText: "Hold the Sessions tab: up to 5 pinned and 5 recent sessions instead of 3 and 3." },
     ],

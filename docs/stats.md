@@ -123,5 +123,17 @@ and conventions apply here too.
   many people are under their official PR at home all the time. The "New PB" line stays, with the crown left of it.
   Fix 2026-12-24: with only a WCA profile the route did not take the country from it (404, so no crowns at all); the
   E2E mock hid it, `recordsRoute.test.ts` now tests the route. A failed fetch is tried again after 10 min while open.
+  **New official PRs** (user request 2026-12-27; `lib/official/`, `components/official/`): signed in with WCA, the timer
+  congratulates once per device to a new official single or average in an event with practice in the 30 days before the
+  competition (5 solves; FMC / MultiBLD one attempt). Shown while the timer waits, like the Christmas popup; for 30 days
+  after the competition it stays as a card on the account page. Contents: old and new PR, solves / time / days of
+  practice, solves since the old PR, and where the result lies among the singles and averages at home (same 30 days,
+  competition scrambles, a DNF is worse; MultiBLD ranked without a chart). Computed on the device (`prNews`, pure).
+  How a new PR is found: the daily `personal` records of the crowns changed (or nothing is known yet), then one
+  `GET /api/records/prs?wca=<ID>` reads the WCA's results and competitions of the person (`newOfficialPrs`; a tie is no
+  new PR, a first result is one). So it needs "Record Crowns" on, and comes up to a day after the WCA posted the results.
+  Profile and results skip Next's data cache, which would answer with an old copy first. Device storage
+  `timeroni.officialPrs.v1` (answer + what was congratulated, not synced). Without practice nothing is marked as seen:
+  the solves may still arrive by sync.
   E2E mocks /api/records (`tests/e2e/records.spec.ts`). Rate limit 30 / minute per IP (key `iprec:` + hashed IP,
   only with a database; security review 2026-12-07): each new WCA ID costs a request to the WCA.

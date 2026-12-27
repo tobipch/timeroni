@@ -68,6 +68,7 @@ components/updates/   UpdatesPage (Settings > Updates), useUnseenUpdate (red dot
 components/account/   AccountPage (Settings, account row: overview over all sessions): PracticeDays, FlameCard, CubingClock, EventBests + BestTrend, OddFactsCard, parts
 components/medals/    MedalsCard (account page: rail, all medals, steps), MedalImage (SVG), MedalToast (timer pop-up, setting); rules in lib/medals/ (docs/ui.md)
 components/recap/     "Your early days" from 31 December 2026: RecapGate + RecapInvite (timer), RecapCard (account page), RecapStory, recapCards, PuzzleArt, ticketImage; data in lib/recap/
+components/official/  Congratulation for a new official PR: OfficialPrGate + OfficialPrWatch (timer), OfficialPrDialog, OfficialPrCard (account page); lib/official/ (docs/stats.md)
 components/christmas/ ChristmasGate (when to show), ChristmasPopup (25 December, docs/ui.md); lib/christmas/ (due once per year, local)
 components/feedback/  FeedbackForm (text field + Send), FeedbackSheet (Settings), FeedbackHint (banner on the timer)
 components/export/    ExportScreen (/export: pick sessions, pick formats, result), ImportScreen (/import: file,

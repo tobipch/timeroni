@@ -5,6 +5,7 @@ import { startSync } from "@/lib/sync/client";
 import { startSignals } from "@/lib/signals/collect";
 import { startVitals } from "@/lib/vitals/collect";
 import { ChristmasGate } from "@/components/christmas/ChristmasGate";
+import { OfficialPrGate } from "@/components/official/OfficialPrGate";
 import { RecapGate } from "@/components/recap/RecapGate";
 import { FeedbackHint } from "@/components/feedback/FeedbackHint";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -49,6 +50,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       </ErrorBoundary>
       <ErrorBoundary name="Recap">
         <RecapGate />
+      </ErrorBoundary>
+      <ErrorBoundary name="Official PRs">
+        <OfficialPrGate />
       </ErrorBoundary>
     </>
   );
