@@ -30,7 +30,9 @@ async function touch(page: Page, type: "pointerdown" | "pointerup"): Promise<voi
 /** Closes the full-screen legends (x.50 / x.49) that are showing or queued. */
 async function closeLegends(page: Page): Promise<void> {
   const legend = page.getByTestId("mp-legend");
-  for (let i = 0; i < 4 && (await legend.isVisible()); i++) await legend.click();
+  // A legend also closes by itself: a click that finds it gone is fine, whether it is closed is checked below.
+  for (let i = 0; i < 4 && (await legend.isVisible()); i++) await legend.click({ timeout: 5000 }).catch(() => undefined);
+  await expect(legend).toHaveCount(0);
 }
 
 test("without the server the lobby says the game is not available", async ({ page }) => {
