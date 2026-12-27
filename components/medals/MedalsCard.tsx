@@ -184,9 +184,12 @@ export function MedalsCard({ aSolves, aSessions, mDays }: { aSolves: readonly So
           <ul className="medal-rail mt-4 mb-5 grid-cols-3 md:grid-cols-6">
             {aWon.slice(0, N_RAIL).map((m) => (
               <li key={m.id}>
-                <button type="button" className="block w-full px-1.5 text-center" aria-label={`${m.sName}, ${tierName(m.nTier)}`} onClick={() => setOpen(m.id)}>
+                <button type="button" className="block w-full px-1.5 text-center" onClick={() => setOpen(m.id)}>
                   <MedalImage medal={m} sClassName="mx-auto max-w-[118px]" />
-                  <b className="mt-1.5 block text-sm leading-tight font-semibold">{m.sName}</b>
+                  <b className="mt-1.5 block text-sm leading-tight font-semibold">
+                    {m.sName}
+                    <span className="sr-only">, {tierName(m.nTier)}</span>
+                  </b>
                 </button>
               </li>
             ))}
