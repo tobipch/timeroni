@@ -22,8 +22,9 @@ const S_SLIDE_ATTRIBUTE = "data-slide-name";
 /** Five tiles per row fill the width of a phone; below this width they would cut words like "Summoning" in two. */
 const N_FIVE_TILES_MIN_WIDTH_PX = 375;
 const tilesPerRow = () => (window.innerWidth >= N_FIVE_TILES_MIN_WIDTH_PX ? 5 : 4);
-/** 72 px, a little less where five would not fit (32 px = screen edges, menu padding and gaps). */
-const S_TILE = "relative flex w-[72px] min-[375px]:max-w-[calc((100vw-32px)/5)] flex-col items-center gap-1 rounded-[9px] px-0.5 pt-2 pb-1.5";
+/** 72 px, a little less where five would not fit (32 px = screen edges, menu padding and gaps);
+ * no side padding below 390 px, so names have as much room there as on a 390 px phone. */
+const S_TILE = "relative flex w-[72px] min-[375px]:max-w-[calc((100vw-32px)/5)] flex-col items-center gap-1 rounded-[9px] px-0.5 min-[375px]:max-[389.9px]:px-0 pt-2 pb-1.5";
 
 /** The tile under the sliding finger. */
 const S_TARGET = "bg-accent text-white";
