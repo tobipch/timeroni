@@ -66,6 +66,8 @@ components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, u
                       weekly/ (Weekly Competition: WeeklyTool grid, WeeklyEvent solves + timer + ranking, CountAttempts FMC / MultiBLD)
 components/updates/   UpdatesPage (Settings > Updates), useUnseenUpdate (red dot)
 components/account/   AccountPage (Settings, account row: overview over all sessions): PracticeDays, FlameCard, CubingClock, EventBests + BestTrend, OddFactsCard, parts
+components/medals/    MedalsCard (account page: rail, all medals, steps), MedalImage (SVG), MedalToast (timer pop-up, setting); rules in lib/medals/ (docs/ui.md)
+components/recap/     "Your early days" from 31 December 2026: RecapGate + RecapInvite (timer), RecapCard (account page), RecapStory, recapCards, PuzzleArt, ticketImage; data in lib/recap/
 components/christmas/ ChristmasGate (when to show), ChristmasPopup (25 December, docs/ui.md); lib/christmas/ (due once per year, local)
 components/feedback/  FeedbackForm (text field + Send), FeedbackSheet (Settings), FeedbackHint (banner on the timer)
 components/export/    ExportScreen (/export: pick sessions, pick formats, result), ImportScreen (/import: file,
@@ -80,7 +82,7 @@ lib/stats/            average.ts (aoN, mean, trimming), rolling.ts (all windows,
                       timeGroups.ts (Times tab groups, PR ranks, scrubber marks), daily.ts (day keys with day start, day summaries, streak, heatmap), multi.ts (MultiBLD
                       points, ranking, limit, summary)
 lib/records/          Record crowns: countries.ts (WCA countries / continents), records.ts (WCA units, tiers, hits),
-                      client.ts (device cache, useRecords); app/api/records (WCA API proxy)
+                      past.ts (beaten records, for the medals), client.ts (device cache, useRecords); app/api/records (WCA API proxy)
 lib/goals/            goals.ts (Zod model in the settings, progress, titles), client.ts (today's solves, announce once)
 lib/solver/           firstSteps.ts (optimal cross / xcross / xxcross / eocross / first block / 2x2x2 / 2x2x3 /
                       eoline, 2x2 face / layer; tables + IDA*)
@@ -148,8 +150,8 @@ tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents;
   (`formatMs`), averages rounded half up (`formatAverageMs` / `roundToPrecision`). No 10-minute special case.
 - No `catch` without handling: show the error, log it, or explain in a comment why it is expected.
 - ASCII only in code and docs.
-- Every new feature users can see gets an entry in `lib/updates/updates.ts` plus `S_LATEST_UPDATE` in
-  `lib/updates/seen.ts` (Settings > Updates; not for bug fixes, security, speed or internal work).
+- Every new feature users can see gets an entry in `lib/updates/updates.ts` plus `S_LATEST_UPDATE` (a later day:
+  `S_PLANNED_UPDATE`) in `lib/updates/seen.ts` (Settings > Updates; not for bug fixes, security, speed or internal work).
 
 ## Key decisions
 

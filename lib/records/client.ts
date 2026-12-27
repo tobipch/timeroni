@@ -4,6 +4,7 @@ import { getDataStore } from "@/lib/data/client";
 import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
 import { timeoutSignal } from "@/lib/platform/timeoutSignal";
+import { readPastRecords, rememberPastRecords, replacedRecords, type PastRecord } from "./past";
 import { regionRecordsSchema, type RegionRecords } from "./records";
 
 /*
@@ -45,6 +46,8 @@ function readCache(): Cache | null {
 }
 
 function writeCache(next: Cache): void {
+  const old = readCache();
+  if (old?.sQuery === next.sQuery) rememberPastRecords(replacedRecords(old.records, next.records, next.sQuery, next.nFetchedAt));
   cache = next;
   try {
     localStorage.setItem(S_KEY, JSON.stringify(next));
@@ -117,6 +120,12 @@ export function useRecords(): RegionRecords | null {
   }, [sQuery, account.status, bKnown, bFits, current]);
 
   return settings.bRecordCrowns && current && bFits ? current.records : null;
+}
+
+/** Older records that still count for the medals: those of the country in use, and of the profile for the PRs. */
+export function pastRecordsFor(records: RegionRecords | null): PastRecord[] {
+  const sQuery = readCache()?.sQuery;
+  return records ? readPastRecords().filter((p) => p.sOwner === (p.level === "pr" ? sQuery : records.sCountryIso2)) : [];
 }
 
 /** For Settings: the country and when the records were fetched. */

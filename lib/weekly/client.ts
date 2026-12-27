@@ -1,6 +1,6 @@
 import * as z from "zod/mini";
 import { timeoutSignal } from "@/lib/platform/timeoutSignal";
-import { weeklyErrorSchema, weeklyResponseSchema, type WeeklyError, type WeeklyEventState, type WeeklyOverview, type WeeklyRequest } from "./protocol";
+import { weeklyErrorSchema, weeklyResponseSchema, type WeeklyError, type WeeklyEventState, type WeeklyMedals, type WeeklyOverview, type WeeklyRequest } from "./protocol";
 import { A_WEEKLY_EVENTS, timeLeftText, weeklyFormat, weekOf, type WeeklyEventId } from "./rules";
 
 /** The Weekly Competition in the browser: the API call and what the device keeps of an open attempt. */
@@ -8,7 +8,7 @@ import { A_WEEKLY_EVENTS, timeLeftText, weeklyFormat, weekOf, type WeeklyEventId
 export type WeeklyProblem = WeeklyError | "offline";
 export type WeeklyResult<T> = { bOk: true; state: T } | { bOk: false; code: WeeklyProblem };
 
-type Answer<R extends WeeklyRequest> = R extends { action: "list" } ? WeeklyOverview : WeeklyEventState;
+type Answer<R extends WeeklyRequest> = R extends { action: "list" } ? WeeklyOverview : R extends { action: "medals" } ? WeeklyMedals : WeeklyEventState;
 
 /** Longer than the server may take (60 s): the first person of the week waits for the scrambles. */
 const N_TIMEOUT_MS = 65_000;
@@ -28,7 +28,8 @@ export async function callWeekly<R extends WeeklyRequest>(request: R): Promise<W
     return { bOk: false, code: parsed.success ? parsed.data.error : "failed" };
   }
   const parsed = weeklyResponseSchema.safeParse(body);
-  if (!parsed.success || (parsed.data.kind === "list") !== (request.action === "list")) return { bOk: false, code: "failed" };
+  const sKind = request.action === "list" || request.action === "medals" ? request.action : "event";
+  if (!parsed.success || parsed.data.kind !== sKind) return { bOk: false, code: "failed" };
   return { bOk: true, state: parsed.data as Answer<R> };
 }
 

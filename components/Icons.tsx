@@ -125,6 +125,16 @@ export function GridIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** A medal on its ribbon (Settings > Updates). */
+export function MedalIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="18" height="18" {...props}>
+      <circle cx="12" cy="15" r="6" />
+      <path d="M8.5 10 5.5 3M15.5 10l3-7M10.5 9.2 8 3M13.5 9.2 16 3" />
+    </Icon>
+  );
+}
+
 export function TargetIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon width="18" height="18" {...props}>

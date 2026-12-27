@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { firstUseAt, getSeenUpdate, isNewUpdate, markUpdatesSeen, resetSeenUpdateCache, S_LATEST_UPDATE, subscribeSeenUpdate } from "@/lib/updates/seen";
+import { firstUseAt, getSeenUpdate, isNewUpdate, isUpdateOut, latestUpdate, markUpdatesSeen, resetSeenUpdateCache, S_LATEST_UPDATE, S_PLANNED_UPDATE, subscribeSeenUpdate } from "@/lib/updates/seen";
 import { A_UPDATES } from "@/lib/updates/updates";
 
 const S_KEY = "timeroni.updates.v1";
@@ -8,9 +8,11 @@ const M_ = new Map<string, string>();
 beforeEach(() => {
   M_.clear();
   resetSeenUpdateCache();
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${S_LATEST_UPDATE}T12:00:00`) });
   vi.stubGlobal("localStorage", { getItem: (s: string) => M_.get(s) ?? null, setItem: (s: string, v: string) => void M_.set(s, v) });
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -20,7 +22,9 @@ describe("updates list", () => {
     const aDates = A_UPDATES.map((d) => d.sDate);
     expect(aDates).toEqual([...new Set(aDates)].sort().reverse());
     for (const sDate of aDates) expect(new Date(`${sDate}T00:00:00Z`).toISOString().slice(0, 10)).toBe(sDate);
-    expect(aDates[0]).toBe(S_LATEST_UPDATE);
+    // Days planned for later (S_PLANNED_UPDATE) come on top.
+    expect(aDates.find((s) => s <= S_LATEST_UPDATE)).toBe(S_LATEST_UPDATE);
+    expect(aDates.filter((s) => s > S_LATEST_UPDATE)).toEqual(S_PLANNED_UPDATE > S_LATEST_UPDATE ? [S_PLANNED_UPDATE] : []);
   });
 
   it("explains every feature briefly", () => {
@@ -43,6 +47,21 @@ describe("new updates", () => {
     expect(isNewUpdate("2026-12-02", "", 0)).toBe(false);
     expect(isNewUpdate(S_LATEST_UPDATE, "", nBefore + 1)).toBe(false);
     expect(isNewUpdate(S_LATEST_UPDATE, "", Infinity)).toBe(false);
+  });
+
+  it("a planned day comes out on its date", () => {
+    const nDay = new Date("2026-12-31T00:00:00").getTime();
+    expect(isUpdateOut("2026-12-31", nDay - 1)).toBe(false);
+    expect(latestUpdate(nDay - 1)).toBe("2026-12-27");
+    expect(isUpdateOut("2026-12-31", nDay)).toBe(true);
+    expect(latestUpdate(nDay)).toBe("2026-12-31");
+    // A wrong clock of the device hides nothing that is out.
+    expect(isUpdateOut("2026-12-27", 0)).toBe(true);
+    markUpdatesSeen();
+    expect(getSeenUpdate()).toBe("2026-12-27");
+    vi.setSystemTime(nDay);
+    markUpdatesSeen();
+    expect(getSeenUpdate()).toBe("2026-12-31");
   });
 
   it("after a visit every later day is new", () => {

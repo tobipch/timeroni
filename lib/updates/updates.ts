@@ -29,7 +29,8 @@ export type UpdateIcon =
   | "pencil"
   | "timer"
   | "solver"
-  | "contrast";
+  | "contrast"
+  | "medal";
 
 /** Part of the app; decides the colour of the icon. */
 export type UpdateArea = "timer" | "scrambles" | "stats" | "tools" | "bluetooth" | "app";
@@ -51,9 +52,17 @@ export interface UpdateDay {
 export const N_RECENT_DAYS = 10;
 
 export const A_UPDATES: readonly UpdateDay[] = [
+  // Planned (S_PLANNED_UPDATE in seen.ts): hidden until its day.
+  {
+    sDate: "2026-12-31",
+    aItems: [{ icon: "card", area: "app", sName: "Your early days", sText: "Your first weeks with Timeroni as a short story, with a ticket to share. Tap the top row in Settings." }],
+  },
   {
     sDate: "2026-12-27",
-    aItems: [{ icon: "list", area: "timer", sName: "More sessions in the quick switch", sText: "Hold the Sessions tab: up to 5 pinned and 5 recent sessions instead of 3 and 3." }],
+    aItems: [
+      { icon: "medal", area: "stats", sName: "Medals", sText: "14 medals that go from bronze to diamond. Tap the top row in Settings and scroll down. A setting shows them on the timer." },
+      { icon: "list", area: "timer", sName: "More sessions in the quick switch", sText: "Hold the Sessions tab: up to 5 pinned and 5 recent sessions instead of 3 and 3." },
+    ],
   },
   {
     sDate: "2026-12-26",

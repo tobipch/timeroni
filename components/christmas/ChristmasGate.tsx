@@ -10,7 +10,7 @@ const ChristmasPopup = dynamic(() => import("./ChristmasPopup").then((m) => m.Ch
 const N_CHECK_MS = 1000;
 
 /** The timer waits for a first touch: no attempt, no fresh result, no other dialog. */
-function isTimerIdle(): boolean {
+export function isTimerIdle(): boolean {
   return document.querySelector("[data-testid=timer-root][data-phase=idle]:not([data-loading])") !== null && document.querySelector("dialog[open], [aria-modal='true']") === null;
 }
 

@@ -21,6 +21,8 @@ export const N_WEEK_GRACE_MS = 2 * 3_600_000;
 /** An FMC solution has to arrive within the hour (WCA E2) and a little time to send it. */
 export const N_FMC_SEND_MS = 65 * 60_000;
 export const N_WEEKLY_MULTI_MAX = 60;
+/** Medals: places count in events with a result of at least so many people. */
+export const N_MEDAL_PEOPLE = 4;
 
 function dayNumber(nMs: number): number {
   const d = new Date(nMs);

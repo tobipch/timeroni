@@ -13,7 +13,7 @@ import { longestSubMeanStreak, longestSuccessStreak, type LongestStreak } from "
  * types); sessions without scrambles (Timer Only) count in the totals but belong to no event.
  */
 
-type OverviewSession = Pick<Session, "id" | "name" | "type">;
+export type OverviewSession = Pick<Session, "id" | "name" | "type">;
 
 interface TimePoint {
   nAt: number;

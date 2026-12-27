@@ -86,7 +86,7 @@ export function averageSize(sEvent: string): { nSize: number; bMean: boolean } |
 }
 
 /** Centiseconds as the WCA writes them: under 10 minutes truncated (singles) / rounded (averages), above rounded to seconds. */
-function centis(nMs: number, bAverage: boolean): number {
+export function centis(nMs: number, bAverage: boolean): number {
   const nCs = bAverage ? Math.round(nMs / 10) : Math.floor(nMs / 10);
   return nCs >= 60_000 ? Math.round(nCs / 100) * 100 : nCs;
 }

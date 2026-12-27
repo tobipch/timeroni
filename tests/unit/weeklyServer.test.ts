@@ -175,6 +175,22 @@ describe("Weekly Competition server", () => {
     expect((await event(BEN, { action: "event", week: N_WEEK, event: "skewb" }, nEnd)).aRanking).toMatchObject([{ sName: "Anna", sValue: "DNF" }]);
     await refused(send(BEN, { action: "list", week: 20261228 }, nEnd - 1), "over");
   });
+
+  it("medals: own places of finished weeks, in events with enough people", async () => {
+    const CAT: WeeklyUser = { sId: "31", sWcaId: null, bAdmin: false };
+    const DAN: WeeklyUser = { sId: "32", sWcaId: null, bAdmin: false };
+    for (const [user, name] of [[CAT, "Cat"], [DAN, "Dan"]] as const) await upsertUser(db, { id: user.sId, wcaId: null, name, avatarUrl: null }, 1);
+    // 444: four people, 555: only two of them.
+    for (const [i, user] of [CAT, ANNA, BEN, DAN].entries()) await solveAll(user, "444", [8, 8.1, 8.2, 8.3, 8.4].map((n) => (n + i) * 1000));
+    for (const [i, user] of [CAT, ANNA].entries()) await solveAll(user, "555", [20, 20, 20, 20, 20].map((n) => (n + i) * 1000));
+    const nOver = weekEndMs(N_WEEK) + N_WEEK_GRACE_MS;
+    const medals = (user: WeeklyUser, nNow: number, since?: number) => send(user, { action: "medals", ...(since ? { since } : {}) }, nNow);
+    expect(await medals(CAT, nOver - 1)).toEqual({ kind: "medals", aWeeks: [] });
+    expect(await medals(CAT, nOver)).toEqual({ kind: "medals", aWeeks: [{ nWeek: N_WEEK, nTop3: 1, nWins: 1 }] });
+    expect(await medals(DAN, nOver)).toEqual({ kind: "medals", aWeeks: [{ nWeek: N_WEEK, nTop3: 0, nWins: 0 }] });
+    expect(await medals(CAT, nOver, 20261228)).toEqual({ kind: "medals", aWeeks: [] });
+    expect(await medals({ sId: "99", sWcaId: null, bAdmin: false }, nOver)).toEqual({ kind: "medals", aWeeks: [] });
+  });
 });
 
 describe("Weekly Competition scrambles", () => {

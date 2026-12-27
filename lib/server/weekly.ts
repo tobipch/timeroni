@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Solve } from "@/lib/db/schema";
 import { singleValue } from "@/lib/records/records";
 import { countFmcMoves, N_FMC_MAX_MOVES, solvesScramble } from "@/lib/scramble/fmc";
@@ -9,7 +9,7 @@ import { weeklyScrambles } from "@/lib/server/weeklyScrambles";
 import { multiTimeLimitMs } from "@/lib/stats/multi";
 import { decodeSolve, isCompactSolve, unpackUuid } from "@/lib/sync/compactSolve";
 import { N_MS_PER_MOVE, type Penalty } from "@/lib/timer/time";
-import type { WeeklyAdminAction, WeeklyAdminList, WeeklyError, WeeklyEventState, WeeklyOverview, WeeklyRequest, WeeklyResultRequest, WeeklyStatus } from "@/lib/weekly/protocol";
+import type { WeeklyAdminAction, WeeklyAdminList, WeeklyError, WeeklyEventState, WeeklyMedals, WeeklyOverview, WeeklyRequest, WeeklyResultRequest, WeeklyStatus } from "@/lib/weekly/protocol";
 import {
   A_WEEKLY_EVENTS,
   attemptText,
@@ -18,6 +18,8 @@ import {
   entryValue,
   isUnrealistic,
   isWeek,
+  N_FIRST_WEEK,
+  N_MEDAL_PEOPLE,
   N_FMC_SEND_MS,
   N_WEEK_GRACE_MS,
   rankEntries,
@@ -282,7 +284,35 @@ async function review(db: Db, deps: WeeklyDeps, user: WeeklyUser, nWeek: number,
     .where(and(eq(e.week, nWeek), eq(e.event, event), eq(e.userId, user.sId), inArray(e.status, ["ok", "review"])));
 }
 
-export async function handleWeekly(db: Db, deps: WeeklyDeps, user: WeeklyUser, request: WeeklyRequest, nNow: number): Promise<WeeklyOverview | WeeklyEventState> {
+/** Weeks answered at once; a device keeps what it has and asks only for newer ones. */
+const N_MEDAL_WEEKS = 60;
+
+/** Places of this person in finished weeks (medals). Places count only in events with enough people. */
+async function medalWeeks(db: Db, user: WeeklyUser, nSince: number, nNow: number): Promise<WeeklyMedals> {
+  const a = schema.wcAttempts;
+  const aRows = await db
+    .selectDistinct({ nWeek: a.week })
+    .from(a)
+    .where(and(eq(a.userId, user.sId), gte(a.week, nSince), isNotNull(a.doneAt)))
+    .orderBy(asc(a.week))
+    .limit(N_MEDAL_WEEKS);
+  const aWeeks: WeeklyMedals["aWeeks"] = [];
+  for (const { nWeek } of aRows) {
+    if (nNow < weekEndMs(nWeek) + N_WEEK_GRACE_MS) continue;
+    const aEntries = await loadEntries(db, nWeek);
+    const aPlaces = A_WEEKLY_EVENTS.flatMap((event) => {
+      const aRanking = rankingOf(event, aEntries, true).filter((row) => row.nValue !== null);
+      const mine = aRanking.find((row) => row.entry.sUserId === user.sId);
+      return mine ? [{ nPlace: mine.nPlace, bCounts: aRanking.length >= N_MEDAL_PEOPLE }] : [];
+    });
+    const count = (nMax: number) => aPlaces.filter((p) => p.bCounts && p.nPlace <= nMax).length;
+    if (aPlaces.length > 0) aWeeks.push({ nWeek, nTop3: count(3), nWins: count(1) });
+  }
+  return { kind: "medals", aWeeks };
+}
+
+export async function handleWeekly(db: Db, deps: WeeklyDeps, user: WeeklyUser, request: WeeklyRequest, nNow: number): Promise<WeeklyOverview | WeeklyEventState | WeeklyMedals> {
+  if (request.action === "medals") return medalWeeks(db, user, request.since ?? N_FIRST_WEEK, nNow);
   const nWeek = request.week ?? weekOf(nNow);
   if (!isWeek(nWeek, nNow)) throw new WeeklyRefused("over");
   if (request.action === "list") return overview(db, user, nWeek, nNow);

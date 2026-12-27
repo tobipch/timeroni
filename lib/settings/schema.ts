@@ -113,6 +113,8 @@ export const settingsSchema = z.object({
   /** Record crowns (user request): NR / CR / WR crowns and pop-ups; the country from the WCA profile, or picked (ISO code). */
   bRecordCrowns: z.catch(z.boolean(), true),
   sRecordCountry: z.catch(z.string().check(z.regex(/^([A-Z]{2})?$/)), ""),
+  /** Medals (user request 2026-12-27): the pop-up on the timer when a solve upgrades one; off by default. */
+  bMedalsOnTimer: z.catch(z.boolean(), false),
   /** CubeTime "Show zen mode button" (default off) and "Show Confetti" (default on). */
   bShowZenMode: z.catch(z.boolean(), false),
   bShowConfetti: z.catch(z.boolean(), true),
@@ -160,6 +162,7 @@ export const A_GENERAL_KEYS = [
   "nDayStartHour",
   "bRecordCrowns",
   "sRecordCountry",
+  "bMedalsOnTimer",
 ] as const satisfies readonly (keyof Settings)[];
 export const A_APPEARANCE_KEYS = [
   "themePreset",

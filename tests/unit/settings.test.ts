@@ -40,6 +40,7 @@ describe("settings parsing", () => {
       bPromptDelete: true,
       bRecordCrowns: true,
       sRecordCountry: "",
+      bMedalsOnTimer: false,
       bHaptics: true,
       nGestureDistance: 50,
       nTimeTrendShow: 80,

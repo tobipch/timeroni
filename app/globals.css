@@ -570,6 +570,70 @@ html[data-tool] :is(.app-nav, .app-banners) {
   }
 }
 
+/* Medals (user request 2026-12-27): hung on a rail; the pop-up on the timer flips the old metal to the new one. */
+:root {
+  --medal-off: color-mix(in srgb, var(--color-muted) 28%, var(--color-surface));
+  /* Readable green in both themes. */
+  --medal-done: color-mix(in srgb, var(--color-ready) 55%, var(--color-fg));
+  --medal-ink-off: color-mix(in srgb, var(--color-muted) 80%, var(--color-fg));
+}
+.medal {
+  display: block;
+  height: auto;
+  overflow: visible;
+}
+.medal-rail {
+  display: grid;
+  row-gap: 26px;
+}
+.medal-rail > li {
+  position: relative;
+  min-width: 0;
+}
+.medal-rail > li::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 10px;
+  background: linear-gradient(#f3f5f8, #a4abb5 45%, #5e6570);
+  pointer-events: none;
+}
+.medal-flip-out {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .medal-flip-out {
+    animation: medal-out 900ms linear;
+  }
+  .medal-flip-in {
+    animation: medal-in 1500ms linear;
+  }
+}
+@keyframes medal-out {
+  0%,
+  70% {
+    visibility: visible;
+    transform: none;
+  }
+  100% {
+    visibility: visible;
+    transform: scaleX(0);
+  }
+}
+@keyframes medal-in {
+  0%,
+  60% {
+    transform: scaleX(0);
+  }
+  80% {
+    transform: scaleX(1.08);
+  }
+  100% {
+    transform: none;
+  }
+}
+
 /* Versus (user request): round celebration per half, score pop, "+1", banners. */
 .versus-half {
   transition: opacity 300ms ease-out;

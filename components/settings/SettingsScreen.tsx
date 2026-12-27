@@ -300,6 +300,9 @@ export function SettingsScreen() {
                   ))}
                 </select>
               </Row>
+              <Row sLabel="Show medals on timer">
+                <Toggle bChecked={settings.bMedalsOnTimer} onChange={(b) => save({ bMedalsOnTimer: b })} />
+              </Row>
               <Row sLabel="Record Crowns">
                 <Toggle bChecked={settings.bRecordCrowns} onChange={(b) => save({ bRecordCrowns: b })} />
               </Row>

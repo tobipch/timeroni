@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { BluetoothIcon, CloseIcon, CubeIcon, LockIcon, MoonStarsIcon, SpinnerIcon, CrownIcon } from "@/components/Icons";
@@ -44,6 +45,7 @@ import { parseScrambleKey, scrambleKey } from "@/lib/scramble/scrambleTypes";
 import { getServerSettings, getSettings, subscribeSettings, type Settings } from "@/lib/settings/settings";
 import { buildRounds } from "@/lib/stats/compsim";
 import { PbLine } from "./PbLine";
+import type { Medal } from "@/lib/medals/medals";
 import { OldScrambleCard, OldScrambleLine } from "./OldScrambleCard";
 import { RoundProgress } from "./RoundProgress";
 import { isBestSingle, topSingleRank } from "@/lib/stats/summary";
@@ -72,6 +74,11 @@ import {
 } from "@/lib/timer/machine";
 import { classifySwipe, isSwipeStarted, type SwipeDirection } from "@/lib/timer/gesture";
 import { formatMs, formatResult, formatRunning, N_MS_PER_MOVE, type Penalty } from "@/lib/timer/time";
+
+// Off by default: loaded only when it is turned on and a medal was upgraded.
+const MedalToast = dynamic(() => import("@/components/medals/MedalToast").then((m) => m.MedalToast), { ssr: false });
+/** Medals are counted when the stop itself (save, confetti) is over. */
+const N_MEDAL_DELAY_MS = 700;
 
 const A_ACTIVE_PHASES: readonly TimerPhase[] = ["inspecting", "holding", "ready", "countdown", "running"];
 
@@ -192,6 +199,10 @@ export function TimerScreen() {
   const resumeRef = useRef<string | null>(null);
   const [goalNews, setGoalNews] = useState<GoalNews | null>(null);
   const dismissGoalNews = useCallback(() => setGoalNews(null), []);
+  // Medals a solve upgraded (setting "Show medals on timer", off by default).
+  const [aMedalNews, setMedalNews] = useState<Medal[]>([]);
+  const dismissMedalNews = useCallback(() => setMedalNews([]), []);
+  const medalTimeoutRef = useRef<number | null>(null);
   // Record crowns (user request): the records of the user's country and the pop-up of a record solve.
   const records = useRecords();
   const recordsRef = useRef<RegionRecords | null>(records);
@@ -205,6 +216,7 @@ export function TimerScreen() {
   useEffect(
     () => () => {
       if (nudgeTimeoutRef.current !== null) window.clearTimeout(nudgeTimeoutRef.current);
+      if (medalTimeoutRef.current !== null) window.clearTimeout(medalTimeoutRef.current);
     },
     [],
   );
@@ -405,6 +417,9 @@ export function TimerScreen() {
       setFeedbackHint(false);
       if (nudgeTimeoutRef.current !== null) window.clearTimeout(nudgeTimeoutRef.current);
       nudgeTimeoutRef.current = null;
+      setMedalNews([]);
+      if (medalTimeoutRef.current !== null) window.clearTimeout(medalTimeoutRef.current);
+      medalTimeoutRef.current = null;
       // Until the new solve is committed, nothing (penalty, delete) may act on the previous one.
       setLastSolveId(null);
       if (!bLockedRef.current && !bOwnScramble) {
@@ -487,6 +502,24 @@ export function TimerScreen() {
             triggerHaptic("success");
           })
           .catch((error: unknown) => getDataStore().logError("Goals", String(error)));
+      }
+      // Medals look at every stored solve: a moment later, and only while the timer stands still.
+      if (saved && settingsRef.current.bMedalsOnTimer) {
+        const { solve } = saved;
+        const isStill = () => elRoot.current?.dataset.phase === "idle" || elRoot.current?.dataset.phase === "result";
+        medalTimeoutRef.current = window.setTimeout(() => {
+          medalTimeoutRef.current = null;
+          if (!isStill()) return;
+          import("@/lib/medals/client")
+            .then(({ checkMedals }) => checkMedals(solve, recordsRef.current))
+            .then((aMedals) => {
+              // Deleted or a new attempt meanwhile: no pop-up.
+              if (aMedals.length === 0 || !isStill() || getDataStore().getSnapshot().solves[0]?.id !== solve.id) return;
+              setMedalNews(aMedals);
+              triggerHaptic("success");
+            })
+            .catch((error: unknown) => getDataStore().logError("Medals", String(error)));
+        }, N_MEDAL_DELAY_MS);
       }
     },
     [queue, setLastSolveId, setTimeText],
@@ -1399,8 +1432,9 @@ export function TimerScreen() {
         {shownRecordNews && <RecordToast news={shownRecordNews} onDismiss={dismissRecordNews} />}
         {/* A goal pop-up waits until the record pop-up is gone. */}
         {goalNews && !shownRecordNews && <GoalToast news={goalNews} onDismiss={dismissGoalNews} />}
-        {/* The sync nudge waits for the record and goal pop-ups. */}
-        {bSyncNudge && !shownRecordNews && !goalNews && (
+        {/* Then the medals. The sync nudge waits for all of them. */}
+        {aMedalNews.length > 0 && !shownRecordNews && !goalNews && <MedalToast aMedals={aMedalNews} onDismiss={dismissMedalNews} />}
+        {bSyncNudge && !shownRecordNews && !goalNews && aMedalNews.length === 0 && (
           <SyncNudge
             onNotNow={() => {
               markNudgeDismissed();

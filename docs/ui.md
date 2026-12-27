@@ -43,6 +43,32 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   Longest flame streak (user request): the highest number the streak badge ever showed in a session
   (`longestSubMeanStreak`, mean of that moment, not today's; docs/timer.md), with its tier; BLD successes in a row
   below. As on the timer, comp sim and MultiBLD have none.
+- **Medals** (user request 2026-12-27, approved prototype; `lib/medals/`, `components/medals/`): the last card of the
+  account page. 14 medals (`medalGroups`, pure), each a quest line that turns the same medal into the next metal, bronze
+  to diamond as the flame tiers. Hard ones start higher (null steps, "starts higher"); the metal is the highest step
+  that is met. The next arc of the ring fills with the progress. "All medals" lists them in groups, a tap opens the
+  steps (tap a metal to see the medal in it) and, for the record medals, a table per event. No medal is about 3x3 alone.
+  Rules: typed and imported solves count (user decision); only competition scrambles for records, averages and
+  flames; Timer Only solves count for Solves, Hours and Every day only; averages within one session or comp sim round.
+  A result far away from the solves around it (accidental tap, `isBelievable`) is no record. The country is that of the
+  record crowns (docs/stats.md); without it the record medals say what is missing. A record or official PR that is
+  beaten later still counts for the solves of its time, as far as this device saw it (`lib/records/past.ts`,
+  `timeroni.recordPast.v1`). Learned cases: the most ever learned at once. Weekly places come from the server (`medals`
+  request, docs/tools.md), kept in `timeroni.medals.v1` and asked for at most every 6 hours, only on the account page.
+  Nothing else is stored or sent: medals are computed from the solves, so deleting solves can take one back.
+  **On the timer**: setting "Show medals on timer" (`bMedalsOnTimer`, off by default, user decision, synced). 0.7 s after
+  a saved solve, only while the timer stands still, the medals with and without it are compared (`checkMedals`; the
+  other sessions' solves are read once) and an upgrade shows as a pop-up after the record and goal pop-ups. The code is
+  loaded only with the setting on.
+- **"Your early days"** (recap, user request 2026-12-27, approved prototype; `lib/recap/`, `components/recap/`): out on
+  31 December 2026 by the device's date (`S_RECAP_DAY`), for everyone with 10 solves in the early days (from the launch,
+  29 November, to the end of 31 December; with an imported history from before that, from the first session on). Until
+  14 January the timer screen invites to it once per device (`RecapGate`, `timeroni.recap2026`, same conditions as the
+  Christmas popup); from then on it stays as a card on the account page. Full-screen story cards (swipe, tap, arrow
+  keys), each only with a number that means something (`recapCards`): first solve, days, solves against time, improvement
+  (first and last 30 solves, 90 needed), distance to the World Record (records known), bests, blind, cubing hour, flames.
+  The ticket can be shared as a picture (`ticketImage.ts`). Puzzle drawings in the colours of the scramble pictures
+  (`PuzzleArt`). The entry in Settings > Updates is planned for the same day (`S_PLANNED_UPDATE`).
 - **PWA / offline**: own small service worker instead of Serwist (Serwist's Turbopack integration pulls
   @swc/core + esbuild-wasm, ~60 MB, to produce the same thing). `app/sw.js/route.ts` is a static route
   that runs at build time, lists `.next/static`, `public/vendor`, `public/icons`, the manifest and the

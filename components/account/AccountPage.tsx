@@ -3,9 +3,12 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { fitFontSize } from "@/components/fitText";
 import { PuzzleIcon } from "@/components/PuzzleIcon";
+import { MedalsCard } from "@/components/medals/MedalsCard";
+import { RecapCard } from "@/components/recap/RecapCard";
 import { AccountCard } from "@/components/settings/AccountCard";
 import { WcaAvatar } from "@/components/settings/WcaAvatar";
 import { getDataStore, useData } from "@/lib/data/client";
+import type { Session, Solve } from "@/lib/db/schema";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
 import { accountOverview, formatLongTime, type AccountOverview } from "@/lib/stats/overview";
 import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
@@ -16,11 +19,20 @@ import { OddFactsCard } from "./OddFactsCard";
 import { formatCount, monthText } from "./parts";
 import { PracticeDays } from "./PracticeDays";
 
+interface Loaded {
+  overview: AccountOverview;
+  /** What the overview was made of. */
+  aSolves: Solve[];
+  aSessions: readonly Session[];
+  nDayStartHour: number;
+  nNow: number;
+}
+
 /** Computed on the device from every stored solve; again when solves or sessions change (sync, another tab). */
-function useOverview(): { overview: AccountOverview | null; bFailed: boolean } {
+function useOverview(): { loaded: Loaded | null; bFailed: boolean } {
   const { status, bSolvesComplete, solves, sessions } = useData();
   const { nDayStartHour } = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
-  const [overview, setOverview] = useState<AccountOverview | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [bFailed, setFailed] = useState(false);
   useEffect(() => {
     if (status !== "ready" || !bSolvesComplete) return;
@@ -29,7 +41,8 @@ function useOverview(): { overview: AccountOverview | null; bFailed: boolean } {
       .getAllSolves()
       .then((aSolves) => {
         if (!bCurrent) return;
-        setOverview(accountOverview(aSolves, sessions, nDayStartHour, Date.now()));
+        const nNow = Date.now();
+        setLoaded({ overview: accountOverview(aSolves, sessions, nDayStartHour, nNow), aSolves, aSessions: sessions, nDayStartHour, nNow });
         setFailed(false);
       })
       .catch((error: unknown) => {
@@ -40,7 +53,7 @@ function useOverview(): { overview: AccountOverview | null; bFailed: boolean } {
       bCurrent = false;
     };
   }, [status, bSolvesComplete, solves, sessions, nDayStartHour]);
-  return { overview, bFailed };
+  return { loaded, bFailed };
 }
 
 /** Name and lifetime numbers. The same height while the solves are read, so nothing below it moves. */
@@ -96,17 +109,23 @@ function Hero({ overview }: { overview: AccountOverview | null }) {
  * numbers, the WCA Sync card, then statistics over all sessions. Works without sign-in; nothing is sent.
  */
 export function AccountPage() {
-  const { overview, bFailed } = useOverview();
+  const { loaded, bFailed } = useOverview();
+  const overview = loaded?.overview ?? null;
   return (
     <>
       <Hero overview={overview} />
       <AccountCard />
+      {loaded && (
+        <ErrorBoundary name="Recap" bCompact>
+          <RecapCard aSolves={loaded.aSolves} aSessions={loaded.aSessions} nDayStartHour={loaded.nDayStartHour} nNow={loaded.nNow} />
+        </ErrorBoundary>
+      )}
       {bFailed && (
         <p role="alert" className="text-sm text-holding">
           Your solves could not be read. Close and open this page to try again.
         </p>
       )}
-      {overview && overview.nCount > 0 && (
+      {loaded && overview && overview.nCount > 0 && (
         <ErrorBoundary name="Account overview" bCompact>
           <div className="grid gap-4 md:grid-cols-2" data-testid="account-stats">
             <PracticeDays overview={overview} />
@@ -114,6 +133,7 @@ export function AccountPage() {
             <CubingClock overview={overview} />
             <EventBests aEvents={overview.aEvents} />
             <OddFactsCard facts={overview.facts} />
+            <MedalsCard aSolves={loaded.aSolves} aSessions={loaded.aSessions} mDays={overview.mDays} />
           </div>
         </ErrorBoundary>
       )}

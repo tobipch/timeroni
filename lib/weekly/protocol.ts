@@ -13,6 +13,8 @@ const N_TIME_MAX_MS = 6 * 3_600_000;
 export const weeklyRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list"), week: z.optional(weekSchema) }),
   z.object({ action: z.literal("event"), week: weekSchema, event: eventSchema }),
+  /** Own places of the finished weeks from `since` on (medals). */
+  z.object({ action: z.literal("medals"), since: z.optional(weekSchema) }),
   /** Shows the scramble of attempt n, which counts from then on (it stays open until it has a result). nCubes: MultiBLD. */
   z.object({ action: z.literal("start"), week: weekSchema, event: eventSchema, n: attemptSchema, nCubes: z.optional(z.number().check(z.int(), z.gte(2), z.lte(N_WEEKLY_MULTI_MAX))) }),
   z.object({
@@ -81,7 +83,13 @@ const eventStateSchema = z.object({
 });
 export type WeeklyEventState = z.infer<typeof eventStateSchema>;
 
-export const weeklyResponseSchema = z.discriminatedUnion("kind", [overviewSchema, eventStateSchema]);
+/** Finished weeks with a result of this person. */
+export const medalWeekSchema = z.object({ nWeek: weekSchema, nTop3: z.number().check(z.int(), z.gte(0)), nWins: z.number().check(z.int(), z.gte(0)) });
+export type MedalWeek = z.infer<typeof medalWeekSchema>;
+const medalsSchema = z.object({ kind: z.literal("medals"), aWeeks: z.array(medalWeekSchema) });
+export type WeeklyMedals = z.infer<typeof medalsSchema>;
+
+export const weeklyResponseSchema = z.discriminatedUnion("kind", [overviewSchema, eventStateSchema, medalsSchema]);
 
 /** Why a request was refused; "record" and "solution" can be corrected and sent again. */
 const A_WEEKLY_ERRORS = ["unavailable", "signin", "rate", "over", "changed", "record", "impossible", "solution", "failed"] as const;

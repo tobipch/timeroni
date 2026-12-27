@@ -15,6 +15,7 @@ import {
   HistoryIcon,
   HourglassIcon,
   ListIcon,
+  MedalIcon,
   PencilIcon,
   PlayCardIcon,
   PlusSquareIcon,
@@ -28,7 +29,7 @@ import {
   TrashIcon,
 } from "@/components/Icons";
 import { useData } from "@/lib/data/client";
-import { firstUseAt, getSeenUpdate, isNewUpdate, markUpdatesSeen, S_LATEST_UPDATE } from "@/lib/updates/seen";
+import { firstUseAt, getSeenUpdate, isNewUpdate, isUpdateOut, latestUpdate, markUpdatesSeen } from "@/lib/updates/seen";
 import { A_UPDATES, N_RECENT_DAYS, type UpdateArea, type UpdateDay, type UpdateIcon } from "@/lib/updates/updates";
 
 const M_ICON: Record<UpdateIcon, ComponentType<SVGProps<SVGSVGElement>>> = {
@@ -46,6 +47,7 @@ const M_ICON: Record<UpdateIcon, ComponentType<SVGProps<SVGSVGElement>>> = {
   history: HistoryIcon,
   hourglass: HourglassIcon,
   list: ListIcon,
+  medal: MedalIcon,
   pencil: PencilIcon,
   play: CirclePlayIcon,
   plus: PlusSquareIcon,
@@ -70,7 +72,7 @@ const M_COLOUR: Record<UpdateArea, string> = {
 
 function Day({ day, bNew }: { day: UpdateDay; bNew: boolean }) {
   const date = new Date(`${day.sDate}T00:00:00`);
-  const bYear = day.sDate.slice(0, 4) !== S_LATEST_UPDATE.slice(0, 4);
+  const bYear = day.sDate.slice(0, 4) !== latestUpdate().slice(0, 4);
   return (
     <section data-testid="update-day">
       <h2 className="mb-2.5 ml-1 text-xl leading-tight font-bold">
@@ -105,13 +107,14 @@ export function UpdatesPage() {
   const [bOlder, setOlder] = useState(false);
   const nFirstUseAt = firstUseAt(data);
   useEffect(() => markUpdatesSeen(), []);
-  const aDays = bOlder ? A_UPDATES : A_UPDATES.slice(0, N_RECENT_DAYS);
+  const aOut = A_UPDATES.filter((day) => isUpdateOut(day.sDate));
+  const aDays = bOlder ? aOut : aOut.slice(0, N_RECENT_DAYS);
   return (
     <div className="flex flex-col gap-[26px] pt-1.5" data-testid="updates">
       {aDays.map((day) => (
         <Day key={day.sDate} day={day} bNew={isNewUpdate(day.sDate, sSeenBefore, nFirstUseAt)} />
       ))}
-      {!bOlder && A_UPDATES.length > N_RECENT_DAYS && (
+      {!bOlder && aOut.length > N_RECENT_DAYS && (
         <button type="button" className="min-h-[50px] rounded-[14px] bg-surface font-semibold text-accent-text" onClick={() => setOlder(true)}>
           Show older updates
         </button>

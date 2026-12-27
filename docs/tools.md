@@ -347,6 +347,8 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
     and the usual one in Timeroni (median of the newest 100 synced solves), better than the record average, or under twice
     the record average without either of them, waits for an admin (`/admin`, "Weekly Competition"); the person is told.
     Admins can also remove a result in the ranking and put it back. The WCA not reachable: these checks are skipped.
+  - Request `medals` (2026-12-27): the finished weeks of the person with places, for the medals (docs/ui.md). Top 3 places and
+    wins count only in events with a result of at least 4 people (`N_MEDAL_PEOPLE`).
   - The competition's times are not added to a session.
 - **Alg Trainer with a smart cube** (user request 2026-12-15, basics of algfolded): 3x3 sets PLL, OLL, COLL,
   ZBLL, CMLL, when a smart cube is connected (docs/timer.md "Smart cube"). The case scramble is followed on the

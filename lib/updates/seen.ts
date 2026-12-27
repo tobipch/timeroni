@@ -2,9 +2,18 @@
  * Which updates this device has seen (Settings > Updates, red dot). Local only, not synced. Kept apart from
  * the list itself: the tab bar needs only the newest date.
  */
+import { dayKey } from "@/lib/stats/daily";
 
-/** Day of the newest entry in updates.ts (a unit test keeps the two equal). */
+/** Day of the newest entry in updates.ts that is not planned for later (a unit test keeps the two equal). */
 export const S_LATEST_UPDATE = "2026-12-27";
+/** A day in updates.ts that comes out later (the recap); nobody sees it before. */
+export const S_PLANNED_UPDATE = "2026-12-31";
+
+/** Is a day of the list out yet, by the local date? */
+export const isUpdateOut = (sDate: string, nNow: number = Date.now()): boolean => sDate <= S_LATEST_UPDATE || sDate <= dayKey(nNow, 0);
+
+/** The newest day of the list that is out. */
+export const latestUpdate = (nNow: number = Date.now()): string => (S_PLANNED_UPDATE > S_LATEST_UPDATE && isUpdateOut(S_PLANNED_UPDATE, nNow) ? S_PLANNED_UPDATE : S_LATEST_UPDATE);
 
 const S_KEY = "timeroni.updates.v1";
 let sCache: string | null = null;
@@ -30,10 +39,11 @@ export function subscribeSeenUpdate(listener: () => void): () => void {
 }
 
 export function markUpdatesSeen(): void {
-  if (getSeenUpdate() >= S_LATEST_UPDATE) return;
-  sCache = S_LATEST_UPDATE;
+  const sLatest = latestUpdate();
+  if (getSeenUpdate() >= sLatest) return;
+  sCache = sLatest;
   try {
-    localStorage.setItem(S_KEY, S_LATEST_UPDATE);
+    localStorage.setItem(S_KEY, sLatest);
   } catch (error: unknown) {
     console.warn("Updates: seen date not saved", error);
   }
@@ -46,7 +56,7 @@ export function markUpdatesSeen(): void {
  */
 export function isNewUpdate(sDate: string, sSeen: string, nFirstUseAt: number): boolean {
   if (sSeen !== "") return sDate > sSeen;
-  return sDate === S_LATEST_UPDATE && new Date(`${sDate}T00:00:00`).getTime() > nFirstUseAt;
+  return sDate === latestUpdate() && new Date(`${sDate}T00:00:00`).getTime() > nFirstUseAt;
 }
 
 /** Creation time of the oldest session; Infinity without sessions (still loading). */
