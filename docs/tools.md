@@ -123,7 +123,10 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   set's default choice), **5x5 L2E** 13
   (speedcubedb; only the case is scrambled: the case's set-up from solved with random U turns around it, no
   3x3 scramble on top, user decision), **FTO TCP** 18 (user's document; our own diagrams, its images are not
-  copied; recognition text kept as note; set-up from solved with random U turns). FTO L3T and Square-1 OBL were left out
+  copied; recognition text kept as note; set-up from solved with random U turns; since
+  2026-12-28 the sheet "FTO TCP (YOT)" adds 17 alternatives after the unchanged defaults (user request): the same turns
+  held differently count as another algorithm, other brackets or R2 for R' do not; one sheet entry, case 12 here, its #7,
+  solved nothing with {L,D} and is listed with {R,D}, which does). FTO L3T and Square-1 OBL were left out
   (no sheet). Data in `lib/algs/data/{skns,skeg2,l2e,tcp}.ts` and `*Algs.ts`, written once by
   a throw-away script from the sheets and speedcubedb; edit the files directly.
   Skewb model (`lib/algs/skewb.ts`): sheet notation R / B / F / L = top corners, r / b / f / l the bottom

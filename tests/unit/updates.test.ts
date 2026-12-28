@@ -52,13 +52,13 @@ describe("new updates", () => {
   it("a planned day comes out on its date", () => {
     const nDay = new Date("2026-12-31T00:00:00").getTime();
     expect(isUpdateOut("2026-12-31", nDay - 1)).toBe(false);
-    expect(latestUpdate(nDay - 1)).toBe("2026-12-27");
+    expect(latestUpdate(nDay - 1)).toBe("2026-12-28");
     expect(isUpdateOut("2026-12-31", nDay)).toBe(true);
     expect(latestUpdate(nDay)).toBe("2026-12-31");
     // A wrong clock of the device hides nothing that is out.
-    expect(isUpdateOut("2026-12-27", 0)).toBe(true);
+    expect(isUpdateOut("2026-12-28", 0)).toBe(true);
     markUpdatesSeen();
-    expect(getSeenUpdate()).toBe("2026-12-27");
+    expect(getSeenUpdate()).toBe("2026-12-28");
     vi.setSystemTime(nDay);
     markUpdatesSeen();
     expect(getSeenUpdate()).toBe("2026-12-31");

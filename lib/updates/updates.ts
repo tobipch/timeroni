@@ -58,6 +58,10 @@ export const A_UPDATES: readonly UpdateDay[] = [
     aItems: [{ icon: "card", area: "app", sName: "Your early days", sText: "Your first weeks with Timeroni as a short story, with a ticket to share. Tap the top row in Settings." }],
   },
   {
+    sDate: "2026-12-28",
+    aItems: [{ icon: "cube", area: "tools", sName: "More FTO algorithms", sText: "17 more algorithms for the TCP cases in the Alg Trainer. Tap a case in Algs to pick yours." }],
+  },
+  {
     sDate: "2026-12-27",
     aItems: [
       { icon: "crown", area: "app", sName: "Official PRs", sText: "A PR at a competition in an event you practised? The timer congratulates you and shows your practice. Needs WCA sign-in." },

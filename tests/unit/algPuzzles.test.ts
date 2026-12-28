@@ -194,6 +194,18 @@ describe("FTO model", () => {
     expect(applyFtoScramble("Rw")).toBeNull();
   });
 
+  it("lists the second sheet's TCP algorithms after the default, none of them twice", async () => {
+    const aCases = await casesOf(getAlgSet("tcp"));
+    expect(aCases.map((c) => c.aAlgs.length)).toEqual([3, 3, 2, 2, 2, 2, 3, 1, 2, 1, 2, 3, 4, 1, 1, 1, 1, 1]);
+    // Brackets do not count, and R2 is the same turn as R'.
+    const same = (sAlg: string) => {
+      const parsed = parseFto(sAlg);
+      if ("sBad" in parsed) throw new Error(sAlg);
+      return JSON.stringify(parsed.aMoves.map((m) => ("aRot" in m ? m : { ...m, n: (m.n + 3) % 3 })));
+    };
+    for (const c of aCases) expect(new Set(c.aAlgs.map(same)).size, c.sName).toBe(c.aAlgs.length);
+  });
+
   it("sets up each TCP case exactly with face turns, and draws the top half", async () => {
     const set = getAlgSet("tcp");
     const rand = seeded(5);
