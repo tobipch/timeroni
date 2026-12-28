@@ -1,6 +1,6 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { backgroundVersion, loadBackground, subscribeBackground } from "@/lib/platform/backgroundImage";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
 
@@ -41,7 +41,8 @@ export function BackgroundLayer() {
   const bOn = bWanted && sUrl !== null && (settings.bgScope === "all" || sPath === "/");
   const nDim = settings.nBgDim;
   const nCards = settings.nBgCardOpacity;
-  useEffect(() => {
+  // Before the first paint of the new tab: iOS picks the status bar's colour when its frame appears (PageMain).
+  useLayoutEffect(() => {
     const elRoot = document.documentElement;
     if (!bOn) {
       delete elRoot.dataset.bgOn;

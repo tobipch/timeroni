@@ -487,7 +487,8 @@ html[data-tool] :is(.app-nav, .app-banners) {
   .christmas-flake {
     animation: christmas-snow linear infinite;
   }
-  .page-enter {
+  /* Never the filled frame: iOS picks the status bar's colour once, when the frame appears. */
+  .page-enter :is(.page-frame > .page-pad, .timer-root) {
     animation: page-enter 160ms ease-out;
   }
   .nav-capsule {

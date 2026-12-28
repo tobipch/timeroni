@@ -200,6 +200,20 @@ test("Theme presets recolour the app (also before the first paint); a background
   // After a reload the stored picture comes back.
   await page.reload();
   await expect(page.getByTestId("bg-layer")).toBeVisible();
+  // iOS picks the status bar's colour when the frame of a tab appears: filled and opaque from the first moment.
+  await page.evaluate(() => {
+    const aSeen: string[] = [];
+    (window as unknown as { aSeen: string[] }).aSeen = aSeen;
+    new MutationObserver(() => {
+      const elFrame = document.querySelector(".page-frame");
+      if (!elFrame || aSeen.length > 0) return;
+      let nOpacity = 1;
+      for (let el: Element | null = elFrame; el; el = el.parentElement) nOpacity *= Number(getComputedStyle(el).opacity);
+      aSeen.push(`${getComputedStyle(elFrame).backgroundColor === getComputedStyle(document.documentElement).backgroundColor} ${nOpacity}`);
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await page.getByRole("link", { name: "Times" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { aSeen: string[] }).aSeen)).toEqual(["true 1"]);
   await openSettings(page, "Appearance");
   await expect(page.getByTestId("bg-layer")).toHaveCount(0);
   await page.getByLabel("Show On").selectOption("all");

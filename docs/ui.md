@@ -325,7 +325,10 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   fixed frame that scrolls itself, iOS painted a black band there, while on the timer the background shows
   through up to the camera (user report 2026-12-07). While no background image shows, the frame has the page's
   background colour (`.page-frame`): with a see-through frame the status bar over Times was teal, a colour the app does
-  not have, most likely kept from the timer's background picture (user report 2026-12-24; to confirm on the iPhone).
+  not have, kept from the timer's background picture (user report 2026-12-24). iOS picks the colour only when a fixed
+  element appears, so the frame is opaque from its first paint: the fade after a tab change runs on the layer inside,
+  and `html[data-bg-on]` changes in a layout effect (second report 2026-12-28, the bar had stayed blue; to confirm on the
+  iPhone).
 - Lighthouse PWA category no longer exists (removed in Lighthouse 12); installability is checked with
   Chrome's `Page.getInstallabilityErrors` in `tests/e2e/pwa.spec.ts`, offline start is tested there too.
 - **Bug hunt round 2 (2026-12-17)**: Times trash and selection mode are URL hash views (`/times#trash`,
