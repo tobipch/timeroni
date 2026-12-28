@@ -209,11 +209,13 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   `lib/timer/stackmat.ts` (own code, pure): signal steps instead of levels (audio inputs block direct current), both polarities, 1200 baud
   8N1, checksum. `StackmatTracker` turns the repeated states into the GAN timer's packets, so machine and rules are those of
   the Bluetooth timer (`ext-*`): the timer's own time is saved, the screen cannot stop it, not in Typing mode.
-  Running is taken from the status or from the time going up (some timers always send the same status). A time
+  One packet alone never starts or stops anything (user report 2026-12-28, phantom starts with a real G5 when switching
+  windows): running = the time goes up over two packets, stop = the same time twice (the status alone is no proof; some timers always
+  send the same one). Back at 0 without a stop (`ext-reset`) ends the attempt unsaved instead of running on. A time
   that was on the timer before connecting is no solve. One second without a packet = no signal: the input keeps
-  listening and the screen can stop the attempt. The next visit reconnects silently where the browser
+  listening and the screen can stop the attempt (`bLost`); if the signal comes back first, the timer's stop still counts. The next visit reconnects silently where the browser
   remembers the permission; else the header icon does it (shown after the first connection). `Permissions-Policy`
-  allows the microphone for this origin only. Tested with a made-up signal only, not with a real timer yet.
+  allows the microphone for this origin only. Works with a real G5 on a MacBook (Edge, USB audio adapter), iPhone and iPad (user report 2026-12-28).
 - **Smart cube** (user request 2026-12-15; Timeroni addition, modelled on Tobi's algfolded): GAN (Gen 2-4, names
   GAN / MG / AiCube = MoYu AI 2023) and MoYu (WCU_MY32) cubes, "Smart Cube" section in Settings > Bluetooth (same
   greying rules as the timer). Libraries: gan-web-bluetooth (GAN) and btcube-web 1.1.5 (MoYu), both MIT, the versions

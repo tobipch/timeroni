@@ -12,6 +12,8 @@ const S_STATUSES = "IA SLRC";
 const N_BAUD = 1200;
 /** Quietest signal step that counts (full scale = 2); below it an open input only hisses. */
 const N_MIN_STEP = 0.01;
+/** The time rises about 0.1 s per packet and a second without packets is a lost signal: a larger jump is no running timer. */
+const N_MAX_RISE_MS = 1500;
 /** A step this large means that something is playing into the input. */
 const N_SOUND_STEP = 0.05;
 
@@ -136,44 +138,76 @@ export class StackmatDecoder {
   }
 }
 
+/** The Bluetooth timer's packets, and "reset": the running timer is back at 0 without a stop. */
+export type StackmatEvent = GanPacket | { state: "reset"; nTimeMs?: undefined };
+
 /**
- * Turns the repeated states into events, in the form of the Bluetooth timer's packets. Running is taken from the status and
- * from the time going up: with a hand on one pad, and on some timers always, the status does not say it.
+ * Turns the repeated states into events. One packet alone never starts or stops anything (user report 2026-12-28: phantom
+ * starts): running needs a time that goes up over two packets, a stop needs the same time twice. The time is the
+ * timer's own, so waiting for the second packet (about 0.1 s) changes no result. The status alone says little: with
+ * a hand on one pad, and on some timers always, it does not tell that the timer runs.
  */
 export class StackmatTracker {
   private last: StackmatPacket | null = null;
   private bRunning = false;
+  /** Packets in a row that look like running, and whether the time went up among them. */
+  private nRunPackets = 0;
+  private bRose = false;
+  /** The timer really stood at 0 (seen twice). */
+  private bAtZero = false;
+  /** The time jumped up from there: standing still now, it is the solve of a missed start. */
+  private bFromZero = false;
   private hands: "off" | "on" | "ready" = "off";
 
-  push(packet: StackmatPacket): GanPacket[] {
+  push(packet: StackmatPacket): StackmatEvent[] {
     const last = this.last;
     this.last = packet;
     const { sStatus, nTimeMs } = packet;
     const bUp = last !== null && nTimeMs > last.nTimeMs;
-    const bStopStatus = sStatus === "S" && last?.sStatus !== "S";
-    const bRuns = sStatus === " " || (bUp && !bStopStatus);
-    if (bRuns) {
-      this.hands = "off";
-      if (this.bRunning) return [];
+    if (bUp || (sStatus === " " && nTimeMs > 0)) {
+      this.nRunPackets++;
+      if (bUp && nTimeMs - last.nTimeMs <= N_MAX_RISE_MS) this.bRose = true;
+      if (this.bAtZero) this.bFromZero = true;
+      this.bAtZero = false;
+      if (this.bRunning || this.nRunPackets < 2 || !this.bRose) return [];
       this.bRunning = true;
+      this.hands = "off";
       return [{ state: "running", nTimeMs }];
     }
-    // The second case: the start was missed. A time that was there before connecting is never a new solve.
-    const bStopped = nTimeMs > 0 && (this.bRunning || (bUp && last.nTimeMs === 0));
-    this.bRunning = false;
-    if (bStopped) return [{ state: "stopped", nTimeMs }];
-    return this.moveHands(nTimeMs === 0 && sStatus === "A" ? "ready" : nTimeMs === 0 && sStatus === "C" ? "on" : "off");
+    this.nRunPackets = 0;
+    this.bRose = false;
+    const bSame = last?.nTimeMs === nTimeMs;
+    if (nTimeMs > 0) {
+      if (!bSame) return [];
+      const bStopped = this.bRunning || this.bFromZero;
+      this.bRunning = false;
+      this.bFromZero = false;
+      if (!bStopped) return this.moveHands("off");
+      this.hands = "off";
+      return [{ state: "stopped", nTimeMs }];
+    }
+    this.bFromZero = false;
+    this.bAtZero = bSame;
+    if (this.bRunning) {
+      if (!bSame) return [];
+      this.bRunning = false;
+      return [{ state: "reset" }];
+    }
+    return this.moveHands(sStatus === "A" ? "ready" : sStatus === "C" ? "on" : "off");
   }
 
-  /** The signal is gone: what comes next is a new beginning. */
-  reset() {
+  /** The signal is gone. A running attempt is remembered: its stop or reset still counts when the signal is back. */
+  lost() {
     this.last = null;
-    this.bRunning = false;
+    this.nRunPackets = 0;
+    this.bRose = false;
+    this.bFromZero = false;
+    this.bAtZero = false;
     this.hands = "off";
   }
 
   /** Before a start only: a timer that still shows a time has to be reset first. */
-  private moveHands(next: "off" | "on" | "ready"): GanPacket[] {
+  private moveHands(next: "off" | "on" | "ready"): StackmatEvent[] {
     const before = this.hands;
     this.hands = next;
     if (next === before) return [];

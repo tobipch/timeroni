@@ -21,7 +21,7 @@ import { playInspectionAlert, unlockAudio } from "@/lib/platform/audio";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { connectBtTimer, onBtTimerPacket, useBtTimer } from "@/lib/platform/btTimer";
 import { connectStackmat, onStackmatPacket, useStackmat } from "@/lib/platform/stackmat";
-import type { GanPacket } from "@/lib/timer/ganProtocol";
+import type { StackmatEvent } from "@/lib/timer/stackmat";
 import { onSmartCubeEvent, reconnectSmartCube, setSmartCubeScramble, smartCubeMode, useSmartCube } from "@/lib/platform/smartCube";
 import { SmartCubeLine } from "./SmartCubeLine";
 import { checkGoals, type GoalNews } from "@/lib/goals/client";
@@ -693,6 +693,9 @@ export function TimerScreen() {
           if (prev.phase === "countdown") {
             // Resume cancelled: the solve stays as it was.
             resumeRef.current = null;
+          }
+          if (prev.phase === "countdown" || prev.phase === "running") {
+            // Running: a Stackmat went back to 0 without a stop, nothing is saved.
             queue.resume();
             getDataStore().resume();
           }
@@ -904,7 +907,7 @@ export function TimerScreen() {
       dropGesture();
     };
     // Bluetooth timer (GAN) and Stackmat: its hands and its own time drive the attempt; ignored while nothing may start.
-    const onTimerPacket = (packet: GanPacket, t: number) => {
+    const onTimerPacket = (packet: StackmatEvent, t: number) => {
       const phase = machineRef.current.phase;
       if ((phase === "idle" || phase === "result") && !canStart()) return;
       switch (packet.state) {
@@ -924,6 +927,9 @@ export function TimerScreen() {
           break;
         case "stopped":
           if (packet.nTimeMs !== undefined) dispatch({ type: "ext-stop", t, nTimeMs: packet.nTimeMs });
+          break;
+        case "reset":
+          dispatch({ type: "ext-reset" });
           break;
         case "idle":
         case "finished":

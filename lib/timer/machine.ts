@@ -43,8 +43,11 @@ export type TimerState =
   | { phase: "inspecting"; pointers: Pointers; nInspectionStart: number }
   | { phase: "holding"; pointers: Pointers; nHoldStart: number; nInspectionStart: number | null }
   | { phase: "ready"; pointers: Pointers; nInspectionStart: number | null }
-  /** bExternal: a Bluetooth timer started the attempt and only it stops it (screen presses still split phases). */
-  | { phase: "running"; pointers: Pointers; nStart: number; inspectionPenalty: Penalty; splits: readonly number[]; bExternal?: boolean }
+  /**
+   * bExternal: a connected timer (Bluetooth, Stackmat) started the attempt and only it stops it (screen presses still split
+   * phases). bLost: its connection is gone, so the screen can stop it too.
+   */
+  | { phase: "running"; pointers: Pointers; nStart: number; inspectionPenalty: Penalty; splits: readonly number[]; bExternal?: boolean; bLost?: boolean }
   /** Resume: the timer runs on from nTimeMs once the countdown is over; a press cancels it. */
   | { phase: "countdown"; pointers: Pointers; nCountdownStart: number; nTimeMs: number; penalty: Penalty }
   | { phase: "stopped"; pointers: Pointers; result: SolveResult }
@@ -63,13 +66,14 @@ export type TimerEvent =
   | { type: "reset" }
   /** Resume a stopped single-phase attempt: countdown from t, then the timer runs on from nTimeMs. */
   | { type: "resume"; t: number; nTimeMs: number; penalty: Penalty }
-  /** Bluetooth timer (GAN): hands on its pads, hands lifted before it was ready, ready, started, stopped, gone. */
+  /** Bluetooth timer (GAN): hands on its pads, hands lifted before it was ready, ready, started, stopped, gone; reset: back at 0 while running. */
   | { type: "ext-hands-on"; t: number }
   | { type: "ext-hands-off" }
   | { type: "ext-ready" }
   | { type: "ext-start"; t: number }
   | { type: "ext-stop"; t: number; nTimeMs: number }
   | { type: "ext-detach" }
+  | { type: "ext-reset" }
   /** Smart cube: the first turn after the scramble starts the attempt, the solved cube stops it (at the turn's time). */
   | { type: "cube-start"; t: number }
   | { type: "cube-stop"; t: number };
@@ -166,11 +170,12 @@ function externalTransition(state: TimerState, event: ExternalEvent, config: Tim
     }
     case "ext-detach":
       if (state.phase === "running" && state.bExternal) {
-        const next = { ...state };
-        delete next.bExternal;
-        return next;
+        return state.bLost ? state : { ...state, bLost: true };
       }
       return detachHands(state, bAttached);
+    case "ext-reset":
+      // The timer has no time any more: there is nothing to save.
+      return state.phase === "running" && state.bExternal ? { phase: "idle", pointers: state.pointers } : state;
   }
 }
 
@@ -243,7 +248,7 @@ function cubeTransition(state: TimerState, event: CubeEvent, config: TimerConfig
     if (state.phase === "inspecting") return startRunning(event.t, state.nInspectionStart);
     return state;
   }
-  if (state.phase !== "running" || state.bExternal || event.t < state.nStart) return state;
+  if (state.phase !== "running" || (state.bExternal && !state.bLost) || event.t < state.nStart) return state;
   const nStart = state.nStart;
   const result: SolveResult = {
     nTimeMs: truncateSingle(event.t - nStart),
@@ -343,7 +348,7 @@ export function transition(state: TimerState, event: TimerEvent, config: TimerCo
           if (state.splits.length + 1 < config.nPhases) {
             return { ...state, pointers, splits: [...state.splits, event.t] };
           }
-          if (state.bExternal) return { ...state, pointers };
+          if (state.bExternal && !state.bLost) return { ...state, pointers };
           // Stop on the press itself; the finger must lift before anything else happens.
           const nStart = state.nStart;
           const phasesMs = config.nPhases > 1 ? [...state.splits, event.t].map((t) => truncateSingle(t - nStart)) : null;

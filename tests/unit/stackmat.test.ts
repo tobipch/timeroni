@@ -71,17 +71,14 @@ describe("Stackmat events", () => {
     const tracker = new StackmatTracker();
     expect(run(tracker, ["I", 0], ["L", 0], ["C", 0], ["C", 0])).toEqual([{ state: "hands-on" }]);
     expect(run(tracker, ["A", 0], ["A", 0])).toEqual([{ state: "get-set" }]);
-    expect(run(tracker, [" ", 90], [" ", 190], ["L", 290], ["L", 390])).toEqual([{ state: "running", nTimeMs: 90 }]);
+    expect(run(tracker, [" ", 90])).toEqual([]);
+    expect(run(tracker, [" ", 190], ["L", 290], ["L", 390])).toEqual([{ state: "running", nTimeMs: 190 }]);
     // Both hands stop it; the first packet may still have the time going up.
     expect(run(tracker, ["C", 450])).toEqual([]);
     expect(run(tracker, ["C", 450])).toEqual([{ state: "stopped", nTimeMs: 450 }]);
     // Shown until the reset: neither hands nor repeats are a new solve.
     expect(run(tracker, ["S", 450], ["C", 450], ["A", 450], ["S", 450], ["I", 0])).toEqual([]);
     expect(run(tracker, ["A", 0], ["I", 0])).toEqual([{ state: "hands-on" }, { state: "get-set" }, { state: "hands-off" }]);
-  });
-
-  it("the stop status ends it at once", () => {
-    expect(run(new StackmatTracker(), [" ", 90], ["S", 180])).toEqual([{ state: "running", nTimeMs: 90 }, { state: "stopped", nTimeMs: 180 }]);
   });
 
   it("ready falls back to hands on without a new event", () => {
@@ -91,22 +88,48 @@ describe("Stackmat events", () => {
   it("timers that always send the same status are read from the time", () => {
     for (const sStatus of ["S", "I"]) {
       expect(run(new StackmatTracker(), [sStatus, 0], [sStatus, 100], [sStatus, 200], [sStatus, 250], [sStatus, 250], [sStatus, 250])).toEqual([
-        { state: "running", nTimeMs: 100 },
+        { state: "running", nTimeMs: 200 },
         { state: "stopped", nTimeMs: 250 },
       ]);
     }
   });
 
-  it("a missed start still gives the solve; a time from before connecting does not", () => {
-    expect(run(new StackmatTracker(), ["A", 0], ["S", 900])).toEqual([{ state: "hands-on" }, { state: "get-set" }, { state: "stopped", nTimeMs: 900 }]);
-    const tracker = new StackmatTracker();
-    expect(run(tracker, ["S", 12_340], ["S", 12_340])).toEqual([]);
-    run(tracker, ["I", 0], [" ", 100]);
-    tracker.reset();
-    expect(run(tracker, ["S", 5000], ["S", 5000])).toEqual([]);
+  it("a single wrong packet starts and stops nothing (phantom starts)", () => {
+    for (const wrong of [[" ", 0], [" ", 70], ["I", 4000], ["S", 4000]] as [string, number][]) {
+      expect(run(new StackmatTracker(), ["I", 0], ["I", 0], wrong, ["I", 0], wrong, ["I", 0])).toEqual([]);
+      expect(run(new StackmatTracker(), ["S", 3170], ["S", 3170], wrong, ["S", 3170], ["S", 3170])).toEqual([]);
+    }
+    expect(run(new StackmatTracker(), ["S", 3170], ["S", 3170], ["S", 0], ["I", 3170], ["I", 3170])).toEqual([]);
+    // A timer that says "running" but stands still.
+    expect(run(new StackmatTracker(), ["I", 0], [" ", 0], [" ", 0], ["I", 0])).toEqual([]);
+    expect(run(new StackmatTracker(), [" ", 3170], [" ", 3170], [" ", 3170])).toEqual([]);
+    // In a real solve neither.
+    expect(run(new StackmatTracker(), ["A", 0], [" ", 100], [" ", 200], ["I", 0], [" ", 400], ["S", 50], [" ", 600], ["S", 700], ["S", 700])).toEqual([
+      { state: "hands-on" },
+      { state: "get-set" },
+      { state: "running", nTimeMs: 200 },
+      { state: "stopped", nTimeMs: 700 },
+    ]);
   });
 
-  it("a reset without a stop is no solve", () => {
-    expect(run(new StackmatTracker(), [" ", 100], ["I", 0])).toEqual([{ state: "running", nTimeMs: 100 }]);
+  it("a missed start still gives the solve; a time from before connecting does not", () => {
+    expect(run(new StackmatTracker(), ["A", 0], ["A", 0], ["S", 900], ["S", 900], ["S", 900])).toEqual([{ state: "hands-on" }, { state: "get-set" }, { state: "stopped", nTimeMs: 900 }]);
+    expect(run(new StackmatTracker(), ["S", 12_340], ["S", 12_340])).toEqual([]);
+  });
+
+  it("back at 0 without a stop ends the attempt", () => {
+    const tracker = new StackmatTracker();
+    expect(run(tracker, ["I", 0], [" ", 100], [" ", 200], ["I", 0], ["I", 0], ["C", 0])).toEqual([{ state: "running", nTimeMs: 200 }, { state: "reset" }, { state: "hands-on" }]);
+  });
+
+  it("the signal drops out: the stop or reset still counts afterwards, an old time does not", () => {
+    for (const [end, event] of [[["S", 5000], { state: "stopped", nTimeMs: 5000 }], [["I", 0], { state: "reset" }]] as const) {
+      const tracker = new StackmatTracker();
+      run(tracker, ["I", 0], [" ", 100], [" ", 200]);
+      tracker.lost();
+      expect(run(tracker, [...end], [...end], [...end])).toEqual([event]);
+      tracker.lost();
+      expect(run(tracker, ["S", 5000], ["S", 5000])).toEqual([]);
+    }
   });
 });

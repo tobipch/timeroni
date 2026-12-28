@@ -76,7 +76,10 @@ describe("timer machine with a Bluetooth timer", () => {
     const pressed = run([{ type: "press", t: 900, id: "a" }], cfg, running);
     expect(pressed.phase).toBe("running");
     const detached = run([{ type: "release", t: 950, id: "a" }, detach], cfg, pressed);
-    expect(detached).toEqual({ phase: "running", pointers: [], nStart: 500, inspectionPenalty: "none", splits: [] });
+    expect(detached).toEqual({ phase: "running", pointers: [], nStart: 500, inspectionPenalty: "none", splits: [] , bExternal: true, bLost: true });
+    expect(run([detach], cfg, detached)).toBe(detached);
+    // The connection comes back before anyone stopped it: the timer's stop counts.
+    expect(run([stop(9000, 8000)], cfg, detached)).toMatchObject({ phase: "result", result: { nTimeMs: 8000 } });
     expect(run([{ type: "press", t: 2000, id: "a" }], cfg, detached).phase).toBe("stopped");
   });
 
@@ -128,6 +131,16 @@ describe("timer machine with a Bluetooth timer", () => {
     const result = run([stop(1000, 500)], cfg, running);
     expect(run([stop(2000, 500), start(3000)], cfg, result).phase).toBe("running");
     expect(run([stop(2000, 500)], cfg, result)).toBe(result);
+  });
+
+  it("back at 0 without a stop ends the attempt unsaved; one from the screen goes on", () => {
+    const reset: TimerEvent = { type: "ext-reset" };
+    expect(run([start(100), reset])).toEqual({ phase: "idle", pointers: [] });
+    expect(run([start(100), detach, reset])).toEqual({ phase: "idle", pointers: [] });
+    expect(run([reset])).toBe(initialTimerState);
+    const own = run([{ type: "press", t: 0, id: "a" }, { type: "release", t: 900, id: "a" }]);
+    expect(own.phase).toBe("running");
+    expect(run([reset], cfg, own)).toBe(own);
   });
 
   it("a missed start after too long an inspection is a DNF", () => {

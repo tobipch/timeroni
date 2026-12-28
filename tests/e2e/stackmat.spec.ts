@@ -92,6 +92,31 @@ test("a Stackmat on the audio input connects in Settings and its time is saved",
   await stackmat(page, "C");
   await expectPhase(page, "holding");
 
+  // Back at 0 without a stop: the attempt ends, nothing is saved and the timer does not run on (phantom starts).
+  await stackmat(page, "A");
+  await stackmat(page, " ");
+  await expectPhase(page, "running");
+  await stackmat(page, "I");
+  await expectPhase(page, "idle");
+  await expect(page.getByTestId("time")).toHaveText("12.345");
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
+  await expect(page.getByTestId("scramble")).toBeVisible();
+
+  // The signal drops out during a solve and comes back: the timer's stop still counts.
+  await stackmat(page, "A");
+  await stackmat(page, " ");
+  await expectPhase(page, "running");
+  await stackmat(page, null);
+  await page.waitForTimeout(1500);
+  await expectPhase(page, "running");
+  await stackmat(page, "S", 9876);
+  await expectPhase(page, "result");
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 2");
+  await expect(page.getByTestId("time")).toHaveText("9.876");
+  await stackmat(page, "I");
+  await stackmat(page, "C");
+  await expectPhase(page, "holding");
+
   // Switched off: the hold ends, the input keeps listening and hears the timer again.
   await stackmat(page, null);
   await expect(page.getByRole("button", { name: "Stackmat: no signal yet" })).toBeVisible();

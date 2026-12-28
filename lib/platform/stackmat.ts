@@ -5,8 +5,7 @@
  * browser remembers the permission.
  */
 import { useSyncExternalStore } from "react";
-import type { GanPacket } from "@/lib/timer/ganProtocol";
-import { StackmatDecoder, StackmatTracker } from "@/lib/timer/stackmat";
+import { StackmatDecoder, StackmatTracker, type StackmatEvent } from "@/lib/timer/stackmat";
 
 /** waiting: the input is open, but no timer is heard. */
 type StackmatStatus = "off" | "connecting" | "waiting" | "connected";
@@ -31,7 +30,7 @@ export interface StackmatSnapshot {
 }
 
 /** t: time of arrival (performance.now()). */
-type StackmatListener = (packet: GanPacket, t: number) => void;
+type StackmatListener = (packet: StackmatEvent, t: number) => void;
 
 /** The chosen input's id; the key exists only after a first connection. */
 const S_REMEMBER_KEY = "timeroni.stackmat";
@@ -140,7 +139,7 @@ async function openInput(sInputId: string, bCurrent: () => boolean): Promise<voi
       for (const event of tracker.push(packet)) for (const listener of packetListeners) listener(event, t);
     },
     (bSound) => {
-      tracker.reset();
+      tracker.lost();
       if (snapshot.status !== "waiting" || snapshot.bSound !== bSound) set({ status: "waiting", bSound });
     },
   );
