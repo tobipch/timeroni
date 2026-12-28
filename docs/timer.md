@@ -119,6 +119,10 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   has no Enter key, so on touch devices closing the keyboard ("Done") saves a typed time too (user request
   2026-12-20); 150 ms later and only while the page is visible, so an app switch saves nothing. On desktop a
   click elsewhere keeps the text. An empty field saves nothing (no error); Android shows "Done" (`enterKeyHint`).
+- **Typing button** (user feedback 2026-12-28): General > "Show typing button" (off by default, user decision: the header
+  must not get crowded) adds a keyboard button to the timer header that switches Timer Mode; accent = typing. At a
+  computer the field takes the focus. Not in multiphase, FMC and MultiBLD. Timer Mode is no longer synced (typing at
+  the computer, the touch timer on the phone). Opening the field with a digit key was dropped: 1 / 2 / 3 set penalties.
 - **Resume a solve** (user request 2026-12-19, idea of a friend: ticket check on the train during 5BLD; not in
   CubeTime): pausing is a normal stop. The penalty bar then has a play icon after OK (option A of the mockups:
   small, like the other buttons; only for the newest solve of a single-phase timed session, with a time, not
@@ -189,6 +193,20 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   still split multiphase phases); a start or stop it reports is taken even if earlier events were lost; it never
   stops an attempt started on the screen. Inspection: tap the screen as usual, then hands on the timer (penalty
   from the start event); hands on without inspection skip it. If the timer drops out mid-solve, the screen can stop.
+- **Stackmat by cable** (user feedback 2026-12-28; Timeroni addition): Speed Stacks G5 and other Stackmat timers with a data
+  port on the computer's audio input, as in csTimer. Own settings group "Stackmat" below Bluetooth
+  (`components/settings/StackmatSettings.tsx`): Connect asks for the microphone, "Audio Input" picks the input
+  (remembered with the connection in `timeroni.stackmat`), and while no timer is heard the page says whether the input
+  is silent or hears something else. `lib/platform/stackmat.ts` opens the input without the browser's voice
+  filters; `public/worklets/stackmat.js` (a file, the CSP allows no blob: scripts; precached) hands the samples to
+  `lib/timer/stackmat.ts` (own code, pure): signal steps instead of levels (audio inputs block direct current), both polarities, 1200 baud
+  8N1, checksum. `StackmatTracker` turns the repeated states into the GAN timer's packets, so machine and rules are those of
+  the Bluetooth timer (`ext-*`): the timer's own time is saved, the screen cannot stop it, not in Typing mode.
+  Running is taken from the status or from the time going up (some timers always send the same status). A time
+  that was on the timer before connecting is no solve. One second without a packet = no signal: the input keeps
+  listening and the screen can stop the attempt. The next visit reconnects silently where the browser
+  remembers the permission; else the header icon does it (shown after the first connection). `Permissions-Policy`
+  allows the microphone for this origin only. Tested with a made-up signal only, not with a real timer yet.
 - **Smart cube** (user request 2026-12-15; Timeroni addition, modelled on Tobi's algfolded): GAN (Gen 2-4, names
   GAN / MG / AiCube = MoYu AI 2023) and MoYu (WCU_MY32) cubes, "Smart Cube" section in Settings > Bluetooth (same
   greying rules as the timer). Libraries: gan-web-bluetooth (GAN) and btcube-web 1.1.5 (MoYu), both MIT, the versions

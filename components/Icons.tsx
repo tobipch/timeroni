@@ -536,6 +536,26 @@ export function BluetoothIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Stackmat timer: the mat's bar with its display between two pads (own drawing). */
+export function StackmatIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="24" height="24" {...props}>
+      <rect x="2.5" y="7" width="19" height="10" rx="3" />
+      <path d="M8 7v10M16 7v10M11 12h2" />
+    </Icon>
+  );
+}
+
+/** Keyboard (typing button on the timer). */
+export function KeyboardIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="24" height="24" {...props}>
+      <rect x="2.5" y="6" width="19" height="12.5" rx="2.5" />
+      <path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8 14.7h8" />
+    </Icon>
+  );
+}
+
 /** Pushpin (pinned sessions in the quick switch). */
 export function PinIcon(props: SVGProps<SVGSVGElement>) {
   return (

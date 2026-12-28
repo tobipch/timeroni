@@ -1,6 +1,6 @@
 "use client";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { BluetoothIcon, BubbleIcon, ChevronRightIcon, CloudUpIcon, ContrastIcon, DownloadIcon, InfoCircleIcon, MegaphoneIcon, PlayCardIcon, SlidersIcon } from "@/components/Icons";
+import { BluetoothIcon, BubbleIcon, ChevronRightIcon, CloudUpIcon, ContrastIcon, DownloadIcon, InfoCircleIcon, MegaphoneIcon, PlayCardIcon, SlidersIcon, StackmatIcon } from "@/components/Icons";
 import { FeedbackSheet } from "@/components/feedback/FeedbackSheet";
 import { InstallGuide } from "@/components/shell/InstallGuide";
 import { useUnseenUpdate } from "@/components/updates/useUnseenUpdate";
@@ -135,6 +135,9 @@ export function SettingsOverview() {
         </Row>
         <Row group="bluetooth" sClassName={S_ROW} icon={<Square sBg="bg-[#1f5fbf]"><BluetoothIcon /></Square>}>
           Bluetooth
+        </Row>
+        <Row group="stackmat" sClassName={S_ROW} icon={<Square sBg="bg-[#1f7a5c]"><StackmatIcon /></Square>}>
+          Stackmat
         </Row>
       </div>
       <div className={`${S_LIST} divide-y divide-surface-2`}>

@@ -117,6 +117,8 @@ export const settingsSchema = z.object({
   bMedalsOnTimer: z.catch(z.boolean(), false),
   /** CubeTime "Show zen mode button" (default off) and "Show Confetti" (default on). */
   bShowZenMode: z.catch(z.boolean(), false),
+  /** Keyboard button on the timer that switches Timer Mode (user feedback 2026-12-28); off by default (user decision). */
+  bShowTypingButton: z.catch(z.boolean(), false),
   bShowConfetti: z.catch(z.boolean(), true),
   /** CubeTime "Override System Appearance" + "Dark Mode"; one button in Settings: Dark, Light, System. */
   bOverrideAppearance: z.catch(z.boolean(), false),
@@ -154,6 +156,7 @@ export const A_GENERAL_KEYS = [
   "bShowBldMemoLetters",
   "bShowStatsOnTimer",
   "bShowZenMode",
+  "bShowTypingButton",
   "bPromptDelete",
   "bHaptics",
   "nGestureDistance",
@@ -182,6 +185,9 @@ export const A_APPEARANCE_KEYS = [
 /** Display options of the background image (device state; "Remove Image" / its own reset). */
 export const A_BACKGROUND_KEYS = ["nBgDim", "nBgBlur", "nBgCardOpacity", "bgScope"] as const satisfies readonly (keyof Settings)[];
 
+/** Timer Mode stays on the device: typing at the computer, the touch timer on the phone (user feedback 2026-12-28). */
+const isSyncedKey = (sKey: (typeof A_GENERAL_KEYS)[number]): sKey is Exclude<(typeof A_GENERAL_KEYS)[number], "timerMode"> => sKey !== "timerMode";
+
 /** Settings that follow the user to other devices (General and Appearance; not device state). */
-export const A_SYNCED_KEYS = [...A_GENERAL_KEYS, ...A_APPEARANCE_KEYS, "bldScrambleSpec", "stepScrambleSpec", "goals", "algEdits", "algLearn", "nLearnPerDay"] as const;
+export const A_SYNCED_KEYS = [...A_GENERAL_KEYS.filter(isSyncedKey), ...A_APPEARANCE_KEYS, "bldScrambleSpec", "stepScrambleSpec", "goals", "algEdits", "algLearn", "nLearnPerDay"] as const;
 

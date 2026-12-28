@@ -64,6 +64,7 @@ describe("settings parsing", () => {
       algLearn: {},
       nLearnPerDay: 2,
       bShowZenMode: false,
+      bShowTypingButton: false,
       bShowConfetti: true,
       bOverrideAppearance: false,
       bDarkMode: true,

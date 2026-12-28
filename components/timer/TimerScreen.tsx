@@ -1,8 +1,9 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { BluetoothIcon, CloseIcon, CubeIcon, LockIcon, MoonStarsIcon, SpinnerIcon, CrownIcon } from "@/components/Icons";
+import { BluetoothIcon, CloseIcon, CubeIcon, KeyboardIcon, LockIcon, MoonStarsIcon, SpinnerIcon, StackmatIcon, CrownIcon } from "@/components/Icons";
 import { SessionPill } from "@/components/session/SessionPill";
 import { ManualEntry } from "@/components/timer/ManualEntry";
 import { PenaltyBar } from "@/components/timer/PenaltyBar";
@@ -19,6 +20,8 @@ import type { Session, Solve } from "@/lib/db/schema";
 import { playInspectionAlert, unlockAudio } from "@/lib/platform/audio";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { connectBtTimer, onBtTimerPacket, useBtTimer } from "@/lib/platform/btTimer";
+import { connectStackmat, onStackmatPacket, useStackmat } from "@/lib/platform/stackmat";
+import type { GanPacket } from "@/lib/timer/ganProtocol";
 import { onSmartCubeEvent, reconnectSmartCube, setSmartCubeScramble, smartCubeMode, useSmartCube } from "@/lib/platform/smartCube";
 import { SmartCubeLine } from "./SmartCubeLine";
 import { checkGoals, type GoalNews } from "@/lib/goals/client";
@@ -42,7 +45,7 @@ import { subscribeRedo, takeRedo } from "@/lib/scramble/redo";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
 import { scrambleStash } from "@/lib/scramble/scrambleStash";
 import { parseScrambleKey, scrambleKey } from "@/lib/scramble/scrambleTypes";
-import { getServerSettings, getSettings, subscribeSettings, type Settings } from "@/lib/settings/settings";
+import { getServerSettings, getSettings, subscribeSettings, updateSettings, type Settings } from "@/lib/settings/settings";
 import { buildRounds } from "@/lib/stats/compsim";
 import { PbLine } from "./PbLine";
 import type { Medal } from "@/lib/medals/medals";
@@ -226,6 +229,7 @@ export function TimerScreen() {
   // CubeTime's zen mode: only the time stays; a close button ends it.
   const [bZen, setZen] = useState(false);
   const btTimer = useBtTimer();
+  const stackmat = useStackmat();
   const smartCube = useSmartCube();
   /** Where the stopping finger was (confetti origin); null for keyboard stops. */
   const stopPointRef = useRef<{ nX: number; nY: number } | null>(null);
@@ -248,10 +252,10 @@ export function TimerScreen() {
   const elSuffix = useRef<HTMLSpanElement>(null);
   /** The engine's dispatch, for controls outside the touch surface (Cancel inspection). */
   const dispatchRef = useRef<(event: TimerEvent) => void>(() => undefined);
-  // A Bluetooth timer that drops out releases its hands, and a running attempt can then be stopped on the screen.
+  // A connected timer (Bluetooth, Stackmat) that drops out releases its hands, and a running attempt can then be stopped on the screen.
   useEffect(() => {
-    if (btTimer.status !== "connected") dispatchRef.current({ type: "ext-detach" });
-  }, [btTimer.status]);
+    if (btTimer.status !== "connected" && stackmat.status !== "connected") dispatchRef.current({ type: "ext-detach" });
+  }, [btTimer.status, stackmat.status]);
   const textNodeRef = useRef<Text | null>(null);
   const machineRef = useRef<TimerState>(initialTimerState);
   const settingsRef = useRef<Settings>(settings);
@@ -896,8 +900,8 @@ export function TimerScreen() {
       dispatch({ type: "blur" });
       dropGesture();
     };
-    // Bluetooth timer (GAN): its hands and its own time drive the attempt; ignored while nothing may start.
-    const offBtTimer = onBtTimerPacket((packet, t) => {
+    // Bluetooth timer (GAN) and Stackmat: its hands and its own time drive the attempt; ignored while nothing may start.
+    const onTimerPacket = (packet: GanPacket, t: number) => {
       const phase = machineRef.current.phase;
       if ((phase === "idle" || phase === "result") && !canStart()) return;
       switch (packet.state) {
@@ -912,7 +916,8 @@ export function TimerScreen() {
           dispatch({ type: "ext-ready" });
           break;
         case "running":
-          dispatch({ type: "ext-start", t });
+          // A Stackmat says how long it has been running already.
+          dispatch({ type: "ext-start", t: t - (packet.nTimeMs ?? 0) });
           break;
         case "stopped":
           if (packet.nTimeMs !== undefined) dispatch({ type: "ext-stop", t, nTimeMs: packet.nTimeMs });
@@ -921,7 +926,9 @@ export function TimerScreen() {
         case "finished":
           break;
       }
-    });
+    };
+    const offBtTimer = onBtTimerPacket(onTimerPacket);
+    const offStackmat = onStackmatPacket(onTimerPacket);
     // Smart cube (3x3, OH: the first turn after the scramble starts, solved stops; 3BLD: solved stops).
     const offSmartCube = onSmartCubeEvent((event) => {
       const mode = smartCubeMode(sessionRef.current);
@@ -951,6 +958,7 @@ export function TimerScreen() {
 
     return () => {
       offBtTimer();
+      offStackmat();
       offSmartCube();
       clearHoldTimeout();
       clearArming();
@@ -1152,6 +1160,14 @@ export function TimerScreen() {
     </div>
   );
 
+  /** The typing button: at a computer the field takes the focus; on a phone its keyboard would cover the scramble. */
+  const toggleTyping = () => {
+    flushSync(() => {
+      updateSettings({ timerMode: bManual ? "timer" : "typing" });
+    });
+    if (!bManual && matchMedia("(pointer: fine)").matches) elRoot.current?.querySelector<HTMLInputElement>('input[aria-label="Enter time"]')?.focus();
+  };
+
   const scrambleElement = (
     <div className="pointer-events-auto max-h-full">
       <ScrambleBar
@@ -1304,6 +1320,32 @@ export function TimerScreen() {
                   }}
                 >
                   {smartCube.status === "connecting" ? <SpinnerIcon /> : <CubeIcon />}
+                </button>
+              )}
+              {stackmat.bSupported && (stackmat.status !== "off" || stackmat.bRemembered) && !bManual && (
+                <button
+                  type="button"
+                  aria-label={stackmat.status === "connected" ? "Stackmat connected" : stackmat.status === "off" ? "Connect Stackmat" : "Stackmat: no signal yet"}
+                  aria-pressed={stackmat.status === "connected"}
+                  className={`flex h-[35px] w-[35px] items-center justify-center ${stackmat.status === "connected" ? "text-accent-text" : "text-muted"}`}
+                  data-testid="stackmat-button"
+                  disabled={stackmat.status === "connecting"}
+                  onClick={() => {
+                    if (stackmat.status === "off") void connectStackmat();
+                  }}
+                >
+                  {stackmat.status === "connecting" ? <SpinnerIcon /> : <StackmatIcon />}
+                </button>
+              )}
+              {settings.bShowTypingButton && session && session.type !== "multiphase" && countKind === null && (
+                <button
+                  type="button"
+                  aria-label="Type times"
+                  aria-pressed={bManual}
+                  className={`flex h-[35px] w-[35px] items-center justify-center ${bManual ? "text-accent-text" : "text-muted"}`}
+                  onClick={toggleTyping}
+                >
+                  <KeyboardIcon />
                 </button>
               )}
               {settings.bShowZenMode && (

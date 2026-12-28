@@ -22,7 +22,7 @@ const M_STATES: Record<number, GanState> = {
 
 export interface GanPacket {
   state: GanState;
-  /** Only for "stopped": the time shown on the timer. */
+  /** For "stopped" the time shown on the timer (a Stackmat also sends it with "running"). */
   nTimeMs?: number;
 }
 

@@ -30,7 +30,9 @@ export type UpdateIcon =
   | "timer"
   | "solver"
   | "contrast"
-  | "medal";
+  | "medal"
+  | "keyboard"
+  | "stackmat";
 
 /** Part of the app; decides the colour of the icon. */
 export type UpdateArea = "timer" | "scrambles" | "stats" | "tools" | "bluetooth" | "app";
@@ -59,7 +61,11 @@ export const A_UPDATES: readonly UpdateDay[] = [
   },
   {
     sDate: "2026-12-28",
-    aItems: [{ icon: "cube", area: "tools", sName: "More FTO algorithms", sText: "17 more algorithms for the TCP cases in the Alg Trainer. Tap a case in Algs to pick yours." }],
+    aItems: [
+      { icon: "stackmat", area: "timer", sName: "Stackmat by cable", sText: "Connect a Stackmat G5 to the audio input of your computer and your times are saved by themselves. In Settings, under Stackmat." },
+      { icon: "keyboard", area: "timer", sName: "Typing button", sText: "Switch between the timer and typing with one tap on the timer. Turn the button on in Settings, under General." },
+      { icon: "cube", area: "tools", sName: "More FTO algorithms", sText: "17 more algorithms for the TCP cases in the Alg Trainer. Tap a case in Algs to pick yours." },
+    ],
   },
   {
     sDate: "2026-12-27",

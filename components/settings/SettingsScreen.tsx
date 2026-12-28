@@ -30,6 +30,7 @@ import {
 import { canVibrate } from "@/lib/platform/haptics";
 import { PageMain } from "@/components/shell/PageMain";
 import { BluetoothSettings } from "./BluetoothSettings";
+import { StackmatSettings } from "./StackmatSettings";
 
 // The account overview, the tutorials (scenes, practice fields) and the updates list load only when they are opened.
 const AccountPage = dynamic(() => import("@/components/account/AccountPage").then((m) => m.AccountPage));
@@ -285,6 +286,9 @@ export function SettingsScreen() {
               <Row sLabel="Show zen mode button">
                 <Toggle bChecked={settings.bShowZenMode} onChange={(b) => save({ bShowZenMode: b })} />
               </Row>
+              <Row sLabel="Show typing button">
+                <Toggle bChecked={settings.bShowTypingButton} onChange={(b) => save({ bShowTypingButton: b })} />
+              </Row>
               <Row sLabel="Show Solve Deletion Prompt">
                 <Toggle bChecked={settings.bPromptDelete} onChange={(b) => save({ bPromptDelete: b })} />
               </Row>
@@ -394,6 +398,7 @@ export function SettingsScreen() {
         )}
 
         {group === "bluetooth" && <BluetoothSettings bTypingMode={settings.timerMode === "typing"} />}
+        {group === "stackmat" && <StackmatSettings bTypingMode={settings.timerMode === "typing"} />}
 
         {(group === "tutorials" || group?.startsWith("tutorial-")) && <TutorialsPage />}
         {group === "tutorial-setup" && <SetupViewer onClose={closeGroup} />}
@@ -428,6 +433,7 @@ export function SettingsScreen() {
                     Weekly Competition is only for people signed in with WCA. Everyone who takes part sees your WCA name, WCA ID and your times
                     of the competition; the server compares them with your official and your synced times to find unrealistic ones.
                   </li>
+                  <li>A Stackmat timer is read from the audio input on this device. Nothing is recorded or sent.</li>
                   <li>Cube Battle and Manchester Prestige send your player name and results to the room on the server.</li>
                   <li>
                     To stop abuse, the server counts requests to rooms, record crowns, speed numbers and problem counts per IP address. Only a hash of the address is

@@ -6,6 +6,7 @@ export type Group =
   | "general"
   | "appearance"
   | "bluetooth"
+  | "stackmat"
   | "updates"
   | "tutorials"
   | "gestures"
@@ -21,6 +22,7 @@ export const A_GROUPS: readonly { id: Group; sTitle: string; parent?: Group }[] 
   { id: "general", sTitle: "General" },
   { id: "appearance", sTitle: "Appearance" },
   { id: "bluetooth", sTitle: "Bluetooth" },
+  { id: "stackmat", sTitle: "Stackmat" },
   { id: "updates", sTitle: "Updates" },
   { id: "tutorials", sTitle: "Tutorials" },
   { id: "gestures", sTitle: "Gestures", parent: "tutorials" },

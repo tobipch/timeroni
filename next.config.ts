@@ -48,7 +48,7 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), screen-wake-lock=(self)",
+            value: "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), screen-wake-lock=(self)",
           },
           ...(bProduction ? [{ key: "Content-Security-Policy", value: S_CSP }] : []),
         ],

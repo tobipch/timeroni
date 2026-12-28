@@ -8,7 +8,8 @@
     "scripts/gen-algs/gen.ts",
     "scripts/gen-algs/write.ts",
     "scripts/generate-icons.mjs",
-    "scripts/tutorial-shots.mjs"
+    "scripts/tutorial-shots.mjs",
+    "public/worklets/stackmat.js"
   ],
   "ignore": [
     "scripts/vendor/**"

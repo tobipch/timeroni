@@ -49,6 +49,8 @@ describe("theme presets", () => {
   it("is a synced appearance setting; the background options stay on the device", () => {
     expect(A_APPEARANCE_KEYS).toContain("themePreset");
     expect(A_SYNCED_KEYS).toContain("themePreset");
+    // Timer Mode belongs to the device: typing at the computer, the touch timer on the phone.
+    expect(A_SYNCED_KEYS).not.toContain("timerMode");
     for (const sKey of ["bBgImage", "nBgDim", "nBgBlur", "nBgCardOpacity", "bgScope"]) expect(A_SYNCED_KEYS as readonly string[]).not.toContain(sKey);
     expect(parseSettings({ nBgDim: 200, nBgBlur: -3, nBgCardOpacity: 5, bgScope: "x" })).toMatchObject({ nBgDim: 85, nBgBlur: 0, nBgCardOpacity: 20, bgScope: "timer" });
   });

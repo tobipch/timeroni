@@ -73,7 +73,7 @@ components/christmas/ ChristmasGate (when to show), ChristmasPopup (25 December,
 components/feedback/  FeedbackForm (text field + Send), FeedbackSheet (Settings), FeedbackHint (banner on the timer)
 components/export/    ExportScreen (/export: pick sessions, pick formats, result), ImportScreen (/import: file,
                       preview, result), FlowResult (shared end screen)
-lib/timer/            machine.ts (pure state machine incl. multiphase, Bluetooth timer events), ganProtocol.ts (GAN timer packets), time.ts, inspection.ts, manualEntry.ts,
+lib/timer/            machine.ts (pure state machine incl. multiphase, Bluetooth timer events), ganProtocol.ts (GAN timer packets), stackmat.ts (Stackmat signal decoder), time.ts, inspection.ts, manualEntry.ts,
                       gesture.ts (swipe recognition), eventClock.ts (FMC / MultiBLD clock)
 lib/stats/            average.ts (aoN, mean, trimming), rolling.ts (all windows, best), format.ts (formatStat),
                       trendView.ts (big time trend: periods, list, lines, axes, zoom),
@@ -121,7 +121,7 @@ lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, use
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), scrambleStash.ts (shown and next scramble kept for the next start), multiStash.ts (MultiBLD attempt), batch.ts (generator),
                       redo.ts ("Redo scramble" handoff to the timer), oldScrambles.ts (old scrambles that come back)
 lib/share/            solveImage.ts ("Share Solve" PNG card)
-lib/platform/         installTarget.ts (install case per device, banner snooze; pure) + install.ts (install event), haptics.ts (triggerHaptic), timeoutSignal.ts (request timeouts), btTimer.ts (GAN timer over Web Bluetooth), smartCube.ts (GAN / MoYu smart cube connection + tracking store), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
+lib/platform/         installTarget.ts (install case per device, banner snooze; pure) + install.ts (install event), haptics.ts (triggerHaptic), timeoutSignal.ts (request timeouts), btTimer.ts (GAN timer over Web Bluetooth), stackmat.ts (Stackmat on the audio input; worklet in public/worklets/), smartCube.ts (GAN / MoYu smart cube connection + tracking store), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
                       saveFiles.ts (share sheet on touch devices, downloads elsewhere)
 lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow),
                       shareTarget.ts (Android "Share to Timeroni" inbox)
