@@ -394,3 +394,52 @@ for (const { sName, target } of [
     else await expect(page).toHaveURL(/\/sessions$/);
   });
 }
+
+/** Playwright has no screen keyboard: shrink the visual viewport as a phone does (the page keeps its size). */
+async function setKeyboard(page: Page, nHeight: number) {
+  await page.evaluate((nKeyboard) => {
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error("no visualViewport");
+    Object.defineProperty(viewport, "height", { configurable: true, get: () => document.documentElement.clientHeight - nKeyboard });
+    viewport.dispatchEvent(new Event("resize"));
+  }, nHeight);
+}
+
+test("typing: the screen keyboard never covers the field and Save time (user feedback)", async ({ page }) => {
+  // The reported phone: 360 px wide, about 385 px left above a high keyboard; three-line FTO scramble.
+  await page.setViewportSize({ width: 360, height: 736 });
+  await openTimer(page);
+  await createSession(page, "Octa", "Standard", "FTO");
+  await setSetting(page, "Timer Mode", "Typing");
+  const input = page.getByLabel("Enter time");
+  const save = page.getByRole("button", { name: "Save time" });
+  const expectAbove = async (nVisible: number) => {
+    for (const control of [input, save]) {
+      const box = await control.boundingBox();
+      expect(box).not.toBeNull();
+      expect((box?.y ?? 0) + (box?.height ?? 999)).toBeLessThanOrEqual(nVisible);
+      expect(box?.y ?? -1).toBeGreaterThan(0);
+    }
+  };
+  for (const sTime of ["10000", "10100", "10200", "10300", "10400"]) {
+    await input.fill(sTime);
+    await input.press("Enter");
+    await expect(input).toHaveValue("");
+  }
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 5");
+  await input.click();
+  await setKeyboard(page, 350);
+  await expectAbove(386);
+  await input.fill("4597");
+  await save.click();
+  await expect(page.getByTestId("pb-line")).toBeVisible();
+  await input.click();
+  await expectAbove(386);
+  // Far too little room: the area scrolls, the entry row stays.
+  await setKeyboard(page, 500);
+  await expectAbove(236);
+  // Keyboard closed: everything as before.
+  await setKeyboard(page, 0);
+  await expect(page.getByTestId("timer-root")).not.toHaveAttribute("data-keyboard");
+  await expect(page.locator(".timer-footer")).toBeVisible();
+});

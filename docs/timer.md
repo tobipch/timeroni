@@ -122,6 +122,10 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   has no Enter key, so on touch devices closing the keyboard ("Done") saves a typed time too (user request
   2026-12-20); 150 ms later and only while the page is visible, so an app switch saves nothing. On desktop a
   click elsewhere keeps the text. An empty field saves nothing (no error); Android shows "Done" (`enterKeyHint`).
+- **Typing with the screen keyboard open** (user feedback 2026-12-28: it covered "Save time" with a long scramble and a
+  high Android keyboard): "Save time" is beside the field, not below it. `useAboveKeyboard` (visualViewport) limits the
+  timer screen to the part above the keyboard (`data-keyboard`: no bottom cards, smaller gaps). When even that is too
+  little, the area scrolls and the entry row sticks to its bottom edge. Not in FMC / MultiBLD (own scrolling area).
 - **Typing button** (user feedback 2026-12-28): General > "Show typing button" (off by default, user decision: the header
   must not get crowded) adds a keyboard button to the timer header that switches Timer Mode; accent = typing. At a
   computer the field takes the focus. Not in multiphase, FMC and MultiBLD. Timer Mode is no longer synced (typing at

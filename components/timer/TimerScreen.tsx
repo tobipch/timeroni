@@ -49,6 +49,7 @@ import { parseScrambleKey, scrambleKey } from "@/lib/scramble/scrambleTypes";
 import { getServerSettings, getSettings, subscribeSettings, updateSettings, type Settings } from "@/lib/settings/settings";
 import { buildRounds } from "@/lib/stats/compsim";
 import { PbLine } from "./PbLine";
+import { useAboveKeyboard } from "./useAboveKeyboard";
 import type { Medal } from "@/lib/medals/medals";
 import { OldScrambleCard, OldScrambleLine } from "./OldScrambleCard";
 import { RoundProgress } from "./RoundProgress";
@@ -307,6 +308,7 @@ export function TimerScreen() {
   // CubeTime "Timer Mode: Typing" (not available in multiphase sessions, as in CubeTime). The count events
   // have no touch surface either.
   const bManual = (settings.timerMode === "typing" && session?.type !== "multiphase") || countKind !== null;
+  useAboveKeyboard(elRoot, bManual && countKind === null);
   /** CubeTime's "+" in the penalty bar: typing a time in timer mode (not in multiphase sessions). */
   const bCanAddTime = session !== null && !bManual && session.type !== "multiphase";
   const sEvent = session?.event ?? null;
@@ -1399,7 +1401,7 @@ export function TimerScreen() {
           ) : bManual ? (
             // Manual entry: nothing is timed here, so plain flow; scrolls instead of overlapping on small screens.
             // "Safe" centring: when it overflows, it starts at the top (centred, the scramble's start was cut off for good).
-            <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-4 overflow-y-auto px-4 py-2">
+            <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-4 overflow-y-auto px-4 py-2" data-testid="typing-area">
               {!bTimerOnly && <div className="hide-when-active">{scrambleElement}</div>}
               {pbLine}
               {timeElement}

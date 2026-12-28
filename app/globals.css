@@ -410,6 +410,26 @@ html[data-tool] :is(.app-nav, .app-banners) {
   }
 }
 
+/* Typing mode with the screen keyboard open (useAboveKeyboard): only the visible part, so everything moves closer. */
+.timer-root[data-keyboard] {
+  padding-bottom: 0;
+}
+.timer-root[data-keyboard] .timer-footer {
+  display: none;
+}
+.timer-root[data-keyboard] [data-testid="typing-area"] {
+  gap: 8px;
+}
+/* Still too little room (very long scramble, small phone): the area scrolls, the entry row stays in view. */
+.timer-root[data-keyboard] [data-testid="typing-area"] > form {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+html:not([data-bg-on]) .timer-root[data-keyboard] [data-testid="typing-area"] > form {
+  background: var(--color-bg);
+}
+
 /* Sync nudge "Sync now": the sign-in button pulses three times; with reduced motion only a still ring. */
 .sync-pulse {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent-text) 45%, transparent);
