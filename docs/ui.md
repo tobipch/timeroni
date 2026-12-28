@@ -21,8 +21,8 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
 - **Haptic Feedback** (user report 2026-12-28): `triggerHaptic` uses `navigator.vibrate`, so it works on Android only.
   WebKit has no vibrate() (every iPhone / iPad browser and Home Screen app). The former fallback, click() on a
   hidden `<input type="checkbox" switch>`, ticks no more since iOS 26.5 (only a finger on a real switch does) and
-  was removed. Where `canVibrate()` is false the toggle is greyed out and off with a short reason; the saved value stays,
-  because settings sync to other devices.
+  was removed. Where `canVibrate()` is false (iOS, computers,
+  browsers without vibrate()) the row is hidden (user decision 2026-12-28); the saved value stays, because settings sync.
 - **Settings groups** (user request 2026-12-07; CubeTime's groups, shown as a list like the iOS Settings app,
   user choice "variant C"): /settings shows an account row, then General and Appearance in one block and
   About in its own block (`SettingsOverview`, own icons on solid coloured squares, no gradients). The account

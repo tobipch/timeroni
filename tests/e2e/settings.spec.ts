@@ -216,18 +216,17 @@ test("Theme presets recolour the app (also before the first paint); a background
   await expect.poll(accent).toBe("#365deb");
 });
 
-test("Haptic Feedback: greyed out and off where the browser cannot vibrate, the saved value stays", async ({ page }) => {
+test("Haptic Feedback: only shown on touch devices whose browser can vibrate, the saved value stays", async ({ page, isMobile }) => {
   const toggle = page.getByLabel("Haptic Feedback", { exact: true });
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "vibrate", { value: () => true, configurable: true }));
   await page.goto("/settings#general");
-  await expect(toggle).toBeEnabled();
-  await expect(toggle).toBeChecked();
-  await expect(page.getByTestId("haptics-unavailable")).toHaveCount(0);
+  await expect(page.getByLabel("Show Solve Deletion Prompt", { exact: true })).toBeVisible();
+  await expect(toggle).toHaveCount(isMobile ? 1 : 0);
+  if (isMobile) await expect(toggle).toBeChecked();
 
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "vibrate", { value: undefined, configurable: true }));
   await page.reload();
-  await expect(toggle).toBeDisabled();
-  await expect(toggle).not.toBeChecked();
-  await expect(page.getByTestId("haptics-unavailable")).toBeVisible();
+  await expect(page.getByLabel("Show Solve Deletion Prompt", { exact: true })).toBeVisible();
+  await expect(toggle).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("timeroni.settings.v1") ?? "")).not.toContain('"bHaptics":false');
 });

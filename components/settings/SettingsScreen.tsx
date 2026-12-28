@@ -74,14 +74,13 @@ function RecordsInfo({ bManual }: { bManual: boolean }) {
 }
 
 /** Switch as in CubeTime; the real checkbox covers it invisibly (keyboard, screen readers, tests). */
-function Toggle({ bChecked, bDisabled = false, onChange }: { bChecked: boolean; bDisabled?: boolean; onChange: (b: boolean) => void }) {
+function Toggle({ bChecked, onChange }: { bChecked: boolean; onChange: (b: boolean) => void }) {
   return (
-    <span className={`relative inline-flex h-[31px] w-[51px] shrink-0 ${bDisabled ? "opacity-50" : ""}`}>
+    <span className="relative inline-flex h-[31px] w-[51px] shrink-0">
       <input
         type="checkbox"
-        className="peer absolute inset-0 z-10 m-0 cursor-pointer opacity-0 disabled:cursor-default"
+        className="peer absolute inset-0 z-10 m-0 cursor-pointer opacity-0"
         checked={bChecked}
-        disabled={bDisabled}
         onChange={(e) => onChange(e.target.checked)}
       />
       <span
@@ -98,20 +97,14 @@ function Toggle({ bChecked, bDisabled = false, onChange }: { bChecked: boolean; 
 
 const subscribeNever = () => () => undefined;
 
-/** Greyed out and off where the browser cannot vibrate; the saved value stays (it syncs to devices that can). */
+/** Only shown where the device can vibrate (user decision: hidden on iPhone and iPad). */
 function HapticsSetting({ bChecked, onChange }: { bChecked: boolean; onChange: (b: boolean) => void }) {
-  const bAvailable = useSyncExternalStore(subscribeNever, canVibrate, () => true);
+  const bAvailable = useSyncExternalStore(subscribeNever, canVibrate, () => false);
+  if (!bAvailable) return null;
   return (
-    <div className={bAvailable ? "" : "text-muted"}>
-      <Row sLabel="Haptic Feedback">
-        <Toggle bChecked={bAvailable && bChecked} bDisabled={!bAvailable} onChange={onChange} />
-      </Row>
-      {!bAvailable && (
-        <p className="pb-2 text-sm" data-testid="haptics-unavailable">
-          Not available here: browsers on iPhone and iPad, Safari and Firefox do not let websites vibrate. It works in Chrome on Android phones.
-        </p>
-      )}
-    </div>
+    <Row sLabel="Haptic Feedback">
+      <Toggle bChecked={bChecked} onChange={onChange} />
+    </Row>
   );
 }
 

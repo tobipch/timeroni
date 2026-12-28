@@ -13,11 +13,12 @@ const M_PATTERNS: Record<HapticType, number | number[]> = {
 };
 
 /**
+ * Whether this device can vibrate: phones and tablets with vibrate(). Chrome on a computer has the function but no motor.
  * False on iPhone and iPad (WebKit has no vibrate() in any browser or Home Screen app). The old iOS trick (click() on a
  * hidden <input type="checkbox" switch>) is gone on purpose: since iOS 26.5 only a real finger on the switch ticks.
  */
 export function canVibrate(): boolean {
-  return typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
+  return typeof navigator !== "undefined" && typeof navigator.vibrate === "function" && matchMedia("(pointer: coarse)").matches;
 }
 
 export function triggerHaptic(type: HapticType): void {
