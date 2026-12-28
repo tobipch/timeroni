@@ -23,6 +23,7 @@ async function syncNow(page: Page) {
 test("two devices of one account: solves, deletes and settings sync through the server", async ({ browser }, testInfo) => {
   const sUser = `e2e-${testInfo.project.name}-${Date.now()}`;
   const a = await device(browser, sUser);
+  await setSetting(a, "Show BLD memo letters", true);
   await setSetting(a, "Timer Mode", "Typing");
   for (const sTime of ["1234", "950"]) {
     await a.getByLabel("Enter time").fill(sTime);
@@ -32,9 +33,10 @@ test("two devices of one account: solves, deletes and settings sync through the 
 
   const b = await device(browser, sUser);
   await syncNow(b);
-  // Settings came across too: B is now in typing mode.
-  await b.getByRole("link", { name: "Timer" }).click();
-  await expect(b.getByLabel("Enter time")).toBeVisible();
+  // Settings came across too, but not the Timer Mode: it stays on its device.
+  await openSettings(b, "General");
+  await expect(b.getByLabel("Show BLD memo letters", { exact: true })).toBeChecked();
+  await expect(b.getByLabel("Timer Mode", { exact: true })).toHaveValue("timer");
   // B's own empty "Session 1" was dropped: only A's session is left, already active.
   await b.getByRole("link", { name: "Sessions" }).click();
   const list = b.getByRole("list", { name: "Sessions" });
