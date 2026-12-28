@@ -214,6 +214,11 @@ test("Theme presets recolour the app (also before the first paint); a background
   });
   await page.getByRole("link", { name: "Times" }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { aSeen: string[] }).aSeen)).toEqual(["true 1"]);
+  // Then a strip in the page's colour for a moment, so that iOS looks again; never over the timer.
+  const strip = page.getByTestId("status-bar-refresh");
+  await expect(strip).toHaveCount(1);
+  expect(await strip.evaluate((el) => getComputedStyle(el).backgroundColor === getComputedStyle(document.documentElement).backgroundColor && document.elementFromPoint(innerWidth / 2, 4) === el)).toBe(true);
+  await expect(strip).toHaveCount(0);
   await openSettings(page, "Appearance");
   await expect(page.getByTestId("bg-layer")).toHaveCount(0);
   await page.getByLabel("Show On").selectOption("all");
