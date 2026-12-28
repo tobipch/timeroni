@@ -36,6 +36,7 @@ import { FmcEntry, MultiEntry } from "./CountEntry";
 import { RecordCrown, RecordToast, type RecordNews } from "./RecordCrown";
 import { useRecords } from "@/lib/records/client";
 import { averageSize, averageValue, isBestWcaAverage, M_TIER_COLOUR, recordHits, recordTier, singleValue, topTier, type RegionRecords } from "@/lib/records/records";
+import { preventGhostClicks } from "@/lib/platform/ghostClicks";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { useWakeLock } from "@/components/useWakeLock";
 import { generateScramble } from "@/lib/scramble/cubing";
@@ -946,6 +947,7 @@ export function TimerScreen() {
     elSurfaceNode.addEventListener("pointerdown", onPointerDown);
     elSurfaceNode.addEventListener("touchstart", onTouchStart, { passive: false });
     elSurfaceNode.addEventListener("gesturestart", onGestureStart);
+    const offGhostClicks = preventGhostClicks(elSurfaceNode);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerCancel);
@@ -975,6 +977,7 @@ export function TimerScreen() {
       elSurfaceNode.removeEventListener("pointerdown", onPointerDown);
       elSurfaceNode.removeEventListener("touchstart", onTouchStart);
       elSurfaceNode.removeEventListener("gesturestart", onGestureStart);
+      offGhostClicks();
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerCancel);

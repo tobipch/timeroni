@@ -366,3 +366,31 @@ test("the screen stays on in the tools and in typing mode", async ({ page }) => 
   await expect(page.getByTestId("alg-timer")).toBeVisible();
   await expect.poll(nLocks).toBe(1);
 });
+
+for (const { sName, target } of [
+  { sName: "the Sessions tab", target: (page: Page) => page.getByRole("link", { name: "Sessions" }) },
+  { sName: "the scramble", target: (page: Page) => page.getByTestId("scramble") },
+]) {
+  test(`a stop on the place of ${sName} opens nothing`, async ({ page }, info) => {
+    test.skip(info.project.name !== "mobile-chrome", "real touches (with the click the browser makes of them) need CDP");
+    await openTimer(page);
+    const box = await target(page).boundingBox();
+    if (!box) throw new Error("target not visible");
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const cdp = await page.context().newCDPSession(page);
+    await startSolve(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await expectPhase(page, "stopped");
+    // The next scramble may replace the text; what matters is that the control is back under the finger.
+    await expect(target(page)).toBeVisible();
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expectPhase(page, "result");
+    await page.waitForTimeout(500);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // A tap of its own still opens it.
+    await page.touchscreen.tap(point.x, point.y);
+    if (sName === "the scramble") await expect(page.getByRole("dialog", { name: "Scramble" })).toBeVisible();
+    else await expect(page).toHaveURL(/\/sessions$/);
+  });
+}

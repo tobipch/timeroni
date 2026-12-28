@@ -121,7 +121,7 @@ lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, use
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), scrambleStash.ts (shown and next scramble kept for the next start), multiStash.ts (MultiBLD attempt), batch.ts (generator),
                       redo.ts ("Redo scramble" handoff to the timer), oldScrambles.ts (old scrambles that come back)
 lib/share/            solveImage.ts ("Share Solve" PNG card)
-lib/platform/         installTarget.ts (install case per device, banner snooze; pure) + install.ts (install event), haptics.ts (triggerHaptic), timeoutSignal.ts (request timeouts), btTimer.ts (GAN timer over Web Bluetooth), stackmat.ts (Stackmat on the audio input; worklet in public/worklets/), smartCube.ts (GAN / MoYu smart cube connection + tracking store), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts,
+lib/platform/         installTarget.ts (install case per device, banner snooze; pure) + install.ts (install event), haptics.ts (triggerHaptic), timeoutSignal.ts (request timeouts), btTimer.ts (GAN timer over Web Bluetooth), stackmat.ts (Stackmat on the audio input; worklet in public/worklets/), smartCube.ts (GAN / MoYu smart cube connection + tracking store), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts, ghostClicks.ts (a stop never clicks a control),
                       saveFiles.ts (share sheet on touch devices, downloads elsewhere)
 lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow),
                       shareTarget.ts (Android "Share to Timeroni" inbox)

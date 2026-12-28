@@ -2,6 +2,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { useWakeLock } from "@/components/useWakeLock";
 import { playInspectionAlert, unlockAudio } from "@/lib/platform/audio";
+import { preventGhostClicks } from "@/lib/platform/ghostClicks";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { getSettings } from "@/lib/settings/settings";
 import { classifySwipe, isSwipeStarted, type SwipeDirection } from "@/lib/timer/gesture";
@@ -247,6 +248,7 @@ export function useToolTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
     const onContextMenu = (e: Event) => e.preventDefault();
 
     elSurfaceNode.addEventListener("pointerdown", onPointerDown);
+    const offGhostClicks = preventGhostClicks(elSurfaceNode);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerCancel);
@@ -259,6 +261,7 @@ export function useToolTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
       clearHold();
       if (nRaf !== null) cancelAnimationFrame(nRaf);
       elSurfaceNode.removeEventListener("pointerdown", onPointerDown);
+      offGhostClicks();
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       window.removeEventListener("pointercancel", onPointerCancel);

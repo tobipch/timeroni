@@ -24,6 +24,9 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   two bottom cards (scramble image, stats 2x2). Icon-only tab bar: Timer, Times, Stats, Sessions, Settings.
   The time is anchored in the centre of the middle area; header and bottom cards have fixed heights (CLS).
   "0.000" is rendered in the static HTML; the effect takes over that Text node.
+- **Stop over a control** (user report 2026-12-28, Android): a stop where a tab or the scramble is opened it, because the
+  controls are back before the finger lifts and the browser clicks what is there then. The surface cancels `touchend`
+  (`lib/platform/ghostClicks.ts`, also in `useToolTimer`), so a touch that began on the timer never clicks anything.
 - **Header pill** (`SessionPill`, CubeTime): icon square (tap shows the session type name), session name
   (link to the Sessions tab, event in grey for standard sessions). On the timer: multiphase "PHASES: n" ("n Ph" up to 430 px wide);
   comp sim the target field (`TargetInput`, same value as in Settings; the attempt of the round is below the
