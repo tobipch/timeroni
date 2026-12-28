@@ -27,6 +27,7 @@ import {
   updateSettings,
   type Settings,
 } from "@/lib/settings/settings";
+import { canVibrate } from "@/lib/platform/haptics";
 import { PageMain } from "@/components/shell/PageMain";
 import { BluetoothSettings } from "./BluetoothSettings";
 
@@ -73,13 +74,14 @@ function RecordsInfo({ bManual }: { bManual: boolean }) {
 }
 
 /** Switch as in CubeTime; the real checkbox covers it invisibly (keyboard, screen readers, tests). */
-function Toggle({ bChecked, onChange }: { bChecked: boolean; onChange: (b: boolean) => void }) {
+function Toggle({ bChecked, bDisabled = false, onChange }: { bChecked: boolean; bDisabled?: boolean; onChange: (b: boolean) => void }) {
   return (
-    <span className="relative inline-flex h-[31px] w-[51px] shrink-0">
+    <span className={`relative inline-flex h-[31px] w-[51px] shrink-0 ${bDisabled ? "opacity-50" : ""}`}>
       <input
         type="checkbox"
-        className="peer absolute inset-0 z-10 m-0 cursor-pointer opacity-0"
+        className="peer absolute inset-0 z-10 m-0 cursor-pointer opacity-0 disabled:cursor-default"
         checked={bChecked}
+        disabled={bDisabled}
         onChange={(e) => onChange(e.target.checked)}
       />
       <span
@@ -91,6 +93,25 @@ function Toggle({ bChecked, onChange }: { bChecked: boolean; onChange: (b: boole
         className="pointer-events-none absolute top-[2px] left-[2px] h-[27px] w-[27px] rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"
       />
     </span>
+  );
+}
+
+const subscribeNever = () => () => undefined;
+
+/** Greyed out and off where the browser cannot vibrate; the saved value stays (it syncs to devices that can). */
+function HapticsSetting({ bChecked, onChange }: { bChecked: boolean; onChange: (b: boolean) => void }) {
+  const bAvailable = useSyncExternalStore(subscribeNever, canVibrate, () => true);
+  return (
+    <div className={bAvailable ? "" : "text-muted"}>
+      <Row sLabel="Haptic Feedback">
+        <Toggle bChecked={bAvailable && bChecked} bDisabled={!bAvailable} onChange={onChange} />
+      </Row>
+      {!bAvailable && (
+        <p className="pb-2 text-sm" data-testid="haptics-unavailable">
+          Not available here: browsers on iPhone and iPad, Safari and Firefox do not let websites vibrate. It works in Chrome on Android phones.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -274,9 +295,7 @@ export function SettingsScreen() {
               <Row sLabel="Show Solve Deletion Prompt">
                 <Toggle bChecked={settings.bPromptDelete} onChange={(b) => save({ bPromptDelete: b })} />
               </Row>
-              <Row sLabel="Haptic Feedback">
-                <Toggle bChecked={settings.bHaptics} onChange={(b) => save({ bHaptics: b })} />
-              </Row>
+              <HapticsSetting bChecked={settings.bHaptics} onChange={(b) => save({ bHaptics: b })} />
               <Row sLabel={`Gesture Activation Distance: ${settings.nGestureDistance}`}>
                 <Slider nMin={20} nMax={300} nStep={10} nValue={settings.nGestureDistance} onChange={(n) => save({ nGestureDistance: n })} />
               </Row>

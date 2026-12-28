@@ -12,36 +12,16 @@ const M_PATTERNS: Record<HapticType, number | number[]> = {
   confirm: 20,
 };
 
-let elSwitchLabel: HTMLLabelElement | null = null;
-
 /**
- * iOS Safari has no vibrate(). Since iOS 18 toggling an <input type="checkbox" switch> gives a system
- * haptic tick, also when the toggle comes from a click() inside a user gesture. Older iOS: no effect.
+ * False on iPhone and iPad (WebKit has no vibrate() in any browser or Home Screen app). The old iOS trick (click() on a
+ * hidden <input type="checkbox" switch>) is gone on purpose: since iOS 26.5 only a real finger on the switch ticks.
  */
-function iosHapticTick(): void {
-  if (typeof document === "undefined") return;
-  if (!elSwitchLabel) {
-    elSwitchLabel = document.createElement("label");
-    elSwitchLabel.setAttribute("aria-hidden", "true");
-    elSwitchLabel.style.cssText = "position:fixed;left:-9999px;width:1px;height:1px;overflow:hidden";
-    const elInput = document.createElement("input");
-    elInput.type = "checkbox";
-    elInput.setAttribute("switch", "");
-    elInput.tabIndex = -1;
-    elSwitchLabel.append(elInput);
-    document.body.append(elSwitchLabel);
-  }
-  elSwitchLabel.click();
+export function canVibrate(): boolean {
+  return typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
 }
 
 export function triggerHaptic(type: HapticType): void {
-  if (typeof navigator === "undefined") return;
   // CubeTime "Haptic Feedback" setting.
-  if (!getSettings().bHaptics) return;
-  if (typeof navigator.vibrate === "function") {
-    navigator.vibrate(M_PATTERNS[type]);
-    return;
-  }
-  // Only explicit confirmations use the iOS fallback: the timer's own haptics stay as they were.
-  if (type === "confirm") iosHapticTick();
+  if (!canVibrate() || !getSettings().bHaptics) return;
+  navigator.vibrate(M_PATTERNS[type]);
 }
