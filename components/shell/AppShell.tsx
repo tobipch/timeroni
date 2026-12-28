@@ -15,6 +15,7 @@ import { DataBanners } from "./DataBanners";
 import { InstallHint } from "./InstallHint";
 import { PageTransition } from "./PageTransition";
 import { SetupHint } from "./SetupHint";
+import { StatusBarRefresh } from "./StatusBarRefresh";
 import { useAppearance } from "./useAppearance";
 import { useSessionValuesMigration } from "./useSessionValuesMigration";
 
@@ -45,6 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </ErrorBoundary>
       <PageTransition>{children}</PageTransition>
       <AppNav />
+      <StatusBarRefresh />
       <ErrorBoundary name="Christmas">
         <ChristmasGate />
       </ErrorBoundary>
