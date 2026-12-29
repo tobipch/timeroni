@@ -500,6 +500,15 @@ export function CrownSolidIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Merge sessions: two lines become one. */
+export function MergeIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="18" height="18" strokeWidth="2.2" {...props}>
+      <path d="M5 4v3a5 5 0 0 0 5 5h2M19 4v3a5 5 0 0 1-5 5h-2M12 12v8M8.5 16.5 12 20l3.5-3.5" />
+    </Icon>
+  );
+}
+
 export function ChevronRightIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon width="18" height="18" strokeWidth="2.2" {...props}>

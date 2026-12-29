@@ -25,6 +25,7 @@ export type SceneId =
   | "zen"
   | "bluetooth"
   | "data"
+  | "merge"
   | ToolSceneId;
 
 /** Scenes of the tool tutorials (components/tutorials/toolScenes.tsx). */
@@ -100,6 +101,7 @@ export const A_TUTORIALS: readonly Tutorial[] = [
       { scene: "zen", sTitle: "Zen mode and look", sText: "Zen mode hides everything but the time: turn on its button, then tap the moon on the timer. Theme, gradient, fonts and a background image are in Appearance.", sWhere: "Settings > General > Show zen mode button" },
       { scene: "bluetooth", sTitle: "Bluetooth", sText: "Connect a GAN timer or a smart cube. Works where the browser supports Bluetooth.", sWhere: "Settings > Bluetooth" },
       { scene: "data", sTitle: "Import, export, shortcuts", sText: "Bring your csTimer times, export to a spreadsheet. On Android, hold the app icon to start a session right away.", sWhere: "Sessions > Import & Export" },
+      { scene: "merge", sTitle: "Merge sessions", sText: "Imported from several timers and now there are five 3x3 sessions? Make them one. Works for sessions with the same event and scramble type.", sWhere: "Sessions > Merge Sessions, below the list" },
     ],
   },
 ];
@@ -261,7 +263,7 @@ export const A_GESTURE_GROUPS: readonly { sTitle: string; aRows: readonly Gestur
     aRows: [
       { glyph: "hold", sGesture: "Hold the Sessions tab", sAction: "Quick switch" },
       { glyph: "drag", sGesture: "Hold it, slide to a session, let go", sAction: "Switch in one move" },
-      { glyph: "hold", sGesture: "Hold a session", sAction: "Customise, pin, delete" },
+      { glyph: "hold", sGesture: "Hold a session", sAction: "Customise, pin, merge, delete" },
       { glyph: "tap", sGesture: "Tap an average", sAction: "Its solves" },
     ],
   },

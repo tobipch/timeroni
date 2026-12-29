@@ -31,6 +31,7 @@ export type UpdateIcon =
   | "solver"
   | "contrast"
   | "medal"
+  | "merge"
   | "keyboard"
   | "stackmat";
 
@@ -61,7 +62,10 @@ export const A_UPDATES: readonly UpdateDay[] = [
   },
   {
     sDate: "2026-12-29",
-    aItems: [{ icon: "battle", area: "tools", sName: "Versus for 3 and 4", sText: "Up to four players race on one device, each with their own timer. In Tools, under Versus: choose the number of players." }],
+    aItems: [
+      { icon: "merge", area: "app", sName: "Merge sessions", sText: "Several sessions for one event, for example after an import? Make them one: Sessions, then Merge Sessions below the list." },
+      { icon: "battle", area: "tools", sName: "Versus for 3 and 4", sText: "Up to four players race on one device, each with their own timer. In Tools, under Versus: choose the number of players." },
+    ],
   },
   {
     sDate: "2026-12-28",

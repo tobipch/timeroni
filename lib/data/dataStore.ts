@@ -76,6 +76,15 @@ export interface DataSnapshot {
   bSolvesComplete: boolean;
 }
 
+/** What a merge moved, for its undo. */
+export interface SessionMerge {
+  sTargetId: string;
+  /** Per merged session: the ids of its solves (also those in the trash). */
+  aSources: readonly { sId: string; aSolveIds: readonly string[] }[];
+  /** The session that was open, if it was merged into the target. */
+  sActiveSourceId: string | null;
+}
+
 export interface NewSolveInput {
   timeMs: number;
   penalty: Penalty;
@@ -765,6 +774,84 @@ export class DataStore {
     const existing = this.mSessions.get(sId);
     if (!existing?.deleted) return false;
     return this.putSessions([{ ...existing, deleted: false, updatedAt: this.now() }], "Restoring the session");
+  }
+
+  /**
+   * Merges sessions into the target, in one transaction (all or nothing): all their solves move there, also
+   * the trashed and the unreadable ones, and the emptied sessions are soft-deleted. Rounds of comp sims stay
+   * together (round ids are unique). Null if nothing was merged; the result undoes it (undoMerge).
+   */
+  async mergeSessions(sTargetId: string, aSourceIds: readonly string[]): Promise<SessionMerge | null> {
+    const aSources = aSourceIds.flatMap((sId) => {
+      const session = this.mSessions.get(sId);
+      return session && !session.deleted && sId !== sTargetId ? [session] : [];
+    });
+    const target = this.mSessions.get(sTargetId);
+    if (!target || target.deleted || aSources.length === 0) return null;
+    const { db } = this.deps;
+    const sActiveSourceId = aSources.find((s) => s.id === this.sActiveId)?.id ?? null;
+    const aMoved: { sId: string; aSolveIds: string[] }[] = [];
+    const bOk = await this.write("Merging the sessions", async () => {
+      await this.requireAllSaved();
+      const nNow = this.now();
+      const aDeleted = aSources.map((s): Session => ({ ...s, deleted: true, updatedAt: nNow }));
+      await db.transaction("rw", db.sessions, db.solves, db.outbox, async () => {
+        for (const { id } of aSources) aMoved.push({ sId: id, aSolveIds: await this.reassignSolves((await this.readRows(id)) as Solve[], sTargetId, nNow) });
+        await this.storeSessions(aDeleted);
+      });
+      await this.afterReassign(aDeleted, sActiveSourceId === null ? null : sTargetId);
+    });
+    return bOk ? { sTargetId, aSources: aMoved, sActiveSourceId } : null;
+  }
+
+  /** Takes a merge back: the sessions return with the solves that are still in the target. */
+  async undoMerge(merge: SessionMerge): Promise<boolean> {
+    const { db } = this.deps;
+    return this.write("Undoing the merge", async () => {
+      await this.requireAllSaved();
+      const nNow = this.now();
+      const aRestored = merge.aSources.flatMap(({ sId }) => {
+        const session = this.mSessions.get(sId);
+        return session ? [{ ...session, deleted: false, updatedAt: nNow }] : [];
+      });
+      await db.transaction("rw", db.sessions, db.solves, db.outbox, async () => {
+        for (const { id } of aRestored) {
+          const aIds = merge.aSources.find((s) => s.sId === id)?.aSolveIds ?? [];
+          const aRows = await db.solves.bulkGet([...aIds]);
+          await this.reassignSolves(aRows.flatMap((row) => (row?.sessionId === merge.sTargetId ? [row] : [])), id, nNow);
+        }
+        await this.storeSessions(aRestored);
+      });
+      const bReopen = merge.sActiveSourceId !== null && this.sActiveId === merge.sTargetId;
+      await this.afterReassign(aRestored, bReopen ? merge.sActiveSourceId : null);
+    });
+  }
+
+  /** A solve still waiting for its write would be stored with its old session afterwards. */
+  private async requireAllSaved(): Promise<void> {
+    if (this.mPending.size > 0) await this.flushPending();
+    if (this.mPending.size > 0 || this.mInFlight.size > 0) throw new Error("some solves are not saved yet");
+  }
+
+  /** Gives stored solves another session and marks them for upload (inside the caller's transaction); returns their ids. */
+  private async reassignSolves(aRows: readonly Solve[], sSessionId: string, nNow: number): Promise<string[]> {
+    const { db } = this.deps;
+    // Always newer than the stored version, also one from a device whose clock is ahead.
+    const aNext = aRows.map((row) => ({ ...row, sessionId: sSessionId, updatedAt: Math.max(nNow, (Number(row.updatedAt) || 0) + 1) }));
+    await db.solves.bulkPut(aNext);
+    await db.outbox.bulkPut(outboxEntries("solve", aNext));
+    return aNext.map((row) => row.id);
+  }
+
+  /** Cache after reassignSolves; sOpenId: the session to open instead of the current one. */
+  private async afterReassign(aSessions: readonly Session[], sOpenId: string | null): Promise<void> {
+    for (const session of aSessions) this.mSessions.set(session.id, session);
+    this.dropCounts();
+    if (sOpenId !== null) {
+      this.sActiveId = sOpenId;
+      this.deps.writeActiveSessionId(sOpenId);
+    }
+    await this.loadActiveSolves();
   }
 
   /** Swaps the sort position with the neighbour above (-1) or below (+1). */

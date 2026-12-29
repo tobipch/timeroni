@@ -34,6 +34,11 @@ export const goalsSchema = z.catch(z.pipe(z.array(z.unknown()), z.transform((a) 
     return parsed.success ? [parsed.data] : [];
   }).slice(0, N_MAX_GOALS))), []);
 
+/** Goals after a merge of sessions: links to the merged sessions point to the kept one. */
+export function relinkGoals(aGoals: readonly Goal[], aFromIds: readonly string[], sToId: string): Goal[] {
+  return aGoals.map((g) => (g.aSessionIds.some((s) => aFromIds.includes(s)) ? { ...g, aSessionIds: [...new Set(g.aSessionIds.map((s) => (aFromIds.includes(s) ? sToId : s)))] } : g));
+}
+
 export const M_AVERAGE_SIZES = [3, 5, 12, 25, 50, 100] as const;
 
 export interface GoalProgress {

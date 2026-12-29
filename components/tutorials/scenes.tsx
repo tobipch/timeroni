@@ -657,6 +657,39 @@ function DataScene() {
   );
 }
 
+/** Three 3x3 sessions slide into one. */
+function MergeScene() {
+  const nT = useLoop(4400, 900);
+  const nJoin = seg(nT, 1500, 2300);
+  const bMerged = nT >= 2300;
+  const aRows: [string, string][] = [
+    ["3x3", bMerged ? "7.4k" : "4.8k"],
+    ["3x3 csTimer", "2.1k"],
+    ["3x3 old timer", "512"],
+  ];
+  return (
+    <>
+      <span className="absolute top-3 left-3.5 text-[22px] font-extrabold">Sessions</span>
+      {aRows.map(([sName, sCount], i) => (
+        <div
+          key={sName}
+          className="absolute inset-x-3 flex h-11 items-center gap-2.5 rounded-xl bg-surface px-3 text-[13px] font-semibold"
+          style={{ top: 56 + i * 50 * (1 - nJoin), zIndex: 3 - i, opacity: i > 0 && bMerged ? 0 : 1, boxShadow: i === 0 && between(nT, 2300, 3000) ? "0 0 0 2px var(--color-accent)" : undefined }}
+        >
+          <span className="h-4 w-4 rounded bg-accent" />
+          <span className="flex-1">{sName}</span>
+          <span className="rounded-[5px] bg-surface-2 px-1.5 text-[11px] font-medium text-muted tabular-nums">{sCount}</span>
+        </div>
+      ))}
+      <span className="absolute inset-x-0 top-[222px] text-center text-[13px] font-semibold text-accent-text transition-opacity duration-200" style={{ opacity: bMerged ? 0 : 1 }}>
+        Merge Sessions
+      </span>
+      <Finger nX={140} nY={232} bOn={between(nT, 900, 1400)} />
+      <Tabs nActive={3} />
+    </>
+  );
+}
+
 const M_SCENES: Record<Exclude<SceneId, ToolSceneId>, () => ReactNode> = {
   start: StartScene,
   inspection: InspectionScene,
@@ -675,6 +708,7 @@ const M_SCENES: Record<Exclude<SceneId, ToolSceneId>, () => ReactNode> = {
   zen: ZenScene,
   bluetooth: BluetoothScene,
   data: DataScene,
+  merge: MergeScene,
 };
 
 /** The animated picture of a card (decorative: the card's text says the same). */

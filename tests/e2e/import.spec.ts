@@ -150,3 +150,15 @@ test("backup reminder: shown after 30 days with solves; Not Now hides it, Back U
   const nLast = await page.evaluate(() => (JSON.parse(localStorage.getItem("timeroni.settings.v1") ?? "{}") as { nLastBackupAt?: number }).nLastBackupAt ?? 0);
   expect(nLast).toBeGreaterThan(0);
 });
+
+test("import next to a session of the same kind: the end screen offers to merge them", async ({ page }) => {
+  await openMenuEntry(page, "Import Sessions");
+  await chooseFile(page, "cstimer.txt", S_CSTIMER);
+  await page.getByRole("button", { name: "Import" }).click();
+  await page.getByTestId("import-finished").getByRole("link", { name: "Merge Sessions" }).click();
+  // Two 3x3 sessions (the import's and "Session 1"): both are ticked.
+  const sheet = page.getByRole("dialog", { name: "Merge Sessions" });
+  await sheet.getByRole("button", { name: "Merge 2 Sessions" }).click();
+  await expect(page.getByRole("button", { name: "From csTimer, WCA, 2 solves" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Session 1,/ })).toHaveCount(0);
+});
