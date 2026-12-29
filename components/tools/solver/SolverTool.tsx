@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { WrenchIcon } from "@/components/Icons";
+import { ScramblePreview } from "@/components/timer/ScramblePreview";
 import { ToolHeader } from "@/components/tools/ToolHeader";
 import { getDataStore } from "@/lib/data/client";
 import { generateScramble } from "@/lib/scramble/cubing";
+import { getEvent } from "@/lib/scramble/events";
 import { parseScrambleKey } from "@/lib/scramble/scrambleTypes";
 import { getShownScramble } from "@/lib/scramble/shownScramble";
 import { A_COLOURS, formatMoves, M_SOLVER_STEPS, parseMoves, solveStep, type ColourId, type SolverPuzzle, type StepId } from "@/lib/solver/firstSteps";
@@ -188,6 +190,11 @@ export function SolverTool({ onClose }: { onClose: () => void }) {
             <p className="mt-1 text-sm text-holding" role="alert">
               Only face turns ({puzzle === "fto" ? "U F R L B D BR BL, with '" : "R U F L D B, with ' or 2"}) can be solved here.
             </p>
+          )}
+          {sMovesKey && (
+            <div className={`mt-2 ${puzzle === "fto" ? "h-44" : "h-32"}`} data-testid="solver-image">
+              <ScramblePreview puzzle={getEvent(puzzle).puzzle} scramble={sMovesKey} />
+            </div>
           )}
         </section>
 

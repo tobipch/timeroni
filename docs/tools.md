@@ -60,6 +60,8 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   (`M_MOVE_TABLES`), BFS distance tables (cached, index based) and IDA*; verified against cubing.js's
   kpuzzle in `solver.test.ts`. Worst ~400 ms (XXCross, 6 colours), so it runs on the main thread colour by
   colour. Scramble from the timer (`lib/scramble/shownScramble.ts`, sessionStorage), typed or new.
+- **Solver: scramble image** (user request 2026-12-29): the scramble's image (`ScramblePreview`) under the scramble field
+  for every puzzle, to check a long scramble; hidden while the field is empty or cannot be read.
 - **Solver: FTO** (user request 2026-12-29; `lib/solver/ftoSteps.ts`): First center (hexagon of a colour: three triangles
   + three edges in the right order), Center + triple and First block (center + two triples, Bencisco; both chosen by
   the user the same day). A triple is a corner of the center's face with the two triangles beside it; the shortest

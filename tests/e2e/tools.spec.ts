@@ -215,6 +215,7 @@ test("solver: FTO first center and first block for all colours or a chosen one",
   await expect(tool.getByTestId("solver-row")).toHaveCount(8);
   await tool.getByRole("button", { name: "White", exact: true }).click();
   await expect(tool.getByTestId("solver-row")).toHaveCount(1);
+  await expect(tool.getByTestId("solver-image").locator("twisty-player")).toBeVisible();
   // BL' is on the far side of R and leaves the white center alone.
   await expect(tool.getByTestId("solver-solution")).toHaveText("R'center on U");
   await tool.getByRole("button", { name: "First block", exact: true }).click();

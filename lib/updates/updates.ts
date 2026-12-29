@@ -64,6 +64,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
     sDate: "2026-12-29",
     aItems: [
       { icon: "merge", area: "app", sName: "Merge sessions", sText: "Several sessions for one event, for example after an import? Make them one: Sessions, then Merge Sessions below the list." },
+      { icon: "cube", area: "tools", sName: "Scramble image in the Solver", sText: "The Solver shows how the puzzle looks after the scramble. In Tools, under Solver." },
       { icon: "solver", area: "tools", sName: "FTO in the Solver", sText: "The shortest first center, center with a triple or first block, in every colour. In Tools, under Solver." },
       { icon: "battle", area: "tools", sName: "Versus for 3 and 4", sText: "Up to four players race on one device, each with their own timer. In Tools, under Versus: choose the number of players." },
       { icon: "stack", area: "tools", sName: "Every relay in the generator", sText: "Make many scrambles for any relay, such as Guildford or 2-7. In Tools, under Scramble Generator: choose Relay, then the type." },
