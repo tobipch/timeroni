@@ -1,8 +1,10 @@
 import { puzzles } from "cubing/puzzles";
 import { describe, expect, it } from "vitest";
-import { A_FTO_COLOURS, formatFtoMoves, parseFtoMoves, solveFirstCenter, type FtoMove } from "@/lib/solver/ftoSteps";
+import { A_FTO_COLOURS, formatFtoMoves, parseFtoMoves, solveFtoStep, type FtoColour, type FtoMove, type FtoStep } from "@/lib/solver/ftoSteps";
 import { seededRandom } from "./support/syncSamples";
 
+const A_STEPS: readonly FtoStep[] = ["center", "triple", "block"];
+const solveFirstCenter = (aScramble: readonly FtoMove[], colour: FtoColour) => solveFtoStep(aScramble, "center", colour);
 const A_FACES = ["U", "F", "R", "L", "B", "D", "BR", "BL"] as const;
 /** Fills of cubing.js's scramble image. */
 const M_FILL: Record<string, string> = { white: "#ffffff", yellow: "#f4f400", green: "#44ee00", blue: "#2266ff", red: "red", orange: "#ff8000", purple: "#8800dd", grey: "#aaaaaa" };
@@ -75,18 +77,58 @@ describe("solver: FTO first center", () => {
     }
   });
 
-  it("lengths are exact distances: some move gets one closer and none changes the length by more than one", () => {
-    const rand = seededRandom(5);
-    for (let i = 0; i < 200; i++) {
+  it("triples: the corner and its two triangles fit the center on cubing.js's FTO", async () => {
+    const { mSticker, shown } = await reference();
+    // The turns that move each sticker, and the stickers of the image by face.
+    const aTurned = A_FACES.map((face) => shown(face));
+    const mTurns = new Map([...mSticker.keys()].map((sId) => [sId, A_FACES.filter((_, i) => aTurned[i]?.(sId) !== sId)]));
+    const on = (sFace: string, sKind: string) => [...mSticker].filter(([sId, s]) => s.sFace === sFace && sId.startsWith(sKind)).map(([sId]) => sId);
+    const piece = (sId: string) => sId.replace(/-o\d$/, "");
+    const rand = seededRandom(9);
+    for (let i = 0; i < 12; i++) {
       const aScramble = randomMoves(30, rand);
-      const colour = A_FTO_COLOURS[i % 8] as (typeof A_FTO_COLOURS)[number];
-      const nMoves = solveFirstCenter(aScramble, colour).aMoves.length;
-      const aNext = A_FACES.flatMap((face) => ([1, 2] as const).map((k) => solveFirstCenter([...aScramble, [face, k]], colour).aMoves.length));
-      expect(Math.min(...aNext)).toBe(Math.max(0, nMoves - 1));
-      expect(Math.max(...aNext)).toBeLessThanOrEqual(nMoves + 1);
-      // A scramble of n moves never needs more than its n moves back.
-      const aShort = aScramble.slice(0, 1 + (i % 4));
-      expect(solveFirstCenter(aShort, colour).aMoves.length).toBeLessThanOrEqual(aShort.length);
+      for (const colour of A_FTO_COLOURS) {
+        const aLengths = A_STEPS.map((step) => {
+          const { aMoves, face } = solveFtoStep(aScramble, step, colour);
+          const at = shown(`${formatFtoMoves(aScramble)} ${formatFtoMoves(aMoves)}`);
+          const fill = (sId: string) => mSticker.get(at(sId))?.sFill;
+          for (const sId of [...on(face, "EDGES"), ...on(face, "CENTERS")]) expect(fill(sId)).toBe(M_FILL[colour]);
+          const nTriples = on(face, "C4RNER").filter((sCorner) => {
+            if (fill(sCorner) !== M_FILL[colour]) return false;
+            // The two neighbour faces at this corner: edge, triangle and corner sticker there show one colour.
+            const aSides = on(face, "EDGES").flatMap((sEdge) => [...mSticker].filter(([sId, s]) => s.sFace !== face && piece(sId) === piece(sEdge)));
+            const aHere = aSides.flatMap(([sEdge, { sFace }]) => {
+              const sCornerSide = on(sFace, "C4RNER").find((sId) => piece(sId) === piece(sCorner));
+              const sTriangle = on(sFace, "CENTERS").find((sId) => mTurns.get(sId)?.includes(face as FtoMove[0]) && mTurns.get(sId)?.every((f) => mTurns.get(sCorner)?.includes(f)));
+              return sCornerSide && sTriangle ? [[sEdge, sCornerSide, sTriangle].map(fill)] : [];
+            });
+            expect(aHere).toHaveLength(2);
+            return aHere.every((a) => new Set(a).size === 1);
+          }).length;
+          expect(nTriples, `${step} ${colour}: ${formatFtoMoves(aScramble)}`).toBeGreaterThanOrEqual(A_STEPS.indexOf(step));
+          return aMoves.length;
+        });
+        expect(aLengths).toEqual([...aLengths].sort((x, y) => x - y));
+      }
     }
   });
+
+  it("lengths are exact distances: some move gets one closer and none changes the length by more than one", () => {
+    const rand = seededRandom(5);
+    for (const [step, nCount] of [["center", 200], ["triple", 60], ["block", 6]] as const) {
+      for (let i = 0; i < nCount; i++) {
+        const aScramble = randomMoves(30, rand);
+        const colour = A_FTO_COLOURS[i % 8] as FtoColour;
+        const nMoves = solveFtoStep(aScramble, step, colour).aMoves.length;
+        const aNext = A_FACES.flatMap((face) => ([1, 2] as const).map((k) => solveFtoStep([...aScramble, [face, k]], step, colour).aMoves.length));
+        expect(Math.min(...aNext)).toBe(Math.max(0, nMoves - 1));
+        expect(Math.max(...aNext)).toBeLessThanOrEqual(nMoves + 1);
+      }
+      // A scramble of n moves never needs more than its n moves back.
+      for (let i = 0; i < 40; i++) {
+        const aShort = randomMoves(1 + (i % 5), rand);
+        expect(solveFtoStep(aShort, step, A_FTO_COLOURS[i % 8] as FtoColour).aMoves.length).toBeLessThanOrEqual(aShort.length);
+      }
+    }
+  }, 60_000);
 });

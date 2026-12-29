@@ -7,16 +7,21 @@ import { generateScramble } from "@/lib/scramble/cubing";
 import { parseScrambleKey } from "@/lib/scramble/scrambleTypes";
 import { getShownScramble } from "@/lib/scramble/shownScramble";
 import { A_COLOURS, formatMoves, M_SOLVER_STEPS, parseMoves, solveStep, type ColourId, type SolverPuzzle, type StepId } from "@/lib/solver/firstSteps";
-import { A_FTO_COLOURS, formatFtoMoves, parseFtoMoves, solveFirstCenter, type FtoColour } from "@/lib/solver/ftoSteps";
+import { A_FTO_COLOURS, formatFtoMoves, parseFtoMoves, solveFtoStep, type FtoColour, type FtoStep } from "@/lib/solver/ftoSteps";
 
 const M_STICKER: Record<ColourId | FtoColour, string> = { white: "#ffffff", yellow: "#ffd500", green: "#00a650", blue: "#2b62e0", red: "#e0262f", orange: "#ff7a1a", purple: "#8f3fe0", grey: "#a0a0a5" };
 const M_COLOUR_NAME: Record<ColourId | FtoColour, string> = { white: "White", yellow: "Yellow", green: "Green", blue: "Blue", red: "Red", orange: "Orange", purple: "Purple", grey: "Grey" };
 type ColourFilter = "all" | "wy" | "w";
 const M_FILTER: Record<ColourFilter, readonly ColourId[]> = { all: A_COLOURS, wy: ["white", "yellow"], w: ["white"] };
 type Puzzle = SolverPuzzle | "fto";
-type Step = StepId | "center";
+type Step = StepId | FtoStep;
+const A_FTO_STEPS: readonly { id: FtoStep; sName: string; sPieces: string }[] = [
+  { id: "center", sName: "First center", sPieces: "a center (three triangles and three edges of one colour, edges in the right order)" },
+  { id: "triple", sName: "Center + triple", sPieces: "a center and one triple (a corner with the two triangles beside it), whichever is shortest" },
+  { id: "block", sName: "First block", sPieces: "a center and two triples (corners with the two triangles beside them), whichever are shortest" },
+];
 const M_PUZZLE_NAME: Record<Puzzle, string> = { "333": "3x3", "222": "2x2", fto: "FTO" };
-const M_STEPS: Record<Puzzle, readonly { id: Step; sName: string }[]> = { ...M_SOLVER_STEPS, fto: [{ id: "center", sName: "First center" }] };
+const M_STEPS: Record<Puzzle, readonly { id: Step; sName: string }[]> = { ...M_SOLVER_STEPS, fto: A_FTO_STEPS };
 
 /** One line of the result list. */
 interface Row {
@@ -39,9 +44,11 @@ function movesKey(puzzle: Puzzle, sScramble: string): string | null {
   return aMoves && formatMoves(aMoves);
 }
 
+const isFtoStep = (step: Step): step is FtoStep => A_FTO_STEPS.some((s) => s.id === step);
+
 function solveRow(sMovesKey: string, step: Step, colour: ColourId | FtoColour): Row {
-  if (step === "center") {
-    const { aMoves, face } = solveFirstCenter(parseFtoMoves(sMovesKey) ?? [], colour);
+  if (isFtoStep(step)) {
+    const { aMoves, face } = solveFtoStep(parseFtoMoves(sMovesKey) ?? [], step, colour);
     return { colour, sRotation: "", sMoves: formatFtoMoves(aMoves), nMoves: aMoves.length, sFace: face };
   }
   const { aMoves, sRotation } = solveStep(parseMoves(sMovesKey) ?? [], step, colour as ColourId);
@@ -67,7 +74,7 @@ function Chip({ bOn, onClick, children }: { bOn: boolean; onClick: () => void; c
 
 /**
  * Solver tool (user request, approved prototype "Timeroni Tools"): the optimal solution of a first step
- * (cross, XCross, XXCross, EOCross, Roux first block, 2x2x2, 2x2x3, EOLine; 2x2 face / layer; FTO first center) per colour,
+ * (cross, XCross, XXCross, EOCross, Roux first block, 2x2x2, 2x2x3, EOLine; 2x2 face / layer; FTO center, center + triple, first block) per colour,
  * from the timer's scramble or a typed one. The search runs colour by colour so the page stays responsive.
  */
 export function SolverTool({ onClose }: { onClose: () => void }) {
@@ -244,7 +251,7 @@ export function SolverTool({ onClose }: { onClose: () => void }) {
         </section>
         <p className="px-1 text-xs text-muted">
           {puzzle === "fto" ? (
-            "The fewest face turns for three triangles and three edges of one colour, edges in the right order. Hold the FTO as scrambled (white top, green front); every row names the face the center ends on."
+            `The fewest face turns for ${A_FTO_STEPS.find((s) => s.id === step)?.sPieces}. Hold the FTO as scrambled (white top, green front); every row names the face the center ends on.`
           ) : (
             <>
               Optimal in face turns (HTM). Hold the cube as scrambled (white top, green front), do the rotation, then the moves; the solved part ends on the bottom
