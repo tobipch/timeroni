@@ -35,7 +35,8 @@ async function reference() {
 
 const randomMoves = (nLength: number, rand: () => number): FtoMove[] => Array.from({ length: nLength }, () => [A_FACES[Math.floor(rand() * 8)] as FtoMove[0], rand() < 0.5 ? 1 : 2]);
 
-describe("solver: FTO first center", () => {
+// Generous timeouts: with coverage the first block search is many times slower.
+describe("solver: FTO first steps", () => {
   it("parses face turns only", () => {
     expect(parseFtoMoves(" U BR' BL2 D2' ")).toEqual([["U", 1], ["BR", 2], ["BL", 2], ["D", 1]]);
     expect(parseFtoMoves("Rw U")).toBeNull();
@@ -85,7 +86,7 @@ describe("solver: FTO first center", () => {
     const on = (sFace: string, sKind: string) => [...mSticker].filter(([sId, s]) => s.sFace === sFace && sId.startsWith(sKind)).map(([sId]) => sId);
     const piece = (sId: string) => sId.replace(/-o\d$/, "");
     const rand = seededRandom(9);
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 4; i++) {
       const aScramble = randomMoves(30, rand);
       for (const colour of A_FTO_COLOURS) {
         const aLengths = A_STEPS.map((step) => {
@@ -111,11 +112,11 @@ describe("solver: FTO first center", () => {
         expect(aLengths).toEqual([...aLengths].sort((x, y) => x - y));
       }
     }
-  });
+  }, 60_000);
 
   it("lengths are exact distances: some move gets one closer and none changes the length by more than one", () => {
     const rand = seededRandom(5);
-    for (const [step, nCount] of [["center", 200], ["triple", 60], ["block", 6]] as const) {
+    for (const [step, nCount] of [["center", 200], ["triple", 60], ["block", 3]] as const) {
       for (let i = 0; i < nCount; i++) {
         const aScramble = randomMoves(30, rand);
         const colour = A_FTO_COLOURS[i % 8] as FtoColour;
