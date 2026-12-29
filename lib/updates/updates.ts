@@ -61,7 +61,10 @@ export const A_UPDATES: readonly UpdateDay[] = [
   },
   {
     sDate: "2026-12-29",
-    aItems: [{ icon: "battle", area: "tools", sName: "Versus for 3 and 4", sText: "Up to four players race on one device, each with their own timer. In Tools, under Versus: choose the number of players." }],
+    aItems: [
+      { icon: "battle", area: "tools", sName: "Versus for 3 and 4", sText: "Up to four players race on one device, each with their own timer. In Tools, under Versus: choose the number of players." },
+      { icon: "stack", area: "tools", sName: "Every relay in the generator", sText: "Make many scrambles for any relay, such as Guildford or 2-7. In Tools, under Scramble Generator: choose Relay, then the type." },
+    ],
   },
   {
     sDate: "2026-12-28",

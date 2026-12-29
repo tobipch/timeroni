@@ -5,6 +5,11 @@ import { StackIcon } from "@/components/Icons";
 import { PuzzleSelect, ToolHeader } from "@/components/tools/ToolHeader";
 import { generateBatch, parseScrambleCount, scramblesShareText } from "@/lib/scramble/batch";
 import { generateScramble } from "@/lib/scramble/cubing";
+import { S_DEFAULT_RELAY } from "@/lib/scramble/relay";
+import { scrambleTypesFor } from "@/lib/scramble/scrambleTypes";
+
+const A_RELAYS = scrambleTypesFor("relay");
+const A_RELAY_GROUPS = [...new Set(A_RELAYS.map((t) => t.group))];
 
 type Run = { status: "idle" } | { status: "running"; nDone: number } | { status: "done"; aScrambles: string[] } | { status: "error"; sMessage: string };
 
@@ -14,6 +19,7 @@ type Run = { status: "idle" } | { status: "running"; nDone: number } | { status:
  */
 export function ScrambleGeneratorTool({ onClose }: { onClose: () => void }) {
   const [sEvent, setEvent] = useState("333");
+  const [sRelay, setRelay] = useState<string>(S_DEFAULT_RELAY);
   const [nCount, setCount] = useState<number | null>(null);
   const [run, setRun] = useState<Run>({ status: "idle" });
   const [sStatus, setStatus] = useState<string | null>(null);
@@ -31,7 +37,7 @@ export function ScrambleGeneratorTool({ onClose }: { onClose: () => void }) {
   const start = (nTotal: number) => {
     setRun({ status: "running", nDone: 0 });
     // Only the count is rendered while generating (the list appears at the end, as in CubeTime).
-    generateBatch(generateScramble, sEvent, nTotal, (_s, nDone) => setRun({ status: "running", nDone }), () => bCancelledRef.current).then(
+    generateBatch(generateScramble, sEvent === "relay" ? `relay:${sRelay}` : sEvent, nTotal, (_s, nDone) => setRun({ status: "running", nDone }), () => bCancelledRef.current).then(
       (aScrambles) => {
         if (!bCancelledRef.current) setRun({ status: "done", aScrambles });
       },
@@ -59,6 +65,8 @@ export function ScrambleGeneratorTool({ onClose }: { onClose: () => void }) {
 
   const nDone = run.status === "running" ? run.nDone : run.status === "done" ? run.aScrambles.length : 0;
 
+  const sRelayNote = A_RELAYS.find((t) => t.id === sRelay)?.sNote;
+
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-bg" data-testid="scramble-generator">
       <ToolHeader
@@ -72,6 +80,28 @@ export function ScrambleGeneratorTool({ onClose }: { onClose: () => void }) {
         <PuzzleSelect sValue={sEvent} onChange={setEvent} bDisabled={bStarted} />
       </ToolHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
+        {sEvent === "relay" && (
+          <div>
+            <select
+              aria-label="Relay type"
+              className="h-[35px] w-full rounded-md bg-indent-1 px-3 text-base disabled:text-muted"
+              value={sRelay}
+              disabled={bStarted}
+              onChange={(e) => setRelay(e.target.value)}
+            >
+              {A_RELAY_GROUPS.map((sGroup) => (
+                <optgroup key={sGroup} label={sGroup}>
+                  {A_RELAYS.filter((t) => t.group === sGroup).map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            {sRelayNote && <p className="mt-1 px-3 text-xs text-balance text-muted">{sRelayNote}</p>}
+          </div>
+        )}
         <div className="flex gap-2">
           <input
             aria-label="Number of scrambles"
@@ -123,7 +153,8 @@ export function ScrambleGeneratorTool({ onClose }: { onClose: () => void }) {
                 <li key={i} className="flex items-start gap-2 pb-1.5">
                   <span className="shrink-0 pt-px text-sm font-semibold text-accent-text">{i + 1}.</span>
                   <span className="font-mono text-[17px] font-medium break-words select-text">
-                    <ScrambleText sScramble={sScramble} />
+                    {/* Page and list padding plus a number of up to four digits, so Megaminx lines never scroll sideways. */}
+                    <ScrambleText sScramble={sScramble} sWidth="(min(100vw, 48rem) - 6.75rem)" />
                   </span>
                 </li>
               ))}
