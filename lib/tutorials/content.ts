@@ -167,8 +167,8 @@ export const A_TOOL_TUTORIALS: readonly (Tutorial & { tool: ToolKey })[] = [
     sTitle: "Versus",
     sMinutes: "under 1 min",
     aCards: [
-      { scene: "versusSetup", sTitle: "Two players, one phone", sText: "Example: Anna against Luca, 3x3, play to 5. Player 1 sits at the top, Player 2 at the bottom.", sWhere: `${S_TOOLS}Versus > New Versus Session` },
-      { scene: "versusRace", sTitle: "Race", sText: "Each half is a timer with the same scramble. Luca stopped at 1.606, faster than Anna, so Luca gets the point. A tie gives both a point." },
+      { scene: "versusSetup", sTitle: "2 to 4 players, one phone", sText: "Example: Anna against Luca. Choose how many play; the form says where everybody sits. With 3 or 4, use one finger each.", sWhere: `${S_TOOLS}Versus > New Versus Session` },
+      { scene: "versusRace", sTitle: "Race", sText: "Each part is a timer with the same scramble. Luca stopped at 1.606, faster than Anna, so Luca gets the point. A tie gives each of them one." },
     ],
   },
   {

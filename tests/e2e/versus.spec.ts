@@ -10,7 +10,7 @@ test.afterEach(async ({ page }) => {
 });
 
 /** A press or release on one player's half (synthetic touch, own pointer id per player). */
-async function touch(page: Page, nPlayer: 0 | 1, type: "pointerdown" | "pointerup"): Promise<void> {
+async function touch(page: Page, nPlayer: number, type: "pointerdown" | "pointerup"): Promise<void> {
   await page.evaluate(
     ({ nPlayer, type }) => {
       const el = document.querySelector(`[data-testid=versus-surface-${nPlayer}]`);
@@ -22,14 +22,14 @@ async function touch(page: Page, nPlayer: 0 | 1, type: "pointerdown" | "pointeru
 }
 
 /** Hold (past the 0.5 s hold time) and release: the half's timer runs. */
-async function start(page: Page, nPlayer: 0 | 1): Promise<void> {
+async function start(page: Page, nPlayer: number): Promise<void> {
   await touch(page, nPlayer, "pointerdown");
   await expect(page.getByTestId(`versus-half-${nPlayer}`)).toHaveAttribute("data-phase", "ready");
   await touch(page, nPlayer, "pointerup");
   await expect(page.getByTestId(`versus-half-${nPlayer}`)).toHaveAttribute("data-phase", "running");
 }
 
-async function stop(page: Page, nPlayer: 0 | 1): Promise<void> {
+async function stop(page: Page, nPlayer: number): Promise<void> {
   await touch(page, nPlayer, "pointerdown");
   await touch(page, nPlayer, "pointerup");
   await expect(page.getByTestId(`versus-half-${nPlayer}`)).toHaveAttribute("data-phase", "result");
@@ -109,8 +109,92 @@ test("versus: two players, same scramble, score, celebration, session to 2 point
   // The list keeps the session and its score across a reload (of the Tools list; /tools#versus reopens the tool).
   await page.goto("/tools");
   // A finished game is not offered on the tile.
-  await expect(page.getByRole("button", { name: /^Versus/ })).toContainText("Two on one device");
+  await expect(page.getByRole("button", { name: /^Versus/ })).toContainText("2 to 4 on one device");
   await page.getByRole("button", { name: /^Versus/ }).click();
   await expect(page.getByRole("list", { name: "Versus sessions" })).toContainText("Ann vs Bob");
   await expect(page.getByRole("list", { name: "Versus sessions" })).toContainText("0 : 2");
+});
+
+/** The part under this point of the screen, as [player, upside down?]. */
+const partsAt = (page: Page, aPoints: readonly (readonly [number, number])[]) =>
+  page.evaluate(
+    (aPoints) =>
+      aPoints.map(([nX, nY]) => {
+        const el = document.elementFromPoint(nX * innerWidth, nY * innerHeight)?.closest<HTMLElement>(".versus-half");
+        return el ? `${el.dataset.seat}${getComputedStyle(el).rotate === "180deg" ? " turned" : ""}` : "none";
+      }),
+    aPoints,
+  );
+
+test("versus with three and four players: seats, one point for the fastest, a tie among some, final ranking", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/tools");
+  await page.getByRole("button", { name: /^Versus/ }).click();
+  await page.getByRole("button", { name: "+ New Versus Session" }).click();
+  const form = page.getByRole("dialog", { name: "New Versus Session" });
+  const players = form.getByRole("group", { name: "Players" });
+  await players.getByRole("button", { name: "4" }).click();
+  for (const [sLabel, sName] of [["Player 1 (top left)", "Ann"], ["Player 2 (top right)", "Bob"], ["Player 3 (bottom left)", "Cem"], ["Player 4 (bottom right)", "Dana"]] as const) await form.getByLabel(sLabel).fill(sName);
+  // Fewer players and back: the names stay.
+  await players.getByRole("button", { name: "3" }).click();
+  await expect(form.getByLabel("Player 3 (bottom right)")).toHaveValue("Cem");
+  await expect(form.getByLabel(/^Player 4/)).toHaveCount(0);
+  await players.getByRole("button", { name: "4" }).click();
+  await expect(form.getByLabel("Player 4 (bottom right)")).toHaveValue("Dana");
+  await form.getByLabel("Play to (points, optional)").fill("1");
+  await form.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByTestId("versus-scramble-3")).not.toHaveText(/Generating/, { timeout: 20_000 });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await partsAt(page, [[0.25, 0.2], [0.75, 0.2], [0.25, 0.8], [0.75, 0.8]])).toEqual(["0 turned", "1 turned", "2", "3"]);
+  await page.setViewportSize({ width: 844, height: 390 });
+  expect(await partsAt(page, [[0.25, 0.1], [0.75, 0.1], [0.25, 0.9], [0.75, 0.9]])).toEqual(["0 turned", "1 turned", "2", "3"]);
+
+  // All four at once. While somebody solves, the large scramble stays shut (it would cover the timers).
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const n of [0, 1, 2, 3]) await start(page, n);
+  // The running time stays within its player's part.
+  for (const n of [0, 1, 2, 3]) {
+    const nSpare = await page.getByTestId(`versus-half-${n}`).evaluate((el, n) => el.getBoundingClientRect().width - (el.querySelector(`[data-testid=versus-time-${n}]`)?.getBoundingClientRect().width ?? 999), n);
+    expect(nSpare).toBeGreaterThanOrEqual(8);
+  }
+  const large = page.getByRole("button", { name: "Show the scramble large" });
+  await large.click();
+  await expect(page.getByTestId("versus-scramble-large")).toBeHidden();
+  await page.waitForTimeout(200);
+  await stop(page, 3);
+  await expect(page.getByTestId("versus-half-3")).toContainText("Waiting for 3 players...");
+  await stop(page, 1);
+  await stop(page, 2);
+  await expect(page.getByTestId("versus-half-3")).toContainText("Waiting for Ann...");
+  await expect(page.getByTestId("versus-score")).toHaveText("Ann0Bob0Cem0Dana0");
+  await page.waitForTimeout(200);
+  await stop(page, 0);
+  // Dana started last and stopped first.
+  await expect(page.getByTestId("versus-banner-3")).toContainText("DANA WINS");
+  for (const n of [0, 1, 2]) {
+    await expect(page.getByTestId(`versus-half-${n}`)).toHaveAttribute("data-outcome", "lose");
+    await expect(page.getByTestId(`versus-diff-${n}`)).toHaveText(/^\+\d/);
+  }
+  const win = page.getByTestId("versus-session-win");
+  await expect(win).toContainText("DANA WINS THE SESSION", { timeout: 10_000 });
+  await expect(win.getByRole("list", { name: "Final score" }).getByRole("listitem").first()).toHaveText("Dana1");
+  // Everybody a DNF: a point for all four, a draw.
+  await win.getByRole("button", { name: "Correct a penalty" }).click();
+  for (const sName of ["Ann", "Bob", "Cem", "Dana"]) await page.getByRole("group", { name: `${sName}: penalty` }).getByRole("button", { name: "DNF" }).click();
+  await expect(page.getByTestId("versus-score")).toHaveText("Ann1Bob1Cem1Dana1");
+  await page.getByRole("button", { name: "Close versus" }).click();
+  await expect(page.getByRole("list", { name: "Versus sessions" })).toContainText("1 : 1 : 1 : 1");
+
+  // Three: one opposite two; side by side in landscape. At rest the scramble opens large.
+  await page.getByRole("button", { name: "+ New Versus Session" }).click();
+  await players.getByRole("button", { name: "3" }).click();
+  await form.getByRole("button", { name: "Create" }).click();
+  await expect(page.getByTestId("versus-scramble-2")).not.toHaveText(/Generating/, { timeout: 20_000 });
+  await page.setViewportSize({ width: 844, height: 390 });
+  expect(await partsAt(page, [[0.17, 0.6], [0.5, 0.6], [0.83, 0.6]])).toEqual(["0", "1", "2"]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await partsAt(page, [[0.5, 0.2], [0.25, 0.8], [0.75, 0.8]])).toEqual(["0 turned", "1", "2"]);
+  await large.click();
+  await expect(page.getByTestId("versus-scramble-large")).toHaveText((await page.getByTestId("versus-scramble-0").textContent()) ?? "");
 });

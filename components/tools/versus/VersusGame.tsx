@@ -1,7 +1,8 @@
 "use client";
 import { ScrambleText } from "@/components/ScrambleText";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { CloseIcon } from "@/components/Icons";
+import { CloseIcon, CubeIcon } from "@/components/Icons";
+import { Modal } from "@/components/Modal";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { generateScramble } from "@/lib/scramble/cubing";
@@ -12,9 +13,12 @@ import { formatStat } from "@/lib/stats/format";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
 import type { SolveResult } from "@/lib/timer/machine";
 import { formatMs, formatResult } from "@/lib/timer/time";
-import { playerStats, roundOutcome, score, sessionWinner, type RoundOutcome, type VersusResult, type VersusSession } from "@/lib/versus/model";
+import { DNF, effectiveMs } from "@/lib/stats/average";
+import { isRoundOpen, playerStats, roundWinners, score, sessionWinners, type VersusResult, type VersusSession } from "@/lib/versus/model";
 import { getVersusState, setRoundResult, startRound } from "@/lib/versus/store";
 import { useToolTimer } from "@/components/tools/useToolTimer";
+
+const playerName = (session: VersusSession, nPlayer: number): string => session.players[nPlayer] || `Player ${nPlayer + 1}`;
 
 /** How long a decided round is celebrated before the next scramble shows. */
 const N_CELEBRATE_MS = 2200;
@@ -35,7 +39,7 @@ function Crown({ nSize }: { nSize: number }) {
   );
 }
 
-const N_MIN_SCRAMBLE_PX = 8;
+const N_MIN_SCRAMBLE_PX = 7;
 
 /**
  * The scramble gets the room its half leaves (user-facing bug: 5x5 to 7x7 and Megaminx lost their last lines on a
@@ -61,7 +65,7 @@ function FittedScramble({ sScramble, sTestId }: { sScramble: string; sTestId: st
     return () => observer.disconnect();
   });
   return (
-    <p ref={elText} className="hide-when-active min-h-0 !shrink w-full overflow-hidden text-center font-mono text-[13px] leading-snug font-semibold md:text-[15px]" data-testid={sTestId}>
+    <p ref={elText} className="versus-scramble hide-when-active min-h-0 !shrink w-full overflow-hidden text-center font-mono text-[13px] leading-snug font-semibold md:text-[15px]" data-testid={sTestId}>
       <ScrambleText sScramble={sScramble} sWidth="var(--time-room)" />
     </p>
   );
@@ -69,20 +73,21 @@ function FittedScramble({ sScramble, sTestId }: { sScramble: string; sTestId: st
 
 interface Celebration {
   sRoundId: string;
-  outcome: RoundOutcome;
-  nDiffMs: number | null;
+  aWinners: readonly number[];
+  /** How much slower each player was than the best; null with a DNF. */
+  aDiffMs: readonly (number | null)[];
 }
 
 interface HalfProps {
   session: VersusSession;
-  nPlayer: 0 | 1;
+  nPlayer: number;
   sScramble: string;
   bCanStart: boolean;
   sWaiting: string | null;
   lastResult: { sRoundId: string; result: VersusResult } | null;
   celebration: Celebration | null;
-  onResult: (nPlayer: 0 | 1, result: SolveResult) => void;
-  onPenalty: (nPlayer: 0 | 1, sRoundId: string, result: VersusResult) => void;
+  onResult: (nPlayer: number, result: SolveResult) => void;
+  onPenalty: (nPlayer: number, sRoundId: string, result: VersusResult) => void;
 }
 
 function VersusHalf({ session, nPlayer, sScramble, bCanStart, sWaiting, lastResult, celebration, onResult, onPenalty }: HalfProps) {
@@ -102,21 +107,24 @@ function VersusHalf({ session, nPlayer, sScramble, bCanStart, sWaiting, lastResu
   const bBld = /^\d{3}bf$/.test(session.event);
   const aSuccess = session.rounds.flatMap((r) => (r.results[nPlayer] ? [r.results[nPlayer]] : []));
   const sSuccess = aSuccess.length === 0 ? "-" : `${Math.round((aSuccess.filter((r) => r.penalty !== "dnf").length / aSuccess.length) * 100)}%`;
-  const bMine = celebration !== null && celebration.outcome !== null;
-  const sOutcome = !bMine ? undefined : celebration.outcome === "tie" ? "tie" : celebration.outcome === nPlayer ? "win" : "lose";
-  const sName = session.players[nPlayer] || `Player ${nPlayer + 1}`;
+  const sOutcome = !celebration ? undefined : !celebration.aWinners.includes(nPlayer) ? "lose" : celebration.aWinners.length > 1 ? "tie" : "win";
+  const nDiffMs = celebration?.aDiffMs[nPlayer] ?? null;
+  const sName = playerName(session, nPlayer);
+  // Three and four players: small tiles, so everything around the scramble gets tighter.
+  const bTight = session.players.length > 2;
 
   return (
     <div
       ref={elRoot}
-      className={`timer-root versus-half relative min-h-0 flex-1 overflow-hidden ${nPlayer === 0 ? "rotate-180 landscape:rotate-0" : ""}`}
+      className="timer-root versus-half relative min-h-0 min-w-0 overflow-hidden"
+      data-seat={nPlayer}
       data-phase="idle"
       data-outcome={sOutcome}
       data-testid={`versus-half-${nPlayer}`}
     >
       <div ref={elSurface} className="absolute inset-0" data-testid={`versus-surface-${nPlayer}`} />
-      <div className="pointer-events-none relative flex h-full flex-col items-center justify-center gap-2 px-4 pt-9 pb-3 *:shrink-0">
-        <span className="hide-when-active absolute top-3 left-4 text-sm font-semibold text-muted" data-testid={`versus-name-${nPlayer}`}>
+      <div className={`versus-content pointer-events-none relative flex h-full flex-col items-center justify-center *:shrink-0 ${bTight ? "gap-1 px-2 pt-7 pb-2" : "gap-2 px-4 pt-9 pb-3"}`}>
+        <span className={`versus-name hide-when-active absolute truncate text-sm font-semibold text-muted ${bTight ? "inset-x-3 top-1.5" : "inset-x-4 top-3"}`} data-testid={`versus-name-${nPlayer}`}>
           {sName}
         </span>
         <FittedScramble sScramble={sScramble} sTestId={`versus-scramble-${nPlayer}`} />
@@ -124,17 +132,19 @@ function VersusHalf({ session, nPlayer, sScramble, bCanStart, sWaiting, lastResu
           {formatMs(0, nDp)}
         </div>
         {sOutcome === "win" && (
-          <p className="flex items-center gap-2" data-testid={`versus-banner-${nPlayer}`}>
+          <p className="versus-beside flex max-w-full items-center gap-2" data-testid={`versus-banner-${nPlayer}`}>
             <Crown nSize={22} />
-            <span className="versus-banner text-xl font-black tracking-wide">{sName.toUpperCase()} WINS</span>
+            <span className={`versus-banner min-w-0 leading-tight font-black tracking-wide break-words ${bTight ? "text-base" : "text-xl"}`}>{sName.toUpperCase()} WINS</span>
           </p>
         )}
-        {sOutcome === "lose" && celebration?.nDiffMs !== null && celebration?.nDiffMs !== undefined && (
-          <p className="font-mono text-sm font-bold text-holding">+{formatMs(celebration.nDiffMs, nDp)}</p>
+        {sOutcome === "lose" && nDiffMs !== null && (
+          <p className="versus-beside font-mono text-sm font-bold text-holding" data-testid={`versus-diff-${nPlayer}`}>
+            +{formatMs(nDiffMs, nDp)}
+          </p>
         )}
-        {sOutcome === "tie" && <p className="versus-tie-text text-xl font-black tracking-wide">TIE</p>}
+        {sOutcome === "tie" && <p className="versus-beside versus-tie-text text-xl font-black tracking-wide">TIE</p>}
         {!celebration && lastResult && (
-          <div className="hide-when-active pointer-events-auto flex gap-1.5" role="group" aria-label={`${sName}: penalty`}>
+          <div className="versus-beside hide-when-active pointer-events-auto flex gap-1.5" role="group" aria-label={`${sName}: penalty`}>
             {(["none", "plus2", "dnf"] as const).map((p) => (
               <button
                 key={p}
@@ -148,8 +158,8 @@ function VersusHalf({ session, nPlayer, sScramble, bCanStart, sWaiting, lastResu
             ))}
           </div>
         )}
-        {sWaiting && !celebration && <p className="hide-when-active text-sm text-muted">{sWaiting}</p>}
-        <p className="hide-when-active flex gap-3 font-mono text-[11px] text-muted" data-testid={`versus-stats-${nPlayer}`}>
+        {sWaiting && !celebration && <p className="hide-when-active text-center text-sm leading-tight text-muted">{sWaiting}</p>}
+        <p className={`versus-stats hide-when-active flex font-mono text-muted ${bTight ? "gap-2 text-center text-[10px] leading-tight" : "gap-3 text-[11px]"}`} data-testid={`versus-stats-${nPlayer}`}>
           <span>
             AO5 <b className="text-fg">{formatStat(stats.nAo5, nDp)}</b>
           </span>
@@ -176,10 +186,92 @@ function VersusHalf({ session, nPlayer, sScramble, bCanStart, sWaiting, lastResu
   );
 }
 
+const A_ACTIVE = ["inspecting", "holding", "ready", "running", "stopped"];
+
+/** Is a timer in use? Read from the page: the phases are no React state (no work during a solve). */
+const isAnyActive = (): boolean => [...document.querySelectorAll<HTMLElement>(".versus-half")].some((el) => A_ACTIVE.includes(el.dataset.phase ?? ""));
+
+/** The score band: two players as "2 : 1", three and four with their names, as nobody knows the order otherwise. */
+function ScoreBand({ session, celebration, sScramble, onClose }: { session: VersusSession; celebration: Celebration | null; sScramble: string; onClose: () => void }) {
+  const [bScramble, setScramble] = useState(false);
+  const aScore = score(session);
+  const type = getScrambleType(session.scrambleType);
+  const sEvent = `${getEvent(session.event as EventId).name} \u00b7 ${type ? type.name : "WCA"}`;
+  const sRound = `Round ${Math.max(1, session.rounds.length)}`;
+  const isUp = (n: number) => celebration?.aWinners.includes(n) ?? false;
+  const S_ROUND_BUTTON = "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-muted";
+  if (session.players.length > 2) {
+    return (
+      <div className="versus-band versus-band-many relative z-10 flex items-center gap-1 border-surface bg-surface-2 px-2" data-testid="versus-band">
+        <button type="button" aria-label="Close versus" className={S_ROUND_BUTTON} onClick={onClose}>
+          <CloseIcon />
+        </button>
+        <div className="flex min-w-0 flex-1 flex-col items-center gap-0.5">
+          <p className="max-w-full truncate text-[11px] text-muted">
+            <span data-testid="versus-event">{sEvent}</span> &middot; <span data-testid="versus-round">{sRound}</span>
+          </p>
+          <ol className="versus-scores flex w-full justify-center" aria-label="Score" data-testid="versus-score">
+            {aScore.map((n, i) => (
+              <li key={i} className="flex min-w-0 max-w-28 flex-1 flex-col items-center">
+                <span className="max-w-full truncate px-0.5 text-[11px] leading-tight font-semibold text-muted">{playerName(session, i)}</span>
+                <span key={n} className={`versus-score-pop relative font-mono text-2xl leading-none font-black ${isUp(i) ? "text-gradient-from" : ""}`}>
+                  {n}
+                  {isUp(i) && <span className="versus-plus-one absolute top-1/2 left-full ml-1 -translate-y-1/2 text-sm text-ready">+1</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <button
+          type="button"
+          aria-label="Show the scramble large"
+          className={S_ROUND_BUTTON}
+          onClick={() => {
+            // It covers the timers: never while somebody solves, or their stop would be lost.
+            if (!isAnyActive()) setScramble(true);
+          }}
+        >
+          <CubeIcon width="20" height="20" />
+        </button>
+        <Modal sTitle="Scramble" bOpen={bScramble} onClose={() => setScramble(false)}>
+          <p className="max-h-[70vh] overflow-y-auto text-center font-mono text-[22px] leading-relaxed font-semibold" data-testid="versus-scramble-large">
+            <ScrambleText sScramble={sScramble} sWidth="(min(100vw, 28rem) - 5rem)" />
+          </p>
+        </Modal>
+      </div>
+    );
+  }
+  const [nA = 0, nB = 0] = aScore;
+  return (
+    <div className="versus-band relative z-10 flex h-[78px] items-center justify-center border-y border-surface bg-surface-2 landscape:h-auto landscape:flex-col landscape:border-x landscape:border-y-0" data-testid="versus-band">
+      <button type="button" aria-label="Close versus" className="absolute left-3 flex h-9 w-9 items-center justify-center rounded-full bg-surface text-muted landscape:top-3 landscape:left-1/2 landscape:-translate-x-1/2" onClick={onClose}>
+        <CloseIcon />
+      </button>
+      <span className="absolute top-1.5 left-1/2 -translate-x-1/2 text-[11px] text-muted landscape:static landscape:mb-2 landscape:translate-x-0" data-testid="versus-event">
+        {sEvent}
+      </span>
+      <p className="flex items-center gap-3 font-mono text-[40px] leading-none font-black landscape:flex-col landscape:gap-1" aria-label={`Score ${nA} to ${nB}`} data-testid="versus-score">
+        <span key={`a${nA}`} className={`versus-score-pop relative ${isUp(0) ? "text-gradient-from" : ""}`}>
+          {nA}
+          {isUp(0) && <span className="versus-plus-one absolute top-1/2 right-full mr-1.5 -translate-y-1/2 text-base text-ready">+1</span>}
+        </span>
+        <span className="text-[28px] text-muted landscape:hidden">:</span>
+        <span key={`b${nB}`} className={`versus-score-pop relative ${isUp(1) ? "text-gradient-from" : ""}`}>
+          {nB}
+          {isUp(1) && <span className="versus-plus-one absolute top-1/2 left-full ml-1.5 -translate-y-1/2 text-base text-ready">+1</span>}
+        </span>
+      </p>
+      <span className="absolute right-3 rounded-md bg-surface px-2 py-1 text-[11px] text-muted landscape:static landscape:mt-2" data-testid="versus-round">
+        {sRound}
+      </span>
+    </div>
+  );
+}
+
 /**
- * The versus game (user request, approved mock-up): two halves (the top one turned for the player
- * opposite on a phone; side by side in landscape), the score in the middle. A round opens with a
- * new scramble only when both players finished the last one; a decided round is celebrated (glow,
+ * The versus game (user request, approved mock-up): one timer per player around the score (grid areas and which
+ * ones are turned for the players opposite: globals.css, .versus-game). A round opens with a
+ * new scramble only when all players finished the last one; a decided round is celebrated (glow,
  * confetti, crown, "+1" into the score) before the next scramble shows.
  */
 export function VersusGame({ session, onClose }: { session: VersusSession; onClose: () => void }) {
@@ -191,19 +283,19 @@ export function VersusGame({ session, onClose }: { session: VersusSession; onClo
   const [celebration, setCelebration] = useState<Celebration | null>(null);
 
   const last = session.rounds[session.rounds.length - 1];
-  const openRound = last && (!last.results[0] || !last.results[1]) ? last : null;
-  const winner = sessionWinner(session);
-  const [nA, nB] = score(session.rounds);
+  const openRound = last && isRoundOpen(last) ? last : null;
+  const aSessionWinners = sessionWinners(session);
+  const bOver = aSessionWinners !== null;
   // The end can hang on a forgotten +2: the result steps aside for the penalty buttons.
   const [bCorrecting, setCorrecting] = useState(false);
-  if (bCorrecting && winner === null) setCorrecting(false);
+  if (bCorrecting && !bOver) setCorrecting(false);
 
   // A new round when none is open, nothing is being celebrated and a scramble is there.
   useEffect(() => {
-    if (openRound || celebration || winner !== null || slot.status !== "ready") return;
+    if (openRound || celebration || bOver || slot.status !== "ready") return;
     startRound(session.id, slot.scramble);
     queue.advance();
-  }, [openRound, celebration, winner, slot, session.id, queue]);
+  }, [openRound, celebration, bOver, slot, session.id, queue]);
 
   useEffect(() => {
     if (!celebration) return;
@@ -211,7 +303,7 @@ export function VersusGame({ session, onClose }: { session: VersusSession; onClo
     return () => window.clearTimeout(nTimeout);
   }, [celebration]);
 
-  const lastResultOf = (nPlayer: 0 | 1) => {
+  const lastResultOf = (nPlayer: number) => {
     for (let i = session.rounds.length - 1; i >= 0; i--) {
       const round = session.rounds[i];
       const result = round?.results[nPlayer];
@@ -220,90 +312,81 @@ export function VersusGame({ session, onClose }: { session: VersusSession; onClo
     return null;
   };
 
-  const onResult = (nPlayer: 0 | 1, result: SolveResult) => {
+  const onResult = (nPlayer: number, result: SolveResult) => {
     const current = getVersusState().aSessions.find((s) => s.id === session.id);
     const round = current?.rounds[current.rounds.length - 1];
     if (!current || !round || round.results[nPlayer]) return;
     setRoundResult(session.id, round.id, nPlayer, { timeMs: result.nTimeMs, penalty: result.penalty });
     const after = getVersusState().aSessions.find((s) => s.id === session.id)?.rounds.find((r) => r.id === round.id);
-    const outcome = after ? roundOutcome(after) : null;
-    if (!after || outcome === null) return;
-    const [a, b] = after.results;
-    const nDiff = a && b && a.penalty !== "dnf" && b.penalty !== "dnf" ? Math.abs(a.timeMs + (a.penalty === "plus2" ? 2000 : 0) - b.timeMs - (b.penalty === "plus2" ? 2000 : 0)) : null;
-    setCelebration({ sRoundId: after.id, outcome, nDiffMs: nDiff });
+    const aWinners = after ? roundWinners(after) : null;
+    if (!after || !aWinners) return;
+    const aTimes = after.results.map((r) => (r ? effectiveMs(r) : DNF));
+    const nBest = Math.min(...aTimes);
+    const aDiffMs = aTimes.map((n) => (n === DNF ? null : n - nBest));
+    setCelebration({ sRoundId: after.id, aWinners, aDiffMs });
     triggerHaptic("success");
-    // Confetti from the winning half's centre (both halves for a tie).
-    const aWinners = outcome === "tie" ? [0, 1] : [outcome];
+    // Confetti from the middle of the winner's timer (of all who share a tie).
     for (const n of aWinners) {
       const box = document.querySelector(`[data-testid="versus-half-${n}"]`)?.getBoundingClientRect();
       if (box) launchConfetti(box.left + box.width / 2, box.top + box.height / 2);
     }
   };
 
-  const onPenalty = (nPlayer: 0 | 1, sRoundId: string, result: VersusResult) => setRoundResult(session.id, sRoundId, nPlayer, result);
+  const onPenalty = (nPlayer: number, sRoundId: string, result: VersusResult) => setRoundResult(session.id, sRoundId, nPlayer, result);
 
   const sScramble = openRound ? openRound.scramble : slot.status === "loading" ? "Generating scramble..." : slot.status === "error" ? "Scramble failed, retrying..." : (last?.scramble ?? "");
-  const halfProps = (nPlayer: 0 | 1) => {
-    const sOther = session.players[1 - nPlayer] || `Player ${2 - nPlayer}`;
+  const halfProps = (nPlayer: number) => {
+    const bDone = openRound !== null && openRound.results[nPlayer] !== null;
+    const aMissing = openRound ? openRound.results.flatMap((r, i) => (r === null ? [playerName(session, i)] : [])) : [];
     return {
       session,
       nPlayer,
       sScramble,
-      bCanStart: openRound !== null && openRound.results[nPlayer] === null && !celebration && winner === null,
-      sWaiting: openRound && openRound.results[nPlayer] && !openRound.results[1 - nPlayer] ? `Waiting for ${sOther}...` : null,
+      bCanStart: openRound !== null && !bDone && !celebration && !bOver,
+      sWaiting: !bDone ? null : aMissing.length === 1 ? `Waiting for ${aMissing[0]}...` : `Waiting for ${aMissing.length} players...`,
       lastResult: lastResultOf(nPlayer),
       celebration,
       onResult,
       onPenalty,
     };
   };
-  const type = getScrambleType(session.scrambleType);
-  const nPlusOne = celebration && celebration.outcome !== null ? celebration.outcome : null;
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-bg landscape:flex-row" data-testid="versus-game">
+    <div className="versus-game fixed inset-0 z-40 grid bg-bg" data-players={session.players.length} data-testid="versus-game">
       <VersusHalf {...halfProps(0)} />
-      <div className="relative z-10 flex h-[78px] shrink-0 items-center justify-center border-y border-surface bg-surface-2 landscape:h-auto landscape:w-[132px] landscape:flex-col landscape:border-x landscape:border-y-0">
-        <button type="button" aria-label="Close versus" className="absolute left-3 flex h-9 w-9 items-center justify-center rounded-full bg-surface text-muted landscape:top-3 landscape:left-1/2 landscape:-translate-x-1/2" onClick={onClose}>
-          <CloseIcon />
-        </button>
-        <span className="absolute top-1.5 left-1/2 -translate-x-1/2 text-[11px] text-muted landscape:static landscape:mb-2 landscape:translate-x-0" data-testid="versus-event">
-          {getEvent(session.event as EventId).name} &middot; {type ? type.name : "WCA"}
-        </span>
-        <p className="flex items-center gap-3 font-mono text-[40px] leading-none font-black landscape:flex-col landscape:gap-1" aria-label={`Score ${nA} to ${nB}`} data-testid="versus-score">
-          <span key={`a${nA}`} className={`versus-score-pop relative ${nPlusOne === 0 || nPlusOne === "tie" ? "text-gradient-from" : ""}`}>
-            {nA}
-            {(nPlusOne === 0 || nPlusOne === "tie") && <span className="versus-plus-one absolute top-1/2 right-full mr-1.5 -translate-y-1/2 text-base text-ready">+1</span>}
-          </span>
-          <span className="text-[28px] text-muted landscape:hidden">:</span>
-          <span key={`b${nB}`} className={`versus-score-pop relative ${nPlusOne === 1 || nPlusOne === "tie" ? "text-gradient-from" : ""}`}>
-            {nB}
-            {(nPlusOne === 1 || nPlusOne === "tie") && <span className="versus-plus-one absolute top-1/2 left-full ml-1.5 -translate-y-1/2 text-base text-ready">+1</span>}
-          </span>
-        </p>
-        <span className="absolute right-3 rounded-md bg-surface px-2 py-1 text-[11px] text-muted landscape:static landscape:mt-2" data-testid="versus-round">
-          Round {Math.max(1, session.rounds.length)}
-        </span>
-      </div>
-      <VersusHalf {...halfProps(1)} />
-      {winner !== null && !celebration && !bCorrecting && <SessionWin session={session} winner={winner} nA={nA} nB={nB} onCorrect={() => setCorrecting(true)} onClose={onClose} />}
+      <ScoreBand session={session} celebration={celebration} sScramble={sScramble} onClose={onClose} />
+      {session.players.slice(1).map((_, i) => (
+        <VersusHalf key={i} {...halfProps(i + 1)} />
+      ))}
+      {aSessionWinners && !celebration && !bCorrecting && <SessionWin session={session} aWinners={aSessionWinners} onCorrect={() => setCorrecting(true)} onClose={onClose} />}
     </div>
   );
 }
 
-function SessionWin({ session, winner, nA, nB, onCorrect, onClose }: { session: VersusSession; winner: RoundOutcome; nA: number; nB: number; onCorrect: () => void; onClose: () => void }) {
+function SessionWin({ session, aWinners, onCorrect, onClose }: { session: VersusSession; aWinners: readonly number[]; onCorrect: () => void; onClose: () => void }) {
   useEffect(() => {
     launchConfetti(window.innerWidth / 2, window.innerHeight / 2);
     triggerHaptic("success");
   }, []);
-  const sName = winner === "tie" ? null : session.players[winner as 0 | 1] || `Player ${(winner as number) + 1}`;
+  const [nFirst = 0] = aWinners;
+  const aScore = score(session);
+  const aRanked = aScore.map((nPoints, i) => ({ nPoints, i })).sort((a, b) => b.nPoints - a.nPoints);
   return (
-    <div className="versus-session-win absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-bg/85 px-6 text-center" role="dialog" aria-label="Session over" data-testid="versus-session-win">
+    <div className="versus-session-win absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-bg/85 px-6 text-center landscape:gap-2" role="dialog" aria-label="Session over" data-testid="versus-session-win">
       <Crown nSize={56} />
-      <p className="versus-banner text-3xl font-black">{sName ? `${sName.toUpperCase()} WINS THE SESSION` : "A DRAW!"}</p>
-      <p className="font-mono text-4xl font-black">
-        {nA} : {nB}
-      </p>
+      <p className="versus-banner text-3xl font-black">{aWinners.length === 1 ? `${playerName(session, nFirst).toUpperCase()} WINS THE SESSION` : "A DRAW!"}</p>
+      {aScore.length === 2 ? (
+        <p className="font-mono text-4xl font-black">{aScore.join(" : ")}</p>
+      ) : (
+        <ol className="flex w-full max-w-64 flex-col gap-1 text-lg font-bold" aria-label="Final score">
+          {aRanked.map(({ nPoints, i }) => (
+            <li key={i} className={`flex justify-between gap-4 ${aWinners.includes(i) ? "" : "text-muted"}`}>
+              <span className="truncate">{playerName(session, i)}</span>
+              <span className="font-mono font-black">{nPoints}</span>
+            </li>
+          ))}
+        </ol>
+      )}
       <button type="button" className="rounded-xl bg-accent px-6 py-2.5 font-semibold text-white" onClick={onClose}>
         Back to the list
       </button>

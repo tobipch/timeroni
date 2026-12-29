@@ -59,7 +59,7 @@ components/stats/     StatsScreen, StatsCards (BEST | CURRENT), CompsimBlocks, S
 components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, useToolTimer (timer machine of every tool), useScrambleForRoom (scramble of a Cube Battle round, with retry),
                       TimerOnlyTool, ScrambleOnlyTool, ScrambleGeneratorTool, CalculatorTool, RoomTimer (timer of the rooms
                       tools), useRoom (rooms polling, pause, actions), RoomParts (one-screen frame of the rooms tools); goals/ (GoalsTool),
-                      solver/ (SolverTool), algs/ (AlgTrainerTool, LearnView, algParts, CaseDiagram), LinearFmcTool (smart cube); versus/ (Versus),
+                      solver/ (SolverTool), algs/ (AlgTrainerTool, LearnView, algParts, CaseDiagram), LinearFmcTool (smart cube); versus/ (Versus, 2-4 players),
                       battle/ (Cube Battle: BattleTool lobby, BattleRoom, Tournament (setup, bracket, match, podium), InviteSheet, useBattleRoom actions), prestige/ (Manchester Prestige: PrestigeTool
                       lobby, PrestigeRoom, StoryCard (hero, story sheets), SecretStory (ticket, title / lost screens, star strip, spirit popup), RoundResult (count the sum), HistorySheet, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts / artWallis.ts /
                       fxArt.ts scenes, sound.ts, usePrestigeRoom actions)

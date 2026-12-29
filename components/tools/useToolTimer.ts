@@ -73,6 +73,8 @@ export function useToolTimer(elRoot: RefObject<HTMLDivElement | null>, elSurface
       if (elTimeNode.textContent?.length !== sText.length) elTimeNode.style.setProperty("--time-chars", String(sText.length));
       elTimeNode.textContent = sText;
     };
+    // The first text is already there and may never change its length ("0.000" while running, too).
+    elTimeNode.style.setProperty("--time-chars", String(elTimeNode.textContent?.length ?? 1));
     const setWarn = (stage: string | null) => {
       if (stage) elRootNode.dataset.warn = stage;
       else delete elRootNode.dataset.warn;

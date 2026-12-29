@@ -60,6 +60,10 @@ export const A_UPDATES: readonly UpdateDay[] = [
     aItems: [{ icon: "card", area: "app", sName: "Your early days", sText: "Your first weeks with Timeroni as a short story, with a ticket to share. Tap the top row in Settings." }],
   },
   {
+    sDate: "2026-12-29",
+    aItems: [{ icon: "battle", area: "tools", sName: "Versus for 3 and 4", sText: "Up to four players race on one device, each with their own timer. In Tools, under Versus: choose the number of players." }],
+  },
+  {
     sDate: "2026-12-28",
     aItems: [
       { icon: "stackmat", area: "timer", sName: "Stackmat by cable", sText: "Connect a Stackmat G5 to the audio input of your computer and your times are saved by themselves. In Settings, under Stackmat." },

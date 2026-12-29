@@ -286,8 +286,9 @@ const M_SHOTS = {
     await page.getByRole("button", { name: "+ New Versus Session" }).click();
     await page.getByPlaceholder("Player 1", { exact: true }).fill("Anna");
     await page.getByPlaceholder("Player 2", { exact: true }).fill("Luca");
-    await page.getByPlaceholder("No end").fill("5");
-    return [await mark(page.getByRole("button", { name: "Create" }))];
+    await page.getByRole("dialog").locator("form").evaluate((el) => el.scrollTo(0, 0));
+    await page.waitForTimeout(300);
+    return [await mark(page.getByRole("group", { name: "Players" }).getByRole("button", { name: "2" }))];
   },
   async versusRace(page) {
     await openTool(page, "versus");

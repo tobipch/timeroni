@@ -218,11 +218,13 @@ html[data-font-full] {
 .timer-root {
   --time-room: calc(100vw - 32px);
 }
-@media (orientation: landscape) {
-  /* Versus: two halves beside the 132 px score column. */
-  .versus-half {
-    --time-room: calc((100vw - 132px) / 2 - 32px);
-  }
+/* Versus: each player's own part of the screen. */
+.versus-half {
+  container-type: inline-size;
+  --time-room: calc(100cqw - 32px);
+}
+.versus-game:not([data-players="2"]) .versus-half {
+  --time-room: calc(100cqw - 16px);
 }
 .timer-root .time-display {
   font-size: min(56px, calc(var(--time-room) / (0.6 * var(--time-chars, 1))));
@@ -652,6 +654,108 @@ html:not([data-bg-on]) .timer-root[data-keyboard] [data-testid="typing-area"] > 
   }
   100% {
     transform: none;
+  }
+}
+
+/*
+ * Versus: where the players and the score band (s) are, for two to four players. Upright: player 1 at the top, turned
+ * for somebody opposite, with four players two on each side. Landscape: two and three players side by side, not
+ * turned; four stay two against two.
+ */
+.versus-game {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  grid-template: "a" minmax(0, 1fr) "s" auto "b" minmax(0, 1fr) / minmax(0, 1fr);
+}
+.versus-game[data-players="3"] {
+  grid-template: "a a" minmax(0, 1fr) "s s" auto "b c" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+}
+.versus-game[data-players="4"] {
+  grid-template: "a b" minmax(0, 1fr) "s s" auto "c d" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+}
+.versus-band {
+  grid-area: s;
+}
+.versus-band-many {
+  min-height: 64px;
+  border-block-width: 1px;
+}
+.versus-half[data-seat="0"] {
+  grid-area: a;
+}
+.versus-half[data-seat="1"] {
+  grid-area: b;
+}
+.versus-half[data-seat="2"] {
+  grid-area: c;
+}
+.versus-half[data-seat="3"] {
+  grid-area: d;
+}
+.versus-half[data-seat="0"],
+.versus-game[data-players="4"] .versus-half[data-seat="1"] {
+  rotate: 180deg;
+}
+/* Lines between neighbours; a turned part has its left on the right. */
+.versus-game[data-players="3"] .versus-half[data-seat="2"],
+.versus-game[data-players="4"] .versus-half:is([data-seat="0"], [data-seat="3"]) {
+  border-left: 1px solid var(--color-surface-2);
+}
+@media (orientation: landscape) {
+  .versus-game {
+    grid-template: "a s b" minmax(0, 1fr) / minmax(0, 1fr) 132px minmax(0, 1fr);
+  }
+  .versus-game[data-players="3"] {
+    grid-template: "s s s" auto "a b c" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .versus-game:not([data-players="4"]) .versus-half[data-seat="0"] {
+    rotate: none;
+  }
+  .versus-game[data-players="3"] .versus-half[data-seat="1"] {
+    border-left: 1px solid var(--color-surface-2);
+  }
+}
+/*
+ * Four players on a phone in landscape: each part is only ~155 px high. So that a 7x7 or Megaminx scramble still
+ * fits, the penalties (or the round's result) stand beside the time and the averages beside the name.
+ */
+@media (orientation: landscape) and (max-height: 500px) {
+  .versus-game[data-players="4"] .versus-content {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto auto minmax(0, 1fr);
+    column-gap: 8px;
+  }
+  .versus-game[data-players="4"] .versus-content > * {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+  .versus-game[data-players="4"] .versus-content > :is(.time-display, .versus-beside) {
+    grid-row: 2;
+    grid-column: 2;
+    align-self: center;
+  }
+  .versus-game[data-players="4"] .versus-content > .versus-beside {
+    grid-column: 3;
+    max-width: 132px;
+  }
+  .versus-game[data-players="4"] .versus-banner {
+    font-size: 12px;
+  }
+  .versus-game[data-players="4"] .versus-scramble {
+    grid-row: 1;
+    align-self: end;
+    max-height: 100%;
+  }
+  .versus-game[data-players="4"] .versus-stats {
+    position: absolute;
+    top: 9px;
+    right: 12px;
+  }
+  .versus-game[data-players="4"] .versus-name {
+    justify-self: start;
+    max-width: calc(100% - 256px);
+  }
+  .versus-game[data-players="4"] .time-display {
+    font-size: min(36px, calc((100cqw - 148px) / (0.6 * var(--time-chars, 1))));
   }
 }
 

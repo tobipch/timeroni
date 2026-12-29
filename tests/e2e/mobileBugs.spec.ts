@@ -257,22 +257,23 @@ test("a two-finger touch the system takes away does not block the timer", async 
   await expectPhase(page, "running");
 });
 
-test("versus on a small phone: a 7x7 scramble is complete in both halves", async ({ page }) => {
+for (const nPlayers of [2, 3, 4]) test(`versus on a small phone: a 7x7 scramble is complete for each of ${nPlayers} players`, async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await openTimer(page);
   await page.goto("/tools");
   await page.getByRole("button", { name: /^Versus/ }).click();
   await page.getByRole("button", { name: "+ New Versus Session" }).click();
   const form = page.getByRole("dialog", { name: "New Versus Session" });
+  await form.getByRole("group", { name: "Players" }).getByRole("button", { name: String(nPlayers) }).click();
   await form.locator("select").first().selectOption("777");
   await form.getByRole("button", { name: "Create" }).click();
   for (const [width, height] of [[360, 640], [667, 375]] as const) {
     await page.setViewportSize({ width, height });
-    for (const n of [0, 1]) {
+    for (const n of [0, 1, 2, 3].slice(0, nPlayers)) {
       const scramble = page.getByTestId(`versus-scramble-${n}`);
       await expect(scramble).not.toHaveText(/Generating/, { timeout: 30_000 });
       await expect.poll(() => scramble.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
-      expect(await scramble.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(9);
+      expect(await scramble.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(nPlayers === 2 ? 9 : 7);
     }
   }
 });

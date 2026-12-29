@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import * as z from "zod/mini";
-import { versusSessionSchema, type VersusResult, type VersusSession } from "./model";
+import { isRoundOpen, versusSessionSchema, type VersusResult, type VersusSession } from "./model";
 
 /**
  * Versus sessions in localStorage (this device only). Invalid entries are skipped and logged, never
@@ -87,7 +87,7 @@ const patchSession = (sId: string, patch: (s: VersusSession) => VersusSession) =
   commit({ ...current, aSessions: current.aSessions.map((s) => (s.id === sId ? { ...patch(s), updatedAt: now() } : s)) });
 };
 
-export function createVersusSession(input: { name: string; players: [string, string]; event: string; scrambleType?: string; nTarget: number | null }): VersusSession {
+export function createVersusSession(input: { name: string; players: string[]; event: string; scrambleType?: string; nTarget: number | null }): VersusSession {
   const session: VersusSession = versusSessionSchema.parse({ id: crypto.randomUUID(), ...input, rounds: [], createdAt: now(), updatedAt: now() });
   const current = getVersusState();
   commit({ ...current, aSessions: [session, ...current.aSessions], sActiveId: session.id });
@@ -107,20 +107,18 @@ export function deleteVersusSession(sId: string): void {
 export function startRound(sSessionId: string, sScramble: string): void {
   patchSession(sSessionId, (s) => {
     const last = s.rounds[s.rounds.length - 1];
-    if (last && (!last.results[0] || !last.results[1])) return s;
-    return { ...s, rounds: [...s.rounds, { id: crypto.randomUUID(), scramble: sScramble, results: [null, null], createdAt: now() }] };
+    if (last && isRoundOpen(last)) return s;
+    return { ...s, rounds: [...s.rounds, { id: crypto.randomUUID(), scramble: sScramble, results: s.players.map(() => null), createdAt: now() }] };
   });
 }
 
 /** Records (or corrects) a player's result in a round. */
-export function setRoundResult(sSessionId: string, sRoundId: string, nPlayer: 0 | 1, result: VersusResult): void {
+export function setRoundResult(sSessionId: string, sRoundId: string, nPlayer: number, result: VersusResult): void {
   patchSession(sSessionId, (s) => ({
     ...s,
     rounds: s.rounds.map((r) => {
       if (r.id !== sRoundId) return r;
-      const results: [VersusResult | null, VersusResult | null] = [...r.results];
-      results[nPlayer] = result;
-      return { ...r, results };
+      return { ...r, results: r.results.map((old, i) => (i === nPlayer ? result : old)) };
     }),
   }));
 }

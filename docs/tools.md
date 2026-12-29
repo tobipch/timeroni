@@ -10,7 +10,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   Generator, Calculator). Each tile: icon, name, one line; the line shows the live state in the normal text
   colour when there is one, else a short description in grey (`lib/tools/status.ts`, read again whenever the list
   shows): Alg Trainer "PLL - mean 1.92" (mean of the recent means of the set in use, once it has times), Goals
-  "2 of 3 done today", Versus the newest unfinished game "Ann 0 : 1 Bob" (tapping the tile opens that game), Cube
+  "2 of 3 done today", Versus the newest unfinished game "Ann 0 : 1 Bob", with 3 or 4 players "Ann 0, Bob 1, Cem 0" (tapping the tile opens that game), Cube
   Battle / Prestige "In room ABCD" (the tool goes back into the stored room). Own icons for Solver (face with a
   cross) and Linear FMC (cube with a Bluetooth mark). Set names in `lib/algs/setNames.ts` so the list does not
   load the case data. Every tool is its own chunk (`next/dynamic` in `ToolsScreen`), loaded when opened, so
@@ -20,7 +20,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   rooms) is `useToolTimer`: pointers by id, Space starts / any key stops / Escape cancels where the keyboard
   option is on (not for the Versus halves), leaving the app drops an inspection, a cancel shows the rest text again; Scramble Only, Scramble Generator (<= 5000,
   `lib/scramble/batch.ts`, list shown only when done), Calculator (`lib/stats/calculator.ts`), Versus (user
-  request, approved mock-up; `components/tools/versus/`, `lib/versus/`): two players on one device. Versus
+  request, approved mock-up; `components/tools/versus/`, `lib/versus/`): two to four players on one device (3 and 4: next point). Versus
   sessions (players, any event + scramble type, optional "play to" points) live in localStorage only
   (`timeroni.versus.v1`, Zod per session, invalid ones skipped and logged; not synced, not exported, not in
   the normal sessions). Game: two `.timer-root` halves (top turned 180 degrees on a phone, side by side in
@@ -33,6 +33,19 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   MEAN. Reaching the target ends the session with an overlay; its "Correct a penalty" goes back to the halves, so a
   forgotten +2 / DNF on the deciding solve can still be set (audit 2026-12-24). Versus and the Alg Trainer take over
   what another tab saved (`storage` event), so two open tabs do not overwrite each other. `tests/e2e/versus.spec.ts`.
+- **Versus with 3 and 4 players** (user request 2026-12-29): "Players" 2 / 3 / 4 first in the form (names stay when it
+  changes; "Player 3 (bottom left)" says the seat). `players` and each round's `results` are arrays of 2-4 in the same
+  storage key, so older sessions stay valid. The round waits for everybody; the fastest gets 1 point, everybody who
+  shares the best time (or all, when all have a DNF) gets 1; every loser sees "+diff" to the best. Seats are grid areas
+  (`.versus-game` in globals.css): upright 3 = one at the top (turned) and two below, 4 = two at the top (turned) and two
+  below; landscape 3 = side by side, not turned, with the band on top, 4 = still two against two. The band
+  (`.versus-band-many`) shows a name above each score, event and round in one line, and a button for the scramble in large
+  (a Megaminx scramble is ~7 px in a quarter of a phone); it does nothing while a timer is in use, as the sheet would
+  cover the timers. `.versus-half` is a size container, `--time-room` its width. Four on a phone in landscape (parts
+  ~155 px high): penalties beside the time, averages beside the name, so a 7x7 still fits. The end shows a ranking.
+  Limit of the devices: an iPhone follows 5 touches at once and drops all of them with a sixth, so the form asks for one
+  finger each; on an iPad the system gestures with four fingers can get in the way (iPad Settings, Multitasking &
+  Gestures).
 - **Goals** (Tools, user request, approved prototype "Timeroni Tools" without its 30-day calendar / challenge
   grouping): daily goals (`settings.goals`, synced, Zod per goal, max 20): N solves, AoN sub X (3-100), single
   sub X, mean sub X over at least N solves, N minutes solving; each has an event and linked sessions (same

@@ -62,7 +62,7 @@ const A_GROUPS: { sTitle: string; aTools: Tool[] }[] = [
     sTitle: "With friends",
     aTools: [
       { id: "battle", sName: "Cube Battle", icon: <BattleIcon width={N_ICON} height={N_ICON} />, sDesc: "Each on their own phone" },
-      { id: "versus", sName: "Versus", icon: <VersusIcon width={N_ICON} height={N_ICON} />, sDesc: "Two on one device" },
+      { id: "versus", sName: "Versus", icon: <VersusIcon width={N_ICON} height={N_ICON} />, sDesc: "2 to 4 on one device" },
       { id: "prestige", sName: "Manchester Prestige", icon: <CamelIcon width={N_ICON} height={N_ICON} />, sDesc: "One sum for the group" },
     ],
   },

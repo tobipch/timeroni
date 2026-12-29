@@ -2,7 +2,7 @@ import { trainSetName } from "@/lib/algs/setNames";
 import { recentMean, type TrainerState } from "@/lib/algs/trainer";
 import type { GoalProgress } from "@/lib/goals/goals";
 import { codeSchema } from "@/lib/prestige/protocol";
-import { score, sessionWinner, type VersusSession } from "@/lib/versus/model";
+import { score, sessionWinners, type VersusSession } from "@/lib/versus/model";
 
 /*
  * The live line of a tile in the Tools list (user decision 2026-12-17: tiles C with the state of list B).
@@ -23,10 +23,11 @@ export function algTrainerStatus(state: TrainerState): { sSet: string; nMeanMs: 
 
 /** The newest Versus game with rounds that nobody has won yet, with its score. */
 export function versusStatus(aSessions: readonly VersusSession[]): { sId: string; sText: string } | null {
-  const open = aSessions.filter((s) => s.rounds.length > 0 && sessionWinner(s) === null).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const open = aSessions.filter((s) => s.rounds.length > 0 && sessionWinners(s) === null).sort((a, b) => b.updatedAt - a.updatedAt)[0];
   if (!open) return null;
-  const [nA, nB] = score(open.rounds);
-  return { sId: open.id, sText: `${open.players[0]} ${nA} : ${nB} ${open.players[1]}` };
+  const aScore = score(open);
+  const sText = open.players.length === 2 ? `${open.players[0]} ${aScore[0]} : ${aScore[1]} ${open.players[1]}` : open.players.map((s, i) => `${s} ${aScore[i]}`).join(", ");
+  return { sId: open.id, sText };
 }
 
 export function goalsStatus(nGoals: number, mProgress: ReadonlyMap<string, GoalProgress>): string | null {
