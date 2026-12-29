@@ -241,8 +241,11 @@ for (const nHoldMs of [500, 100, 0]) {
       const fire = (type: string, nId: number) =>
         el.dispatchEvent(new PointerEvent(type, { pointerId: nId, pointerType: "touch", isPrimary: nId === 31, button: 0, bubbles: true, cancelable: true, clientX: 150 + nId, clientY: 400 }));
       fire("pointerdown", 31);
-      // Within the two-finger gap (250 ms), after the hold time and just after the old 200 ms arming time (a slow CI timer still fits).
-      await new Promise((r) => setTimeout(r, 205));
+      // Within the two-finger gap (250 ms), after the hold time and just after the old 200 ms arming time. The last
+      // part is a busy wait: a busy CI can fire a 205 ms timeout after more than 250 ms (no two-finger tap).
+      const nDown = performance.now();
+      await new Promise((r) => setTimeout(r, 130));
+      while (performance.now() - nDown < 205);
       fire("pointerdown", 32);
       await new Promise((r) => setTimeout(r, 60));
       fire("pointerup", 31);

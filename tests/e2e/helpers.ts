@@ -92,7 +92,8 @@ export async function expectPhase(page: Page, sPhase: string): Promise<void> {
 export async function openTimer(page: Page): Promise<void> {
   const aProblems: string[] = [];
   page.on("console", (msg) => {
-    if (msg.type() === "error" || msg.type() === "warning") aProblems.push(msg.text());
+    // "Failed to load resource" does not say which one.
+    if (msg.type() === "error" || msg.type() === "warning") aProblems.push(msg.text().startsWith("Failed to load resource") ? `${msg.text()} ${msg.location().url}` : msg.text());
   });
   page.on("pageerror", (error) => aProblems.push(error.message));
   await page.goto("/");
