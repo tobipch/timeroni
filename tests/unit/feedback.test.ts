@@ -8,12 +8,15 @@ import {
 import { feedbackRequestSchema, N_FEEDBACK_DEVICE_MAX, N_FEEDBACK_IP_MAX, N_FEEDBACK_MAX, type FeedbackRequest } from "@/lib/feedback/protocol";
 import * as schema from "@/lib/server/db/schema";
 import { addFeedback, archiveFeedback, listFeedback } from "@/lib/server/feedback";
-import { pruneRateLimits, type Db } from "@/lib/server/sync";
+import { pruneRateLimits, upsertUser, type Db } from "@/lib/server/sync";
 import { testDb } from "./testDb";
+
+// Auth.js imports "next/server", which only resolves inside Next.
+vi.mock("@/lib/server/auth", () => ({ auth: vi.fn() }));
 
 const N_DAY = 86_400_000;
 const N_NOW = 1000 * N_DAY + 1;
-const request = (patch: Partial<FeedbackRequest> = {}): FeedbackRequest => ({ text: "Idea", device: "iPhone", bInstalled: true, sDeviceId: "device-0001", ...patch });
+const request = (patch: Partial<FeedbackRequest> = {}): FeedbackRequest => ({ text: "Idea", device: "iPhone", bInstalled: true, bWithAccount: false, sDeviceId: "device-0001", ...patch });
 
 function stubStorage(): Map<string, string> {
   const m = new Map<string, string>();
@@ -86,13 +89,13 @@ describe("sending", () => {
     vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
     const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, { status: 429 })).mockResolvedValueOnce(new Response(null, { status: 503 })).mockRejectedValueOnce(new TypeError("offline")).mockResolvedValueOnce(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
-    expect(await sendFeedback("x")).toContain("tomorrow");
-    expect(await sendFeedback("x")).toContain("later");
-    expect(await sendFeedback("x")).toContain("online");
+    expect(await sendFeedback("x", false)).toContain("tomorrow");
+    expect(await sendFeedback("x", false)).toContain("later");
+    expect(await sendFeedback("x", false)).toContain("online");
     expect(readFeedbackState().nAnsweredAt).toBe(0);
-    expect(await sendFeedback(" x ")).toBeNull();
+    expect(await sendFeedback(" x ", true)).toBeNull();
     expect(readFeedbackState().nAnsweredAt).toBeGreaterThan(0);
-    expect(JSON.parse((fetchMock.mock.calls[3]?.[1] as { body: string }).body)).toMatchObject({ text: "x", device: "Android", bInstalled: false });
+    expect(JSON.parse((fetchMock.mock.calls[3]?.[1] as { body: string }).body)).toMatchObject({ text: "x", device: "Android", bInstalled: false, bWithAccount: true });
   });
 
   it("accepts only text of 1 to 1000 characters", () => {
@@ -117,6 +120,18 @@ describe("feedback on the server", () => {
     await archiveFeedback(db, first.id);
     expect(await listFeedback(db)).toEqual({ nOpen: 1, nArchived: 1, aItems: [second] });
     expect(await listFeedback(db, true)).toEqual({ nOpen: 1, nArchived: 1, aItems: [first] });
+  });
+
+  it("shows the account of signed-in users; others and removed accounts stay anonymous", async () => {
+    const db = await serverDb();
+    await upsertUser(db, { id: "7", wcaId: "2016ABCD01", name: "Anna", avatarUrl: null }, N_NOW);
+    await addFeedback(db, request({ text: "Anonymous" }), "ip", N_NOW);
+    await addFeedback(db, request({ text: "Signed in" }), "ip", N_NOW + 1, "7");
+    expect((await listFeedback(db)).aItems).toMatchObject([{ text: "Signed in", sName: "Anna", sWcaId: "2016ABCD01" }, { text: "Anonymous", sName: null, sWcaId: null }]);
+    await db.delete(schema.users);
+    expect((await listFeedback(db)).aItems).toMatchObject([{ text: "Signed in", sName: null }, { text: "Anonymous", sName: null }]);
+    // Older app versions promised to send without a name: no flag, no account.
+    expect(feedbackRequestSchema.parse({ text: "x", device: "iPad", bInstalled: true, sDeviceId: "device-0001" }).bWithAccount).toBe(false);
   });
 
   it("limits per device and per IP address for the whole day, also after old limit rows are deleted", async () => {

@@ -1,0 +1,2 @@
+ALTER TABLE `feedback` ADD `user_id` varchar(64);--> statement-breakpoint
+ALTER TABLE `feedback` ADD CONSTRAINT `feedback_user_id_users_id_fk` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE set null ON UPDATE no action;

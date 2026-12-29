@@ -440,8 +440,9 @@ export function SettingsScreen() {
                     kept, for at most two hours.
                   </li>
                   <li>
-                    Send Feedback sends your text, the type of device and whether Timeroni is installed, without your name or account. For the
-                    daily limit, a hash of the IP address and a random device number are kept apart from the text, for about a day.
+                    Send Feedback sends your text, the type of device and whether Timeroni is installed. If you are signed in, your WCA name and
+                    ID are sent along, so we can get back to you; otherwise it is anonymous. For the daily limit, a hash of the
+                    IP address and a random device number are kept apart from the text, for about a day.
                   </li>
                   <li>
                     Each visit sends anonymous speed numbers once (load times, delay after a tap, start page, phone or computer, and a

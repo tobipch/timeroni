@@ -25,7 +25,6 @@ export function FeedbackSheet({ bOpen, onClose }: { bOpen: boolean; onClose: () 
         <>
           <p className="mb-3 text-muted">What is missing, what annoys you, what could be better?</p>
           {bOpen && <FeedbackForm onSent={() => setSent(true)} />}
-          <p className="mt-3 text-[13px] text-muted">Sent without your name. We only see your type of device.</p>
         </>
       )}
     </Modal>
