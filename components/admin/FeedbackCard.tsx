@@ -38,11 +38,9 @@ export function FeedbackCard() {
     <section className="rounded-2xl bg-surface p-4" aria-label="Feedback" data-testid="admin-feedback">
       <div className="flex min-h-8 items-center justify-between gap-3">
         <h2 className="text-sm font-semibold tracking-wide text-muted uppercase">{bArchive ? "Feedback archive" : "Feedback"}</h2>
-        {list && (bArchive || list.nArchived > 0) && (
-          <button type="button" disabled={bBusy} className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-semibold text-accent-text" onClick={() => void request(!bArchive)}>
-            {bArchive ? "Back" : `Archive (${list.nArchived})`}
-          </button>
-        )}
+        <button type="button" disabled={bBusy} className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-semibold text-accent-text" onClick={() => void request(!bArchive)}>
+          {bArchive ? "Back" : `Archive (${list?.nArchived ?? 0})`}
+        </button>
       </div>
       {sError && (
         <p role="alert" className="mt-2 text-sm text-holding">
@@ -50,7 +48,7 @@ export function FeedbackCard() {
         </p>
       )}
       {!list && !sError && <p className="mt-2 text-sm text-muted">Loading...</p>}
-      {list?.aItems.length === 0 && <p className="mt-1 text-sm text-muted">No new feedback.</p>}
+      {list?.aItems.length === 0 && <p className="mt-1 text-sm text-muted">{bArchive ? "The archive is empty." : "No new feedback."}</p>}
       {list && list.aItems.length > 0 && (
         <ul className="mt-1 max-h-[32rem] divide-y divide-surface-2 overflow-y-auto">
           {list.aItems.map((item) => (

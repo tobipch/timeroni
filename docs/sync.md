@@ -107,9 +107,9 @@ conventions apply here too.
     the first use (oldest session) and 100 solves in all sessions, online, no zen mode; gone with the next solve, so it
     never follows a solve. X or sent feedback pauses it for 90 days, the second X ends it for good. Never together with
     another banner (`.app-banners ~ .feedback-hint`). State in localStorage `timeroni.feedback.v1` (device only).
-  - Read: first card of the admin page (`FeedbackCard`, `GET / POST /api/admin/feedback`, admins only), newest first, at
+  - Read: card at the top of the admin page (`FeedbackCard`, `GET / POST /api/admin/feedback`, admins only), newest first, at
     most 200. "Archive" is the only action (user request 2026-12-29, instead of done / delete): the card is an inbox that
-    is empty when everything is handled; the "Archive (n)" button opens the archived ones, read only (`?archive=1`).
+    is empty when everything is handled; the "Archive (n)" button (always shown) opens the archived ones, read only (`?archive=1`).
     Archived = the column `done`, so what was marked as done before is in the archive.
   Tests: `feedback.test.ts` (rules, MariaDB), `tests/e2e/feedback.spec.ts` (mocked API).
 - **Speed of real visits** (speed proposal V7, user decision 2026-12-07: own measurement instead of Vercel

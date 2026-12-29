@@ -172,8 +172,11 @@ test("admin page: archiving empties the inbox; the archive opens in place, read 
   const item = card.getByRole("listitem");
   await expect(item).toHaveCount(2);
   await expect(item.first()).toContainText("iPhone, installed");
-  // Nothing archived yet: no way into an empty archive.
-  await expect(card.getByRole("button", { name: /^Archive \(/ })).toHaveCount(0);
+  // The way to the archive is always there, also with open entries and nothing archived (user request).
+  await card.getByRole("button", { name: "Archive (0)" }).click();
+  await expect(card).toContainText("The archive is empty.");
+  await card.getByRole("button", { name: "Back" }).click();
+  await expect(item).toHaveCount(2);
   await item.first().getByRole("button", { name: "Archive" }).click();
   await expect(item).toHaveCount(1);
   await item.first().getByRole("button", { name: "Archive" }).click();
