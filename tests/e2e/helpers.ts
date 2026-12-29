@@ -132,6 +132,8 @@ const A_NAVIGATION_NOISE = [
   /^Unhandled Promise Rejection: TypeError: Cross-origin script load denied by Cross-Origin Resource Sharing policy\.$/,
   // Also as the app's own error log prints it ("[app] ...") and with the error's name.
   /^(\[app\] |TypeError: )?Importing a module script failed\.$/,
+  // A reload while cubing.js starts its worker: the aborted import makes it try its fallback, a file our bundle does not have.
+  /^Failed to load resource: .* 404 .*\/vendor\/cubing\/search-worker-entry\.js$/,
 ];
 
 export function consoleProblems(page: Page): string[] {
