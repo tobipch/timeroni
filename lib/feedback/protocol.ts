@@ -21,14 +21,13 @@ export const feedbackRequestSchema = z.object({
 });
 export type FeedbackRequest = z.infer<typeof feedbackRequestSchema>;
 
-/** The admin page's list (GET /api/admin/feedback), newest first. */
+/** The admin page's inbox (GET /api/admin/feedback) or archive (?archive=1), newest first; the counts cover both. */
 export const feedbackListSchema = z.object({
-  nTotal: z.number(),
   nOpen: z.number(),
-  aItems: z.array(z.object({ id: z.number(), at: z.number(), text: z.string(), device: z.string(), bInstalled: z.boolean(), bDone: z.boolean() })),
+  nArchived: z.number(),
+  aItems: z.array(z.object({ id: z.number(), at: z.number(), text: z.string(), device: z.string(), bInstalled: z.boolean() })),
 });
 export type FeedbackList = z.infer<typeof feedbackListSchema>;
-export type FeedbackItem = FeedbackList["aItems"][number];
 
-export const feedbackActionSchema = z.object({ id: z.number().check(z.int(), z.positive()), action: z.enum(["done", "reopen", "delete"]) });
-export type FeedbackAction = z.infer<typeof feedbackActionSchema>["action"];
+/** The only action on a feedback: archive it (POST /api/admin/feedback). */
+export const feedbackArchiveSchema = z.object({ id: z.number().check(z.int(), z.positive()) });

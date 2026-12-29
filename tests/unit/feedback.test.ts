@@ -7,7 +7,7 @@ import {
 } from "@/lib/feedback/hint";
 import { feedbackRequestSchema, N_FEEDBACK_DEVICE_MAX, N_FEEDBACK_IP_MAX, N_FEEDBACK_MAX, type FeedbackRequest } from "@/lib/feedback/protocol";
 import * as schema from "@/lib/server/db/schema";
-import { addFeedback, changeFeedback, listFeedback } from "@/lib/server/feedback";
+import { addFeedback, archiveFeedback, listFeedback } from "@/lib/server/feedback";
 import { pruneRateLimits, type Db } from "@/lib/server/sync";
 import { testDb } from "./testDb";
 
@@ -105,19 +105,18 @@ describe("sending", () => {
 describe("feedback on the server", () => {
   const serverDb = async (): Promise<Db> => (await testDb()).db as unknown as Db;
 
-  it("stores, lists newest first, marks as done and deletes", async () => {
+  it("stores and lists newest first; an archived one is only in the archive", async () => {
     const db = await serverDb();
     await addFeedback(db, request({ text: "First \u{1F600}" }), "ip", N_NOW);
     await addFeedback(db, request({ text: "Second", device: "Computer", bInstalled: false }), "ip", N_NOW + 1);
-    const list = await listFeedback(db);
-    expect(list).toMatchObject({ nTotal: 2, nOpen: 2, aItems: [{ text: "Second", device: "Computer", bInstalled: false, bDone: false }, { text: "First \u{1F600}", at: N_NOW }] });
-    const [second, first] = list.aItems;
+    const inbox = await listFeedback(db);
+    expect(inbox).toMatchObject({ nOpen: 2, nArchived: 0, aItems: [{ text: "Second", device: "Computer", bInstalled: false }, { text: "First \u{1F600}", at: N_NOW }] });
+    expect((await listFeedback(db, true)).aItems).toEqual([]);
+    const [second, first] = inbox.aItems;
     if (!first || !second) throw new Error("rows missing");
-    await changeFeedback(db, first.id, "done");
-    expect(await listFeedback(db)).toMatchObject({ nTotal: 2, nOpen: 1 });
-    await changeFeedback(db, first.id, "reopen");
-    await changeFeedback(db, second.id, "delete");
-    expect(await listFeedback(db)).toMatchObject({ nTotal: 1, nOpen: 1, aItems: [{ id: first.id }] });
+    await archiveFeedback(db, first.id);
+    expect(await listFeedback(db)).toEqual({ nOpen: 1, nArchived: 1, aItems: [second] });
+    expect(await listFeedback(db, true)).toEqual({ nOpen: 1, nArchived: 1, aItems: [first] });
   });
 
   it("limits per device and per IP address for the whole day, also after old limit rows are deleted", async () => {

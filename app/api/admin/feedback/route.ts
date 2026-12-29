@@ -1,13 +1,13 @@
-import { feedbackActionSchema } from "@/lib/feedback/protocol";
+import { feedbackArchiveSchema } from "@/lib/feedback/protocol";
 import { adminError, refuseNonAdmin } from "@/lib/server/adminRoute";
 import { getDb } from "@/lib/server/db/client";
 import { isDbPaused } from "@/lib/server/env";
-import { changeFeedback, listFeedback } from "@/lib/server/feedback";
+import { archiveFeedback, listFeedback } from "@/lib/server/feedback";
 
 export const dynamic = "force-dynamic";
 
-async function list(): Promise<Response> {
-  return Response.json(await listFeedback(getDb()), { headers: { "Cache-Control": "no-store" } });
+async function list(bArchive: boolean): Promise<Response> {
+  return Response.json(await listFeedback(getDb(), bArchive), { headers: { "Cache-Control": "no-store" } });
 }
 
 function failed(cause: unknown): Response {
@@ -15,18 +15,18 @@ function failed(cause: unknown): Response {
   return adminError(500, "The feedback list is not available.");
 }
 
-/** The feedback of all users, newest first (admins only). */
-export async function GET(): Promise<Response> {
+/** The feedback of all users, newest first: the inbox, or the archive with ?archive=1 (admins only). */
+export async function GET(request: Request): Promise<Response> {
   const refused = await refuseNonAdmin();
   if (refused) return refused;
   try {
-    return await list();
+    return await list(new URL(request.url).searchParams.get("archive") === "1");
   } catch (cause: unknown) {
     return failed(cause);
   }
 }
 
-/** Marks a feedback as done / not done or deletes it; answers with the new list. */
+/** Archives a feedback; answers with the new inbox. */
 export async function POST(request: Request): Promise<Response> {
   const refused = await refuseNonAdmin();
   if (refused) return refused;
@@ -38,11 +38,11 @@ export async function POST(request: Request): Promise<Response> {
     // Not JSON: refused like any other invalid request.
     raw = null;
   }
-  const parsed = feedbackActionSchema.safeParse(raw);
+  const parsed = feedbackArchiveSchema.safeParse(raw);
   if (!parsed.success) return adminError(400, "Invalid request.");
   try {
-    await changeFeedback(getDb(), parsed.data.id, parsed.data.action);
-    return await list();
+    await archiveFeedback(getDb(), parsed.data.id);
+    return await list(false);
   } catch (cause: unknown) {
     return failed(cause);
   }

@@ -140,16 +140,16 @@ test("banner: never together with another banner", async ({ page }) => {
   await expect(hint).toBeHidden();
 });
 
-test("admin page: feedback newest first, mark as done, delete after a question", async ({ page }) => {
-  let aItems = [
-    { id: 2, at: Date.UTC(2026, 11, 22, 18), text: "Second idea", device: "iPhone", bInstalled: true, bDone: false },
-    { id: 1, at: Date.UTC(2026, 11, 21, 18), text: "First idea", device: "Computer", bInstalled: false, bDone: false },
+test("admin page: archiving empties the inbox; the archive opens in place, read only", async ({ page }) => {
+  const aAll = [
+    { id: 2, at: Date.UTC(2026, 11, 22, 18), text: "Second idea", device: "iPhone", bInstalled: true },
+    { id: 1, at: Date.UTC(2026, 11, 21, 18), text: "First idea", device: "Computer", bInstalled: false },
   ];
-  await page.route("**/api/admin/feedback", (route) => {
-    const body = route.request().method() === "POST" ? (route.request().postDataJSON() as { id: number; action: string }) : null;
-    if (body?.action === "delete") aItems = aItems.filter((item) => item.id !== body.id);
-    else if (body) aItems = aItems.map((item) => (item.id === body.id ? { ...item, bDone: body.action === "done" } : item));
-    return route.fulfill({ json: { nTotal: aItems.length, nOpen: aItems.filter((item) => !item.bDone).length, aItems } });
+  const setArchived = new Set<number>();
+  await page.route("**/api/admin/feedback*", (route) => {
+    if (route.request().method() === "POST") setArchived.add((route.request().postDataJSON() as { id: number }).id);
+    const bArchive = route.request().url().endsWith("?archive=1");
+    return route.fulfill({ json: { nOpen: aAll.length - setArchived.size, nArchived: setArchived.size, aItems: aAll.filter((item) => setArchived.has(item.id) === bArchive) } });
   });
   const none = { nVisits: 0, lcp: null, fcp: null, ttfb: null, inp: null, cls: null, scramble: null };
   await page.route("**/api/admin", (route) =>
@@ -169,17 +169,20 @@ test("admin page: feedback newest first, mark as done, delete after a question",
   );
   await page.goto("/admin");
   const card = page.getByTestId("admin-feedback");
-  await expect(card).toContainText("2 open, 2 in total");
   const item = card.getByRole("listitem");
-  await expect(item.first()).toContainText("iPhone, installed");
-  await item.first().getByRole("button", { name: "Mark as done" }).click();
-  await expect(card).toContainText("1 open, 2 in total");
-  await expect(item.first().getByRole("button", { name: "Reopen" })).toBeVisible();
-  page.once("dialog", (dialog) => void dialog.dismiss());
-  await item.last().getByRole("button", { name: "Delete" }).click();
   await expect(item).toHaveCount(2);
-  page.once("dialog", (dialog) => void dialog.accept());
-  await item.last().getByRole("button", { name: "Delete" }).click();
+  await expect(item.first()).toContainText("iPhone, installed");
+  // Nothing archived yet: no way into an empty archive.
+  await expect(card.getByRole("button", { name: /^Archive \(/ })).toHaveCount(0);
+  await item.first().getByRole("button", { name: "Archive" }).click();
   await expect(item).toHaveCount(1);
+  await item.first().getByRole("button", { name: "Archive" }).click();
+  await expect(card).toContainText("No new feedback.");
+  await card.getByRole("button", { name: "Archive (2)" }).click();
+  await expect(card.getByRole("heading", { name: "Feedback archive" })).toBeVisible();
+  await expect(item).toHaveCount(2);
+  await expect(item.getByRole("button")).toHaveCount(0);
+  await card.getByRole("button", { name: "Back" }).click();
+  await expect(card).toContainText("No new feedback.");
   expect(consoleProblems(page)).toEqual([]);
 });

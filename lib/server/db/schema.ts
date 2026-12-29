@@ -237,6 +237,7 @@ export const feedback = mysqlTable(
     text: text("text").notNull(),
     device: varchar("device", { length: 16 }).notNull(),
     installed: boolean("installed").notNull(),
+    /** Archived: only shown in the archive of the admin page. */
     done: boolean("done").notNull(),
   },
   (t) => [index("feedback_at").on(t.at)],

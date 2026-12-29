@@ -38,7 +38,7 @@ test("admin page: link in the account card for admins, basic numbers, storage me
   await page.route("**/api/sync", (route) => route.fulfill({ json: { v: 2, rejected: [], records: [], nRev: 0, bMore: false, nInvalid: 0 } }));
   await page.route("**/api/admin", (route) => route.fulfill({ json: STATS }));
   await page.route("**/api/admin/weekly", (route) => route.fulfill({ json: { aItems: [] } }));
-  await page.route("**/api/admin/feedback", (route) => route.fulfill({ json: { nTotal: 0, nOpen: 0, aItems: [] } }));
+  await page.route("**/api/admin/feedback", (route) => route.fulfill({ json: { nOpen: 0, nArchived: 0, aItems: [] } }));
   await page.goto("/settings#sync");
   await page.getByRole("link", { name: "Admin" }).click();
   await expect(page.getByRole("heading", { name: "Admin" })).toBeVisible();
