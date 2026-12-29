@@ -4,13 +4,14 @@ import { ChevronDownIcon, ChevronRightIcon } from "@/components/Icons";
 import { Modal } from "@/components/Modal";
 import { PuzzleIcon } from "@/components/PuzzleIcon";
 import { PlayerList, RoomBar, RoomSwitch, S_DANGER, S_PRIMARY, S_ROOM_CARD, S_ROOM_COLUMN, S_SHEET_CARD, Segmented } from "@/components/tools/RoomParts";
+import { SessionSelect, useSaveToSession } from "@/components/tools/SaveToSession";
 import { RoomTimer, type RoomTimerTexts } from "@/components/tools/RoomTimer";
 import { useScrambleForRoom } from "@/components/tools/useScrambleForRoom";
 import type { CbIdentity } from "@/lib/battle/client";
 import { lastRoundOf, type RoomProblem } from "@/lib/rooms/client";
 import type { CbRoomState } from "@/lib/battle/protocol";
 import { isNewTeamBest, N_CB_DNF, ranking, standings, teamStats, teamSum, type CbMode, type CbRound } from "@/lib/battle/rules";
-import { loadSaveChoice, recentAverageMs, sessionsFor, storeSaveChoice, targetSession, type SaveChoice } from "@/lib/battle/saveTimes";
+import { recentAverageMs, targetSession } from "@/lib/data/saveTimes";
 import { championOf } from "@/lib/battle/tournament";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { Penalty } from "@/lib/timer/time";
@@ -136,33 +137,6 @@ function TeamRound({ round, format }: { round: CbRound; format: Format }) {
   );
 }
 
-const S_NEW = "new";
-
-/** Which session "Add to my session" saves this event's times to (per device and event). */
-function SessionPicker({ sEvent, choice, onChoice }: { sEvent: string; choice: SaveChoice; onChoice: (c: SaveChoice) => void }) {
-  const data = useData();
-  const target = targetSession(data.sessions, data.activeSession, sEvent, choice.mSessions[sEvent]);
-  const sEventName = eventName(sEvent);
-  return (
-    <label className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface-2 px-4 text-base">
-      <span className="shrink-0">Save {sEventName} times to</span>
-      <select
-        aria-label="Session for my times"
-        className="h-11 min-w-0 rounded-lg bg-transparent text-right font-bold"
-        value={target?.id ?? S_NEW}
-        onChange={(e) => onChoice({ ...choice, mSessions: { ...choice.mSessions, [sEvent]: e.target.value } })}
-      >
-        {sessionsFor(data.sessions, sEvent).map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name}
-          </option>
-        ))}
-        <option value={S_NEW}>New: Cube Battle {sEventName}</option>
-      </select>
-    </label>
-  );
-}
-
 /** Pick the event for everyone; the round starts over, so it takes a second tap. */
 function EventSheet({ sEvent, onSwitch }: { sEvent: string; onSwitch: (event: EventId) => void }) {
   const [picked, setPicked] = useState<EventId | null>(null);
@@ -279,30 +253,13 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
   };
 
   // Own times into a session (per device).
-  const [saveChoice, setSaveChoice] = useState<SaveChoice>(() => loadSaveChoice());
-  const [sSaveStatus, setSaveStatus] = useState<string | null>(null);
-  const changeSaveChoice = (next: SaveChoice) => {
-    setSaveChoice(next);
-    storeSaveChoice(next);
-    setSaveStatus(null);
-  };
-  const saveTime = async (sEvent: EventId, sScramble: string, result: { nTimeMs: number; penalty: Penalty }) => {
-    const store = getDataStore();
-    const snap = store.getSnapshot();
-    let target = targetSession(snap.sessions, snap.activeSession, sEvent, saveChoice.mSessions[sEvent]);
-    if (!target) {
-      target = await store.createSession({ name: `Cube Battle ${eventName(sEvent)}`, event: sEvent, type: "standard" });
-      if (!target) return setSaveStatus("Could not create the session.");
-      changeSaveChoice({ ...saveChoice, mSessions: { ...saveChoice.mSessions, [sEvent]: target.id } });
-    }
-    const saved = await store.addSolve({ timeMs: result.nTimeMs, penalty: result.penalty, scramble: sScramble }, target.id);
-    setSaveStatus(saved?.bSaved ? `Saved to ${target.name}.` : "Not saved yet: it is retried (see the banner).");
-  };
+  const { choice: saveChoice, change: changeSaveChoice, sStatus: sSaveStatus, save } = useSaveToSession("battle");
+  const saveTime = (sEvent: EventId, sScramble: string, result: { nTimeMs: number; penalty: Penalty }) => save(sEvent, { timeMs: result.nTimeMs, penalty: result.penalty, scramble: sScramble });
   const submit = async (nMs: number, result: { nTimeMs: number; penalty: Penalty }) => {
     const sScramble = state.sScramble;
     const sEvent = state.event;
     const bOk = await room.submit(nMs);
-    if (bOk && saveChoice.bOn && sScramble) await saveTime(sEvent, sScramble, result);
+    if (bOk && sScramble) await saveTime(sEvent, sScramble, result);
     return bOk;
   };
 
@@ -401,9 +358,7 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
           format={format}
           footer={saveSwitch}
           note={saveNote}
-          onSaveTime={async (sEvent, sScramble, result) => {
-            if (saveChoice.bOn) await saveTime(sEvent, sScramble, result);
-          }}
+          onSaveTime={saveTime}
           onActive={room.setPaused}
           onBack={() => setCupMatch(null)}
         />
@@ -593,7 +548,10 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
         )}
         {shown === "menu" && (
           <div className="flex flex-col gap-3">
-            <SessionPicker sEvent={state.event} choice={saveChoice} onChoice={changeSaveChoice} />
+            <label className="flex min-h-14 items-center justify-between gap-3 rounded-2xl bg-surface-2 px-4 text-base">
+              <span className="shrink-0">Save {sEventName} times to</span>
+              <SessionSelect tool="battle" sEvent={state.event} choice={saveChoice} onChoice={changeSaveChoice} sClassName="h-11 min-w-0 rounded-lg bg-transparent text-right font-bold" />
+            </label>
             <p className="px-1 text-[13px] text-muted">{saveChoice.bOn ? "Each time you send is saved there too, with its scramble." : 'Turn on "Add to my session" under the timer to save your times there.'}</p>
             {bMeActive && n > 1 && <PlayerList aPlayers={aActive.filter((m) => m.pid !== identity.pid)} sRemove="Remove" removeLabel={(sPlayer) => `Remove ${sPlayer}`} onRemove={(sPid) => void room.kick(sPid)} />}
             {bMeActive && bCup && cup && championOf(cup) === null && (

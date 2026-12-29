@@ -56,7 +56,7 @@ components/settings/  SettingsScreen (Account card, CubeTime cards General / App
 components/stats/     StatsScreen, StatsCards (BEST | CURRENT), CompsimBlocks, StatsBlock, TrendCard (Trend | Spread) + DistributionChart (SVG/CSS),
                       TrendView (big trend sheet: periods, readout, list) + TrendPlot (its chart),
                       StatsDetail (average sheet), DailyBlock (heatmap, streak, day, last 7 days)
-components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, useToolTimer (timer machine of every tool), useScrambleForRoom (scramble of a Cube Battle round, with retry),
+components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, useToolTimer (timer machine of every tool), SaveToSession ("Add to my session": Cube Battle, Weekly Competition), useScrambleForRoom (scramble of a Cube Battle round, with retry),
                       TimerOnlyTool, ScrambleOnlyTool, ScrambleGeneratorTool, CalculatorTool, RoomTimer (timer of the rooms
                       tools), useRoom (rooms polling, pause, actions), RoomParts (one-screen frame of the rooms tools); goals/ (GoalsTool),
                       solver/ (SolverTool), algs/ (AlgTrainerTool, LearnView, algParts, CaseDiagram), LinearFmcTool (smart cube); versus/ (Versus, 2-4 players),

@@ -39,6 +39,25 @@ async function tapSurface(page: Page, type: "pointerdown" | "pointerup"): Promis
   await page.getByTestId("wc-surface").dispatchEvent(type, { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0, bubbles: true });
 }
 
+/** Solves in the database of this device, oldest first, with the name of their session. */
+const savedSolves = (page: Page) =>
+  page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("timeroni");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(new Error("IndexedDB"));
+    });
+    const all = <T,>(sStore: string) =>
+      new Promise<T[]>((resolve) => {
+        const request = db.transaction(sStore).objectStore(sStore).getAll();
+        request.onsuccess = () => resolve(request.result as T[]);
+      });
+    const sessions = await all<{ id: string; name: string }>("sessions");
+    const solves = await all<{ sessionId: string; timeMs: number; penalty: string; scramble: string; event: string; comment?: string; multi?: { solved: number; attempted: number }; createdAt: number }>("solves");
+    db.close();
+    return solves.sort((a, b) => a.createdAt - b.createdAt).map((s) => ({ ...s, sSession: sessions.find((x) => x.id === s.sessionId)?.name }));
+  });
+
 const attempts = (page: Page) => page.getByTestId("wc-attempts").getByRole("listitem");
 const invert = (sScramble: string): string =>
   sScramble
@@ -107,6 +126,10 @@ test("the timer: a result survives a reload, a solve that was left running is a 
   await page.getByTestId("wc-event-clock").click();
   await page.getByRole("button", { name: "Show scramble" }).click();
   await expect(page.getByTestId("wc-scramble")).toContainText("UR", { timeout: 15_000 });
+  // Every solve goes to a session too; without one for the event a new one is made.
+  await expect(page.getByLabel("Session for my times")).toHaveCount(0);
+  await page.getByRole("switch", { name: "Add to my session" }).check();
+  await expect(page.getByLabel("Session for my times")).toHaveValue("new");
   const start = async () => {
     await tapSurface(page, "pointerdown");
     await expect(page.getByTestId("wc-timer")).toHaveAttribute("data-phase", "ready");
@@ -124,12 +147,29 @@ test("the timer: a result survives a reload, a solve that was left running is a 
   await expect(page.getByRole("button", { name: "+2" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(attempts(page).first()).toHaveText(/^5\.\d\d\+$/);
+  await expect(page.getByTestId("wc-save-status")).toHaveText("Saved to Weekly Clock.");
 
   await expect(page.getByTestId("wc-timer")).toHaveAttribute("data-phase", "idle");
   await start();
   await openEvent();
   await expect(page.getByTestId("wc-problem")).toContainText("solve 2 is a DNF");
   await expect(attempts(page).nth(1)).toHaveText("DNF");
+  await expect(page.getByTestId("wc-save-status")).toHaveText("Saved to Weekly Clock.");
+  await expect(page.getByLabel("Session for my times").locator("option")).toHaveText(["Weekly Clock", "New: Weekly Clock"]);
+  const aSaved = await savedSolves(page);
+  expect(aSaved.map((s) => [s.sSession, s.event, s.penalty])).toEqual([
+    ["Weekly Clock", "clock", "plus2"],
+    ["Weekly Clock", "clock", "dnf"],
+  ]);
+  expect(aSaved.every((s) => s.scramble.startsWith("UR"))).toBe(true);
+  // Off again: nothing more is saved.
+  await page.getByRole("switch", { name: "Add to my session" }).uncheck();
+  await page.getByRole("button", { name: "Show scramble" }).click();
+  await expect(page.getByTestId("wc-scramble")).toBeVisible({ timeout: 15_000 });
+  await backdate(sId, 60_000);
+  await sendTyped(page, "9.00");
+  await expect(attempts(page).nth(2)).toHaveText("9.00");
+  expect(await savedSolves(page)).toHaveLength(2);
 });
 
 test("FMC counts the moves of the solution, MultiBLD takes cubes and time", async ({ browser }, testInfo) => {
@@ -138,6 +178,7 @@ test("FMC counts the moves of the solution, MultiBLD takes cubes and time", asyn
   const sId = `wf-${testInfo.project.name}-${testInfo.retry}-${Date.now()}`;
   const page = await signedIn(browser, sId, "Counter");
   await page.getByTestId("wc-event-333fm").click();
+  await page.getByRole("switch", { name: "Add to my session" }).check();
   await page.getByRole("button", { name: "Show scramble" }).click();
   await expect(page.getByTestId("wc-clock")).toHaveText(/^(60:00|59:\d\d)$/, { timeout: 15_000 });
   const sSolution = invert(await page.getByTestId("wc-scramble").innerText());
@@ -161,6 +202,11 @@ test("FMC counts the moves of the solution, MultiBLD takes cubes and time", asyn
   await page.getByRole("textbox", { name: /^Time/ }).fill("12:30");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByTestId("wc-value")).toHaveText("2/2 12:30");
+  await expect(page.getByTestId("wc-save-status")).toHaveText("Saved to Weekly MultiBLD.");
+  const [fmc, multi] = await savedSolves(page);
+  expect(fmc).toMatchObject({ sSession: "Weekly FMC", event: "333fm", timeMs: sSolution.split(" ").length * 1000, penalty: "none", comment: sSolution });
+  expect(multi).toMatchObject({ sSession: "Weekly MultiBLD", event: "333mbf", timeMs: 750_000, penalty: "none", multi: { solved: 2, attempted: 2 } });
+  expect(multi?.scramble.split("\n")).toHaveLength(2);
   expect(consoleProblems(page)).toEqual([]);
 });
 

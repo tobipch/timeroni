@@ -63,6 +63,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
   {
     sDate: "2026-12-29",
     aItems: [
+      { icon: "plus", area: "tools", sName: "Weekly solves in your session", sText: 'Turn on "Add to my session" below a Weekly Competition event and choose the session. Every solve you send is kept there too.' },
       { icon: "merge", area: "app", sName: "Merge sessions", sText: "Several sessions for one event, for example after an import? Make them one: Sessions, then Merge Sessions below the list." },
       { icon: "cube", area: "tools", sName: "Scramble image in the Solver", sText: "The Solver shows how the puzzle looks after the scramble. In Tools, under Solver." },
       { icon: "solver", area: "tools", sName: "FTO in the Solver", sText: "The shortest first center, center with a triple or first block, in every colour. In Tools, under Solver." },

@@ -242,7 +242,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   of the sums over team rounds of the event with exactly the current players (`teamStats`; a new line-up
   starts its own numbers) plus each player's Ao5 / mean; a new best sum (not the first round) gives confetti
   on every device. **Times into a session**: "Add my times to a session" (per device, off by default,
-  `timeroni.battle.save.v1`, session remembered per event, `lib/battle/saveTimes.ts`): every own result the
+  `timeroni.battle.save.v1`, session remembered per event, `lib/data/saveTimes.ts`, `components/tools/SaveToSession.tsx`): every own result the
   room accepted is also saved as a solve (time, penalty, scramble) in a standard session of the room's event
   (the chosen one, else the active one when it fits, else the first that fits, else a new "Cube Battle
   <event>"), via `DataStore.addSolve(input, sessionId)`.
@@ -385,7 +385,11 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
     Admins can also remove a result in the ranking and put it back. The WCA not reachable: these checks are skipped.
   - Request `medals` (2026-12-27): the finished weeks of the person with places, for the medals (docs/ui.md). Top 3 places and
     wins count only in events with a result of at least 4 people (`N_MEDAL_PEOPLE`).
-  - The competition's times are not added to a session.
+  - **Solves into a session** (user request 2026-12-29, as in Cube Battle): "Add to my session" below the event's card, with
+    the session beside it (standard sessions of the event, or "New: Weekly <event>"). Off by default, per device, session
+    per event, a choice of its own (`timeroni.weekly.save.v1`; shared code: `lib/data/saveTimes.ts`,
+    `components/tools/SaveToSession.tsx`). Every result the server took is saved with its scramble, also the DNF of a solve
+    left running; FMC with moves and solution, MultiBLD with cubes. Earlier solves of the week are not added afterwards.
 - **Alg Trainer with a smart cube** (user request 2026-12-15, basics of algfolded): 3x3 sets PLL, OLL, COLL,
   ZBLL, CMLL, when a smart cube is connected (docs/timer.md "Smart cube"). The case scramble is followed on the
   cube in the trainer's frame (yellow on top, green in front: the cube's U / D and R / L swap names; the store

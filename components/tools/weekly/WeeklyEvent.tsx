@@ -2,12 +2,16 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeftIcon } from "@/components/Icons";
 import { PuzzleIcon } from "@/components/PuzzleIcon";
-import { S_PRIMARY } from "@/components/tools/RoomParts";
+import { RoomSwitch, S_PRIMARY } from "@/components/tools/RoomParts";
 import { RoomTimer, type RoomResult, type RoomTimerTexts } from "@/components/tools/RoomTimer";
+import { SessionSelect, useSaveToSession } from "@/components/tools/SaveToSession";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
 import { launchConfetti } from "@/lib/platform/confetti";
+import type { NewSolveInput } from "@/lib/data/dataStore";
+import { countFmcMoves } from "@/lib/scramble/fmc";
 import { countKindOf, getEvent } from "@/lib/scramble/events";
-import { formatMs } from "@/lib/timer/time";
+import { multiPenalty } from "@/lib/stats/multi";
+import { formatMs, N_MS_PER_MOVE } from "@/lib/timer/time";
 import { callWeekly, loadOpenAttempt, problemText, saveOpenAttempt, type OpenAttempt, type WeeklyProblem } from "@/lib/weekly/client";
 import type { WeeklyEventState, WeeklyRankingRow, WeeklyRequest } from "@/lib/weekly/protocol";
 import { timeLeftText, weekDatesText, weekEndMs, weeklyFormat, type WeeklyEventId } from "@/lib/weekly/rules";
@@ -26,7 +30,21 @@ const T: RoomTimerTexts = {
   typedOff: "Back to the timer",
 };
 
-type SendResult = (result: RoomResult & { nSolved?: number; sSolution?: string }) => Promise<boolean>;
+type AttemptResult = RoomResult & { nSolved?: number; sSolution?: string };
+type SendResult = (result: AttemptResult) => Promise<boolean>;
+
+/** The attempt as a solve of a session, as the timer screen saves it. */
+function asSolve(event: WeeklyEventId, aScrambles: readonly string[], result: AttemptResult): NewSolveInput {
+  const { nTimeMs, penalty, nSolved = 0, sSolution } = result;
+  const scramble = aScrambles.join("\n");
+  const kind = countKindOf(event);
+  if (kind === "fmc") return { timeMs: penalty === "dnf" ? 0 : countFmcMoves(sSolution ?? "").nMoves * N_MS_PER_MOVE, penalty, scramble, ...(sSolution ? { comment: sSolution.trim() } : {}) };
+  if (kind === "multi") {
+    const multi = { solved: nSolved, attempted: aScrambles.length };
+    return { timeMs: nTimeMs, penalty: penalty === "dnf" ? "dnf" : multiPenalty(multi), scramble, multi };
+  }
+  return { timeMs: nTimeMs, penalty, scramble };
+}
 
 /** Own solves, the next one outlined. */
 function Attempts({ aAttempts, nAttempts, bNext }: { aAttempts: readonly string[]; nAttempts: number; bNext: boolean }) {
@@ -117,6 +135,7 @@ export function WeeklyEvent({ nWeek, event, bAdmin, onClose }: { nWeek: number; 
   /** Server clock minus this device's clock (the FMC hour). */
   const [nClockOffset, setClockOffset] = useState(0);
   const openRef = useRef<OpenAttempt | null>(null);
+  const { choice: saveChoice, change: changeSaveChoice, sStatus: sSaveStatus, save } = useSaveToSession("weekly");
   const { nAttempts, sName } = weeklyFormat(event);
   const kind = countKindOf(event);
 
@@ -160,8 +179,10 @@ export function WeeklyEvent({ nWeek, event, bAdmin, onClose }: { nWeek: number; 
     const next = await send({ action: "event", week: nWeek, event });
     // The page went away while the timer ran: there is no time for this solve.
     if (next?.open && openRef.current?.bRunning && !openRef.current.pending) {
-      const { n } = next.open;
-      if (await send({ action: "result", week: nWeek, event, n, nTimeMs: 0, penalty: "dnf" })) setNote(`The timer was still running when you left, so solve ${n} is a DNF.`);
+      const { n, aScrambles } = next.open;
+      if (!(await send({ action: "result", week: nWeek, event, n, nTimeMs: 0, penalty: "dnf" }))) return;
+      setNote(`The timer was still running when you left, so solve ${n} is a DNF.`);
+      await save(event, asSolve(event, aScrambles, { nTimeMs: 0, penalty: "dnf" }));
     }
   };
   const loadRef = useRef(load);
@@ -171,10 +192,11 @@ export function WeeklyEvent({ nWeek, event, bAdmin, onClose }: { nWeek: number; 
 
   const submit: SendResult = async (result) => {
     if (!state?.open) return false;
-    const { n } = state.open;
+    const { n, aScrambles } = state.open;
     setNote(null);
     const next = await send({ action: "result", week: nWeek, event, n, ...result });
     if (!next) return false;
+    await save(event, asSolve(event, aScrambles, result));
     if (next.sValue !== null) {
       if (next.aRanking?.find((row) => row.bMe)?.nPlace === 1) launchConfetti(window.innerWidth / 2, window.innerHeight * 0.4);
     } else if (kind === null) {
@@ -293,6 +315,17 @@ export function WeeklyEvent({ nWeek, event, bAdmin, onClose }: { nWeek: number; 
       )}
       {state && <Notice state={state} />}
       {body}
+      {state && (!state.aRanking || state.open) && (
+        <div className="flex items-center gap-2" data-testid="wc-save">
+          <RoomSwitch sLabel="Add to my session" bOn={saveChoice.bOn} onChange={(bOn) => changeSaveChoice({ ...saveChoice, bOn })} />
+          {saveChoice.bOn && <SessionSelect tool="weekly" sEvent={event} choice={saveChoice} onChoice={changeSaveChoice} sClassName="h-11 min-w-0 flex-1 rounded-full border-r-[10px] border-transparent bg-surface pl-3 text-[15px] font-bold shadow-sm" />}
+        </div>
+      )}
+      {sSaveStatus && (
+        <p className="px-1 text-[13px] text-muted" role="status" data-testid="wc-save-status">
+          {sSaveStatus}
+        </p>
+      )}
     </>
   );
 }
