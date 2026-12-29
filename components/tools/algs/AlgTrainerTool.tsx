@@ -445,7 +445,7 @@ function AlgsView({ set, aCases, edits }: { set: AlgSet; aCases: AlgCase[] | nul
 function AlgSheet({ set, c, edits, onClose }: { set: AlgSet; c: AlgCase; edits: Edits; onClose: () => void }) {
   const sKey = editKey(set, c);
   const sEdit = edits[sKey];
-  const nListed = sEdit === undefined ? 0 : c.aAlgs.indexOf(sEdit);
+  const nListed = c.aAlgs.indexOf(algOf(edits, set, c));
   const [pick, setPick] = useState<number | "own">(nListed >= 0 ? nListed : "own");
   const [sOwn, setOwn] = useState(nListed >= 0 ? "" : (sEdit ?? ""));
   const check = pick === "own" ? checkAlg(set, c, sOwn) : null;
@@ -768,13 +768,13 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
           </button>
         </div>
       </Modal>
-      {finished && <RoundSummary set={set} aCases={aCases} round={finished} reveal={reveal} onAgain={again} onBack={onBack} />}
+      {finished && <RoundSummary set={set} aCases={aCases} edits={edits} round={finished} reveal={reveal} onAgain={again} onBack={onBack} />}
     </div>
   );
 }
 
 /** End of an "each case once" round: every case with its time, slowest first. */
-function RoundSummary({ set, aCases, round, reveal, onAgain, onBack }: { set: AlgSet; aCases: AlgCase[]; round: Round; reveal: ReactNode; onAgain: (aNames: readonly string[]) => void; onBack: () => void }) {
+function RoundSummary({ set, aCases, edits, round, reveal, onAgain, onBack }: { set: AlgSet; aCases: AlgCase[]; edits: Edits; round: Round; reveal: ReactNode; onAgain: (aNames: readonly string[]) => void; onBack: () => void }) {
   const nDp = usePrecision();
   const aRows = roundSummary(round);
   const nMean = aRows.reduce((n, r) => n + r.n, 0) / Math.max(1, aRows.length);
@@ -792,7 +792,7 @@ function RoundSummary({ set, aCases, round, reveal, onAgain, onBack }: { set: Al
           const c = aCases.find((x) => x.sName === r.s);
           return (
             <div key={r.s} className="flex items-center gap-3 rounded-xl bg-surface p-2" data-testid="alg-summary-row">
-              {c && <CaseDiagram set={set} c={c} nSize={40} />}
+              {c && <CaseDiagram set={set} c={c} nSize={40} sAlg={algOf(edits, set, c)} />}
               <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
                 <b>{caseLabel(set, r.s)}</b>
                 {c && <GroupTag set={set} c={c} />}

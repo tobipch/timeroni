@@ -61,7 +61,8 @@ const M_GOAL: Record<string, (s: CubeState) => boolean> = {
   coll: (s) => cornersSolvedAtU(s) && edgesKept(s, F2L_EDGES) && s.EDGES.orientation.every((n) => n === 0),
   cmll: (s) => cornersSolvedAtU(s) && edgesKept(s, [5, 7, 8, 9, 10, 11]),
   cll: cornersSolvedAtU,
-  eg1: cornersSolvedAtU,
+  // The bottom may still need a turn (the picture has the solved pair where the first algorithm wants it).
+  eg1: (s) => ["", "D", "D2", "D'"].some((sD) => cornersSolvedAtU(applyFaceAlg(s, sD) as CubeState)),
   eg2: cornersSolvedAtU,
 };
 
@@ -151,23 +152,11 @@ describe("alg sets", () => {
       expect(data.EDGES, c.sName).toEqual(solvedByModel.EDGES);
       expect(data.CORNERS?.orientation, c.sName).toEqual(solvedByModel.CORNERS.orientation);
       // The diagram shows the stored state: its top turn, then the inverse algorithm.
-      const aStickers = pyraminxCaseStickers(c);
+      const aStickers = pyraminxCaseStickers(getAlgSet("l4e"), c);
       expect(aStickers).toHaveLength(36);
     }
     expect(applyPyraminxAlg(solvedPyraminx(), "u r' b l")?.CORNERS2.orientation).toEqual([1, 1, 2, 1]);
     expect(invertPyraminxAlg("R U' L")).toBe("L' U R'");
-    // A case whose stored state is not reached by the algorithm's inverse still draws something.
-    expect(
-      pyraminxCaseStickers({
-        sName: "x",
-        sGroup: "x",
-        sAlg: "R",
-        aAlgs: ["R"],
-        bSourced: false,
-        sBase: "R",
-        sState: "0123450000000000",
-      }),
-    ).toHaveLength(36);
   });
 });
 

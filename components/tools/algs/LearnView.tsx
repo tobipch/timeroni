@@ -173,7 +173,7 @@ export function LearnSession({ set, sSetKey, aCases, edits, onBack }: Props & { 
   const item = aQueue[nAt];
   const c = item && aCases.find((x) => x.sName === item.sCase);
 
-  if (!item || !c) return <DoneToday set={set} sSetKey={sSetKey} aCases={aCases} aDone={aDone} onBack={onBack} />;
+  if (!item || !c) return <DoneToday edits={edits} set={set} sSetKey={sSetKey} aCases={aCases} aDone={aDone} onBack={onBack} />;
 
   const onSeen = () => {
     save(sSetKey, c.sName, shown(entryOf(sSetKey, c.sName), today()));
@@ -348,7 +348,7 @@ function AskCard({ set, c, edits, top, nLevel, onRate }: Omit<Props, "sSetKey"> 
   );
 }
 
-function DoneToday({ set, sSetKey, aCases, aDone, onBack }: { set: AlgSet; sSetKey: string; aCases: AlgCase[]; aDone: readonly string[]; onBack: () => void }) {
+function DoneToday({ set, sSetKey, aCases, edits, aDone, onBack }: { edits: Edits; set: AlgSet; sSetKey: string; aCases: AlgCase[]; aDone: readonly string[]; onBack: () => void }) {
   const state = getSettings().algLearn;
   const nToday = today();
   const nLearned = aCases.filter((c) => (state[learnKey(sSetKey, c.sName)]?.[0] ?? 0) >= N_LEARNED_LEVEL).length;
@@ -368,7 +368,7 @@ function DoneToday({ set, sSetKey, aCases, aDone, onBack }: { set: AlgSet; sSetK
             return (
               c && (
                 <li key={s} className="flex min-h-14 items-center gap-3 border-t border-muted/20 first:border-t-0">
-                  <CaseDiagram set={set} c={c} nSize={34} />
+                  <CaseDiagram set={set} c={c} nSize={34} sAlg={algOf(edits, set, c)} />
                   <span className="flex min-w-0 flex-col">
                     <b className="truncate">{c.sName}</b>
                     <span className="truncate text-xs text-muted">{groupLabel(set, c)}</span>

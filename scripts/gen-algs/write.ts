@@ -11,6 +11,7 @@ import { A_OLL_ALGS, M_OLL_GROUPS } from "./oll";
  * Turns the generator output (/tmp/alg-out/*.jsonl) and the OLL list into lib/algs/data/*.ts: names and
  * groups by corner shape, every case checked with cubing.js (state + algorithm reaches the goal).
  *   npx tsx scripts/gen-algs/write.ts
+ * then scripts/gen-algs/angles.ts, which fits the pictures to the first algorithms.
  */
 
 const S_IN = process.env.ALG_OUT ?? "/tmp/alg-out";

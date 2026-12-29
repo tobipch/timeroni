@@ -150,24 +150,26 @@ function isSolved(st: readonly Sticker[], goal: NxnGoal, nH: number): boolean {
 }
 
 /**
- * True when the algorithm solves the case (for the goal) with U turns before and after; bD also allows D
- * turns (2x2 sets, where the bottom can be turned too).
+ * The U turn an algorithm needs in front to solve the case (for the goal; a U turn may be left after it), null
+ * when it does not solve it; bD also allows D turns (2x2 sets, where the bottom can be turned too).
  */
-export function nxnSolves(nSize: number, st: NxnState, sAlg: string, goal: NxnGoal = "all", bD = false): boolean {
+export function nxnPre(nSize: number, st: NxnState, sAlg: string, goal: NxnGoal = "all", bD = false): string | null {
   const aTurns = turnsOf(nSize, sAlg);
   const aU = ["", "U", "U2", "U'"];
   const aD = bD ? ["", "D", "D2", "D'"] : [""];
   const nH = half(nSize);
-  for (const sU of aU)
-    for (const sD of aD) {
+  for (const sD of aD)
+    for (const sU of aU) {
       const after = apply(
         st.map((s) => ({ ...s })),
         [...turnsOf(nSize, `${sU} ${sD}`), ...aTurns],
       );
-      for (const sU2 of aU) for (const sD2 of aD) if (isSolved(apply(after.map((s) => ({ ...s })), turnsOf(nSize, `${sU2} ${sD2}`)), goal, nH)) return true;
+      for (const sU2 of aU) for (const sD2 of aD) if (isSolved(apply(after.map((s) => ({ ...s })), turnsOf(nSize, `${sU2} ${sD2}`)), goal, nH)) return `${sU} ${sD}`.trim();
     }
-  return false;
+  return null;
 }
+
+export const nxnSolves = (nSize: number, st: NxnState, sAlg: string, goal: NxnGoal = "all", bD = false): boolean => nxnPre(nSize, st, sAlg, goal, bD) !== null;
 
 /** A face as seen from outside (U from above with B at the top), row by row: the colour letters. */
 export function nxnFace(nSize: number, st: NxnState, sFace: Face): string {

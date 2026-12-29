@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { decodeState, topStickers, type Face, type TopStickers } from "@/lib/algs/cube";
+import { barSide, topStickers, type Face, type TopStickers } from "@/lib/algs/cube";
 import { ftoNet, type FtoFace } from "@/lib/algs/fto";
 import { A_PYRAMINX_SPOTS, netCorners } from "@/lib/algs/pyraminx";
-import { pyraminxCaseStickers, type AlgCase, type AlgSet } from "@/lib/algs/sets";
+import { cubeCaseState, netCaseState, pyraminxCaseStickers, type AlgCase, type AlgSet } from "@/lib/algs/sets";
 import { sq1Setup } from "@/lib/algs/sq1";
 import { square1Layers, type Square1Polygon } from "@/lib/scramble/square1Image";
 
@@ -21,8 +21,8 @@ const A_PYRA_COLOURS = ["#ffd500", "#00a650", "#e0262f", "#2b62e0"];
 
 type Paint = (face: Face, bEdge: boolean) => string;
 
-/** Top view of a 3x3 (nCells 3) or 2x2 (nCells 2) top layer with its side stickers. */
-function TopView({ s, nCells, paint, nSize }: { s: TopStickers; nCells: 2 | 3; paint: Paint; nSize: number }) {
+/** Top view of a 3x3 (nCells 3) or 2x2 (nCells 2) top layer with its side stickers; bar: a line along the side of the solved bottom pair (EG-1). */
+function TopView({ s, nCells, paint, nSize, bar }: { s: TopStickers; nCells: 2 | 3; paint: Paint; nSize: number; bar: Face | null }) {
   const nCell = nCells === 3 ? 14 : 21;
   const nGap = 1.5;
   const nStrip = 5;
@@ -32,8 +32,12 @@ function TopView({ s, nCells, paint, nSize }: { s: TopStickers; nCells: 2 | 3; p
   // 2x2: the corners of the 3x3 view (rows / columns 0 and 2).
   const aIdx = nCells === 3 ? [0, 1, 2] : [0, 2];
   const bEdge = (i: number) => nCells === 3 && i === 1;
+  const nEdge = nFar + nStrip;
+  const nRoom = bar ? 5 : 0;
+  const M_BAR: Partial<Record<Face, string>> = { B: `M7,-3H${nEdge - 7}`, F: `M7,${nEdge + 3}H${nEdge - 7}`, L: `M-3,7V${nEdge - 7}`, R: `M${nEdge + 3},7V${nEdge - 7}` };
   return (
-    <svg viewBox={`0 0 ${nFar + nStrip} ${nFar + nStrip}`} width={nSize} height={nSize} aria-hidden="true">
+    <svg viewBox={`${-nRoom} ${-nRoom} ${nEdge + 2 * nRoom} ${nEdge + 2 * nRoom}`} width={nSize} height={nSize} aria-hidden="true">
+      {bar && <path d={M_BAR[bar]} stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />}
       {aIdx.flatMap((nRow, r) =>
         aIdx.map((nCol, c) => (
           <rect
@@ -191,16 +195,17 @@ function Sq1Layers({ sSet, sAlg, bTopOnly, nSize }: { sSet: AlgSet["sId"]; sAlg:
 /**
  * The case as solvers see it: OLL in yellow / grey, CMLL with the top edges grey (they do not matter),
  * the other cube sets in full colour; Pyraminx, Skewb, 5x5 and FTO as nets; Square-1 as both layers, turned
- * as the algorithm shown (sAlg) needs them.
+ * as the algorithm shown (sAlg) needs them. Every listed algorithm fits the picture; an own one turns it.
  */
 export function CaseDiagram({ set, c, nSize = 64, sAlg = c.sAlg, bTopOnly = false }: { set: AlgSet; c: AlgCase; nSize?: number; sAlg?: string; bTopOnly?: boolean }) {
   if (set.puzzle === "sq1") return <Sq1Layers sSet={set.sId} sAlg={sAlg} bTopOnly={bTopOnly} nSize={nSize} />;
-  if (set.puzzle === "pyram") return <PyraminxNet aStickers={pyraminxCaseStickers(c)} nSize={nSize} />;
-  if (set.puzzle === "skewb") return <SkewbNet sState={c.sState} nSize={nSize} />;
-  if (set.puzzle === "555") return <BigCubeNet sState={c.sState} nSize={nSize} />;
-  if (set.puzzle === "fto") return <FtoNet sState={c.sState} nSize={nSize} />;
-  const s = topStickers(decodeState(c.sState));
+  if (set.puzzle === "pyram") return <PyraminxNet aStickers={pyraminxCaseStickers(set, c, sAlg)} nSize={nSize} />;
+  if (set.puzzle === "skewb") return <SkewbNet sState={netCaseState(set, c, sAlg)} nSize={nSize} />;
+  if (set.puzzle === "555") return <BigCubeNet sState={netCaseState(set, c, sAlg)} nSize={nSize} />;
+  if (set.puzzle === "fto") return <FtoNet sState={netCaseState(set, c, sAlg)} nSize={nSize} />;
+  const state = cubeCaseState(set, c, sAlg);
+  const s = topStickers(state);
   const paint: Paint =
     set.sId === "oll" ? (face) => (face === "U" ? M_FACE_COLOUR.U : S_GREY) : set.sId === "cmll" ? (face, bEdge) => (bEdge ? S_GREY : M_FACE_COLOUR[face]) : (face) => M_FACE_COLOUR[face];
-  return <TopView s={s} nCells={set.puzzle === "222" ? 2 : 3} paint={paint} nSize={nSize} />;
+  return <TopView s={s} nCells={set.puzzle === "222" ? 2 : 3} paint={paint} nSize={nSize} bar={set.sId === "eg1" ? barSide(state) : null} />;
 }

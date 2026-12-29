@@ -13,15 +13,15 @@ type PllGroup = "edges" | "adjacent" | "diagonal";
 export interface PllCase {
   sName: string;
   group: PllGroup;
-  /** Default algorithm (yellow top, green front). */
+  /** The algorithm that sets up the picture (yellow top, green front); the default one is in data/pllAlgs.ts. */
   sAlg: string;
   aEdges: readonly number[];
   aCorners: readonly number[];
 }
 
 export const A_PLL_CASES: readonly PllCase[] = [
-  { sName: "Aa", group: "adjacent", sAlg: "x L2 D2 L' U' L D2 L' U L' x'", aEdges: [0, 1, 2, 3], aCorners: [0, 3, 1, 2] },
-  { sName: "Ab", group: "adjacent", sAlg: "x' L2 D2 L U L' D2 L U' L x", aEdges: [0, 1, 2, 3], aCorners: [2, 1, 3, 0] },
+  { sName: "Aa", group: "adjacent", sAlg: "U' x L2 D2 L' U' L D2 L' U L' x' U", aEdges: [0, 1, 2, 3], aCorners: [2, 0, 1, 3] },
+  { sName: "Ab", group: "adjacent", sAlg: "U2 x' L2 D2 L U L' D2 L U' L x U2", aEdges: [0, 1, 2, 3], aCorners: [1, 2, 0, 3] },
   { sName: "E", group: "diagonal", sAlg: "x' L' U L D' L' U' L D L' U' L D' L' U L D x", aEdges: [0, 1, 2, 3], aCorners: [1, 0, 3, 2] },
   { sName: "F", group: "adjacent", sAlg: "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R", aEdges: [2, 1, 0, 3], aCorners: [1, 0, 2, 3] },
   { sName: "Ga", group: "adjacent", sAlg: "R2 U R' U R' U' R U' R2 U' D R' U R D'", aEdges: [1, 3, 0, 2], aCorners: [1, 0, 2, 3] },
@@ -34,13 +34,13 @@ export const A_PLL_CASES: readonly PllCase[] = [
   { sName: "Na", group: "diagonal", sAlg: "R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'", aEdges: [0, 3, 2, 1], aCorners: [0, 3, 2, 1] },
   { sName: "Nb", group: "diagonal", sAlg: "R' U R U' R' F' U' F R U R' F R' F' R U' R", aEdges: [0, 3, 2, 1], aCorners: [2, 1, 0, 3] },
   { sName: "Ra", group: "adjacent", sAlg: "R U' R' U' R U R D R' U' R D' R' U2 R'", aEdges: [3, 0, 2, 1], aCorners: [0, 3, 1, 2] },
-  { sName: "Rb", group: "adjacent", sAlg: "R2 F R U R U' R' F' R U2 R' U2 R", aEdges: [0, 2, 3, 1], aCorners: [2, 1, 3, 0] },
+  { sName: "Rb", group: "adjacent", sAlg: "U R2 F R U R U' R' F' R U2 R' U2 R U", aEdges: [0, 3, 1, 2], aCorners: [3, 1, 0, 2] },
   { sName: "T", group: "adjacent", sAlg: "R U R' U' R' F R2 U' R' U' R U R' F'", aEdges: [0, 3, 2, 1], aCorners: [1, 0, 2, 3] },
   { sName: "Ua", group: "edges", sAlg: "M2 U M U2 M' U M2", aEdges: [1, 3, 2, 0], aCorners: [0, 1, 2, 3] },
   { sName: "Ub", group: "edges", sAlg: "M2 U' M U2 M' U' M2", aEdges: [3, 0, 2, 1], aCorners: [0, 1, 2, 3] },
   { sName: "V", group: "diagonal", sAlg: "R' U R' U' R D' R' D R' U D' R2 U' R2 D R2", aEdges: [0, 2, 1, 3], aCorners: [2, 1, 0, 3] },
   { sName: "Y", group: "diagonal", sAlg: "F R U' R' U' R U R' F' R U R' U' R' F R F'", aEdges: [0, 1, 3, 2], aCorners: [2, 1, 0, 3] },
-  { sName: "Z", group: "edges", sAlg: "M' U M2 U M2 U M' U2 M2", aEdges: [2, 1, 0, 3], aCorners: [3, 0, 1, 2] },
+  { sName: "Z", group: "edges", sAlg: "U' M' U M2 U M2 U M' U2 M2 U'", aEdges: [2, 1, 0, 3], aCorners: [1, 2, 3, 0] },
 ];
 
 export const A_PLL_NAMES = A_PLL_CASES.map((c) => c.sName);

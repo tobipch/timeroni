@@ -157,11 +157,13 @@ function isSkewbSolved(st: SkewbState): boolean {
   });
 }
 
-/** True when the algorithm solves the case, held from any side (a y rotation first). */
-export function skewbSolves(st: SkewbState, sAlg: string): boolean {
+/** The y rotation an algorithm needs in front to solve the case, null when it does not solve it. */
+export function skewbPre(st: SkewbState, sAlg: string): string | null {
   const aMoves = movesOf(sAlg);
-  return [0, 1, 2, 3].some((nY) => isSkewbSolved(run(st, [{ m: "y", n: nY }, ...aMoves])));
+  return ["", "y", "y2", "y'"].find((_, nY) => isSkewbSolved(run(st, [{ m: "y", n: nY }, ...aMoves]))) ?? null;
 }
+
+export const skewbSolves = (st: SkewbState, sAlg: string): boolean => skewbPre(st, sAlg) !== null;
 
 // ---------- 24 rotations ----------
 

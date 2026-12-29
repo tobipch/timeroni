@@ -7,6 +7,7 @@
     "scripts/smartcube-entry.ts",
     "scripts/gen-algs/gen.ts",
     "scripts/gen-algs/write.ts",
+    "scripts/gen-algs/angles.ts",
     "scripts/generate-icons.mjs",
     "scripts/tutorial-shots.mjs",
     "public/worklets/stackmat.js"

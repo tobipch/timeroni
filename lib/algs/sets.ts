@@ -1,9 +1,12 @@
-import { applyFaceAlg, decodeState, encodeState, invertFaceAlg, withAuf } from "./cube";
-import { applyPyraminxAlg, composePyraminx, decodePyraminx, encodePyraminx, invertPyraminxAlg, pyraminxStickers } from "./pyraminx";
+import { preTurns } from "./check";
+import { applyFaceAlg, decodeState, encodeState, invertFaceAlg, withAuf, withCornerHome } from "./cube";
+import { applyFtoScramble } from "./fto";
+import { nxnAfter, nxnFace } from "./nxn";
+import { applyPyraminxAlg, composePyraminx, decodePyraminx, invertPyraminxAlg, pyraminxStickers } from "./pyraminx";
 import { A_PLL_CASES, pllCaseState } from "./pll";
 import { permutationParity, solvedState, type CubeState, type OrbitState } from "@/lib/scramble/subsets";
 import { solvedPyraminx, turnVertex, type PyraminxState } from "@/lib/scramble/pyraminx";
-import { skewbSetup } from "./skewb";
+import { skewbCase, skewbDiagram, skewbSetup } from "./skewb";
 import { parseSq1, sq1Scramble, sq1Slices } from "./sq1";
 import { M_ALG_SET_NAMES, S_OH_PREFIX, S_SQ1PBL_FIRST, baseSetId } from "./setNames";
 
@@ -31,8 +34,9 @@ export interface AlgCase {
   aAlgs: readonly string[];
   /** True when the default is the most used (or the sheet's) algorithm, not our own search's. */
   bSourced: boolean;
-  /** The algorithm the case is built from (checks of typed algorithms). */
+  /** The algorithm the case is built from, for the angle of the picture (checks of typed algorithms). */
   sBase: string;
+  /** What the picture shows: every listed algorithm solves it held like that, the default without a last turn. */
   sState: string;
   /** Moves without rotations that set up the case (5x5, FTO). */
   sSetup?: string;
@@ -215,7 +219,7 @@ export const A_ALG_SETS: readonly AlgSet[] = [
     sName: M_ALG_SET_NAMES.eg1,
     puzzle: "222",
     nCases: 40,
-    sDesc: "Corners plus a bottom swap at the front",
+    sDesc: "Corners plus a bottom swap; the line marks the solved pair",
     sHint: S_HINT_3,
     sSource: S_VOTED,
     load: async () => toCases((await import("./data/eg1")).A_EG1_ROWS, (await import("./data/eg1Algs")).M_EG1_ALGS),
@@ -449,7 +453,7 @@ function mergeTurns(sAlg: string, nOrder: number): string {
 
 /**
  * The state to scramble for one attempt: the case, open parts random, random U turns before / after. sAlg: the
- * algorithm shown (Square-1: it leaves the middle layer solved, another one may not).
+ * algorithm shown, which solves the case as it is held (Square-1: it leaves the middle layer solved, another one may not).
  */
 export function caseSetup(set: AlgSet, c: AlgCase, bAuf: boolean, rand: () => number = Math.random, sAlg = c.sAlg): CaseSetup {
   if (set.puzzle === "sq1") {
@@ -462,11 +466,11 @@ export function caseSetup(set: AlgSet, c: AlgCase, bAuf: boolean, rand: () => nu
   if (set.puzzle === "555" || set.puzzle === "fto") {
     const aTurns = set.puzzle === "fto" ? ["", "U", "U'"] : ["", "U", "U2", "U'"];
     const turn = () => (bAuf ? (aTurns[randInt(aTurns.length, rand)] as string) : "");
-    return { puzzle: set.puzzle, sScramble: mergeTurns([turn(), c.sSetup as string, turn()].join(" "), aTurns.length) };
+    return { puzzle: set.puzzle, sScramble: mergeTurns([turn(), c.sSetup as string, preTurns(set, c, sAlg), turn()].join(" "), aTurns.length) };
   }
   if (set.puzzle === "pyram") {
     const top = (k: number) => turnVertex(solvedPyraminx(), 0, k);
-    const base = decodePyraminx(c.sState);
+    const base = applyPyraminxAlg(decodePyraminx(c.sState), preTurns(set, c, sAlg)) as PyraminxState;
     const turned = bAuf ? composePyraminx(composePyraminx(top(randInt(3, rand)), base), top(randInt(3, rand))) : base;
     return {
       puzzle: "pyram",
@@ -481,18 +485,29 @@ export function caseSetup(set: AlgSet, c: AlgCase, bAuf: boolean, rand: () => nu
   }
   const nPre = bAuf ? randInt(4, rand) : 0;
   const nPost = bAuf ? randInt(4, rand) : 0;
-  const state = withAuf(randomiseFree(set.sId, decodeState(c.sState), rand), nPre, nPost);
+  const state = withAuf(randomiseFree(set.sId, cubeCaseState(set, c, sAlg), rand), nPre, nPost);
   if (set.puzzle === "222") return { puzzle: "222", corners: state.CORNERS };
   return { puzzle: "333", state };
 }
 
-/** Pyraminx diagram stickers of a case: the inverse algorithm after the top turn that matches the stored state. */
-export function pyraminxCaseStickers(c: AlgCase): number[] {
-  const target = c.sState;
-  const sInverse = invertPyraminxAlg(c.sAlg);
-  for (const sTop of ["", "U", "U'"]) {
-    const state = applyPyraminxAlg(solvedPyraminx(), `${sTop} ${sInverse}`);
-    if (state && encodePyraminx(state) === target) return pyraminxStickers(`${sTop} ${sInverse}`) as number[];
-  }
-  return pyraminxStickers(sInverse) ?? [];
+/** 3x3, 2x2: the last layer as the algorithm shown starts from it. */
+export function cubeCaseState(set: AlgSet, c: AlgCase, sAlg = c.sAlg): CubeState {
+  const state = decodeState(c.sState);
+  const sPre = preTurns(set, c, sAlg);
+  const turned = sPre ? (applyFaceAlg(state, sPre) as CubeState) : state;
+  return set.puzzle === "222" ? withCornerHome(turned) : turned;
+}
+
+/** Pyraminx diagram stickers of a case, as the algorithm shown starts from it. */
+export const pyraminxCaseStickers = (set: AlgSet, c: AlgCase, sAlg = c.sAlg): number[] =>
+  pyraminxStickers(`${invertPyraminxAlg(c.sAlg)} ${preTurns(set, c, sAlg)}`) ?? [];
+
+/** Diagram state of a Skewb, 5x5 or FTO case, as the algorithm shown starts from it. */
+export function netCaseState(set: AlgSet, c: AlgCase, sAlg = c.sAlg): string {
+  const sPre = preTurns(set, c, sAlg);
+  if (!sPre) return c.sState;
+  if (set.puzzle === "skewb") return skewbDiagram(skewbCase(sAlg));
+  const sSetup = `${c.sSetup} ${sPre}`;
+  if (set.puzzle === "fto") return (applyFtoScramble(sSetup) ?? []).join();
+  return (["U", "F", "R", "B", "L"] as const).map((f) => nxnFace(5, nxnAfter(5, sSetup), f)).join("|");
 }

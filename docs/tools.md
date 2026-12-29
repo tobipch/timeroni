@@ -71,8 +71,8 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   <R,U,D>, <R,U,F>, <R,U,L>, ... by length + group penalty, then ergonomics; a leading U becomes the
   pre-AUF; 2x2 optimal in <R,U,F>, L4E optimal BFS). Goals: ZBLL / PLL whole last layer; COLL corners with EO and
   F2L kept (an EPLL may be left, so COLL scrambles have random top edges); CMLL corners + both Roux blocks (M
-  slice and top edges random); OLL orientation (top permutation random); CLL / EG corners; EG-1 bottom swap at
-  the front, EG-2 DLF-DRB. Stored per case: name, group, algorithm, state code (`cube.ts` 40 characters /
+  slice and top edges random); OLL orientation (top permutation random); CLL / EG corners; EG-1 an adjacent
+  bottom swap, EG-2 DLF-DRB. Stored per case: name, group, algorithm, state code (`cube.ts` 40 characters /
   Pyraminx 16); sets load as separate chunks. `algSets.test.ts` checks counts, distinct classes, that every
   algorithm reaches the goal from its state (cubing.js), the sticker views against the 54-sticker model and
   Pyraminx turns against cubing.js. Each attempt: random-state scramble (`scrambleForCase`: cubing.js 3x3 / 2x2 /
@@ -103,6 +103,16 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   algorithm backwards (also of an own one), rotations included, so the algorithm starts from exactly there; 5x5 and
   FTO show the stored set-up without rotations. A test sets up every listed algorithm on the virtual puzzles.
   Also on every Learn card, since 2026-12-25 with the answer too (user request).
+- **Alg Trainer: pictures and algorithms fit** (user request 2026-12-29: set up exactly the picture, do the algorithm,
+  solved). Before, two thirds of the 3x3 / 2x2 pictures were turned against their first algorithm. Now every stored
+  case (`sState`) is held as the first algorithm starts, which solves it without an AUF before or after; so first
+  algorithms have no y / U in front. The alternatives carry the y they need from the same picture (CMLL and L4E a U
+  turn: a y would move the Roux blocks / the fourth edge; EG-1 may need both). Done by `scripts/gen-algs/angles.ts` (run after write.ts, safe to
+  repeat); PLL and five Skewb algorithms by hand. Without Random AUF the scramble gives exactly the picture. An own
+  algorithm may start from anywhere: `preTurns` (check.ts) finds the turns in between, and picture, scramble and
+  set-up are turned by them. An alternative chosen earlier without its y is shown as today's (`shownAlg`). EG-1 pictures have a line along
+  the side of the solved bottom pair, as it cannot be seen from above. Square-1 pictures always followed
+  the algorithm. `algAngles.test.ts` checks every listed algorithm of all sets from its picture.
 - **Alg Trainer: group of a case** (user request 2026-12-25, FTO TCP "even, odd or the other one"): the group stands
   beside the case's name wherever its algorithm shows (card after an attempt, Algs, round summary, Learn cards and sheet)
   and small under the name in the grids. Left out where the name already says it ("Sune 3", L2E, EO). Not shown before

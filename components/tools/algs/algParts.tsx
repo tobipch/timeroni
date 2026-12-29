@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronRightIcon } from "@/components/Icons";
+import { shownAlg } from "@/lib/algs/check";
 import type { AlgCase, AlgSet } from "@/lib/algs/sets";
 import { setupMoves } from "@/lib/algs/setupMoves";
 import { sq1Turns } from "@/lib/algs/sq1";
@@ -20,7 +21,7 @@ export function useEdits(): Edits {
     () => M_NO_EDITS,
   );
 }
-export const algOf = (edits: Edits, set: AlgSet, c: AlgCase) => edits[editKey(set, c)] ?? c.sAlg;
+export const algOf = (edits: Edits, set: AlgSet, c: AlgCase) => shownAlg(set, c, edits[editKey(set, c)]);
 
 /** Square-1 turns break only after a slice, never inside "-3,-3". */
 function SliceText({ sMoves }: { sMoves: string }) {

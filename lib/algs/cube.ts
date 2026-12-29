@@ -35,6 +35,26 @@ export function withAuf(state: CubeState, nPre: number, nPost: number): CubeStat
   return compose(compose(uState(nPost), state), uState(-nPre));
 }
 
+/** Pieces of the corners after a y rotation of the whole cube. */
+const A_Y_CORNERS = [1, 2, 3, 0, 7, 4, 5, 6];
+
+/**
+ * 2x2x2: the same case, held the same way, in the colours that put the down-back-left corner home (it has no
+ * centres; the scrambles turn only R, U and F).
+ */
+export function withCornerHome(state: CubeState): CubeState {
+  let pieces = [...state.CORNERS.pieces];
+  while (pieces[6] !== 6) pieces = pieces.map((n) => A_Y_CORNERS[n] as number);
+  return { ...state, CORNERS: { ...state.CORNERS, pieces } };
+}
+
+/** EG-1: the side of the two solved bottom corners. */
+export function barSide(state: CubeState): Face | null {
+  const at = (n: number) => (state.CORNERS.pieces[4 + (n % 4)] as number) - 4;
+  const nPair = [0, 1, 2, 3].filter((n) => at(n + 1) === (at(n) + 1) % 4);
+  return nPair.length === 1 ? (["F", "L", "B", "R"] as const)[nPair[0] as number] ?? null : null;
+}
+
 const S_DIGITS = "0123456789ab";
 
 /** "edges perm | edges orientation | corners perm | corners orientation" as one 40 character string. */

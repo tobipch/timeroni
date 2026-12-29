@@ -1,3 +1,4 @@
+import { preTurns } from "./check";
 import type { AlgCase, AlgSet } from "./sets";
 import { sq1Setup } from "./sq1";
 
@@ -17,7 +18,7 @@ function invertMove(sMove: string, nOrder: number): string {
  * backwards. 5x5 and FTO have a stored set-up without rotations.
  */
 export function setupMoves(set: AlgSet, c: AlgCase, sAlg: string): string {
-  if (c.sSetup) return c.sSetup;
+  if (c.sSetup) return `${c.sSetup} ${preTurns(set, c, sAlg)}`.trim();
   if (set.puzzle === "sq1") return sq1Setup(sAlg, true);
   const bThirds = set.puzzle === "skewb" || set.puzzle === "pyram";
   return sAlg

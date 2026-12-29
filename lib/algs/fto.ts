@@ -180,16 +180,18 @@ function isFtoSolved(st: FtoState): boolean {
 
 const U_TURN = (k: number) => ({ n: M_START.U, kind: "" as const, k });
 
-/** True when the algorithm solves the case with U turns before and after. */
-export function ftoSolves(st: FtoState, sAlg: string): boolean {
+/** The U turn an algorithm needs in front to solve the case (one may be left after it), null when it does not solve it. */
+export function ftoPre(st: FtoState, sAlg: string): string | null {
   const aTurns = turnsOf(movesOf(sAlg));
-  if (!aTurns) return false;
+  if (!aTurns) return null;
   for (let a = 0; a < 3; a++) {
     const after = runTurns(st, [U_TURN(a), ...aTurns]);
-    for (let b = 0; b < 3; b++) if (isFtoSolved(runTurns(after, [U_TURN(b)]))) return true;
+    for (let b = 0; b < 3; b++) if (isFtoSolved(runTurns(after, [U_TURN(b)]))) return ["", "U", "U'"][a] as string;
   }
-  return false;
+  return null;
 }
+
+export const ftoSolves = (st: FtoState, sAlg: string): boolean => ftoPre(st, sAlg) !== null;
 
 /** An FTO scramble (start orientation, face turns only) applied to a solved FTO; for tests and set-ups. */
 export function applyFtoScramble(sAlg: string): FtoState | null {
