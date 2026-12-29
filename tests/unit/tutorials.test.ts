@@ -21,7 +21,7 @@ describe("tutorial content", () => {
   it("has the basics and advanced tutorials with the approved card counts", () => {
     expect(A_TUTORIALS.map((t) => [t.id, t.aCards.length])).toEqual([
       ["basics", 8],
-      ["advanced", 9],
+      ["advanced", 10],
     ]);
     expect(getTutorial("advanced").sTitle).toBe("Advanced");
     expect(() => getTutorial("tools" as never)).toThrow("Unknown tutorial");
@@ -41,7 +41,7 @@ describe("tutorial content", () => {
     expect(scenes(true, false)).toContain("keep");
     expect(scenes(true, true)).not.toContain("keep");
     expect(scenes(false, true)).toHaveLength(6);
-    expect(visibleCards(getTutorial("advanced"), { bInspection: false, bSignedIn: true })).toHaveLength(9);
+    expect(visibleCards(getTutorial("advanced"), { bInspection: false, bSignedIn: true })).toHaveLength(10);
   });
 
   it("has one tutorial per tool, in the Tools list order, each opening with where to find it", () => {

@@ -31,6 +31,7 @@ export type UpdateIcon =
   | "solver"
   | "contrast"
   | "medal"
+  | "merge"
   | "keyboard"
   | "stackmat";
 
@@ -61,7 +62,12 @@ export const A_UPDATES: readonly UpdateDay[] = [
   },
   {
     sDate: "2026-12-29",
-    aItems: [{ icon: "battle", area: "tools", sName: "Versus for 3 and 4", sText: "Up to four players race on one device, each with their own timer. In Tools, under Versus: choose the number of players." }],
+    aItems: [
+      { icon: "merge", area: "app", sName: "Merge sessions", sText: "Several sessions for one event, for example after an import? Make them one: Sessions, then Merge Sessions below the list." },
+      { icon: "solver", area: "tools", sName: "FTO first center", sText: "The shortest first center of an FTO scramble, for all colours or the one you pick. In Tools, under Solver." },
+      { icon: "battle", area: "tools", sName: "Versus for 3 and 4", sText: "Up to four players race on one device, each with their own timer. In Tools, under Versus: choose the number of players." },
+      { icon: "stack", area: "tools", sName: "Every relay in the generator", sText: "Make many scrambles for any relay, such as Guildford or 2-7. In Tools, under Scramble Generator: choose Relay, then the type." },
+    ],
   },
   {
     sDate: "2026-12-28",

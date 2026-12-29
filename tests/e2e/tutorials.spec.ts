@@ -88,8 +88,8 @@ test("Tutorials: story cards move only on a tap, Try it practices the gesture, p
   await page.getByTestId("tutorial-row-advanced").click();
   // Each Advanced card says where to find it.
   await expect(page.getByTestId("story-where")).toHaveText("SettingsGeneralTimer ModeTyping");
-  for (let i = 0; i < 8; i++) await viewer.getByRole("button", { name: "Next card" }).click();
-  await expect(viewer).toContainText("Advanced 9 of 9");
+  for (let i = 0; i < 9; i++) await viewer.getByRole("button", { name: "Next card" }).click();
+  await expect(viewer).toContainText("Advanced 10 of 10");
   await viewer.getByRole("button", { name: "Finish", exact: true }).click();
   await expect(viewer).toHaveCount(0);
   await expect(page.getByTestId("tutorial-row-advanced").getByLabel("Seen")).toBeVisible();

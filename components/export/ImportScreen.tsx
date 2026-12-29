@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { FlowResult } from "@/components/export/FlowResult";
 import { ArrowRightIcon, ChevronLeftIcon } from "@/components/Icons";
 import { PuzzleIcon } from "@/components/PuzzleIcon";
+import { mergeGroups } from "@/components/session/sessionList";
+import { requestOnSessions } from "@/components/session/sessionsRequest";
 import { getDataStore } from "@/lib/data/client";
 import { ImportError, N_IMPORT_MAX_BYTES, parseImport, type ParsedImport } from "@/lib/import/parse";
 import type { ImportPlan } from "@/lib/import/plan";
@@ -78,13 +80,25 @@ export function ImportScreen() {
 
   if (step.sName === "finished") {
     const plan = step.plan;
+    // The import made a session next to others of the same kind: most people want one.
+    const aNewIds = plan?.sessions.map((s) => s.id) ?? [];
+    const bMergeable = aNewIds.length > 0 && mergeGroups(getDataStore().getSnapshot().sessions).some((g) => g.some((s) => aNewIds.includes(s.id)));
     const nSessions = plan ? plan.summary.filter((s) => s.nNew > 0).length : 0;
     return (
       <FlowResult
         sTitle={plan ? "Successfully imported!" : "Oops! Import failed..."}
         sDetail={plan ? `${plural(plan.solves.length, "solve")} in ${plural(nSessions, "session")}.` : "Nothing was imported. See the message at the top."}
         sTestId="import-finished"
-      />
+      >
+        {bMergeable && (
+          <div className="relative flex flex-col items-center gap-2 text-center text-white">
+            <p className="text-sm font-medium">You now have several sessions of the same kind.</p>
+            <Link href="/sessions" className="flex h-[44px] items-center rounded-lg bg-surface px-5 font-semibold text-fg shadow" onClick={() => requestOnSessions("merge")}>
+              Merge Sessions
+            </Link>
+          </div>
+        )}
+      </FlowResult>
     );
   }
 

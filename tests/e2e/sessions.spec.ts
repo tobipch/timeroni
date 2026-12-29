@@ -735,3 +735,39 @@ test("quick switch: long names wrap in the tile and in the large name, nothing i
   await page.mouse.up();
   await expect(menu).toHaveCount(0);
 });
+
+test("merge sessions: tick, keep one, undo, and from the long-press menu", async ({ page }) => {
+  await solveOnce(page);
+  await page.getByRole("link", { name: "Sessions" }).click();
+  await expect(page.getByRole("button", { name: "Merge Sessions" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Timer" }).click();
+  await createSession(page, "csTimer", "Standard");
+  await solveOnce(page);
+  await solveOnce(page);
+  await createSession(page, "Old timer", "Standard");
+  await page.getByRole("link", { name: "Sessions" }).click();
+  await page.getByRole("button", { name: "Merge Sessions" }).click();
+  const sheet = page.getByRole("dialog", { name: "Merge Sessions" });
+  await expect(sheet.getByRole("button", { name: "Merge", exact: true })).toBeDisabled();
+  for (const sName of ["Session 1", "csTimer", "Old timer"]) await sheet.getByLabel(sName).check();
+  // The session with the most solves is kept unless another one is picked.
+  await expect(sheet.getByTestId("merge-summary")).toContainText('"csTimer" gets all 3 solves');
+  await sheet.getByLabel("Session to keep").selectOption({ label: "Session 1" });
+  await sheet.getByRole("button", { name: "Merge 3 Sessions" }).click();
+  const list = page.getByRole("list", { name: "Sessions", exact: true });
+  await expect(list.getByRole("button")).toHaveCount(1);
+  await expect(list.getByRole("button", { name: "Session 1, WCA, 3 solves" })).toHaveAttribute("aria-current", "true");
+
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(list.getByRole("button")).toHaveCount(3);
+  await expect(list.getByRole("button", { name: "Old timer, WCA, 0 solves" })).toHaveAttribute("aria-current", "true");
+
+  await list.getByRole("button", { name: /^csTimer,/ }).click({ button: "right" });
+  await page.getByTestId("session-menu").getByRole("button", { name: "Merge With..." }).click();
+  await expect(sheet.getByLabel("csTimer")).toBeChecked();
+  await sheet.getByLabel("Session 1").check();
+  await sheet.getByRole("button", { name: "Merge 2 Sessions" }).click();
+  await expect(list.getByRole("button", { name: "csTimer, WCA, 3 solves" })).toBeVisible();
+  await page.reload();
+  await expect(list.getByRole("button", { name: "csTimer, WCA, 3 solves" })).toBeVisible();
+});

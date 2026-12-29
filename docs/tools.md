@@ -19,7 +19,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   machine, global hold / inspection, nothing saved). Every tool timer (Timer Only, Versus halves, Alg Trainer,
   rooms) is `useToolTimer`: pointers by id, Space starts / any key stops / Escape cancels where the keyboard
   option is on (not for the Versus halves), leaving the app drops an inspection, a cancel shows the rest text again; Scramble Only, Scramble Generator (<= 5000,
-  `lib/scramble/batch.ts`, list shown only when done), Calculator (`lib/stats/calculator.ts`), Versus (user
+  `lib/scramble/batch.ts`, list shown only when done; with the puzzle Relay a second picker offers every relay type, user request 2026-12-29), Calculator (`lib/stats/calculator.ts`), Versus (user
   request, approved mock-up; `components/tools/versus/`, `lib/versus/`): two to four players on one device (3 and 4: next point). Versus
   sessions (players, any event + scramble type, optional "play to" points) live in localStorage only
   (`timeroni.versus.v1`, Zod per session, invalid ones skipped and logged; not synced, not exported, not in
@@ -60,6 +60,12 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   (`M_MOVE_TABLES`), BFS distance tables (cached, index based) and IDA*; verified against cubing.js's
   kpuzzle in `solver.test.ts`. Worst ~400 ms (XXCross, 6 colours), so it runs on the main thread colour by
   colour. Scramble from the timer (`lib/scramble/shownScramble.ts`, sessionStorage), typed or new.
+- **Solver: FTO first center** (user request 2026-12-29; `lib/solver/ftoSteps.ts`): shortest hexagon of a colour (three
+  triangles + three edges in the right order, as in the Bencisco method), all eight colours or one chosen. Colours by
+  the scramble image (cubing.js: white U, green F). An FTO has no fixed centers, so the center may end on any of the
+  four faces it can get to; no rotation is shown first, each row names the end face. One exact distance table (380,160
+  states, colour on U, the others by renaming the faces); verified against cubing.js's kpuzzle
+  (`ftoSolver.test.ts`).
 - **Alg Trainer** (Tools; sets added on user request): 3x3 PLL 21, OLL 57, COLL 40, ZBLL 472, CMLL 42;
   2x2 CLL 42, EG-1 40, EG-2 40; Pyraminx L4E 35 (more sets: see Alg Trainer rebuild below). Cases by group (corner shape O / H / Pi / U / T / L / Sune / Antisune; OLL by the usual
   groups; ZBLL also sections per COLL case), diagrams (`CaseDiagram`: top view with side stickers in yellow-top /

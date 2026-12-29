@@ -13,11 +13,12 @@ export function feedbackDevice(sUa: string, nMaxTouchPoints: number): FeedbackDe
 const N_TIMEOUT_MS = 20_000;
 
 /** Sends one feedback; the result is null, or the message to show (the text stays in the field). */
-export async function sendFeedback(sText: string): Promise<string | null> {
+export async function sendFeedback(sText: string, bWithAccount: boolean): Promise<string | null> {
   const body: FeedbackRequest = {
     text: sText.trim(),
     device: feedbackDevice(navigator.userAgent, navigator.maxTouchPoints),
     bInstalled: getInstallTarget().kind === "installed",
+    bWithAccount,
     sDeviceId: feedbackDeviceId(),
   };
   try {

@@ -200,6 +200,30 @@ export function applyFtoScramble(sAlg: string): FtoState | null {
   return runTurns(A_SOLVED, turnsOf(aMoves) ?? []);
 }
 
+// ---------- Geometry for the Solver (lib/solver/ftoSteps.ts) ----------
+
+/** Face and piece kind of every sticker slot in the start orientation. */
+export function ftoSlots(): { face: FtoFace; kind: "corner" | "edge" | "triangle" }[] {
+  return A_FTO_SLOTS.map((s) => {
+    // Largest coordinate of a sticker's centre: corner 7/9, triangle 5/9, edge 4/9.
+    const nMax = Math.max(...s.c.map(Math.abs));
+    return { face: ftoFaceName(s.n), kind: nMax > 0.6 ? "corner" : nMax > 0.5 ? "triangle" : "edge" };
+  });
+}
+
+/** Clockwise turn of a face: the sticker in slot i goes to slot result[i]. */
+export const ftoFaceTurn = (face: FtoFace): Perm => layerPerm(M_START[face], "");
+
+/** The 24 whole-puzzle rotations as slot permutations. */
+export const ftoRotationPerms = (): Perm[] => A_ROT24.map((f) => permOf(f, () => true));
+
+/** Name of each face after a rotation that brings `top` to U (which of the three does not matter to the caller). */
+export function ftoNamesWithTop(top: FtoFace): Record<FtoFace, FtoFace> {
+  const u = M_START[top];
+  const held = labels({ u, f: A_NORMALS.find((n) => dot(n, u) === -1) as Vec });
+  return Object.fromEntries((Object.entries(held) as [FtoFace, Vec][]).map(([sName, n]) => [ftoFaceName(n), sName])) as Record<FtoFace, FtoFace>;
+}
+
 // ---------- Set-up without rotations ----------
 
 const A_ROT24: ((v: Vec) => Vec)[] = (() => {

@@ -1,24 +1,27 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { PinIcon, ShareIcon, WrenchIcon } from "@/components/Icons";
+import { MergeIcon, PinIcon, ShareIcon, WrenchIcon } from "@/components/Icons";
 import { PuzzleIcon, SessionTypeIcon } from "@/components/PuzzleIcon";
 import { Modal } from "@/components/Modal";
 import { UndoToast } from "@/components/timer/UndoToast";
 import { useLongPress } from "@/components/useLongPress";
 import { getDataStore, useData } from "@/lib/data/client";
+import type { SessionMerge } from "@/lib/data/dataStore";
 import type { Session, SessionType } from "@/lib/db/schema";
 import { eventsForSessionType, type EventId } from "@/lib/scramble/events";
-import { groupKey, groupSessions, sessionTypeText, shortCount } from "@/components/session/sessionList";
+import { MergeSheet } from "@/components/session/MergeSheet";
+import { groupKey, groupSessions, mergeGroups, sessionTypeText, shortCount } from "@/components/session/sessionList";
 import { parseManualTime } from "@/lib/timer/manualEntry";
 import { formatMs } from "@/lib/timer/time";
 import { snoozeBackup } from "@/lib/export/backupReminder";
 import { checkBackupReminder, exportSessions } from "@/lib/export/run";
-import { updateSettings } from "@/lib/settings/settings";
+import { relinkGoals, type Goal } from "@/lib/goals/goals";
+import { getSettings, updateSettings } from "@/lib/settings/settings";
 import { countSignal } from "@/lib/signals/collect";
 import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
 import { PageMain } from "@/components/shell/PageMain";
-import { onNewSessionRequest } from "@/components/session/newSessionRequest";
+import { onSessionsRequest } from "@/components/session/sessionsRequest";
 
 /** CubeTime's session types: name in the list and bubbles, and what they are for (own wording). */
 const M_TYPES: Record<SessionType, { sName: string; sDescription: string }> = {
@@ -190,6 +193,9 @@ export function SessionsScreen() {
   const [sDeletedId, setDeletedId] = useState<string | null>(null);
   const [mCounts, setCounts] = useState<Record<string, number>>({});
   const [sLastBackup, setLastBackup] = useState<string | null>(null);
+  const [merging, setMerging] = useState<{ initial: Session | null } | null>(null);
+  const [merged, setMerged] = useState<{ merge: SessionMerge; nSessions: number; goalsBefore: Goal[] | null } | null>(null);
+  const dismissMerged = useCallback(() => setMerged(null), []);
   const dismissToast = useCallback(() => setDeletedId(null), []);
   // The backup reminder is for times kept only on this device (spec: "without an account"); a signed-in
   // account syncs them, so the card ("only stored on this device") would be wrong there.
@@ -199,8 +205,10 @@ export function SessionsScreen() {
   const aPinned = useMemo(() => aSorted.filter((s) => s.bPinned === true), [aSorted]);
   const aGroups = useMemo(() => groupSessions(aSorted.filter((s) => s.bPinned !== true)), [aSorted]);
 
-  // "New" in the quick switch (long press on the Sessions tab).
-  useEffect(() => onNewSessionRequest(() => setTypePicker(true)), []);
+  const aMergeable = useMemo(() => mergeGroups(data.sessions), [data.sessions]);
+
+  // "New" in the quick switch (long press on the Sessions tab), "Merge Sessions" after an import.
+  useEffect(() => onSessionsRequest((request) => (request === "new" ? setTypePicker(true) : setMerging({ initial: null }))), []);
 
   useEffect(() => {
     let bCancelled = false;
@@ -217,7 +225,26 @@ export function SessionsScreen() {
   }, [data]);
 
   const remove = async (session: Session) => {
-    if (await getDataStore().deleteSession(session.id)) setDeletedId(session.id);
+    if (await getDataStore().deleteSession(session.id)) {
+      setMerged(null);
+      setDeletedId(session.id);
+    }
+  };
+
+  const onMerged = (merge: SessionMerge, nSessions: number) => {
+    const goals = getSettings().goals;
+    const aIds = merge.aSources.map((s) => s.sId);
+    const bLinked = goals.some((g) => g.aSessionIds.some((s) => aIds.includes(s)));
+    if (bLinked) updateSettings({ goals: relinkGoals(goals, aIds, merge.sTargetId) });
+    setMerging(null);
+    setDeletedId(null);
+    setMerged({ merge, nSessions, goalsBefore: bLinked ? goals : null });
+  };
+
+  const undoMerge = async () => {
+    if (!merged) return;
+    setMerged(null);
+    if ((await getDataStore().undoMerge(merged.merge)) && merged.goalsBefore) updateSettings({ goals: merged.goalsBefore });
   };
 
   return (
@@ -271,6 +298,12 @@ export function SessionsScreen() {
               ),
           )}
         </ul>
+        {aMergeable.length > 0 && (
+          <button type="button" className="flex min-h-11 items-center gap-1.5 self-center px-3 text-[15px] font-medium text-accent-text" onClick={() => setMerging({ initial: null })}>
+            <MergeIcon />
+            Merge Sessions
+          </button>
+        )}
       </div>
 
       {/* Floats above the end of the list, on its left edge at every width (the page padding leaves out the side navigation). */}
@@ -354,6 +387,18 @@ export function SessionsScreen() {
             >
               {menuSession.bPinned === true ? "Unpin" : "Pin"}
             </button>
+            {aMergeable.some((g) => g.some((s) => s.id === menuSession.id)) && (
+              <button
+                type="button"
+                className={S_MENU_ITEM}
+                onClick={() => {
+                  setMerging({ initial: menuSession });
+                  setMenuSession(null);
+                }}
+              >
+                Merge With...
+              </button>
+            )}
             <button
               type="button"
               className={`${S_MENU_ITEM} text-holding`}
@@ -389,6 +434,10 @@ export function SessionsScreen() {
           </button>
         </div>
       </Modal>
+
+      {merging && <MergeSheet initial={merging.initial} sessions={data.sessions} mCounts={mCounts} onClose={() => setMerging(null)} onMerged={onMerged} />}
+
+      {merged && <UndoToast key={merged.merge.aSources[0]?.sId} sMessage={`${merged.nSessions} sessions merged.`} nDurationMs={10_000} onUndo={() => void undoMerge()} onDismiss={dismissMerged} />}
 
       {sDeletedId && (
         <UndoToast

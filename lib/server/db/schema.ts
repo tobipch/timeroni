@@ -228,7 +228,7 @@ export const signals = mysqlTable(
   (t) => [primaryKey({ columns: [t.day, t.signal, t.code, t.version, t.browser] })],
 );
 
-/** User feedback (user request 2026-12-22): text and device type only; no account, IP or device id. */
+/** User feedback (user request 2026-12-22): text and device type, the account only of signed-in users; no IP or device id. */
 export const feedback = mysqlTable(
   "feedback",
   {
@@ -237,6 +237,8 @@ export const feedback = mysqlTable(
     text: text("text").notNull(),
     device: varchar("device", { length: 16 }).notNull(),
     installed: boolean("installed").notNull(),
+    /** Account that sent it (since 2026-12-29); null = not signed in, or older. */
+    userId: varchar("user_id", { length: 64 }).references(() => users.id, { onDelete: "set null" }),
     /** Archived: only shown in the archive of the admin page. */
     done: boolean("done").notNull(),
   },

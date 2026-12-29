@@ -73,6 +73,25 @@ test("scramble generator makes the requested number of scrambles", async ({ page
   await expect(tool.getByRole("button", { name: "Share" })).toBeVisible();
 });
 
+test("scramble generator offers every relay type", async ({ page }) => {
+  await page.getByRole("button", { name: /Scramble Generator/ }).click();
+  const tool = page.getByTestId("scramble-generator");
+  await expect(tool.getByLabel("Relay type")).toHaveCount(0);
+  await tool.getByLabel("Puzzle").selectOption("relay");
+  const type = tool.getByLabel("Relay type");
+  await expect(type).toHaveValue("r234");
+  await expect(type.locator("option")).toHaveCount(12);
+  await type.selectOption({ label: "Minx relay" });
+  await expect(tool.getByText("Pyraminx, Skewb, Megaminx")).toBeVisible();
+  await tool.getByLabel("Number of scrambles").fill("2");
+  await tool.getByRole("button", { name: "Generate!" }).click();
+  await expect(tool.getByText("Success!")).toBeVisible({ timeout: 30_000 });
+  await expect(type).toBeDisabled();
+  const items = tool.getByTestId("generated-scrambles").getByRole("listitem");
+  await expect(items).toHaveCount(2);
+  await expect(items.first().getByTestId("relay-label")).toHaveText(["Pyraminx", "Skewb", "Megaminx"]);
+});
+
 test("calculator: average with trimmed times, penalties, edit and mean", async ({ page }) => {
   await page.getByRole("button", { name: /Calculator/ }).click();
   const tool = page.getByTestId("calculator");
@@ -186,6 +205,20 @@ test("solver: shortest crosses for every colour of a typed scramble", async ({ p
   await tool.getByLabel("SCRAMBLE").fill("R U R'");
   await tool.getByRole("button", { name: "Layer", exact: true }).click();
   await expect(tool.getByTestId("solver-row")).toHaveCount(1);
+});
+
+test("solver: FTO first center for all colours or a chosen one", async ({ page }) => {
+  await page.getByRole("button", { name: /^Solver/ }).click();
+  const tool = page.getByTestId("solver");
+  await tool.getByRole("button", { name: "FTO", exact: true }).click();
+  await tool.getByLabel("SCRAMBLE").fill("R BL'");
+  await expect(tool.getByTestId("solver-row")).toHaveCount(8);
+  await tool.getByRole("button", { name: "White", exact: true }).click();
+  await expect(tool.getByTestId("solver-row")).toHaveCount(1);
+  // BL' is on the far side of R and leaves the white center alone.
+  await expect(tool.getByTestId("solver-solution")).toHaveText("R'center on U");
+  await tool.getByLabel("SCRAMBLE").fill("Rw U");
+  await expect(tool.getByRole("alert")).toContainText("BR BL");
 });
 
 test("alg trainer: puzzle, set, cases; a set-up scramble, the case after the stop; own algorithms", async ({ page }) => {

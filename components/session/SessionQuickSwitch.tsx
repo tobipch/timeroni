@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { createPortal } from "react-dom";
 import { PinIcon } from "@/components/Icons";
 import { PuzzleIcon, SessionTypeIcon } from "@/components/PuzzleIcon";
-import { requestNewSession } from "@/components/session/newSessionRequest";
+import { requestOnSessions } from "@/components/session/sessionsRequest";
 import { getDataStore, useData } from "@/lib/data/client";
 import { pushRecentSession, quickSwitchSessions } from "@/lib/data/recentSessions";
 import type { Session } from "@/lib/db/schema";
@@ -217,7 +217,7 @@ export function SessionQuickSwitch({ bOpen, onClose }: { bOpen: boolean; onClose
                   className={`${S_TILE} ${slide?.sId === S_NEW_ID ? S_TARGET : "text-accent-text"}`}
                   onClick={() => {
                     onClose();
-                    requestNewSession();
+                    requestOnSessions("new");
                     if (sPath !== "/sessions") router.push("/sessions");
                   }}
                 >

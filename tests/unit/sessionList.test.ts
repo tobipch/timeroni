@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   groupSessions,
+  mergeGroups,
   sessionTypeText,
   shortCount,
 } from "@/components/session/sessionList";
@@ -93,5 +94,25 @@ describe("groupSessions", () => {
       ["Warm-up"],
       ["Stopwatch"],
     ]);
+  });
+});
+
+describe("mergeGroups", () => {
+  it("offers sessions of the same event, scramble type and session type", () => {
+    const phases = (name: string, nPhases: number): Session => ({ ...session(name, "333", "multiphase"), nPhases });
+    const aGroups = mergeGroups([
+      session("play 1", "333", "playground"),
+      session("b", "333"),
+      session("a", "333"),
+      session("unknown type", "333", "standard", "gone"),
+      session("pll", "333", "standard", "pll"),
+      session("2x2", "222"),
+      session("comp", "333", "compsim"),
+      phases("4a", 4),
+      phases("4b", 4),
+      phases("2", 2),
+      session("play 2", "222", "playground"),
+    ]);
+    expect(aGroups.map((g) => g.map((s) => s.name))).toEqual([["4a", "4b"], ["a", "b", "unknown type"], ["play 1", "play 2"]]);
   });
 });

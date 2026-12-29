@@ -57,6 +57,19 @@ export function FeedbackCard() {
                 {df.format(item.at)}, {item.device}
                 {item.bInstalled ? ", installed" : ""}
               </p>
+              {item.sName && (
+                <p className="text-[13px] font-semibold">
+                  {item.sName}
+                  {item.sWcaId && (
+                    <>
+                      {", "}
+                      <a href={`https://www.worldcubeassociation.org/persons/${item.sWcaId}`} target="_blank" rel="noreferrer" className="text-accent-text">
+                        {item.sWcaId}
+                      </a>
+                    </>
+                  )}
+                </p>
+              )}
               <p className="my-1 break-words whitespace-pre-wrap select-text">{item.text}</p>
               {!bArchive && (
                 <button type="button" disabled={bBusy} className="py-1 text-sm font-semibold text-accent-text" onClick={() => void request(false, item.id)}>

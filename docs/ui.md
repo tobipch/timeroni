@@ -224,13 +224,25 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   inside a group; the icon only on a group's first row, a full-width line between groups, an inset line
   inside. Active session: bold name, accent strip on the left, faint accent background. No sort control,
   no mini charts (Tobi's decisions). Tap = activate;
-  long press = Customise (name, event, pin, compsim target), Pin / Unpin, Delete Session (confirm; soft
+  long press = Customise (name, event, pin, compsim target), Pin / Unpin, Merge With... (below), Delete Session (confirm; soft
   delete with undo; disabled for the last session). "+ New Session" -> "Add New Session" (Normal: Standard
   Session, Multiphase, Playground; Other: Compsim, Timer Only) -> "New <Type> Session" (Session Name,
   description, phases 2-8, compsim target required, Session Event select + puzzle grid, "Pin Session?",
   Create). Types: `playground` changes its event from the timer pill (each solve keeps its event);
   `timeronly` generates no scrambles (no scramble text or image; the timer starts without waiting).
   Deviation: the event of standard sessions stays editable (earlier user decision).
+- **Merge Sessions** (user request 2026-12-29, not in CubeTime; for imports from several timers): sessions with the
+  same event, scramble type and session type (multiphase: also the same number of phases; `mergeGroups()` in
+  `sessionList.ts`) become one. Three ways in: "Merge Sessions" below the list, "Merge With..." in the long-press
+  menu (both only when there is something to merge) and a button on the import's end screen when the import made a
+  session next to others of its kind. `MergeSheet`: pick the set (skipped when there is only one), tick the
+  sessions (two: both ticked), "Keep" = the session that stays with its name, pin, stats and target (default:
+  the long-pressed one, else the one with the most solves). `DataStore.mergeSessions` is one transaction: all
+  solves move, also trashed and unreadable ones, and keep ids, dates, penalties and comp sim rounds; the emptied
+  sessions are soft-deleted (they sync as deletions). Not through the WAL: all or nothing, and it refuses while a
+  solve is unsaved. Undo for 10 s (`undoMerge`: solves added since stay). Goals linked to a merged session point
+  to the kept one. Known limit: a solve another device records offline in a merged session arrives in the deleted
+  session, as with Delete Session (restore it from the trash). Tests: `mergeSessions.test.ts`, `sessions.spec.ts`.
 - **Updates** (user request 2026-12-22, approved prototype "Updates tab", place "In Settings"): Settings > Updates
   (`#updates`, above Tutorials; `components/updates/UpdatesPage.tsx`, loaded when opened) lists the new features by
   day, newest first, each with icon, name and one or two short sentences. **Only new features**: no bug fixes,
@@ -244,7 +256,7 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
 - **Tutorials** (user request 2026-12-21, not in CubeTime; mockups in project files `tutorials/`, Tobi chose
   story cards with "Try it"): Settings list has its own "Tutorials" block (between Bluetooth and About). Nothing
   ever pops up or changes pages by itself (Tobi's rule). Settings > Tutorials (`#tutorials`) lists Basics (8 cards)
-  and Advanced (9 cards; content in `lib/tutorials/content.ts`) with a still thumbnail, card count and a seen bar
+  and Advanced (10 cards; content in `lib/tutorials/content.ts`) with a still thumbnail, card count and a seen bar
   (local only, `timeroni.tutorials`, `lib/tutorials/progress.ts`; a tutorial reopens at its first unseen card), then
   "Gestures". A tutorial (`#tutorial-basics` / `#tutorial-advanced`, so Back closes it) is a full-screen story
   (`StoryViewer`, portalled to body above the tab bar): bars on top, tap right 2/3 = next, left 1/3 = back, swipe
