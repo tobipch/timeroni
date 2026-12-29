@@ -100,8 +100,10 @@ conventions apply here too.
 - **Feedback** (user request 2026-12-22; Tobi picked variant "B" of three banner mock-ups): plain text, no sign-in.
   - Send: Settings > "Send Feedback" (`FeedbackSheet`) and the banner on the timer screen with the text field in it
     (`FeedbackHint`); both use `FeedbackForm` (unsent text is kept until a reload). `POST /api/feedback` stores text,
-    device type, installed or not and the time in the table `feedback` (migration 0001); no name, account, IP or device
-    id. At most 1000 characters; per UTC day 5 per device (random id in localStorage) and 20 per IP address (competition
+    device type, installed or not and the time in the table `feedback` (migration 0001); no IP or device id. Signed in, the account goes along
+    (`user_id`, migration 0005; user request 2026-12-29, to get back to people): the form says so, the server takes it from
+    the session and only when the form announced it (`bWithAccount`), the admin card shows name and WCA ID with a link to
+    the WCA profile. Feedback from before, or without sign-in, stays anonymous. At most 1000 characters; per UTC day 5 per device (random id in localStorage) and 20 per IP address (competition
     Wi-Fi), counted in `rate_limits` under keys starting with `day-`, which `pruneRateLimits` keeps for a day.
   - Banner rules (`lib/feedback/hint.ts`): decided when the app is opened or comes back to the front, from 7 days after
     the first use (oldest session) and 100 solves in all sessions, online, no zen mode; gone with the next solve, so it

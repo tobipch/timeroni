@@ -1,7 +1,8 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { sendFeedback } from "@/lib/feedback/client";
 import { N_FEEDBACK_MAX } from "@/lib/feedback/protocol";
+import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
 
 /** Unsent text survives closing the sheet, a page change and the banner going away (until a reload). */
 let sDraft = "";
@@ -11,6 +12,8 @@ export function FeedbackForm({ bCompact = false, onSent }: { bCompact?: boolean;
   const [sText, setText] = useState(sDraft);
   const [bSending, setSending] = useState(false);
   const [sError, setError] = useState<string | null>(null);
+  const account = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
+  const bSignedIn = account.status === "ready" && account.user !== null;
 
   const change = (sNext: string) => {
     sDraft = sNext;
@@ -21,7 +24,7 @@ export function FeedbackForm({ bCompact = false, onSent }: { bCompact?: boolean;
     if (bSending || !sText.trim()) return;
     setSending(true);
     setError(null);
-    const sProblem = await sendFeedback(sText);
+    const sProblem = await sendFeedback(sText, bSignedIn);
     setSending(false);
     if (sProblem) return setError(sProblem);
     change("");
@@ -47,6 +50,11 @@ export function FeedbackForm({ bCompact = false, onSent }: { bCompact?: boolean;
       {sError && (
         <p role="alert" className="mt-2 text-sm text-holding">
           {sError}
+        </p>
+      )}
+      {(bSignedIn || !bCompact) && (
+        <p className={`text-[13px] text-muted ${bCompact ? "mt-2" : "mt-3"}`}>
+          {bSignedIn ? "Sent with your WCA name and ID, so we can get back to you." : "Sent without your name. We only see your type of device."}
         </p>
       )}
     </form>
