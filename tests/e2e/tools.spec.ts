@@ -207,6 +207,20 @@ test("solver: shortest crosses for every colour of a typed scramble", async ({ p
   await expect(tool.getByTestId("solver-row")).toHaveCount(1);
 });
 
+test("solver: FTO first center for all colours or a chosen one", async ({ page }) => {
+  await page.getByRole("button", { name: /^Solver/ }).click();
+  const tool = page.getByTestId("solver");
+  await tool.getByRole("button", { name: "FTO", exact: true }).click();
+  await tool.getByLabel("SCRAMBLE").fill("R BL'");
+  await expect(tool.getByTestId("solver-row")).toHaveCount(8);
+  await tool.getByRole("button", { name: "White", exact: true }).click();
+  await expect(tool.getByTestId("solver-row")).toHaveCount(1);
+  // BL' is on the far side of R and leaves the white center alone.
+  await expect(tool.getByTestId("solver-solution")).toHaveText("R'center on U");
+  await tool.getByLabel("SCRAMBLE").fill("Rw U");
+  await expect(tool.getByRole("alert")).toContainText("BR BL");
+});
+
 test("alg trainer: puzzle, set, cases; a set-up scramble, the case after the stop; own algorithms", async ({ page }) => {
   await page.getByRole("button", { name: /^Alg Trainer/ }).click();
   const tool = page.getByTestId("alg-trainer");

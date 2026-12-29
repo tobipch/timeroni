@@ -64,7 +64,27 @@ test("settings: feedback is sent without sign-in; a failed send keeps the text",
   await sheet.getByRole("button", { name: "Send" }).click();
   await expect(page.getByRole("dialog", { name: "Thank you!" })).toBeVisible();
   expect(aBodies).toHaveLength(2);
-  expect(aBodies[1]).toMatchObject({ text: "A dark blue theme" });
+  expect(aBodies[1]).toMatchObject({ text: "A dark blue theme", bWithAccount: false });
+});
+
+test("signed in: the form says that the WCA account is sent along", async ({ page }) => {
+  let body: unknown = null;
+  await page.route("**/api/account", (route) => route.fulfill({ json: { bConfigured: true, user: { id: "1", name: "Anna", image: null, wcaId: "2016ABCD01" } } }));
+  await page.route("**/api/sync", (route) => route.fulfill({ json: { v: 2, rejected: [], records: [], nRev: 0, bMore: false, nInvalid: 0 } }));
+  await page.route("**/api/feedback", (route) => {
+    body = route.request().postDataJSON();
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/settings");
+  await expect(page.getByTestId("account-row")).toContainText("Anna");
+  await page.getByTestId("feedback-row").click();
+  const sheet = page.getByRole("dialog", { name: "What would you improve?" });
+  await expect(sheet).toContainText("Sent with your WCA name and ID");
+  await expect(sheet).not.toContainText("without your name");
+  await sheet.getByLabel("Your feedback").fill("Keep the screen on");
+  await sheet.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("dialog", { name: "Thank you!" })).toBeVisible();
+  expect(body).toMatchObject({ text: "Keep the screen on", bWithAccount: true });
 });
 
 test("banner: for regular users on opening the timer, gone with the next solve, X pauses it", async ({ page }) => {
@@ -142,8 +162,8 @@ test("banner: never together with another banner", async ({ page }) => {
 
 test("admin page: archiving empties the inbox; the archive opens in place, read only", async ({ page }) => {
   const aAll = [
-    { id: 2, at: Date.UTC(2026, 11, 22, 18), text: "Second idea", device: "iPhone", bInstalled: true },
-    { id: 1, at: Date.UTC(2026, 11, 21, 18), text: "First idea", device: "Computer", bInstalled: false },
+    { id: 2, at: Date.UTC(2026, 11, 22, 18), text: "Second idea", device: "iPhone", bInstalled: true, sName: "Anna", sWcaId: "2016ABCD01" },
+    { id: 1, at: Date.UTC(2026, 11, 21, 18), text: "First idea", device: "Computer", bInstalled: false, sName: null, sWcaId: null },
   ];
   const setArchived = new Set<number>();
   await page.route("**/api/admin/feedback*", (route) => {
@@ -172,6 +192,8 @@ test("admin page: archiving empties the inbox; the archive opens in place, read 
   const item = card.getByRole("listitem");
   await expect(item).toHaveCount(2);
   await expect(item.first()).toContainText("iPhone, installed");
+  await expect(item.first().getByRole("link", { name: "2016ABCD01" })).toHaveAttribute("href", "https://www.worldcubeassociation.org/persons/2016ABCD01");
+  await expect(item.last().getByRole("link")).toHaveCount(0);
   // The way to the archive is always there, also with open entries and nothing archived (user request).
   await card.getByRole("button", { name: "Archive (0)" }).click();
   await expect(card).toContainText("The archive is empty.");

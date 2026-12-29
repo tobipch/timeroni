@@ -1,8 +1,10 @@
 import { feedbackRequestSchema } from "@/lib/feedback/protocol";
+import { auth } from "@/lib/server/auth";
 import { clientIpKey } from "@/lib/server/clientIp";
 import { getDb } from "@/lib/server/db/client";
-import { isDbPaused, isPrestigeConfigured } from "@/lib/server/env";
+import { isDbPaused, isPrestigeConfigured, isSyncConfigured } from "@/lib/server/env";
 import { addFeedback } from "@/lib/server/feedback";
+import { ensureUser } from "@/lib/server/sync";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +14,16 @@ function empty(nStatus: number): Response {
   return new Response(null, { status: nStatus, headers: { "Cache-Control": "no-store" } });
 }
 
-/** One feedback, no sign-in; the IP only as a hashed rate-limit key. */
+/** The signed-in account, if the form announced it (older app versions promised to send without a name). */
+async function accountId(bWithAccount: boolean, nNow: number): Promise<string | null> {
+  if (!bWithAccount || !isSyncConfigured()) return null;
+  const user = (await auth())?.user;
+  if (!user?.id) return null;
+  await ensureUser(getDb(), { id: user.id, wcaId: (user as { wcaId?: string | null }).wcaId ?? null, name: user.name ?? "", avatarUrl: user.image ?? null }, nNow);
+  return user.id;
+}
+
+/** One feedback, no sign-in needed; the IP only as a hashed rate-limit key. */
 export async function POST(request: Request): Promise<Response> {
   if (!isPrestigeConfigured() || isDbPaused()) return empty(503);
   const sBody = await request.text();
@@ -27,7 +38,9 @@ export async function POST(request: Request): Promise<Response> {
   const parsed = feedbackRequestSchema.safeParse(raw);
   if (!parsed.success) return empty(400);
   try {
-    return empty((await addFeedback(getDb(), parsed.data, clientIpKey(request), Date.now())) ? 204 : 429);
+    const nNow = Date.now();
+    const sUserId = await accountId(parsed.data.bWithAccount, nNow);
+    return empty((await addFeedback(getDb(), parsed.data, clientIpKey(request), nNow, sUserId)) ? 204 : 429);
   } catch (error: unknown) {
     // Logged without the text.
     console.error("Feedback", error instanceof Error ? error.name : "failed");
