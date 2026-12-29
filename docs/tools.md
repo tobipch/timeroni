@@ -19,7 +19,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   machine, global hold / inspection, nothing saved). Every tool timer (Timer Only, Versus halves, Alg Trainer,
   rooms) is `useToolTimer`: pointers by id, Space starts / any key stops / Escape cancels where the keyboard
   option is on (not for the Versus halves), leaving the app drops an inspection, a cancel shows the rest text again; Scramble Only, Scramble Generator (<= 5000,
-  `lib/scramble/batch.ts`, list shown only when done), Calculator (`lib/stats/calculator.ts`), Versus (user
+  `lib/scramble/batch.ts`, list shown only when done; with the puzzle Relay a second picker offers every relay type, user request 2026-12-29), Calculator (`lib/stats/calculator.ts`), Versus (user
   request, approved mock-up; `components/tools/versus/`, `lib/versus/`): two to four players on one device (3 and 4: next point). Versus
   sessions (players, any event + scramble type, optional "play to" points) live in localStorage only
   (`timeroni.versus.v1`, Zod per session, invalid ones skipped and logged; not synced, not exported, not in
