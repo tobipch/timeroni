@@ -53,7 +53,7 @@ const A_GROUPS: { sTitle: string; aTools: Tool[] }[] = [
     sTitle: "Practice",
     aTools: [
       { id: "algs", sName: "Alg Trainer", icon: <GridIcon width={N_ICON} height={N_ICON} />, sDesc: "PLL, OLL, ZBLL and more" },
-      { id: "solver", sName: "Solver", icon: <SolverIcon width={N_ICON} height={N_ICON} />, sDesc: "Cross, XCross, first block" },
+      { id: "solver", sName: "Solver", icon: <SolverIcon width={N_ICON} height={N_ICON} />, sDesc: "Cross, XCross, FTO center" },
       { id: "goals", sName: "Goals", icon: <TargetIcon width={N_ICON} height={N_ICON} />, sDesc: "Daily goals" },
       { id: "linearfmc", sName: "Linear FMC", icon: <SmartCubeIcon width={N_ICON} height={N_ICON} />, sDesc: "Fewest moves, smart cube" },
     ],

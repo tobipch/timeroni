@@ -86,7 +86,7 @@ lib/records/          Record crowns: countries.ts (WCA countries / continents), 
                       past.ts (beaten records, for the medals), client.ts (device cache, useRecords); app/api/records (WCA API proxy)
 lib/goals/            goals.ts (Zod model in the settings, progress, titles), client.ts (today's solves, announce once)
 lib/solver/           firstSteps.ts (optimal cross / xcross / xxcross / eocross / first block / 2x2x2 / 2x2x3 /
-                      eoline, 2x2 face / layer; tables + IDA*)
+                      eoline, 2x2 face / layer; tables + IDA*), ftoSteps.ts (FTO first center)
 lib/algs/             pll.ts (21 PLL cases), sets.ts (puzzles, sets, corner shapes, case setups), cube.ts (state codes,
                       AUF, top stickers), pyraminx.ts (moves, sticker model, net), skewb.ts, fto.ts, sq1.ts (Karnaukh notation), nxn.ts (5x5)
                       (models, set-ups, nets), check.ts (own algorithm check), data/*.ts (cases; *Algs.ts the

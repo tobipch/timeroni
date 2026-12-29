@@ -61,7 +61,10 @@ export const A_UPDATES: readonly UpdateDay[] = [
   },
   {
     sDate: "2026-12-29",
-    aItems: [{ icon: "battle", area: "tools", sName: "Versus for 3 and 4", sText: "Up to four players race on one device, each with their own timer. In Tools, under Versus: choose the number of players." }],
+    aItems: [
+      { icon: "solver", area: "tools", sName: "FTO first center", sText: "The shortest first center of an FTO scramble, for all colours or the one you pick. In Tools, under Solver." },
+      { icon: "battle", area: "tools", sName: "Versus for 3 and 4", sText: "Up to four players race on one device, each with their own timer. In Tools, under Versus: choose the number of players." },
+    ],
   },
   {
     sDate: "2026-12-28",

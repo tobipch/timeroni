@@ -60,6 +60,12 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   (`M_MOVE_TABLES`), BFS distance tables (cached, index based) and IDA*; verified against cubing.js's
   kpuzzle in `solver.test.ts`. Worst ~400 ms (XXCross, 6 colours), so it runs on the main thread colour by
   colour. Scramble from the timer (`lib/scramble/shownScramble.ts`, sessionStorage), typed or new.
+- **Solver: FTO first center** (user request 2026-12-29; `lib/solver/ftoSteps.ts`): shortest hexagon of a colour (three
+  triangles + three edges in the right order, as in the Bencisco method), all eight colours or one chosen. Colours by
+  the scramble image (cubing.js: white U, green F). An FTO has no fixed centers, so the center may end on any of the
+  four faces it can get to; no rotation is shown first, each row names the end face. One exact distance table (380,160
+  states, colour on U, the others by renaming the faces); verified against cubing.js's kpuzzle
+  (`ftoSolver.test.ts`).
 - **Alg Trainer** (Tools; sets added on user request): 3x3 PLL 21, OLL 57, COLL 40, ZBLL 472, CMLL 42;
   2x2 CLL 42, EG-1 40, EG-2 40; Pyraminx L4E 35 (more sets: see Alg Trainer rebuild below). Cases by group (corner shape O / H / Pi / U / T / L / Sune / Antisune; OLL by the usual
   groups; ZBLL also sections per COLL case), diagrams (`CaseDiagram`: top view with side stickers in yellow-top /
