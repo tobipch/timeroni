@@ -219,7 +219,8 @@ html[data-font-full] {
   --time-room: calc(100vw - 32px);
 }
 /* Versus: each player's own part of the screen. */
-.versus-half {
+.versus-half,
+.versus-strip {
   container-type: inline-size;
   --time-room: calc(100cqw - 32px);
 }
@@ -695,9 +696,39 @@ html:not([data-bg-on]) .timer-root[data-keyboard] [data-testid="typing-area"] > 
 .versus-game[data-players="4"] .versus-half[data-seat="1"] {
   rotate: 180deg;
 }
-/* Lines between neighbours; a turned part has its left on the right. */
-.versus-game[data-players="3"] .versus-half[data-seat="2"],
-.versus-game[data-players="4"] .versus-half:is([data-seat="0"], [data-seat="3"]) {
+/*
+ * Neighbours share one scramble (user request 2026-12-30): a strip of --strip along the band, across their parts,
+ * whose own content starts below it. The timers still reach up to the band.
+ */
+.versus-game {
+  --strip: 34%;
+}
+.versus-strip {
+  height: var(--strip);
+}
+.versus-strip[data-side="top"] {
+  grid-area: a-start / a-start / b-end / b-end;
+  align-self: end;
+  rotate: 180deg;
+}
+.versus-strip[data-side="bottom"] {
+  grid-area: b-start / b-start / c-end / c-end;
+}
+.versus-game[data-players="4"] .versus-strip[data-side="bottom"] {
+  grid-area: c-start / c-start / d-end / d-end;
+}
+.versus-game[data-players="3"] .versus-half:not([data-seat="0"]) .versus-content,
+.versus-game[data-players="4"] .versus-content {
+  position: absolute;
+  inset: var(--strip) 0 0;
+  height: auto;
+}
+/* Lines between neighbours, below the scramble; a turned part has its left on the right. */
+.versus-game[data-players="3"] .versus-half[data-seat="2"]::after,
+.versus-game[data-players="4"] .versus-half:is([data-seat="0"], [data-seat="3"])::after {
+  content: "";
+  position: absolute;
+  inset: var(--strip) auto 0 0;
   border-left: 1px solid var(--color-surface-2);
 }
 @media (orientation: landscape) {
@@ -710,18 +741,43 @@ html:not([data-bg-on]) .timer-root[data-keyboard] [data-testid="typing-area"] > 
   .versus-game:not([data-players="4"]) .versus-half[data-seat="0"] {
     rotate: none;
   }
-  .versus-game[data-players="3"] .versus-half[data-seat="1"] {
+  /* Three side by side: all of them share the scramble. */
+  .versus-game[data-players="3"] .versus-strip[data-side="bottom"] {
+    grid-area: a-start / a-start / c-end / c-end;
+  }
+  .versus-game[data-players="3"] .versus-own-scramble {
+    display: none;
+  }
+  .versus-game[data-players="3"] .versus-half[data-seat="0"] .versus-content {
+    position: absolute;
+    inset: var(--strip) 0 0;
+    height: auto;
+  }
+  .versus-game[data-players="3"] .versus-half[data-seat="1"]::after {
+    content: "";
+    position: absolute;
+    inset: var(--strip) auto 0 0;
     border-left: 1px solid var(--color-surface-2);
   }
 }
 /*
- * Four players on a phone in landscape: each part is only ~155 px high. So that a 7x7 or Megaminx scramble still
- * fits, the penalties (or the round's result) stand beside the time and the averages beside the name.
+ * Four players on a phone in landscape: each part is only ~155 px high. The scramble gets more of it, the penalties
+ * (or the round's result) stand beside the time and the averages beside the name.
  */
 @media (orientation: landscape) and (max-height: 500px) {
+  .versus-game[data-players="4"] {
+    --strip: 42%;
+  }
+  /* Megaminx: its seven lines in two columns, or the last ones would be cut off. */
+  .versus-strip p > .scramble-lines {
+    display: inline-grid;
+    grid-template-rows: repeat(4, auto);
+    grid-auto-flow: column;
+    column-gap: 3em;
+  }
   .versus-game[data-players="4"] .versus-content {
     display: grid;
-    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto auto minmax(0, 1fr);
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto auto minmax(0, 1fr);
     column-gap: 8px;
   }
   .versus-game[data-players="4"] .versus-content > * {
@@ -729,7 +785,7 @@ html:not([data-bg-on]) .timer-root[data-keyboard] [data-testid="typing-area"] > 
     justify-self: center;
   }
   .versus-game[data-players="4"] .versus-content > :is(.time-display, .versus-beside) {
-    grid-row: 2;
+    grid-row: 1;
     grid-column: 2;
     align-self: center;
   }
@@ -739,11 +795,6 @@ html:not([data-bg-on]) .timer-root[data-keyboard] [data-testid="typing-area"] > 
   }
   .versus-game[data-players="4"] .versus-banner {
     font-size: 12px;
-  }
-  .versus-game[data-players="4"] .versus-scramble {
-    grid-row: 1;
-    align-self: end;
-    max-height: 100%;
   }
   .versus-game[data-players="4"] .versus-stats {
     position: absolute;

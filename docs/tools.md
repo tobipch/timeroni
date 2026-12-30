@@ -38,6 +38,10 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   for the top player, own points first and brighter, the other's grey. Landscape (side by side): one score in seat
   order. With 3 and 4 players the band stays (it has the names); everybody's own points also stand beside their name in
   their part. The end of a session always shows names with the points.
+- **One scramble per side** (user request 2026-12-30): neighbours share one large scramble (`SharedScramble`, `.versus-strip`,
+  `--strip` = its share of the side) along the band, across their parts; three in landscape share one. It lets touches
+  through to the timers behind it and stays visible while somebody solves, as the neighbour may still be scrambling.
+  Four on a phone in landscape: Megaminx lines in two columns. The top one of three upright keeps an own scramble in their part.
 - **Versus with 3 and 4 players** (user request 2026-12-29): "Players" 2 / 3 / 4 first in the form (names stay when it
   changes; "Player 3 (bottom left)" says the seat). `players` and each round's `results` are arrays of 2-4 in the same
   storage key, so older sessions stay valid. The round waits for everybody; the fastest gets 1 point, everybody who

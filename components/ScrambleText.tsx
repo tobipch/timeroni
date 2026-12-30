@@ -31,7 +31,7 @@ export function ScrambleText({ sScramble, sWidth = "(min(100vw, 48rem) - 3rem)" 
     const nWidest = Math.max(...sScramble.split("\n").map((s) => s.length));
     const sFit = `min(1em, calc(${sWidth} / ${(nWidest * 0.62).toFixed(1)}))`;
     return (
-      <span className="inline-block text-left" style={{ fontSize: sFit }} data-testid="scramble-lines">
+      <span className="scramble-lines inline-block text-left" style={{ fontSize: sFit }} data-testid="scramble-lines">
         {sScramble.split("\n").map((s, i) => (
           <span key={i} className="block whitespace-nowrap">
             {s}

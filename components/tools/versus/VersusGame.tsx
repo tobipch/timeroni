@@ -45,7 +45,7 @@ const N_MIN_SCRAMBLE_PX = 7;
  * The scramble gets the room its half leaves (user-facing bug: 5x5 to 7x7 and Megaminx lost their last lines on a
  * phone): the text shrinks until all of it is there.
  */
-function FittedScramble({ sScramble, sTestId }: { sScramble: string; sTestId: string }) {
+function FittedScramble({ sScramble, sTestId, bLarge = false, bShared = false }: { sScramble: string; sTestId: string; bLarge?: boolean; /** One for all players of a side: it stays while somebody solves. */ bShared?: boolean }) {
   const elText = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     const el = elText.current;
@@ -65,9 +65,18 @@ function FittedScramble({ sScramble, sTestId }: { sScramble: string; sTestId: st
     return () => observer.disconnect();
   });
   return (
-    <p ref={elText} className="versus-scramble hide-when-active min-h-0 !shrink w-full overflow-hidden text-center font-mono text-[13px] leading-snug font-semibold md:text-[15px]" data-testid={sTestId}>
+    <p ref={elText} className={`min-h-0 !shrink w-full overflow-hidden text-center font-mono leading-snug font-semibold ${bLarge ? "text-[20px] text-balance md:text-[28px]" : "text-[13px] md:text-[15px]"} ${bShared ? "max-h-full" : "versus-own-scramble hide-when-active"}`} data-testid={sTestId}>
       <ScrambleText sScramble={sScramble} sWidth="var(--time-room)" />
     </p>
+  );
+}
+
+/** Players next to each other read one scramble (user request): a strip along the band, across their parts. Touches go through to the timers. */
+function SharedScramble({ sSide, sScramble }: { sSide: "top" | "bottom"; sScramble: string }) {
+  return (
+    <div className="versus-strip pointer-events-none relative z-[1] flex flex-col justify-center px-4 py-1.5" data-side={sSide}>
+      <FittedScramble sScramble={sScramble} sTestId={`versus-scramble-${sSide}`} bLarge bShared />
+    </div>
   );
 }
 
@@ -112,6 +121,8 @@ function VersusHalf({ session, nPlayer, sScramble, bCanStart, sWaiting, lastResu
   const sName = playerName(session, nPlayer);
   // Three and four players: small tiles, so everything around the scramble gets tighter.
   const bTight = session.players.length > 2;
+  // Only the one at the top of three has a side alone, and that not in landscape (globals.css hides it there).
+  const bOwnScramble = !bTight || (session.players.length === 3 && nPlayer === 0);
 
   return (
     <div
@@ -129,7 +140,7 @@ function VersusHalf({ session, nPlayer, sScramble, bCanStart, sWaiting, lastResu
           {/* The band is upside down for the players at the top: here everybody reads their own points. */}
           {bTight && <b className="shrink-0 font-mono text-fg">{score(session)[nPlayer]}</b>}
         </span>
-        <FittedScramble sScramble={sScramble} sTestId={`versus-scramble-${nPlayer}`} />
+        {bOwnScramble && <FittedScramble sScramble={sScramble} sTestId={`versus-scramble-${nPlayer}`} bLarge={bTight} />}
         <div ref={elTime} className="time-display leading-none" data-testid={`versus-time-${nPlayer}`}>
           {formatMs(0, nDp)}
         </div>
@@ -380,6 +391,8 @@ export function VersusGame({ session, onClose }: { session: VersusSession; onClo
       {session.players.slice(1).map((_, i) => (
         <VersusHalf key={i} {...halfProps(i + 1)} />
       ))}
+      {session.players.length === 4 && <SharedScramble sSide="top" sScramble={sScramble} />}
+      {session.players.length > 2 && <SharedScramble sSide="bottom" sScramble={sScramble} />}
       {aSessionWinners && !celebration && !bCorrecting && <SessionWin session={session} aWinners={aSessionWinners} onCorrect={() => setCorrecting(true)} onClose={onClose} />}
     </div>
   );

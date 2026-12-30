@@ -257,7 +257,7 @@ test("a two-finger touch the system takes away does not block the timer", async 
   await expectPhase(page, "running");
 });
 
-for (const nPlayers of [2, 3, 4]) test(`versus on a small phone: a 7x7 scramble is complete for each of ${nPlayers} players`, async ({ page }) => {
+for (const [nPlayers, sEvent] of [[2, "777"], [3, "777"], [4, "777"], [3, "minx"], [4, "minx"]] as const) test(`versus on a small phone: a ${sEvent} scramble is complete for each of ${nPlayers} players`, async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await openTimer(page);
   await page.goto("/tools");
@@ -265,15 +265,17 @@ for (const nPlayers of [2, 3, 4]) test(`versus on a small phone: a 7x7 scramble 
   await page.getByRole("button", { name: "+ New Versus Session" }).click();
   const form = page.getByRole("dialog", { name: "New Versus Session" });
   await form.getByRole("group", { name: "Players" }).getByRole("button", { name: String(nPlayers) }).click();
-  await form.locator("select").first().selectOption("777");
+  await form.locator("select").first().selectOption(sEvent);
   await form.getByRole("button", { name: "Create" }).click();
   for (const [width, height] of [[360, 640], [667, 375]] as const) {
     await page.setViewportSize({ width, height });
-    for (const n of [0, 1, 2, 3].slice(0, nPlayers)) {
-      const scramble = page.getByTestId(`versus-scramble-${n}`);
+    // Neighbours share one scramble; the top one of three has an own only upright.
+    const aScrambles = nPlayers === 2 ? ["0", "1"] : nPlayers === 4 ? ["top", "bottom"] : width < height ? ["0", "bottom"] : ["bottom"];
+    for (const sPlace of aScrambles) {
+      const scramble = page.getByTestId(`versus-scramble-${sPlace}`);
       await expect(scramble).not.toHaveText(/Generating/, { timeout: 30_000 });
       await expect.poll(() => scramble.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
-      expect(await scramble.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(nPlayers === 2 ? 9 : 7);
+      expect(await scramble.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(sEvent === "777" ? 9 : 7.5);
     }
   }
 });

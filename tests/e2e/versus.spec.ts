@@ -167,10 +167,13 @@ test("versus with three and four players: seats, one point for the fastest, a ti
   await expect(form.getByLabel("Player 4 (bottom right)")).toHaveValue("Dana");
   await form.getByLabel("Play to (points, optional)").fill("1");
   await form.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByTestId("versus-scramble-3")).not.toHaveText(/Generating/, { timeout: 20_000 });
+  await expect(page.getByTestId("versus-scramble-bottom")).not.toHaveText(/Generating/, { timeout: 20_000 });
 
+  // One scramble per side, and a touch on it still reaches the timer behind it.
+  await expect(page.getByTestId("versus-scramble-top")).toHaveText((await page.getByTestId("versus-scramble-bottom").textContent()) ?? "");
+  await expect(page.locator(".versus-strip, .versus-own-scramble")).toHaveCount(2);
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(await partsAt(page, [[0.25, 0.2], [0.75, 0.2], [0.25, 0.8], [0.75, 0.8]])).toEqual(["0 turned", "1 turned", "2", "3"]);
+  expect(await partsAt(page, [[0.25, 0.2], [0.75, 0.2], [0.25, 0.8], [0.75, 0.8], [0.25, 0.58], [0.75, 0.58]])).toEqual(["0 turned", "1 turned", "2", "3", "2", "3"]);
   await page.setViewportSize({ width: 844, height: 390 });
   expect(await partsAt(page, [[0.25, 0.1], [0.75, 0.1], [0.25, 0.9], [0.75, 0.9]])).toEqual(["0 turned", "1 turned", "2", "3"]);
 
@@ -215,7 +218,7 @@ test("versus with three and four players: seats, one point for the fastest, a ti
   await page.getByRole("button", { name: "+ New Versus Session" }).click();
   await players.getByRole("button", { name: "3" }).click();
   await form.getByRole("button", { name: "Create" }).click();
-  await expect(page.getByTestId("versus-scramble-2")).not.toHaveText(/Generating/, { timeout: 20_000 });
+  await expect(page.getByTestId("versus-scramble-bottom")).not.toHaveText(/Generating/, { timeout: 20_000 });
   await page.setViewportSize({ width: 844, height: 390 });
   expect(await partsAt(page, [[0.17, 0.6], [0.5, 0.6], [0.83, 0.6]])).toEqual(["0", "1", "2"]);
   await page.setViewportSize({ width: 390, height: 844 });
