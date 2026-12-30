@@ -28,11 +28,16 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   band in the middle (event, round, close). A round opens with the next queue scramble only when both
   results of the last one are in; a win is the lower effective time, equal times or two DNFs tie (1 point
   each); the winner half glows with confetti, an own SVG crown and "NAME WINS", the loser dims with "+diff", "+1"
-  pops beside the score (outside: left of player 1's, right of player 2's); 2.2 s later the next round. Penalties of a player's last result can be changed
+  pops beside the score (outside); 2.2 s later the next round. Penalties of a player's last result can be changed
   until they start again (the score is derived from the rounds). Per half small AO5 / AO12 (BLD: SUCCESS) /
   MEAN. Reaching the target ends the session with an overlay; its "Correct a penalty" goes back to the halves, so a
   forgotten +2 / DNF on the deciding solve can still be set (audit 2026-12-24). Versus and the Alg Trainer take over
   what another tab saved (`storage` event), so two open tabs do not overwrite each other. `tests/e2e/versus.spec.ts`.
+- **Versus score for both sides** (user feedback 2026-12-30: "only in one orientation", and the player it was upright for
+  had the opponent's points on their side): upright, the band shows two players' score twice (`DuelScore`), once turned
+  for the top player, own points first and brighter, the other's grey. Landscape (side by side): one score in seat
+  order. With 3 and 4 players the band stays (it has the names); everybody's own points also stand beside their name in
+  their part. The end of a session always shows names with the points.
 - **Versus with 3 and 4 players** (user request 2026-12-29): "Players" 2 / 3 / 4 first in the form (names stay when it
   changes; "Player 3 (bottom left)" says the seat). `players` and each round's `results` are arrays of 2-4 in the same
   storage key, so older sessions stay valid. The round waits for everybody; the fastest gets 1 point, everybody who

@@ -124,8 +124,10 @@ function VersusHalf({ session, nPlayer, sScramble, bCanStart, sWaiting, lastResu
     >
       <div ref={elSurface} className="absolute inset-0" data-testid={`versus-surface-${nPlayer}`} />
       <div className={`versus-content pointer-events-none relative flex h-full flex-col items-center justify-center *:shrink-0 ${bTight ? "gap-1 px-2 pt-7 pb-2" : "gap-2 px-4 pt-9 pb-3"}`}>
-        <span className={`versus-name hide-when-active absolute truncate text-sm font-semibold text-muted ${bTight ? "inset-x-3 top-1.5" : "inset-x-4 top-3"}`} data-testid={`versus-name-${nPlayer}`}>
-          {sName}
+        <span className={`versus-name hide-when-active absolute flex gap-2 text-sm font-semibold text-muted ${bTight ? "inset-x-3 top-1.5" : "inset-x-4 top-3"}`} data-testid={`versus-name-${nPlayer}`}>
+          <span className="truncate">{sName}</span>
+          {/* The band is upside down for the players at the top: here everybody reads their own points. */}
+          {bTight && <b className="shrink-0 font-mono text-fg">{score(session)[nPlayer]}</b>}
         </span>
         <FittedScramble sScramble={sScramble} sTestId={`versus-scramble-${nPlayer}`} />
         <div ref={elTime} className="time-display leading-none" data-testid={`versus-time-${nPlayer}`}>
@@ -191,7 +193,40 @@ const A_ACTIVE = ["inspecting", "holding", "ready", "running", "stopped"];
 /** Is a timer in use? Read from the page: the phases are no React state (no work during a solve). */
 const isAnyActive = (): boolean => [...document.querySelectorAll<HTMLElement>(".versus-half")].some((el) => A_ACTIVE.includes(el.dataset.phase ?? ""));
 
-/** The score band: two players as "2 : 1", three and four with their names, as nobody knows the order otherwise. */
+/**
+ * Two players' score as one of them reads it, the own points first and brighter (user feedback: the only score was
+ * upright for the player at the bottom, with the opponent's points on their side). Side by side in landscape there is
+ * one score for both, in the order of the seats.
+ */
+function DuelScore({ session, nViewer, celebration }: { session: VersusSession; nViewer: 0 | 1; celebration: Celebration | null }) {
+  const [nA = 0, nB = 0] = score(session);
+  const bTop = nViewer === 0;
+  const points = (nPlayer: 0 | 1, nPoints: number) => {
+    const bUp = celebration?.aWinners.includes(nPlayer) ?? false;
+    // "+1" goes outside; the bottom player's score is mirrored while upright.
+    const sOutside = nPlayer === 0 ? (bTop ? "right-full mr-1.5" : "left-full ml-1.5 landscape:right-full landscape:left-auto landscape:mr-1 landscape:ml-0") : bTop ? "left-full ml-1.5" : "right-full mr-1.5 landscape:right-auto landscape:left-full landscape:mr-0 landscape:ml-1";
+    return (
+      <span key={`${nPlayer}-${nPoints}`} className={`versus-score-pop relative ${bUp ? "text-gradient-from" : nPlayer === nViewer ? "" : "text-muted landscape:text-fg"}`}>
+        {nPoints}
+        {bUp && <span className={`versus-plus-one absolute top-1/2 -translate-y-1/2 text-base text-ready ${sOutside}`}>+1</span>}
+      </span>
+    );
+  };
+  return (
+    <p
+      className={`flex items-center gap-2.5 font-mono text-[32px] leading-none font-black landscape:gap-1 landscape:text-[30px] ${bTop ? "rotate-180 landscape:hidden" : "flex-row-reverse landscape:flex-row"}`}
+      aria-hidden={bTop || undefined}
+      aria-label={bTop ? undefined : `Score: ${playerName(session, 0)} ${nA}, ${playerName(session, 1)} ${nB}`}
+      data-testid={bTop ? "versus-score-top" : "versus-score"}
+    >
+      {points(0, nA)}
+      <span className="text-[24px] text-muted">:</span>
+      {points(1, nB)}
+    </p>
+  );
+}
+
+/** The score band: two players as "2 : 1", once for each side; three and four with their names, as nobody knows the order otherwise. */
 function ScoreBand({ session, celebration, sScramble, onClose }: { session: VersusSession; celebration: Celebration | null; sScramble: string; onClose: () => void }) {
   const [bScramble, setScramble] = useState(false);
   const aScore = score(session);
@@ -241,29 +276,16 @@ function ScoreBand({ session, celebration, sScramble, onClose }: { session: Vers
       </div>
     );
   }
-  const [nA = 0, nB = 0] = aScore;
   return (
-    <div className="versus-band relative z-10 flex h-[78px] items-center justify-center border-y border-surface bg-surface-2 landscape:h-auto landscape:flex-col landscape:border-x landscape:border-y-0" data-testid="versus-band">
+    <div className="versus-band relative z-10 flex h-[92px] flex-col items-center justify-center gap-1 border-y border-surface bg-surface-2 landscape:h-auto landscape:gap-2 landscape:border-x landscape:border-y-0" data-testid="versus-band">
       <button type="button" aria-label="Close versus" className="absolute left-3 flex h-9 w-9 items-center justify-center rounded-full bg-surface text-muted landscape:top-3 landscape:left-1/2 landscape:-translate-x-1/2" onClick={onClose}>
         <CloseIcon />
       </button>
-      <span className="absolute top-1.5 left-1/2 -translate-x-1/2 text-[11px] text-muted landscape:static landscape:mb-2 landscape:translate-x-0" data-testid="versus-event">
-        {sEvent}
-      </span>
-      <p className="flex items-center gap-3 font-mono text-[40px] leading-none font-black landscape:flex-col landscape:gap-1" aria-label={`Score ${nA} to ${nB}`} data-testid="versus-score">
-        <span key={`a${nA}`} className={`versus-score-pop relative ${isUp(0) ? "text-gradient-from" : ""}`}>
-          {nA}
-          {isUp(0) && <span className="versus-plus-one absolute top-1/2 right-full mr-1.5 -translate-y-1/2 text-base text-ready">+1</span>}
-        </span>
-        <span className="text-[28px] text-muted landscape:hidden">:</span>
-        <span key={`b${nB}`} className={`versus-score-pop relative ${isUp(1) ? "text-gradient-from" : ""}`}>
-          {nB}
-          {isUp(1) && <span className="versus-plus-one absolute top-1/2 left-full ml-1.5 -translate-y-1/2 text-base text-ready">+1</span>}
-        </span>
+      <DuelScore session={session} nViewer={0} celebration={celebration} />
+      <p className="max-w-[calc(100%-7rem)] truncate text-[11px] leading-tight text-muted landscape:order-last landscape:max-w-full landscape:px-1 landscape:text-center landscape:whitespace-normal">
+        <span data-testid="versus-event">{sEvent}</span> &middot; <span data-testid="versus-round">{sRound}</span>
       </p>
-      <span className="absolute right-3 rounded-md bg-surface px-2 py-1 text-[11px] text-muted landscape:static landscape:mt-2" data-testid="versus-round">
-        {sRound}
-      </span>
+      <DuelScore session={session} nViewer={1} celebration={celebration} />
     </div>
   );
 }
@@ -375,18 +397,14 @@ function SessionWin({ session, aWinners, onCorrect, onClose }: { session: Versus
     <div className="versus-session-win absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-bg/85 px-6 text-center landscape:gap-2" role="dialog" aria-label="Session over" data-testid="versus-session-win">
       <Crown nSize={56} />
       <p className="versus-banner text-3xl font-black">{aWinners.length === 1 ? `${playerName(session, nFirst).toUpperCase()} WINS THE SESSION` : "A DRAW!"}</p>
-      {aScore.length === 2 ? (
-        <p className="font-mono text-4xl font-black">{aScore.join(" : ")}</p>
-      ) : (
-        <ol className="flex w-full max-w-64 flex-col gap-1 text-lg font-bold" aria-label="Final score">
-          {aRanked.map(({ nPoints, i }) => (
-            <li key={i} className={`flex justify-between gap-4 ${aWinners.includes(i) ? "" : "text-muted"}`}>
-              <span className="truncate">{playerName(session, i)}</span>
-              <span className="font-mono font-black">{nPoints}</span>
-            </li>
-          ))}
-        </ol>
-      )}
+      <ol className="flex w-full max-w-64 flex-col gap-1 text-lg font-bold" aria-label="Final score">
+        {aRanked.map(({ nPoints, i }) => (
+          <li key={i} className={`flex justify-between gap-4 ${aWinners.includes(i) ? "" : "text-muted"}`}>
+            <span className="truncate">{playerName(session, i)}</span>
+            <span className="font-mono font-black">{nPoints}</span>
+          </li>
+        ))}
+      </ol>
       <button type="button" className="rounded-xl bg-accent px-6 py-2.5 font-semibold text-white" onClick={onClose}>
         Back to the list
       </button>

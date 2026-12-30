@@ -115,6 +115,30 @@ test("versus: two players, same scramble, score, celebration, session to 2 point
   await expect(page.getByRole("list", { name: "Versus sessions" })).toContainText("0 : 2");
 });
 
+/** The numbers of a score as its reader sees them, left to right (turned: from the right of the screen). */
+const readScore = (page: Page, sTestId: string) =>
+  page.getByTestId(sTestId).evaluate((el) => {
+    const bTurned = getComputedStyle(el).rotate === "180deg";
+    const a = [...el.children].sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map((e) => e.firstChild?.textContent);
+    return `${(bTurned ? a.reverse() : a).join("")}${bTurned ? " turned" : ""}`;
+  });
+
+test("versus: each of two players reads the score their way round, own points first", async ({ page }) => {
+  const aRounds = [0, 0, 1].map((nWinner, i) => ({ id: `r${i}`, scramble: "R U", createdAt: i, results: [0, 1].map((n) => ({ timeMs: n === nWinner ? 9000 : 10_000, penalty: "none" })) }));
+  const session = { id: "s", name: "Ann vs Bob", players: ["Ann", "Bob"], event: "333", nTarget: null, rounds: aRounds, createdAt: 0, updatedAt: 0 };
+  await page.evaluate((s) => localStorage.setItem("timeroni.versus.v1", s), JSON.stringify({ aSessions: [session], sActiveId: "s" }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/tools#versus");
+  await expect(page.getByTestId("versus-score")).toBeVisible();
+  // Ann (top) leads 2 to 1.
+  expect(await readScore(page, "versus-score-top")).toBe("2:1 turned");
+  expect(await readScore(page, "versus-score")).toBe("1:2");
+  // Side by side: one score, in the order of the seats.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.getByTestId("versus-score-top")).toBeHidden();
+  expect(await readScore(page, "versus-score")).toBe("2:1");
+});
+
 /** The part under this point of the screen, as [player, upside down?]. */
 const partsAt = (page: Page, aPoints: readonly (readonly [number, number])[]) =>
   page.evaluate(
@@ -183,6 +207,7 @@ test("versus with three and four players: seats, one point for the fastest, a ti
   await win.getByRole("button", { name: "Correct a penalty" }).click();
   for (const sName of ["Ann", "Bob", "Cem", "Dana"]) await page.getByRole("group", { name: `${sName}: penalty` }).getByRole("button", { name: "DNF" }).click();
   await expect(page.getByTestId("versus-score")).toHaveText("Ann1Bob1Cem1Dana1");
+  await expect(page.getByTestId("versus-name-0")).toHaveText("Ann1");
   await page.getByRole("button", { name: "Close versus" }).click();
   await expect(page.getByRole("list", { name: "Versus sessions" })).toContainText("1 : 1 : 1 : 1");
 
