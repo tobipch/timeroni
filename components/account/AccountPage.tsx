@@ -11,6 +11,7 @@ import { WcaAvatar } from "@/components/settings/WcaAvatar";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { Session, Solve } from "@/lib/db/schema";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
+import { dayKey } from "@/lib/stats/daily";
 import { accountOverview, formatLongTime, type AccountOverview } from "@/lib/stats/overview";
 import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
 import { CubingClock } from "./CubingClock";
@@ -29,21 +30,37 @@ interface Loaded {
   nNow: number;
 }
 
+/** The last overview: opening the page again without a new solve or change shows it at once. */
+let last: { solves: readonly Solve[]; loaded: Loaded } | null = null;
+const N_LAST_AGE_MS = 10 * 60_000;
+const N_MEDALS_DELAY_MS = 100;
+
+/** The kept overview, if it was made of exactly this data a moment ago (every change makes a new list of solves). */
+function keptOverview(solves: readonly Solve[], sessions: readonly Session[], nDayStartHour: number): Loaded | null {
+  if (last?.solves !== solves || last.loaded.aSessions !== sessions || last.loaded.nDayStartHour !== nDayStartHour) return null;
+  const nNow = Date.now();
+  return nNow - last.loaded.nNow < N_LAST_AGE_MS && dayKey(nNow, nDayStartHour) === last.loaded.overview.sToday ? last.loaded : null;
+}
+
 /** Computed on the device from every stored solve; again when solves or sessions change (sync, another tab). */
 function useOverview(): { loaded: Loaded | null; bFailed: boolean } {
   const { status, bSolvesComplete, solves, sessions } = useData();
   const { nDayStartHour } = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | null>(() => (status === "ready" && bSolvesComplete ? keptOverview(solves, sessions, nDayStartHour) : null));
   const [bFailed, setFailed] = useState(false);
   useEffect(() => {
-    if (status !== "ready" || !bSolvesComplete) return;
+    if (status !== "ready" || !bSolvesComplete || keptOverview(solves, sessions, nDayStartHour)) return;
     let bCurrent = true;
     getDataStore()
       .getAllSolves()
       .then((aSolves) => {
         if (!bCurrent) return;
         const nNow = Date.now();
-        setLoaded({ overview: accountOverview(aSolves, sessions, nDayStartHour, nNow), aSolves, aSessions: sessions, nDayStartHour, nNow });
+        const next = { overview: accountOverview(aSolves, sessions, nDayStartHour, nNow), aSolves, aSessions: sessions, nDayStartHour, nNow };
+        // Only if nothing changed while it was read.
+        const snapshot = getDataStore().getSnapshot();
+        if (snapshot.solves === solves && snapshot.sessions === sessions) last = { solves, loaded: next };
+        setLoaded(next);
         setFailed(false);
       })
       .catch((error: unknown) => {
@@ -112,6 +129,14 @@ function Hero({ overview }: { overview: AccountOverview | null }) {
 export function AccountPage() {
   const { loaded, bFailed } = useOverview();
   const overview = loaded?.overview ?? null;
+  // The medals (last card) are worked out after the rest is on the screen.
+  const [bMedals, setMedals] = useState(false);
+  const bLoaded = loaded !== null;
+  useEffect(() => {
+    if (!bLoaded) return;
+    const nTimeout = window.setTimeout(() => setMedals(true), N_MEDALS_DELAY_MS);
+    return () => window.clearTimeout(nTimeout);
+  }, [bLoaded]);
   return (
     <>
       <Hero overview={overview} />
@@ -139,7 +164,7 @@ export function AccountPage() {
             <CubingClock overview={overview} />
             <EventBests aEvents={overview.aEvents} />
             <OddFactsCard facts={overview.facts} />
-            <MedalsCard aSolves={loaded.aSolves} aSessions={loaded.aSessions} mDays={overview.mDays} />
+            {bMedals && <MedalsCard aSolves={loaded.aSolves} aSessions={loaded.aSessions} mDays={overview.mDays} />}
           </div>
         </ErrorBoundary>
       )}

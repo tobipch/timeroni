@@ -3,6 +3,7 @@ import { N_COMMENT_MAX, N_MAX_PHASES, N_MIN_PHASES, sessionSchema, solveSchema, 
 import { N_BACKUP_VERSION, S_BACKUP_FORMAT } from "@/lib/export/formats";
 import { learnStateSchema, type LearnState } from "@/lib/algs/learn";
 import { algEditsSchema } from "@/lib/settings/schema";
+import { forEachSliced } from "@/lib/platform/slices";
 import type { EventId } from "@/lib/scramble/events";
 import type { Penalty } from "@/lib/timer/time";
 
@@ -43,7 +44,7 @@ const backupSchema = z.object({
 });
 
 /** Every record is validated on its own: invalid ones (and solves of unknown sessions) are skipped and counted. */
-function parseBackup(raw: unknown): ParsedImport {
+async function parseBackup(raw: unknown): Promise<ParsedImport> {
   const parsed = backupSchema.safeParse(raw);
   if (!parsed.success) throw new ImportError("This is not a valid Timeroni backup.");
   let nInvalid = 0;
@@ -55,11 +56,11 @@ function parseBackup(raw: unknown): ParsedImport {
   }
   const sessionIds = new Set(sessions.map((s) => s.id));
   const solves: Solve[] = [];
-  for (const row of parsed.data.solves) {
+  await forEachSliced(parsed.data.solves, (row) => {
     const solve = solveSchema.safeParse(row);
     if (solve.success && sessionIds.has(solve.data.sessionId)) solves.push(solve.data);
     else nInvalid++;
-  }
+  });
   return { format: "backup", sessions, solves, nInvalid, algEdits: algEditsSchema.parse(parsed.data.algEdits ?? {}), algLearn: learnStateSchema.parse(parsed.data.algLearn ?? {}) };
 }
 
@@ -138,7 +139,7 @@ function csTimerSolve(row: unknown): ForeignSolve | null {
   };
 }
 
-function parseCsTimer(raw: Record<string, unknown>): ParsedImport {
+async function parseCsTimer(raw: Record<string, unknown>): Promise<ParsedImport> {
   let mData: z.infer<typeof sessionDataSchema> = {};
   const properties = raw.properties;
   if (typeof properties === "object" && properties !== null && "sessionData" in properties) {
@@ -158,7 +159,8 @@ function parseCsTimer(raw: Record<string, unknown>): ParsedImport {
   if (aKeys.length > N_IMPORT_MAX_SESSIONS) throw new ImportError(`Too many sessions (more than ${N_IMPORT_MAX_SESSIONS}).`);
   let nInvalid = 0;
   let nTotal = 0;
-  const sessions = aKeys.map((sKey) => {
+  const sessions: Extract<ParsedImport, { format: "cstimer" }>["sessions"] = [];
+  for (const sKey of aKeys) {
     const sIndex = sKey.slice(7);
     const meta = mData[sIndex];
     const sType = meta?.scrType ?? meta?.opt?.scrType ?? "333";
@@ -169,19 +171,19 @@ function parseCsTimer(raw: Record<string, unknown>): ParsedImport {
     if (Array.isArray(aRows)) {
       nTotal += aRows.length;
       if (nTotal > N_IMPORT_MAX_SOLVES) throw new ImportError(`Too many solves (more than ${N_IMPORT_MAX_SOLVES}).`);
-      for (const row of aRows) {
+      await forEachSliced(aRows, (row) => {
         const solve = csTimerSolve(row);
         if (solve) solves.push(solve);
         else nInvalid++;
-      }
+      });
     } else nInvalid++;
-    return { sName, event: event ?? "333", bKnownEvent: event !== undefined, solves };
-  });
+    sessions.push({ sName, event: event ?? "333", bKnownEvent: event !== undefined, solves });
+  }
   return { format: "cstimer", sessions, nInvalid };
 }
 
-/** Reads a Timeroni backup or a csTimer export (JSON); throws ImportError with a readable message. */
-export function parseImport(sText: string): ParsedImport {
+/** Reads a Timeroni backup or a csTimer export (JSON), in slices (large files); fails with an ImportError with a readable message. */
+export async function parseImport(sText: string): Promise<ParsedImport> {
   if (sText.length > N_IMPORT_MAX_BYTES) throw new ImportError("The file is too large (50 MB at most).");
   let raw: unknown;
   try {

@@ -351,7 +351,7 @@ describe("sessions", () => {
     await a.store.addSolve({ ...input, phasesMs: [100, 200, 12340] });
     const aSessions = a.store.getSnapshot().sessions;
     const aExported = await Promise.all(aSessions.map(async (session) => ({ session, solves: await a.store.getSessionSolves(session.id) })));
-    const parsed = parseImport(backupJson(aExported, 0));
+    const parsed = await parseImport(backupJson(aExported, 0));
 
     const b = await ready();
     const plan = await b.store.importData(parsed);
@@ -366,9 +366,26 @@ describe("sessions", () => {
     expect(again?.summary.reduce((n, s) => n + s.nDuplicates, 0)).toBe(3);
   });
 
+  it("a large import is written in parts, all or nothing, with its progress", async () => {
+    const { store, db } = await ready();
+    const parsed = await parseImport(JSON.stringify({ session1: Array.from({ length: 1200 }, (_, i) => [[0, 1000 + i], "R", "", 1_700_000_000 + i]) }));
+    const nBefore = await db.outbox.count();
+    const bulkPut = db.solves.bulkPut.bind(db.solves);
+    let nCalls = 0;
+    const spy = vi.spyOn(db.solves, "bulkPut").mockImplementation(((a: Solve[]) => (++nCalls === 3 ? Promise.reject(new Error("disk full")) : bulkPut(a))) as never);
+    expect(await store.importData(parsed)).toBeNull();
+    expect(await db.solves.count()).toBe(0);
+    expect(await db.outbox.count()).toBe(nBefore);
+    spy.mockRestore();
+    const aShares: number[] = [];
+    expect((await store.importData(parsed, (n) => aShares.push(n)))?.solves).toHaveLength(1200);
+    expect(await db.solves.count()).toBe(1200);
+    expect(aShares).toEqual([500 / 1200, 1000 / 1200, 1]);
+  });
+
   it("a failed import writes nothing and shows the error", async () => {
     const { store, db } = await ready();
-    const parsed = parseImport(JSON.stringify({ session1: [[[0, 1000], "R", "", 1]] }));
+    const parsed = await parseImport(JSON.stringify({ session1: [[[0, 1000], "R", "", 1]] }));
     vi.spyOn(db, "transaction").mockRejectedValueOnce(new Error("disk full"));
     expect(await store.importData(parsed)).toBeNull();
     expect(store.getSnapshot().sWriteError).toContain("Importing failed: disk full");

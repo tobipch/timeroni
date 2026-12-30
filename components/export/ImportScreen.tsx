@@ -19,7 +19,7 @@ type Step =
   | { sName: "pick"; sError: string | null }
   | { sName: "reading" }
   | { sName: "preview"; parsed: ParsedImport; plan: ImportPlan; sFileName: string }
-  | { sName: "importing"; parsed: ParsedImport; plan: ImportPlan; sFileName: string }
+  | { sName: "importing"; parsed: ParsedImport; plan: ImportPlan; sFileName: string; nPercent: number }
   | { sName: "finished"; plan: ImportPlan | null };
 
 function messageOf(error: unknown): string {
@@ -47,7 +47,7 @@ export function ImportScreen() {
     }
     setStep({ sName: "reading" });
     try {
-      const parsed = parseImport(await file.text());
+      const parsed = await parseImport(await file.text());
       const plan = await getDataStore().planImport(parsed);
       setStep({ sName: "preview", parsed, plan, sFileName: file.name });
     } catch (error: unknown) {
@@ -69,9 +69,9 @@ export function ImportScreen() {
   }, []);
 
   const confirm = async (parsed: ParsedImport, plan: ImportPlan, sFileName: string) => {
-    setStep({ sName: "importing", parsed, plan, sFileName });
+    setStep({ sName: "importing", parsed, plan, sFileName, nPercent: 0 });
     // The store re-plans against the current data and writes all or nothing (errors go to its banner).
-    const result = await getDataStore().importData(parsed);
+    const result = await getDataStore().importData(parsed, (nShare) => setStep({ sName: "importing", parsed, plan, sFileName, nPercent: Math.floor(nShare * 100) }));
     // Own Alg Trainer algorithms from a backup: added where this device has none for the case.
     if (parsed.format === "backup" && Object.keys(parsed.algEdits).length) updateSettings({ algEdits: { ...parsed.algEdits, ...getSettings().algEdits } });
     if (parsed.format === "backup" && Object.keys(parsed.algLearn).length) updateSettings({ algLearn: mergeLearn(getSettings().algLearn, parsed.algLearn) });
@@ -186,7 +186,7 @@ export function ImportScreen() {
           className="fixed right-4 bottom-[calc(50px+env(safe-area-inset-bottom)+12px)] z-20 flex h-[44px] items-center gap-2 rounded-lg bg-accent px-4 font-semibold text-white shadow disabled:bg-surface-2 disabled:text-muted"
           onClick={() => void confirm(preview.parsed, preview.plan, preview.sFileName)}
         >
-          {step.sName === "importing" ? "Importing..." : nNew === 0 ? "Nothing new to import" : "Import"}
+          {step.sName === "importing" ? `Importing ${step.nPercent} %` : nNew === 0 ? "Nothing new to import" : "Import"}
           {nNew > 0 && step.sName !== "importing" && <ArrowRightIcon />}
         </button>
       )}

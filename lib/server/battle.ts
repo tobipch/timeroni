@@ -1,7 +1,7 @@
 import { and, desc, eq, gt } from "drizzle-orm";
 import * as schema from "@/lib/server/db/schema";
 import type { Db } from "@/lib/server/sync";
-import type { CbNotice, CbParsedRequest, CbResponse, CbRoomState } from "@/lib/battle/protocol";
+import type { CbNextScramble, CbNotice, CbParsedRequest, CbResponse, CbRoomState } from "@/lib/battle/protocol";
 import type { CbEntry, CbMode, CbRound } from "@/lib/battle/rules";
 import { addCupResult, championOf, cupView, drawPlayers, N_CUP_MAX_PLAYERS, N_CUP_MIN_PLAYERS, newCup, setCupScramble, settleCup, type Cup } from "@/lib/battle/tournament";
 import { meanOfValues } from "@/lib/stats/average";
@@ -69,8 +69,11 @@ async function settleRoomCup(tx: Tx, room: Room): Promise<void> {
   await saveCup(tx, room.code, { ...store, cup: settleCup(store.cup, (sPid) => setHere.has(sPid)) });
 }
 
-/** Closes the open round when it has a scramble and every required player has a result. */
-async function finalize(tx: Tx, sCode: string): Promise<void> {
+/**
+ * Closes the open round when it has a scramble and every required player has a result. The next one opens with the
+ * scramble that came along with the last result, if any (nobody waits for a search and another request).
+ */
+async function finalize(tx: Tx, sCode: string, next?: CbNextScramble): Promise<void> {
   const [room] = await tx.select().from(schema.cbRooms).where(eq(schema.cbRooms.code, sCode));
   if (!room) return;
   await settleRoomCup(tx, room);
@@ -79,7 +82,7 @@ async function finalize(tx: Tx, sCode: string): Promise<void> {
   const aEntries = await completeRound(tx, T, sCode, room.round);
   if (!aEntries) return;
   await tx.insert(schema.cbRounds).values({ room: sCode, n: room.round, event: room.event, scramble: room.scramble, entries: aEntries, mode: room.mode });
-  await tx.update(schema.cbRooms).set({ round: room.round + 1, scramble: null }).where(eq(schema.cbRooms.code, sCode));
+  await tx.update(schema.cbRooms).set({ round: room.round + 1, scramble: next?.event === room.event && next.scramble !== room.scramble ? next.scramble : null }).where(eq(schema.cbRooms.code, sCode));
 }
 
 const modeOf = (sMode: string): CbMode => (sMode === "team" || sMode === "cup" ? sMode : "battle");
@@ -209,7 +212,7 @@ export async function handleBattle(db: Db, request: CbParsedRequest, nNow: numbe
         const store = cupStore(room);
         if (store.cup?.nId !== request.nId) break;
         const at = { nRound: request.nCupRound, nIndex: request.nIndex, nSolve: request.nSolve };
-        const cup = request.action === "cupScramble" ? setCupScramble(store.cup, request.pid, at, request.scramble) : addCupResult(store.cup, request.pid, at, request.ms);
+        const cup = request.action === "cupScramble" ? setCupScramble(store.cup, request.pid, at, request.scramble) : addCupResult(store.cup, request.pid, at, request.ms, request.next?.event === store.cup.event ? request.next.scramble : null);
         if (cup === store.cup) break;
         await saveCup(tx, sCode, { ...store, cup });
         // finalize() settles it: the point can decide the match.
@@ -237,7 +240,7 @@ export async function handleBattle(db: Db, request: CbParsedRequest, nNow: numbe
       room.version,
       step,
       nNow,
-      () => finalize(tx, sCode),
+      () => finalize(tx, sCode, request.action === "submit" ? request.next : undefined),
       () => roomState(tx, sCode, request.pid, step.nSince),
     );
   });

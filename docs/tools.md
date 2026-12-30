@@ -67,8 +67,8 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   white top / green front, then y variants): 3x3 Cross, XCross, XXCross (adjacent or diagonal pairs), EOCross,
   First block (Roux), 2x2x2, 2x2x3, EOLine; 2x2 Face, Layer. Own coordinates on cubing.js's move tables
   (`M_MOVE_TABLES`), BFS distance tables (cached, index based) and IDA*; verified against cubing.js's
-  kpuzzle in `solver.test.ts`. Worst ~400 ms (XXCross, 6 colours), so it runs on the main thread colour by
-  colour. Scramble from the timer (`lib/scramble/shownScramble.ts`, sessionStorage), typed or new.
+  kpuzzle in `solver.test.ts`. Runs colour by colour in a worker of its own (`solveInWorker`, `lib/solver/solveRow.ts`;
+  2026-12-30: on the main thread the page froze for up to 1.3 s at 4x CPU). Scramble from the timer (`lib/scramble/shownScramble.ts`, sessionStorage), typed or new.
 - **Solver: scramble image** (user request 2026-12-29): the scramble's image (`ScramblePreview`) under the scramble field
   for every puzzle, to check a long scramble; hidden while the field is empty or cannot be read.
 - **Solver: FTO** (user request 2026-12-29; `lib/solver/ftoSteps.ts`): First center (hexagon of a colour: three triangles
@@ -77,7 +77,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   choice of triples is shown. All eight colours or one chosen, colours by the scramble image (cubing.js: white U, green
   F). An FTO has no fixed centers, so the center may end on any of the four faces it can get to; no rotation is shown
   first, each row names the end face. Exact tables for center and edges + one triple (built once, ~250 ms in the cloud
-  sandbox), IDA* for the first block (average 30 ms per colour, worst seen ~500 ms), on the main thread colour by
+  sandbox), IDA* for the first block (average 30 ms per colour, worst seen ~500 ms), in the same worker, colour by
   colour. Average moves for one colour: 5.2 / 6.6 / 8.4. Verified against cubing.js's kpuzzle in `ftoSolver.test.ts`.
 - **Alg Trainer** (Tools; sets added on user request): 3x3 PLL 21, OLL 57, COLL 40, ZBLL 472, CMLL 42;
   2x2 CLL 42, EG-1 40, EG-2 40; Pyraminx L4E 35 (more sets: see Alg Trainer rebuild below). Cases by group (corner shape O / H / Pi / U / T / L / Sune / Antisune; OLL by the usual
@@ -239,6 +239,9 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   Connection problems (audit 2026-12-24): a request ends after 15 s, an answer older than the shown version is dropped
   (`mergeRoomState`), and the round's scramble (`useScrambleForRoom`: first player at once, the others after 3 s) is
   made and sent again every 4 s until the room has one.
+  No wait between rounds (2026-12-30): each device prepares the next scramble during the round and sends it along with the
+  result (`next` on submit / cupSubmit, optional, so older clients still work). The result that closes the round opens the
+  next one with it, unless the event changed. While a scramble is missing the client polls every second.
   Invite (user choice 2026-12-07, mobile quick access): "Invite" in the room opens a sheet with a QR code (`components/QrCode.tsx`,
   uqr, dark on white for cameras) and the link `/tools?tool=battle&room=CODE` (Copy Link / Share Link). The link
   opens Cube Battle with the code filled in and joins at once when this device has a name (else the name field

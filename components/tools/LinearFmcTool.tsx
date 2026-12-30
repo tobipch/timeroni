@@ -6,7 +6,7 @@ import { SmartCubeLine, TrackedScramble } from "@/components/timer/SmartCubeLine
 import { useBtTimer } from "@/lib/platform/btTimer";
 import { connectSmartCube, onSmartCubeEvent, setSmartCubeScramble, useSmartCube } from "@/lib/platform/smartCube";
 import { useWakeLock } from "@/components/useWakeLock";
-import { generateScramble } from "@/lib/scramble/cubing";
+import { preparedScramble } from "@/lib/scramble/cubing";
 import { linearMoves, loadResults, saveResults, summary, type LinearResult } from "@/lib/smartcube/linearFmc";
 
 type Slot = { status: "loading" } | { status: "ready"; sScramble: string } | { status: "error"; sMessage: string };
@@ -37,7 +37,7 @@ export function LinearFmcTool({ onClose }: { onClose: () => void }) {
 
   const rescramble = useCallback(() => {
     const nToken = ++nTokenRef.current;
-    generateScramble("333fm").then(
+    preparedScramble("333fm").then(
       (sScramble) => {
         if (nToken !== nTokenRef.current) return;
         setSlot({ status: "ready", sScramble });

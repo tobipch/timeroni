@@ -8,6 +8,7 @@ import { triggerHaptic } from "@/lib/platform/haptics";
 import { generateScramble } from "@/lib/scramble/cubing";
 import { getEvent, type EventId } from "@/lib/scramble/events";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
+import { toolStash } from "@/lib/scramble/scrambleStash";
 import { getScrambleType, scrambleKey } from "@/lib/scramble/scrambleTypes";
 import { formatStat } from "@/lib/stats/format";
 import { getServerSettings, getSettings, subscribeSettings } from "@/lib/settings/settings";
@@ -310,7 +311,7 @@ function ScoreBand({ session, celebration, sScramble, onClose }: { session: Vers
 export function VersusGame({ session, onClose }: { session: VersusSession; onClose: () => void }) {
   const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
   const sKey = scrambleKey(session.event as EventId, session.scrambleType, settings.bldScrambleSpec, settings.stepScrambleSpec);
-  const [queue] = useState(() => new ScrambleQueue(generateScramble, sKey));
+  const [queue] = useState(() => new ScrambleQueue(generateScramble, sKey, undefined, toolStash));
   useEffect(() => queue.setEvent(sKey), [queue, sKey]);
   const slot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
   const [celebration, setCelebration] = useState<Celebration | null>(null);

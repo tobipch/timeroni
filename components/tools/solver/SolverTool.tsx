@@ -4,37 +4,26 @@ import { WrenchIcon } from "@/components/Icons";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
 import { ToolHeader } from "@/components/tools/ToolHeader";
 import { getDataStore } from "@/lib/data/client";
-import { generateScramble } from "@/lib/scramble/cubing";
+import { generateScramble, solveInWorker } from "@/lib/scramble/cubing";
 import { getEvent } from "@/lib/scramble/events";
 import { parseScrambleKey } from "@/lib/scramble/scrambleTypes";
 import { getShownScramble } from "@/lib/scramble/shownScramble";
-import { A_COLOURS, formatMoves, M_SOLVER_STEPS, parseMoves, solveStep, type ColourId, type SolverPuzzle, type StepId } from "@/lib/solver/firstSteps";
-import { A_FTO_COLOURS, formatFtoMoves, parseFtoMoves, solveFtoStep, type FtoColour, type FtoStep } from "@/lib/solver/ftoSteps";
+import { A_COLOURS, formatMoves, M_SOLVER_STEPS, parseMoves, type ColourId, type SolverPuzzle } from "@/lib/solver/firstSteps";
+import { A_FTO_COLOURS, formatFtoMoves, parseFtoMoves, type FtoColour, type FtoStep } from "@/lib/solver/ftoSteps";
+import type { SolverRow, SolverStep } from "@/lib/solver/solveRow";
 
 const M_STICKER: Record<ColourId | FtoColour, string> = { white: "#ffffff", yellow: "#ffd500", green: "#00a650", blue: "#2b62e0", red: "#e0262f", orange: "#ff7a1a", purple: "#8f3fe0", grey: "#a0a0a5" };
 const M_COLOUR_NAME: Record<ColourId | FtoColour, string> = { white: "White", yellow: "Yellow", green: "Green", blue: "Blue", red: "Red", orange: "Orange", purple: "Purple", grey: "Grey" };
 type ColourFilter = "all" | "wy" | "w";
 const M_FILTER: Record<ColourFilter, readonly ColourId[]> = { all: A_COLOURS, wy: ["white", "yellow"], w: ["white"] };
 type Puzzle = SolverPuzzle | "fto";
-type Step = StepId | FtoStep;
 const A_FTO_STEPS: readonly { id: FtoStep; sName: string; sPieces: string }[] = [
   { id: "center", sName: "First center", sPieces: "a center (three triangles and three edges of one colour, edges in the right order)" },
   { id: "triple", sName: "Center + triple", sPieces: "a center and one triple (a corner with the two triangles beside it), whichever is shortest" },
   { id: "block", sName: "First block", sPieces: "a center and two triples (corners with the two triangles beside them), whichever are shortest" },
 ];
 const M_PUZZLE_NAME: Record<Puzzle, string> = { "333": "3x3", "222": "2x2", fto: "FTO" };
-const M_STEPS: Record<Puzzle, readonly { id: Step; sName: string }[]> = { ...M_SOLVER_STEPS, fto: A_FTO_STEPS };
-
-/** One line of the result list. */
-interface Row {
-  colour: ColourId | FtoColour;
-  /** Whole-cube rotation to do first (empty when none). */
-  sRotation: string;
-  sMoves: string;
-  nMoves: number;
-  /** FTO: the face the finished center is on. */
-  sFace?: string;
-}
+const M_STEPS: Record<Puzzle, readonly { id: SolverStep; sName: string }[]> = { ...M_SOLVER_STEPS, fto: A_FTO_STEPS };
 
 /** The moves in one spelling, "" for no moves, null when something cannot be read. */
 function movesKey(puzzle: Puzzle, sScramble: string): string | null {
@@ -46,17 +35,6 @@ function movesKey(puzzle: Puzzle, sScramble: string): string | null {
   return aMoves && formatMoves(aMoves);
 }
 
-const isFtoStep = (step: Step): step is FtoStep => A_FTO_STEPS.some((s) => s.id === step);
-
-function solveRow(sMovesKey: string, step: Step, colour: ColourId | FtoColour): Row {
-  if (isFtoStep(step)) {
-    const { aMoves, face } = solveFtoStep(parseFtoMoves(sMovesKey) ?? [], step, colour);
-    return { colour, sRotation: "", sMoves: formatFtoMoves(aMoves), nMoves: aMoves.length, sFace: face };
-  }
-  const { aMoves, sRotation } = solveStep(parseMoves(sMovesKey) ?? [], step, colour as ColourId);
-  return { colour, sRotation, sMoves: formatMoves(aMoves), nMoves: aMoves.length };
-}
-
 /** The puzzle a queue key's scramble is for (3x3 events and their scramble types, 2x2, FTO), if any. */
 function puzzleOfKey(sKey: string): Puzzle | null {
   const { sEvent } = parseScrambleKey(sKey);
@@ -64,7 +42,7 @@ function puzzleOfKey(sKey: string): Puzzle | null {
   return sEvent === "333" || sEvent === "333oh" || sEvent === "333bf" || sEvent === "333fm" ? "333" : null;
 }
 
-const firstStep = (puzzle: Puzzle): Step => M_STEPS[puzzle][0]?.id ?? "cross";
+const firstStep = (puzzle: Puzzle): SolverStep => M_STEPS[puzzle][0]?.id ?? "cross";
 
 function Chip({ bOn, onClick, children }: { bOn: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -77,18 +55,18 @@ function Chip({ bOn, onClick, children }: { bOn: boolean; onClick: () => void; c
 /**
  * Solver tool (user request, approved prototype "Timeroni Tools"): the optimal solution of a first step
  * (cross, XCross, XXCross, EOCross, Roux first block, 2x2x2, 2x2x3, EOLine; 2x2 face / layer; FTO center, center + triple, first block) per colour,
- * from the timer's scramble or a typed one. The search runs colour by colour so the page stays responsive.
+ * from the timer's scramble or a typed one. The search runs in a worker, colour by colour.
  */
 export function SolverTool({ onClose }: { onClose: () => void }) {
   const [shown] = useState(() => getShownScramble());
   const shownPuzzle = shown ? puzzleOfKey(shown.sKey) : null;
   const [puzzle, setPuzzle] = useState<Puzzle>(shownPuzzle ?? "333");
   const [sScramble, setScramble] = useState(shownPuzzle ? (shown?.sScramble ?? "") : "");
-  const [step, setStep] = useState<Step>(firstStep(puzzle));
+  const [step, setStep] = useState<SolverStep>(firstStep(puzzle));
   const [filter, setFilter] = useState<ColourFilter>("all");
   /** FTO: one colour, or all eight. */
   const [ftoColour, setFtoColour] = useState<FtoColour | null>(null);
-  const [results, setResults] = useState<{ sKey: string; a: Row[] }>({ sKey: "", a: [] });
+  const [results, setResults] = useState<{ sKey: string; a: SolverRow[] }>({ sKey: "", a: [] });
   const [bGenerating, setGenerating] = useState(false);
   /** Counts requests: a scramble that arrives after a puzzle change is not for the shown puzzle. */
   const nRequest = useRef(0);
@@ -101,28 +79,21 @@ export function SolverTool({ onClose }: { onClose: () => void }) {
   const aResults = results.sKey === sRunKey ? results.a : [];
   const nPending = sMovesKey ? nColours - aResults.length : 0;
 
-  // Colour by colour, each in its own task (XXCross can take a few hundred ms per colour on a phone).
+  // Colour by colour in the solver worker: the tables and searches take up to a second on a phone.
   useEffect(() => {
     if (!sMovesKey) return;
     const aColours = sColours.split(",") as (ColourId | FtoColour)[];
     let bCurrent = true;
-    let nIndex = 0;
-    const next = () => {
-      const colour = aColours[nIndex++];
-      if (!bCurrent || !colour) return;
-      try {
-        const solution = solveRow(sMovesKey, step, colour);
+    const run = async () => {
+      for (const colour of aColours) {
+        const solution = await solveInWorker({ sMoves: sMovesKey, step, colour });
+        if (!bCurrent) return;
         setResults((prev) => ({ sKey: sRunKey, a: prev.sKey === sRunKey ? [...prev.a, solution] : [solution] }));
-      } catch (error) {
-        getDataStore().logError("Solver", String(error));
-        return;
       }
-      window.setTimeout(next, 0);
     };
-    const nStart = window.setTimeout(next, 0);
+    run().catch((error: unknown) => getDataStore().logError("Solver", String(error)));
     return () => {
       bCurrent = false;
-      window.clearTimeout(nStart);
     };
   }, [sMovesKey, step, sColours, sRunKey]);
 

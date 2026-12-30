@@ -83,12 +83,12 @@ describe("learn mode rules", () => {
     expect(sameLearn(a, b)).toBe(false);
   });
 
-  it("drops invalid entries one by one; the backup keeps the progress", () => {
+  it("drops invalid entries one by one; the backup keeps the progress", async () => {
     const raw = { "pll:T": [2, T, T, 1], "pll:Y": [9, T, T, 1], bad: [1, T, T, 1], "pll:F": "x" };
     expect(learnStateSchema.parse(raw)).toEqual({ "pll:T": [2, T, T, 1] });
     expect(learnStateSchema.parse(5)).toEqual({});
     expect(parseSettings({ nLearnPerDay: 99 }).nLearnPerDay).toBe(10);
-    const parsed = parseImport(backupJson([], 0, {}, { "pll:T": [2, T, T, 1] }));
+    const parsed = await parseImport(backupJson([], 0, {}, { "pll:T": [2, T, T, 1] }));
     expect(parsed.format === "backup" && parsed.algLearn).toEqual({ "pll:T": [2, T, T, 1] });
   });
 });

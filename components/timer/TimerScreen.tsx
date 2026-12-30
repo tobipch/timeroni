@@ -45,6 +45,7 @@ import { oldScrambleOf, pickOldScramble } from "@/lib/scramble/oldScrambles";
 import { subscribeRedo, takeRedo } from "@/lib/scramble/redo";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
 import { scrambleStash } from "@/lib/scramble/scrambleStash";
+import { reserveKeys } from "@/lib/scramble/reserve";
 import { parseScrambleKey, scrambleKey } from "@/lib/scramble/scrambleTypes";
 import { getServerSettings, getSettings, subscribeSettings, updateSettings, type Settings } from "@/lib/settings/settings";
 import { buildRounds } from "@/lib/stats/compsim";
@@ -393,6 +394,11 @@ export function TimerScreen() {
     // Timer Only sessions have no scrambles: nothing is generated (MultiBLD makes its own).
     if (sEvent && !bNoQueue) queue.setEvent(scrambleKey(sEvent, sScrambleType, settings.bldScrambleSpec, settings.stepScrambleSpec));
   }, [queue, sEvent, bNoQueue, sScrambleType, settings.bldScrambleSpec, settings.stepScrambleSpec]);
+  // Sessions whose scrambles take long to search: the first one is prepared here, so a switch does not wait for it.
+  const sReserve = JSON.stringify(reserveKeys(data.sessions, session?.id ?? null, settings));
+  useEffect(() => {
+    if (!bNoQueue) queue.setReserve(JSON.parse(sReserve) as string[]);
+  }, [queue, bNoQueue, sReserve]);
   // "Redo scramble" from the Time Detail: show that scramble once the session's queue is set up.
   const sSessionId = session?.id;
   useEffect(() => {

@@ -100,3 +100,9 @@ export const scrambleStash: ScrambleStash = {
     }
   },
 };
+
+/**
+ * For the tools: they use up the prepared scrambles and put their own next one there, but leave the scramble on
+ * the timer alone and do not fill the stock (only the timer does, while nothing runs).
+ */
+export const toolStash: ScrambleStash = { ...scrambleStash, count: () => N_STOCK, shown: () => null, setShown: () => undefined };

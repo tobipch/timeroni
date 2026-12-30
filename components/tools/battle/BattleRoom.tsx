@@ -187,11 +187,13 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
 
   // The open round has no scramble yet: the first active player's device makes one, the others step in later.
   const { nRound, event } = state;
-  useScrambleForRoom({
+  const nextScramble = useScrambleForRoom({
     bNeeded: state.sScramble === null && bMeActive && !bCup,
     bFirst: aActive[0]?.pid === identity.pid,
     event,
     sFor: String(nRound),
+    bPrepare: bMeActive && !bCup,
+    isUsed: (s) => s === state.sScramble || state.rounds.some((r) => r.scramble === s),
     send: (sScramble) => room.sendScramble(nRound, event, sScramble),
   });
 
@@ -258,7 +260,7 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
   const submit = async (nMs: number, result: { nTimeMs: number; penalty: Penalty }) => {
     const sScramble = state.sScramble;
     const sEvent = state.event;
-    const bOk = await room.submit(nMs);
+    const bOk = await room.submit(nMs, nextScramble());
     if (bOk && sScramble) await saveTime(sEvent, sScramble, result);
     return bOk;
   };

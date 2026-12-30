@@ -262,13 +262,13 @@ describe("own algorithms: settings and backup", () => {
     expect(parseSettings({ algEdits: { "skns:1a": "R' r R r'" } }).algEdits).toEqual({ "skns:1a": "R' r R r'" });
   });
 
-  it("travel in the Timeroni backup and come back on import", () => {
+  it("travel in the Timeroni backup and come back on import", async () => {
     const sJson = backupJson([], 0, { "pll:T": "R U R'" });
-    const parsed = parseImport(sJson);
+    const parsed = await parseImport(sJson);
     expect(parsed.format === "backup" && parsed.algEdits).toEqual({ "pll:T": "R U R'" });
     // Without own algorithms the field is left out.
     expect(JSON.parse(backupJson([], 0))).not.toHaveProperty("algEdits");
-    const old = parseImport(JSON.stringify({ format: "timeroni-backup", version: 1, sessions: [], solves: [] }));
+    const old = await parseImport(JSON.stringify({ format: "timeroni-backup", version: 1, sessions: [], solves: [] }));
     expect(old.format === "backup" && old.algEdits).toEqual({});
   });
 });

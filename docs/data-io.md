@@ -25,7 +25,8 @@ Export formats, import, backup reminder. Moved from CLAUDE.md; its rules and con
   .json/.txt, at most 50 MB, 1000 sessions, 1M solves; every record validated with Zod, invalid ones
   skipped and counted) -> preview per session (new / adds to existing, new solves, duplicates skipped,
   unknown csTimer type = 3x3) -> "Import" (one Dexie transaction, `DataStore.importData`, re-planned
-  against current data). Duplicates: backup records by id (a stored record is replaced only by a newer
+  against current data;
+  2026-12-30: read, checked and written in short parts with "Importing N %", so 30,000 solves no longer freeze the page, still all or nothing). Duplicates: backup records by id (a stored record is replaced only by a newer
   updatedAt), csTimer solves by second + time + scramble against everything stored and earlier in the
   file. csTimer sessions merge into a session with the same name and event (re-import adds nothing);
   new sessions are created only when solves go into them. When a new one stands next to others of its kind, the

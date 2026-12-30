@@ -18,6 +18,7 @@ import { planImport, type ImportPlan } from "@/lib/import/plan";
 import { countError, countSignal, noteDelete, notePenalty } from "@/lib/signals/collect";
 import { validRecord, type WireRecord } from "@/lib/sync/protocol";
 import { A_EVENT_IDS, type EventId } from "@/lib/scramble/events";
+import { forEachSliced } from "@/lib/platform/slices";
 import { nextRoundId } from "@/lib/stats/compsim";
 import type { Penalty } from "@/lib/timer/time";
 
@@ -164,30 +165,19 @@ function byCreatedDesc(a: Solve, b: Solve): number {
   return b.createdAt - a.createdAt;
 }
 
-/** Validating many stored solves gives way to input and rendering after this long at a time. */
-const N_PARSE_SLICE_MS = 12;
-const N_PARSE_CHECK_ROWS = 50;
-
-function nextTask(): Promise<void> {
-  const scheduler = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
-  return scheduler?.yield ? scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0));
-}
-
 /** Validates stored solves in short slices, so a large session never blocks the main thread. */
 async function parseSolves(aRows: readonly unknown[], onInvalid?: (row: unknown, sIssue: string) => void): Promise<Solve[]> {
   const aSolves: Solve[] = [];
-  let nSliceStart = performance.now();
-  for (const [i, row] of aRows.entries()) {
-    if (i % N_PARSE_CHECK_ROWS === 0 && performance.now() - nSliceStart > N_PARSE_SLICE_MS) {
-      await nextTask();
-      nSliceStart = performance.now();
-    }
+  await forEachSliced(aRows, (row) => {
     const parsed = solveSchema.safeParse(row);
     if (parsed.success) aSolves.push(parsed.data);
     else onInvalid?.(row, issuesOf(parsed.error));
-  }
+  });
   return aSolves;
 }
+
+/** Records per write of an import: one write of thousands of records blocks the main thread while they are copied. */
+const N_WRITE_ROWS = 500;
 
 /** Rows per read of a large session: one read of thousands of rows blocks the main thread while they are copied. */
 export const N_READ_ROWS = 1000;
@@ -573,24 +563,26 @@ export class DataStore {
 
   /** What importing a parsed file would do (duplicates checked against everything stored). */
   async planImport(parsed: ParsedImport): Promise<ImportPlan> {
-    const aRows: unknown[] = await this.deps.db.solves.toArray();
-    const aSolves: Solve[] = [];
-    for (const row of aRows) {
-      const solve = solveSchema.safeParse(row);
-      if (solve.success) aSolves.push(solve.data);
-    }
+    const aSolves = await parseSolves(await this.deps.db.solves.toArray());
     return planImport(parsed, [...this.mSessions.values()], aSolves, { nNow: this.now(), createId: this.deps.createId });
   }
 
-  /** Imports a parsed file in one transaction (all or nothing); null if writing failed. */
-  async importData(parsed: ParsedImport): Promise<ImportPlan | null> {
+  /**
+   * Imports a parsed file in one transaction (all or nothing); null if writing failed. The records are written in
+   * parts, so the page stays alive; onProgress gets the written share (0..1).
+   */
+  async importData(parsed: ParsedImport, onProgress?: (nShare: number) => void): Promise<ImportPlan | null> {
     const plan = await this.planImport(parsed);
     const { db } = this.deps;
     const bOk = await this.write("Importing", async () => {
       await db.transaction("rw", db.sessions, db.solves, db.outbox, async () => {
         await db.sessions.bulkPut(plan.sessions);
-        await db.solves.bulkPut(plan.solves);
-        await db.outbox.bulkPut([...outboxEntries("session", plan.sessions), ...outboxEntries("solve", plan.solves)]);
+        await db.outbox.bulkPut(outboxEntries("session", plan.sessions));
+        for (let i = 0; i < plan.solves.length; i += N_WRITE_ROWS) {
+          const aPart = plan.solves.slice(i, i + N_WRITE_ROWS);
+          await Promise.all([db.solves.bulkPut(aPart), db.outbox.bulkPut(outboxEntries("solve", aPart))]);
+          onProgress?.((i + aPart.length) / plan.solves.length);
+        }
       });
       this.dropCounts();
       await this.loadSessions();

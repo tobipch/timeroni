@@ -160,8 +160,11 @@ export function setCupScramble(cup: Cup, sPid: string, at: CupPlace, sScramble: 
 
 const sortValue = (nMs: number): number => (nMs === N_CB_DNF ? Infinity : nMs);
 
-/** A player's result; the second one decides the solve. The caller settles the cup afterwards. */
-export function addCupResult(cup: Cup, sPid: string, at: CupPlace, nMs: number): Cup {
+/**
+ * A player's result; the second one decides the solve and opens the next one, with sNext if that player had a
+ * scramble ready. The caller settles the cup afterwards.
+ */
+export function addCupResult(cup: Cup, sPid: string, at: CupPlace, nMs: number, sNext: string | null = null): Cup {
   return withMatch(cup, at.nRound, at.nIndex, (m) => {
     if (!isOpen(m) || !isPlayer(m, sPid) || m.nSolve !== at.nSolve || m.sScramble === null || m.mResults[sPid] !== undefined) return null;
     const mResults = { ...m.mResults, [sPid]: nMs };
@@ -175,7 +178,7 @@ export function addCupResult(cup: Cup, sPid: string, at: CupPlace, nMs: number):
       nB: m.nB + (nDiff > 0 ? 1 : 0),
       last: { nSolve: m.nSolve, nAMs, nBMs, winner: nDiff < 0 ? m.a : nDiff > 0 ? m.b : null },
       nSolve: m.nSolve + 1,
-      sScramble: null,
+      sScramble: sNext,
       mResults: {},
     };
   });

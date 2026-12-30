@@ -258,11 +258,13 @@ export function CupMatch({ room, cup, nRound, nIndex, sPid, t, format, footer, n
   const bResult = winner !== null || (last !== null && last.nSolve > nSeen);
 
   // The first player's device makes the scramble; the other one steps in when it does not arrive.
-  useScrambleForRoom({
+  const nextScramble = useScrambleForRoom({
     bNeeded: winner === null && match.sScramble === null,
     bFirst: match.a === sPid,
     event,
     sFor: `${nRound}:${nSolve}`,
+    bPrepare: winner === null,
+    isUsed: (s) => s === match.sScramble,
     send: (sScramble) => room.sendCupScramble(at, sScramble),
   });
 
@@ -332,7 +334,7 @@ export function CupMatch({ room, cup, nRound, nIndex, sPid, t, format, footer, n
             nRound={nSolve}
             onSubmit={async (nMs, result) => {
               const { sScramble } = match;
-              const bOk = await room.submitCup(at, nMs);
+              const bOk = await room.submitCup(at, nMs, nextScramble());
               if (bOk && sScramble) await onSaveTime(event, sScramble, result);
               return bOk;
             }}
