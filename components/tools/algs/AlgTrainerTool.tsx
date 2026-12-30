@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronLeftIcon, GridIcon } from "@/components/Icons";
 import { Modal } from "@/components/Modal";
 import { PuzzleIcon } from "@/components/PuzzleIcon";
@@ -9,14 +9,15 @@ import { useToolTimer } from "@/components/tools/useToolTimer";
 import { getDataStore } from "@/lib/data/client";
 import { dueCount, learnDay } from "@/lib/algs/learn";
 import { checkAlg } from "@/lib/algs/check";
-import { A_PUZZLES, caseSetup, getAlgSet, groupsOf, pickerPuzzleOf, setsOf, type AlgCase, type AlgSet, type PickerPuzzle } from "@/lib/algs/sets";
+import { A_PUZZLES, caseSetup, getAlgSet, groupsOf, isFolded, joinTurns, pickerPuzzleOf, setsOf, type AlgCase, type AlgSet, type PickerPuzzle } from "@/lib/algs/sets";
 import { trainSetName } from "@/lib/algs/setNames";
 import { addAttempt, dropLastAttempt, isLastOfRound, lastAttempt, loadTrainer, newRound, onTrainerSavedElsewhere, openRound, pickCase, recentMean, roundRedo, roundSolved, roundSummary, saveTrainer, selectedOf, timesKey, withRound, withRoundCases, withSelected, type Round, type TrainerState } from "@/lib/algs/trainer";
 import { scrambleForCase } from "@/lib/scramble/cubing";
-import { algOf, AlgText, caseLabel, editKey, FoldedCases, GroupLine, GroupTag, SetupLine, shortName, useEdits, type Edits } from "./algParts";
+import { algOf, AlgText, caseLabel, editKey, FoldedCases, GroupLine, GroupTag, SetupLine, shortName, spelledOut, useEdits, type Edits } from "./algParts";
+import { BldSettings } from "./BldSettings";
 import { CaseDiagram } from "./CaseDiagram";
 import { LearnHome, LearnSession } from "./LearnView";
-import { getSettings, updateSettings, usePrecision } from "@/lib/settings/settings";
+import { getSettings, subscribeSettings, updateSettings, usePrecision } from "@/lib/settings/settings";
 import { ScrambleText } from "@/components/ScrambleText";
 import { formatAverageMs, formatMs } from "@/lib/timer/time";
 import { triggerHaptic } from "@/lib/platform/haptics";
@@ -32,13 +33,17 @@ interface Attempt {
   sScramble: string | null;
 }
 
+const bldText = () => JSON.stringify(getSettings().bldTrainer);
 /** The cases of a set, loaded on demand (ZBLL and the others are separate chunks). */
 function useCases(set: AlgSet): AlgCase[] | null {
   const [loaded, setLoaded] = useState<{ sId: string; aCases: AlgCase[] } | null>(null);
+  // Buffers and letters can change here and by a sync. As text: every change of any setting makes a new object.
+  const sBld = useSyncExternalStore(subscribeSettings, bldText, () => "");
+  const sUsed = set.puzzle === "bld" ? sBld : "";
   useEffect(() => {
     let bLive = true;
     set
-      .load()
+      .load(sUsed ? getSettings().bldTrainer : undefined)
       .then((aCases) => {
         if (bLive) setLoaded({ sId: set.sId, aCases });
       })
@@ -46,7 +51,7 @@ function useCases(set: AlgSet): AlgCase[] | null {
     return () => {
       bLive = false;
     };
-  }, [set]);
+  }, [set, sUsed]);
   return loaded?.sId === set.sId ? loaded.aCases : null;
 }
 
@@ -162,7 +167,7 @@ function PuzzleList({ onPick }: { onPick: (p: PickerPuzzle) => void }) {
       <div className="grid grid-cols-2 gap-2">
         {A_PUZZLES.map(({ puzzle, sName }) => (
           <button key={puzzle} type="button" aria-label={sName} className="flex flex-col items-start gap-1 rounded-xl bg-surface p-3 text-left" onClick={() => onPick(puzzle)}>
-            <PuzzleIcon event={puzzle === "oh" ? "333oh" : puzzle} nSize={30} />
+            <PuzzleIcon event={puzzle === "oh" ? "333oh" : puzzle === "bld" ? "333bf" : puzzle} nSize={30} />
             <b className="text-[17px]">{sName}</b>
             <span className="text-xs text-muted">
               {setsOf(puzzle)
@@ -202,6 +207,7 @@ function SetList({ puzzle, sCurrent, onPick }: { puzzle: PickerPuzzle; sCurrent:
           </span>
         </button>
       ))}
+      {puzzle === "bld" && <BldSettings />}
     </div>
   );
 }
@@ -260,7 +266,7 @@ function PickView({ set, aCases, edits, state, onState, onStart }: { set: AlgSet
         key={c.sName}
         type="button"
         aria-pressed={bOn}
-        aria-label={caseLabel(set, c.sName)}
+        aria-label={caseLabel(set, c)}
         className={`flex flex-col items-center gap-1 rounded-xl p-2 transition-opacity ${bOn ? "bg-surface outline-2 outline-accent" : "bg-surface opacity-45"}`}
         onClick={() => toggle(c.sName)}
         data-testid="alg-case"
@@ -309,7 +315,7 @@ function PickView({ set, aCases, edits, state, onState, onStart }: { set: AlgSet
             <p className="text-[13px] font-medium text-muted" data-testid="alg-selected-count">
               {aSelected.size} OF {aAll.length} CASES
             </p>
-            {set.aGroups && (
+            {isFolded(set) && (
               <FoldedCases
                 aCases={aAll}
                 icon={(c) => <CaseDiagram set={set} c={c} nSize={36} bTopOnly />}
@@ -331,7 +337,7 @@ function PickView({ set, aCases, edits, state, onState, onStart }: { set: AlgSet
                 {grid}
               </FoldedCases>
             )}
-            {!set.aGroups && aSections.map((sSection) => {
+            {!isFolded(set) && aSections.map((sSection) => {
               const aIn = aAll.filter((c) => (c.sSub ?? "") === sSection);
               const aNames = aIn.map((c) => c.sName);
               return (
@@ -354,7 +360,7 @@ function PickView({ set, aCases, edits, state, onState, onStart }: { set: AlgSet
       </div>
       <footer className="mx-auto flex w-full max-w-xl shrink-0 flex-col gap-2 border-t border-surface-2 px-4 pt-2 pb-[calc(env(safe-area-inset-bottom)+12px)]">
         <div className="flex flex-wrap gap-x-5 gap-y-1">
-          {set.puzzle !== "skewb" && <Switch sLabel={set.puzzle === "pyram" ? "Random top turn" : "Random AUF"} bOn={state.bAuf} onChange={(b) => onState({ ...state, bAuf: b })} />}
+          {set.puzzle !== "skewb" && set.puzzle !== "bld" && <Switch sLabel={set.puzzle === "pyram" ? "Random top turn" : "Random AUF"} bOn={state.bAuf} onChange={(b) => onState({ ...state, bAuf: b })} />}
           <Switch sLabel="Each case once" bOn={state.bOnce} onChange={(b) => onState({ ...state, bOnce: b })} />
           {/* A round has no weighting: every case comes once. */}
           <Switch sLabel="Slower cases more often" bOn={state.bWeighted} bDisabled={state.bOnce} onChange={(b) => onState({ ...state, bWeighted: b })} />
@@ -385,14 +391,14 @@ function AlgsView({ set, aCases, edits }: { set: AlgSet; aCases: AlgCase[] | nul
   const aAll = aCases ?? [];
   const bIsEdited = (c: AlgCase) => editKey(set, c) in edits;
   const sQ = sQuery.trim().toLowerCase();
-  const aShown = aAll.filter((c) => (!bEdited || bIsEdited(c)) && (!sQ || c.sName.toLowerCase().includes(sQ) || algOf(edits, set, c).toLowerCase().includes(sQ)));
+  const aShown = aAll.filter((c) => (!bEdited || bIsEdited(c)) && (!sQ || (c.bld ? `${c.bld.sLabel} ${c.bld.sPieces}` : c.sName).toLowerCase().includes(sQ) || algOf(edits, set, c).toLowerCase().includes(sQ)));
   const nEdited = aAll.filter(bIsEdited).length;
   const row = (c: AlgCase) => (
-    <button key={c.sName} type="button" aria-label={caseLabel(set, c.sName)} className="flex items-center gap-3 rounded-xl bg-surface p-2 text-left" onClick={() => setOpen(c)} data-testid="alg-row">
+    <button key={c.sName} type="button" aria-label={caseLabel(set, c)} className="flex items-center gap-3 rounded-xl bg-surface p-2 text-left" onClick={() => setOpen(c)} data-testid="alg-row">
       <CaseDiagram set={set} c={c} nSize={48} sAlg={algOf(edits, set, c)} />
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <b>{caseLabel(set, c.sName)}</b>
+          <b>{caseLabel(set, c)}</b>
           <GroupTag set={set} c={c} />
           {bIsEdited(c) && <span className="rounded bg-accent px-1 text-[11px] font-semibold text-white">EDITED</span>}
         </span>
@@ -422,12 +428,12 @@ function AlgsView({ set, aCases, edits }: { set: AlgSet; aCases: AlgCase[] | nul
         </button>
       </div>
       {aCases === null && <p className="py-8 text-center text-sm text-muted">Loading cases...</p>}
-      {set.aGroups && (
+      {isFolded(set) && (
         <FoldedCases aCases={aShown} icon={(c) => <CaseDiagram set={set} c={c} nSize={36} bTopOnly />} side={(aIn) => `${aIn.length} ${aIn.length === 1 ? "case" : "cases"}`} bOpenAll={bEdited || sQ !== ""}>
           {(aIn) => aIn.map(row)}
         </FoldedCases>
       )}
-      {!set.aGroups && groupsOf(aShown).map((sGroup) => (
+      {!isFolded(set) && groupsOf(aShown).map((sGroup) => (
         <section key={sGroup} className="flex flex-col gap-1.5">
           <h3 className="pt-2 text-[13px] font-medium text-muted">{sGroup.toUpperCase()}</h3>
           {aShown
@@ -463,7 +469,7 @@ function AlgSheet({ set, c, edits, onClose }: { set: AlgSet; c: AlgCase; edits: 
     </button>
   );
   return (
-    <Modal sTitle={caseLabel(set, c.sName)} bOpen onClose={onClose}>
+    <Modal sTitle={caseLabel(set, c)} bOpen onClose={onClose}>
       <div className="flex flex-col gap-2" data-testid="alg-sheet">
         <div className="flex items-center gap-3">
           <CaseDiagram set={set} c={c} nSize={76} sAlg={algOf(edits, set, c)} />
@@ -480,7 +486,10 @@ function AlgSheet({ set, c, edits, onClose }: { set: AlgSet; c: AlgCase; edits: 
               () => setPick(i),
               <>
                 {set.puzzle === "sq1" && <CaseDiagram set={set} c={c} nSize={44} sAlg={sAlg} />}
-                <code className="min-w-0 flex-1 font-mono text-[14px] break-words"><AlgText sAlg={sAlg} /></code>
+                <code className="min-w-0 flex-1 font-mono text-[14px] break-words">
+                  <AlgText sAlg={sAlg} />
+                  {c.bld && /[:,]/.test(sAlg) && <span className="block text-xs text-muted">{spelledOut(c, sAlg)}</span>}
+                </code>
                 {i === 0 && c.bSourced && <span className="shrink-0 rounded bg-accent px-1.5 text-[11px] font-semibold text-white">{set.sSource}</span>}
               </>,
             )}
@@ -542,7 +551,8 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
   const nRequest = useRef(0);
   // Smart cube (3x3 sets): follows the case's scramble, the first turn starts, the case solved stops.
   const cube = useSmartCube();
-  const goal = set.puzzle === "333" ? algGoal(set.sId) : null;
+  const bBld = set.puzzle === "bld";
+  const goal = set.puzzle === "333" || bBld ? algGoal(set.sId) : null;
   const bCube = cube.status === "connected" && goal !== null;
   const bCubeRef = useRef(bCube);
   /** The turns of the solve the cube just stopped (shown with the case). */
@@ -561,9 +571,10 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
     setAttempt({ sCase, sScramble: null });
     const make = () => {
       if (nId !== nRequest.current) return;
-      scrambleForCase(caseSetup(set, c, trainer.bAuf, Math.random, algOf(edits, set, c)))
+      const setup = caseSetup(set, c, trainer.bAuf, Math.random, algOf(edits, set, c));
+      scrambleForCase(setup)
         .then((sScramble) => {
-          if (nId === nRequest.current) setAttempt({ sCase, sScramble });
+          if (nId === nRequest.current) setAttempt({ sCase, sScramble: "sAfter" in setup && setup.sAfter ? joinTurns(sScramble, setup.sAfter) : sScramble });
         })
         .catch((error: unknown) => {
           getDataStore().logError("Alg Trainer scramble", String(error));
@@ -584,8 +595,8 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
   const sCubeScramble = bCube ? (attempt?.sScramble ?? null) : null;
   useEffect(() => {
     bCubeRef.current = bCube;
-    if (bCube && goal !== null) setSmartCubeScramble(sCubeScramble, { bYellowTop: true, goal });
-  }, [bCube, goal, sCubeScramble]);
+    if (bCube && goal !== null) setSmartCubeScramble(sCubeScramble, { bYellowTop: !bBld, goal });
+  }, [bCube, bBld, goal, sCubeScramble]);
 
   const { dispatch } = useToolTimer(elRoot, elSurface, elTime, {
     bKeyboard: true,
@@ -659,7 +670,7 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
     const updated = from ? withRound(dropped, state.sSet, roundRedo(from)) : dropped;
     onState(updated);
     setLastMoves(null);
-    setDeleted(`${caseLabel(set, last.sCase)} ${formatMs(last.nMs, nDp)} deleted${bInRound ? ", comes again later" : ""}`);
+    setDeleted(`${lastCase ? caseLabel(set, lastCase) : last.sCase} ${formatMs(last.nMs, nDp)} deleted${bInRound ? ", comes again later" : ""}`);
     if (finished) {
       setFinished(null);
       nextRef.current(updated, null);
@@ -681,7 +692,7 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
           <p className="flex items-baseline justify-between gap-2">
             <span className="flex min-w-0 flex-wrap items-center gap-x-2">
               <b className="text-lg" data-testid="alg-reveal-name">
-                {caseLabel(set, lastCase.sName)}
+                {caseLabel(set, lastCase)}
               </b>
               <GroupTag set={set} c={lastCase} />
               {bOwn && <span className="rounded bg-accent px-1 text-[11px] font-semibold text-white">YOUR ALG</span>}
@@ -794,7 +805,7 @@ function RoundSummary({ set, aCases, edits, round, reveal, onAgain, onBack }: { 
             <div key={r.s} className="flex items-center gap-3 rounded-xl bg-surface p-2" data-testid="alg-summary-row">
               {c && <CaseDiagram set={set} c={c} nSize={40} sAlg={algOf(edits, set, c)} />}
               <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
-                <b>{caseLabel(set, r.s)}</b>
+                <b>{c ? caseLabel(set, c) : r.s}</b>
                 {c && <GroupTag set={set} c={c} />}
               </span>
               <span className="font-mono font-semibold">{formatMs(r.n, nDp)}</span>

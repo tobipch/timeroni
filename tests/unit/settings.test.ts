@@ -59,6 +59,7 @@ describe("settings parsing", () => {
       bGraphAnimation: true,
       nTimesDp: 3,
       nDayStartHour: 0,
+      bldTrainer: { aCorners: [], aEdges: [], mLetters: {} },
       goals: [],
       algEdits: {},
       algLearn: {},

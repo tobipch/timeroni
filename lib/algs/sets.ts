@@ -1,3 +1,5 @@
+import { bldState, commCases, m2Cases, orozcoCases, parityCases, type BldCase } from "./bld";
+import type { BldTrainer } from "./bldScheme";
 import { preTurns } from "./check";
 import { applyFaceAlg, decodeState, encodeState, invertFaceAlg, withAuf, withCornerHome } from "./cube";
 import { applyFtoScramble } from "./fto";
@@ -16,7 +18,7 @@ import { M_ALG_SET_NAMES, S_OH_PREFIX, S_SQ1PBL_FIRST, baseSetId } from "./setNa
  * our own search (scripts/gen-algs), each one checked with cubing.js in the tests; a case is stored as the
  * state its algorithm solves. Their algorithms are the most used ones (speedcubedb votes, data/*Algs.ts).
  * The Skewb and FTO sets and Square-1 PBL come from the user's sheets, L2E and Square-1 EO, CP, EP from
- * speedcubedb (docs/tools.md).
+ * speedcubedb, the 3BLD sets from BLDDB (docs/tools.md).
  */
 
 /** name, group, algorithm, state code (lib/algs/cube.ts or pyraminx.ts), optional subgroup. */
@@ -44,10 +46,12 @@ export interface AlgCase {
   sShort?: string;
   /** How to recognise the case (TCP). */
   sNote?: string;
+  /** 3BLD: letters instead of a picture. */
+  bld?: BldCase;
 }
 
 type AlgSetId = keyof typeof M_ALG_SET_NAMES;
-type Puzzle = "333" | "222" | "pyram" | "skewb" | "555" | "fto" | "sq1";
+type Puzzle = "bld" | "333" | "222" | "pyram" | "skewb" | "555" | "fto" | "sq1";
 
 export interface AlgSet {
   sId: AlgSetId;
@@ -62,7 +66,10 @@ export interface AlgSet {
   sSource: string;
   /** Sets far too big for one list: the groups in their order ; the cases fold up by subgroup. */
   aGroups?: readonly string[];
-  load: () => Promise<AlgCase[]>;
+  /** Folds as well; the groups follow the user's buffer order. */
+  bFolded?: boolean;
+  /** bld: the user's buffers and letters (3BLD sets only). */
+  load: (bld?: BldTrainer) => Promise<AlgCase[]>;
 }
 
 /** A puzzle of the picker: the set puzzles and One Handed (the 3x3 sets). */
@@ -72,6 +79,7 @@ export type PickerPuzzle = Puzzle | "oh";
 export const A_PUZZLES: readonly { puzzle: PickerPuzzle; sName: string }[] = [
   { puzzle: "333", sName: "3x3" },
   { puzzle: "oh", sName: "One Handed" },
+  { puzzle: "bld", sName: "3BLD" },
   { puzzle: "222", sName: "2x2" },
   { puzzle: "pyram", sName: "Pyraminx" },
   { puzzle: "skewb", sName: "Skewb" },
@@ -151,6 +159,7 @@ export function pllCases(mAlgs: Readonly<Record<string, readonly string[]>> = {}
 
 const S_HINT_3 = "Scramble with yellow on top, green in front";
 const S_HINT_SQ1 = "Scramble with yellow on top, red in front";
+const S_HINT_BLD = "Scramble with white on top, green in front";
 const S_VOTED = "Most used";
 
 export const A_ALG_SETS: readonly AlgSet[] = [
@@ -325,7 +334,63 @@ export const A_ALG_SETS: readonly AlgSet[] = [
     aGroups: A_SLICE_GROUPS,
     load: async () => pblCases(await import("./data/sq1pbl")),
   },
+  {
+    sId: "bldc",
+    sName: M_ALG_SET_NAMES.bldc,
+    puzzle: "bld",
+    nCases: 1008,
+    sDesc: "3-style corners, from every buffer",
+    sHint: S_HINT_BLD,
+    sSource: S_VOTED,
+    bFolded: true,
+    load: async (bld) => commCases((await import("./data/cornerComms")).S_CORNER_COMMS, true, bld),
+  },
+  {
+    sId: "blde",
+    sName: M_ALG_SET_NAMES.blde,
+    puzzle: "bld",
+    nCases: 1760,
+    sDesc: "3-style edges, from every buffer",
+    sHint: S_HINT_BLD,
+    sSource: S_VOTED,
+    bFolded: true,
+    load: async (bld) => commCases((await import("./data/edgeComms")).S_EDGE_COMMS, false, bld),
+  },
+  {
+    sId: "orozco",
+    sName: M_ALG_SET_NAMES.orozco,
+    puzzle: "bld",
+    nCases: 38,
+    sDesc: "Corner targets one by one, buffer UFR, helper UBR",
+    sHint: S_HINT_BLD,
+    sSource: S_VOTED,
+    load: async (bld) => orozcoCases((await import("./data/cornerComms")).S_CORNER_COMMS, (await import("./data/bldTargets")).A_OROZCO_TWISTS, bld),
+  },
+  {
+    sId: "m2",
+    sName: M_ALG_SET_NAMES.m2,
+    puzzle: "bld",
+    nCases: 21,
+    sDesc: "Edge targets one by one, buffer DF",
+    sHint: `${S_HINT_BLD}. After the algorithm, one more M2 solves the cube`,
+    sSource: "Usual",
+    load: async (bld) => m2Cases((await import("./data/bldTargets")).S_M2, bld),
+  },
+  {
+    sId: "bldpar",
+    sName: M_ALG_SET_NAMES.bldpar,
+    puzzle: "bld",
+    nCases: 812,
+    sDesc: "Two corners and two edges, by buffer and edge swap",
+    sHint: S_HINT_BLD,
+    sSource: S_VOTED,
+    bFolded: true,
+    load: async (bld) => parityCases((await import("./data/parities")).S_PARITIES, bld),
+  },
 ];
+
+/** The cases fold up by subgroup: far too many for one list. */
+export const isFolded = (set: AlgSet): boolean => set.aGroups !== undefined || set.bFolded === true;
 
 /** The set of a training key; "ohpll" is the PLL set (One Handed trains the 3x3 sets). */
 export function getAlgSet(sKey: string): AlgSet {
@@ -374,7 +439,8 @@ export function cornerShape(state: CubeState): string {
 // ---------- Scrambles ----------
 
 export type CaseSetup =
-  | { puzzle: "333"; state: CubeState }
+  /** sAfter: turns to do after the scramble of the state (joinTurns). */
+  | { puzzle: "333"; state: CubeState; sAfter?: string }
   | { puzzle: "222"; corners: OrbitState }
   | { puzzle: "pyram"; state: PyraminxState }
   /** Moves the scramble generator solves and inverts (WCA notation). */
@@ -451,6 +517,9 @@ function mergeTurns(sAlg: string, nOrder: number): string {
   return aOut.map(([sFace, n]) => `${sFace}${n === 1 ? "" : n === nOrder - 1 ? "'" : "2"}`).join(" ");
 }
 
+/** A 3x3 scramble with the turns after it. */
+export const joinTurns = (sScramble: string, sAfter: string): string => mergeTurns(`${sScramble} ${sAfter}`, 4);
+
 /**
  * The state to scramble for one attempt: the case, open parts random, random U turns before / after. sAlg: the
  * algorithm shown, which solves the case as it is held (Square-1: it leaves the middle layer solved, another one may not).
@@ -482,6 +551,14 @@ export function caseSetup(set: AlgSet, c: AlgCase, bAuf: boolean, rand: () => nu
         },
       },
     };
+  }
+  if (c.bld) {
+    // The solver always finds the same scramble for a state and there is no AUF: two random turns at the end make
+    // it a new one each time, so nobody learns the scramble instead of the case.
+    const nAxis = randInt(3, rand);
+    const turn = (n: number) => `${(["UD", "RL", "FB"][n % 3] as string)[randInt(2, rand)]}${["", "2", "'"][randInt(3, rand)]}`;
+    const sAfter = `${turn(nAxis)} ${turn(nAxis + 1 + randInt(2, rand))}`;
+    return { puzzle: "333", state: applyFaceAlg(bldState(c.bld), invertFaceAlg(sAfter)) as CubeState, sAfter };
   }
   const nPre = bAuf ? randInt(4, rand) : 0;
   const nPost = bAuf ? randInt(4, rand) : 0;

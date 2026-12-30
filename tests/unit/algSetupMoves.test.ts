@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bldMoves } from "@/lib/algs/bld";
 import { applyFtoScramble, ftoSolves, type FtoState } from "@/lib/algs/fto";
 import { nxnAfter, nxnCase, nxnSolves } from "@/lib/algs/nxn";
 import { applyPyraminxAlg, encodePyraminx } from "@/lib/algs/pyraminx";
@@ -23,6 +24,7 @@ function setsUp(set: AlgSet, c: AlgCase, sAlg: string): boolean {
     return JSON.stringify(applySquare1(applySquare1(solvedSquare1(), sq1Setup(sAlg)), sq1Setup(sSetup))) === JSON.stringify(solvedSquare1());
   }
   if (set.puzzle === "skewb") return skewbCase(`${sSetup} ${sAlg}`).join() === solvedSkewb().join();
+  if (set.puzzle === "bld") return JSON.stringify(nxnAfter(3, sSetup)) === JSON.stringify(nxnCase(3, bldMoves(c, sAlg)));
   const nSize = set.puzzle === "222" ? 2 : 3;
   return JSON.stringify(nxnAfter(nSize, sSetup)) === JSON.stringify(nxnCase(nSize, sAlg));
 }

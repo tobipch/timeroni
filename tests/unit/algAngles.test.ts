@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { bldMoves } from "@/lib/algs/bld";
 import { preTurns, shownAlg } from "@/lib/algs/check";
 import { barSide, decodeState, encodeState } from "@/lib/algs/cube";
 import { applyFtoScramble, ftoPre } from "@/lib/algs/fto";
-import { nxnAfter, nxnPre } from "@/lib/algs/nxn";
+import { nxnAfter, nxnCase, nxnPre, nxnSolvesExactly } from "@/lib/algs/nxn";
 import { applyPyraminxAlg, decodePyraminx, encodePyraminx, pyraminxStickers } from "@/lib/algs/pyraminx";
 import { A_ALG_SETS, caseSetup, cubeCaseState, getAlgSet, netCaseState, pyraminxCaseStickers, type AlgCase, type AlgSet } from "@/lib/algs/sets";
 import { setupMoves } from "@/lib/algs/setupMoves";
@@ -21,6 +22,7 @@ const A_SKEWB_BOTTOM = skewbCase("").flatMap((n, i) => (n === 5 ? [i] : []));
 /** Case held as in its picture, then the algorithm, nothing in front: the last turn missing, null = not solved. */
 function fromPicture(set: AlgSet, c: AlgCase, sAlg: string): string | null {
   if (set.puzzle === "333" || set.puzzle === "222") return lastTurn(set.sId, c.sState, sAlg);
+  if (set.puzzle === "bld") return nxnSolvesExactly(3, nxnCase(3, bldMoves(c, c.sBase)), bldMoves(c, sAlg)) ? "" : null;
   if (set.puzzle === "pyram") return ["", "U", "U'"].find((s) => encodePyraminx(applyPyraminxAlg(decodePyraminx(c.sState), `${sAlg} ${s}`) as ReturnType<typeof solvedPyraminx>) === S_PYRA_SOLVED) ?? null;
   if (set.puzzle === "fto") return ftoPre(applyFtoScramble(c.sSetup as string) ?? [], sAlg) === "" ? "" : null;
   if (set.puzzle === "555") return nxnPre(5, nxnAfter(5, c.sSetup as string), sAlg) === "" ? "" : null;

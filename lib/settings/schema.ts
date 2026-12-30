@@ -3,6 +3,7 @@ import { bldSpecSchema } from "../scramble/bldScrambles";
 import { stepSpecSchema } from "../scramble/stepSpec";
 import { A_THEME_IDS } from "./themes";
 import { goalsSchema } from "../goals/goals";
+import { bldTrainerSchema } from "../algs/bldScheme";
 import { learnStateSchema, N_MAX_NEW_PER_DAY } from "../algs/learn";
 
 /*
@@ -18,7 +19,7 @@ export const algEditsSchema = z.catch(
       Object.fromEntries(
         Object.entries(m)
           .filter((e): e is [string, string] => /^[a-z0-9]{2,8}:.{1,32}$/.test(e[0]) && typeof e[1] === "string" && e[1].trim().length > 0 && e[1].length <= 300)
-          .slice(0, 4000),
+          .slice(0, 8000),
       ),
     ),
   ),
@@ -110,6 +111,8 @@ export const settingsSchema = z.object({
   /** Alg Trainer, Learn: progress per case ("set:case") and new cases per day; synced, merged per case, in the backup. */
   algLearn: learnStateSchema,
   nLearnPerDay: z.catch(z.pipe(z.number().check(z.int()), z.transform(clamp(0, N_MAX_NEW_PER_DAY))), 2),
+  /** Alg Trainer, 3BLD sets: order of the buffers and own letters (lib/algs/bldScheme.ts); synced. */
+  bldTrainer: bldTrainerSchema,
   /** Record crowns (user request): NR / CR / WR crowns and pop-ups; the country from the WCA profile, or picked (ISO code). */
   bRecordCrowns: z.catch(z.boolean(), true),
   sRecordCountry: z.catch(z.string().check(z.regex(/^([A-Z]{2})?$/)), ""),
@@ -189,5 +192,5 @@ export const A_BACKGROUND_KEYS = ["nBgDim", "nBgBlur", "nBgCardOpacity", "bgScop
 const isSyncedKey = (sKey: (typeof A_GENERAL_KEYS)[number]): sKey is Exclude<(typeof A_GENERAL_KEYS)[number], "timerMode"> => sKey !== "timerMode";
 
 /** Settings that follow the user to other devices (General and Appearance; not device state). */
-export const A_SYNCED_KEYS = [...A_GENERAL_KEYS.filter(isSyncedKey), ...A_APPEARANCE_KEYS, "bldScrambleSpec", "stepScrambleSpec", "goals", "algEdits", "algLearn", "nLearnPerDay"] as const;
+export const A_SYNCED_KEYS = [...A_GENERAL_KEYS.filter(isSyncedKey), ...A_APPEARANCE_KEYS, "bldScrambleSpec", "stepScrambleSpec", "goals", "algEdits", "algLearn", "nLearnPerDay", "bldTrainer"] as const;
 

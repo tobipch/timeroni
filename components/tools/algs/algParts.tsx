@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronRightIcon } from "@/components/Icons";
+import { bldMoves } from "@/lib/algs/bld";
 import { shownAlg } from "@/lib/algs/check";
 import type { AlgCase, AlgSet } from "@/lib/algs/sets";
 import { setupMoves } from "@/lib/algs/setupMoves";
@@ -52,6 +53,16 @@ export function SetupLine({ set, c, sAlg, sClass, bQuestion = false }: { set: Al
       <span className="font-sans">Setup</span> {set.puzzle === "sq1" ? <SliceText sMoves={setupMoves(set, c, sAlg)} /> : setupMoves(set, c, sAlg)}
     </span>
   );
+  // 3BLD: a commutator is spelled out below it.
+  if (set.puzzle === "bld" && !bQuestion && /[:,]/.test(sAlg))
+    return (
+      <>
+        <span className={`mt-0.5 block font-mono break-words text-muted ${sClass}`} data-testid="alg-moves">
+          <span className="font-sans">Moves</span> {spelledOut(c, sAlg)}
+        </span>
+        {line}
+      </>
+    );
   if (set.puzzle !== "sq1" || bQuestion || sAlg.includes(",")) return line;
   return (
     <>
@@ -63,13 +74,16 @@ export function SetupLine({ set, c, sAlg, sClass, bQuestion = false }: { set: Al
   );
 }
 
-/** "T perm" for PLL, the case name elsewhere. */
-export const caseLabel = (set: AlgSet, sName: string) => (set.sId === "pll" ? `${sName} perm` : sName);
-/** In a section (Skewb EG2: "Pi U + skip"), a case is named by what follows the section's name. */
-export const shortName = (c: AlgCase) => (c.sSub && c.sName.startsWith(`${c.sSub} / `) ? c.sName.slice(c.sSub.length + 3) : c.sName);
+/** The turns of a 3BLD algorithm without the ones that only finish the cube. */
+export const spelledOut = (c: AlgCase, sAlg: string) => bldMoves({ ...c, bld: undefined }, sAlg);
+
+/** "T perm" for PLL, "UF AB" for 3BLD, the case name elsewhere. */
+export const caseLabel = (set: AlgSet, c: AlgCase) => c.bld?.sLabel ?? (set.sId === "pll" ? `${c.sName} perm` : c.sName);
+/** 3BLD: the target stickers. In a section (Skewb EG2: "Pi U + skip"), a case is named by what follows the section's name. */
+export const shortName = (c: AlgCase) => c.bld?.sPieces ?? (c.sSub && c.sName.startsWith(`${c.sSub} / `) ? c.sName.slice(c.sSub.length + 3) : c.sName);
 
 /** The group of a case ("Even", "Adjacent"), null where the case or the set is already named after it ("Sune 3"). */
-export const groupLabel = (set: AlgSet, c: AlgCase): string | null => (c.sGroup === set.sName || c.sName.startsWith(`${c.sGroup} `) ? null : c.sGroup);
+export const groupLabel = (set: AlgSet, c: AlgCase): string | null => (c.sGroup === set.sName || caseLabel(set, c).startsWith(`${c.sGroup} `) ? null : c.sGroup);
 
 /** The group beside a case's name (user request: seen at a glance wherever the algorithm shows). */
 export function GroupTag({ set, c }: { set: AlgSet; c: AlgCase }) {

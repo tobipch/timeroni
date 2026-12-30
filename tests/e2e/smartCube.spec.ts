@@ -170,6 +170,24 @@ test("Alg Trainer: the case scramble is followed with yellow on top, the first t
   await expect(tool.getByTestId("alg-reveal-moves")).toHaveText(new RegExp(`^Your turns \\((${nQuarter}|${nNoAuf})\\): ${aSolve[0]![0]}`));
 });
 
+test("Alg Trainer, 3BLD: white on top as on the timer, the solved cube stops", async ({ page }) => {
+  await fakeCube(page);
+  await openTimer(page);
+  await connect(page);
+  await openTool(page, /^Alg Trainer/);
+  const tool = page.getByTestId("alg-trainer");
+  await tool.getByRole("button", { name: "3BLD", exact: true }).click();
+  await tool.getByRole("button", { name: "Orozco", exact: true }).click();
+  await tool.getByRole("button", { name: /^Start/ }).click();
+  const scramble = tool.getByTestId("tracked-scramble");
+  await expect(scramble).toBeVisible({ timeout: 20_000 });
+  const sScramble = (await scramble.textContent()) ?? "";
+  await turn(page, sScramble);
+  await expect(tool.getByTestId("smart-cube-line")).toHaveText("Scrambled. Your first turn starts the timer.");
+  await turn(page, inverse(sScramble));
+  await expect(tool.getByTestId("alg-timer")).toHaveAttribute("data-phase", "result");
+});
+
 test("Linear FMC: every turn counts, a same-direction pair is one half turn", async ({ page }) => {
   await fakeCube(page);
   await openTimer(page);

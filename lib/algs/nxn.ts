@@ -171,6 +171,10 @@ export function nxnPre(nSize: number, st: NxnState, sAlg: string, goal: NxnGoal 
 
 export const nxnSolves = (nSize: number, st: NxnState, sAlg: string, goal: NxnGoal = "all", bD = false): boolean => nxnPre(nSize, st, sAlg, goal, bD) !== null;
 
+/** Solves the case as it is held, with nothing before or after it (a turned cube is fine). */
+export const nxnSolvesExactly = (nSize: number, st: NxnState, sAlg: string): boolean =>
+  isSolved(apply(st.map((s) => ({ ...s })), turnsOf(nSize, sAlg)), "all", half(nSize));
+
 /** A face as seen from outside (U from above with B at the top), row by row: the colour letters. */
 export function nxnFace(nSize: number, st: NxnState, sFace: Face): string {
   const M_VIEW: Record<Face, [Vec, Vec]> = {

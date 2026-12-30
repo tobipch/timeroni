@@ -152,7 +152,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   user's sheets) and "Your own": live check (`lib/algs/check.ts`: parse, then the algorithm must reach the
   set's goal from the case state up to AUF, with y / U pre-moves as the set allows), Save only when it solves,
   "Reset to default"; picking the default removes the edit. Edits live in the setting `algEdits` ("set:case" ->
-  algorithm, max 4000, Zod drops bad entries one by one), sync like the other settings and go into the
+  algorithm, max 8000, Zod drops bad entries one by one), sync like the other settings and go into the
   Timeroni backup (optional `algEdits`; import merges, the device's own edits win). The reveal after an attempt
   shows the edited algorithm with the tag "YOUR ALG"; TCP also shows the recognition note.
   Defaults of the old sets: the top-voted speedcubedb algorithm, deduplicated alternatives by votes (AUF / y
@@ -197,7 +197,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   for the scramble only). The Square-1 scramble types never contain two slices that cancel ("/ /"). Groups by slices of the
   default ("Up to 5 slices" = 63 cases chosen at the start and first in Learn, the sheet's advice). Sets
   with `aGroups` fold their cases by subgroup (`FoldedCases`): one list of 967 pictures is too long. Saved case
-  lists hold 2000 names (500 before, "All" would have been lost), `algEdits` and `algLearn` 4000 entries.
+  lists hold 2000 names (500 before, "All" would have been lost), `algEdits` and `algLearn` 4000 entries (8000 since the 3BLD sets).
 - **Square-1 EO, CP, EP** (user request 2026-12-24, from speedcubedb): Edge Orientation 7 cases, Corner Permutation 8,
   Edge Permutation 49, listed before PBL; data `lib/algs/data/sq1steps.ts`, written once from the three pages (the
   algorithms shown there, most voted first, plain turns). A case is the pair of layers up to turns: EO which edges
@@ -206,6 +206,28 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   puzzle; EP as PBL. Corrected against the site: the last turn of one 4-4 algorithm; EP names follow the PBL
   sheet, as the site's Ua / Ub change sides between its pages; "O- / W" and "Ua / Ub" there repeat another case and
   come from the sheet. The site's Parity page (5 cases) is not a set yet.
+- **Alg Trainer: 3BLD** (user requests 2026-12-30, "like Algfolded", full floating; choice: up to 4 algorithms per
+  case): puzzle "3BLD" after One Handed with five sets, `lib/algs/bld.ts` (cases, states), `notation.ts` (commutators):
+  - Corner comms (1008) and Edge comms (1760): every 3-cycle once. Without a buffer order that is everything there is;
+    the order only decides under which buffer (= group) and first letter (= fold) a case is listed. Label "UF AB":
+    buffer UF, first target A, second B. Parities (812): two corners and two edges, by corner buffer and edge swap.
+  - Orozco (38, corners, buffer UFR, helper UBR): "1st target X" = the commutator UFR X UBR, "2nd target X" = UFR
+    UBR X, from the corner data, and the two twists of the helper's own stickers. Its buffer does not follow the order.
+  - M2 (21, buffer DF): each target alone. The case is the target plus the M2 that is left (`sAfter`), so scramble +
+    algorithm + M2 = solved cube. No target UB: it is just M2. The M slice targets are as for the first of a pair.
+  - Case names (times, Learn, own algorithms) are BLDDB's keys, or the sticker for M2, so changing buffers or
+    letters loses nothing. "Buffers and letters" below the set list (`BldSettings.tsx`, setting `bldTrainer`, synced):
+    order per piece type, letters per sticker, default Speffz (`bldScheme.ts`).
+  - Own algorithms may be moves or commutators (`[A, B]`, `S: [A, B]`, chains with a dot) and must solve exactly this
+    case, no AUF. A commutator is spelled out in a "Moves" line.
+  - Scramble: the solver gives one fixed scramble per state and there is no AUF, so two random turns are put into the
+    state and added at the end (`joinTurns`). White on top, green in front, also with the smart cube.
+  - Data: BLDDB (github.com/nbwzx/blddb, GPL-3.0, credited in Help & About), sorted by the number of people who use an
+    algorithm; written by `scripts/gen-algs/bld.ts`, only the short notation as one text per set, moves are worked out
+    when shown. `algBld.test.ts` checks every algorithm with cubing.js. Sizes: 241 KB
+    of text, whole app 5.45 -> 5.69 MB on the device, about +60 KB download; each set is its own file, so other pages
+    load nothing more. Opening a set at 4x CPU slowdown takes 0.03 to 0.1 s (ZBLL 0.4 s). Learn progress of all 3639
+    cases is about 120 KB, 17 KB compressed.
 - **Learn mode** (Alg Trainer, tabs Train | Learn | Algs, user request and approved prototype 2026-12-23): spaced
   repetition per set. Rules in `lib/algs/learn.ts` (pure): level 0 to 5, next day after 0 / 1 / 3 / 7 / 14 / 30 days;
   "Knew it" +1, "Slow" keeps the level (at least 1), "Forgot" back to 0 and again in the same round; from level 4 a
@@ -404,7 +426,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   cube in the trainer's frame (yellow on top, green in front: the cube's U / D and R / L swap names; the store
   replays the turns since the cube was last solved when the frame changes, so switching between timer and
   trainer keeps the model), the first turn after it starts the timer, the case's goal stops it
-  (`lib/smartcube/goals.ts`, every goal up to a final U turn: PLL / ZBLL all solved, OLL F2L + top oriented,
+  (`lib/smartcube/goals.ts`, every goal up to a final U turn; 3BLD: solved, white on top: PLL / ZBLL all solved, OLL F2L + top oriented,
   COLL F2L + corners + EO, CMLL corners + both Roux blocks). The reveal also shows the turns made ("Your turns
   (n)", quarter turns as reported). A tap still stops; the cube has to be solved before the next scramble.
   Not built (algfolded): alg recognition, letter pair mode, pause, gestures.

@@ -17,6 +17,11 @@ export const M_ALG_SET_NAMES = {
   sq1cp: "CP",
   sq1ep: "EP",
   sq1pbl: "PBL",
+  bldc: "Corner comms",
+  blde: "Edge comms",
+  orozco: "Orozco",
+  m2: "M2",
+  bldpar: "Parities",
 } as const;
 
 /** Square-1 PBL, the cases chosen at the start: the sheet says to learn these first. */

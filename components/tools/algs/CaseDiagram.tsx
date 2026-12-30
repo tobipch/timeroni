@@ -197,7 +197,18 @@ function Sq1Layers({ sSet, sAlg, bTopOnly, nSize }: { sSet: AlgSet["sId"]; sAlg:
  * the other cube sets in full colour; Pyraminx, Skewb, 5x5 and FTO as nets; Square-1 as both layers, turned
  * as the algorithm shown (sAlg) needs them. Every listed algorithm fits the picture; an own one turns it.
  */
+function CaseLetters({ sText, nSize }: { sText: string; nSize: number }) {
+  const nFont = Math.min(nSize * 0.52, (nSize * 1.5) / Math.max(1, sText.length));
+  return (
+    <span className="flex shrink-0 items-center justify-center leading-none font-bold whitespace-nowrap" style={{ minWidth: nSize, height: nSize * 0.72, fontSize: nFont }} aria-hidden="true">
+      {sText}
+    </span>
+  );
+}
+
 export function CaseDiagram({ set, c, nSize = 64, sAlg = c.sAlg, bTopOnly = false }: { set: AlgSet; c: AlgCase; nSize?: number; sAlg?: string; bTopOnly?: boolean }) {
+  // 3BLD: the letters are the case; the head of a folded row says all in its name.
+  if (c.bld) return bTopOnly ? null : <CaseLetters sText={c.bld.sLetters} nSize={nSize} />;
   if (set.puzzle === "sq1") return <Sq1Layers sSet={set.sId} sAlg={sAlg} bTopOnly={bTopOnly} nSize={nSize} />;
   if (set.puzzle === "pyram") return <PyraminxNet aStickers={pyraminxCaseStickers(set, c, sAlg)} nSize={nSize} />;
   if (set.puzzle === "skewb") return <SkewbNet sState={netCaseState(set, c, sAlg)} nSize={nSize} />;

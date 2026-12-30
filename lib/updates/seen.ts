@@ -5,7 +5,7 @@
 import { dayKey } from "@/lib/stats/daily";
 
 /** Day of the newest entry in updates.ts that is not planned for later (a unit test keeps the two equal). */
-export const S_LATEST_UPDATE = "2026-12-29";
+export const S_LATEST_UPDATE = "2026-12-30";
 /** A day in updates.ts that comes out later (the recap); nobody sees it before. */
 export const S_PLANNED_UPDATE = "2026-12-31";
 

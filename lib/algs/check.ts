@@ -1,5 +1,7 @@
+import { bldMoves } from "./bld";
 import { ftoCase, ftoPre, parseFto } from "./fto";
-import { nxnCase, nxnPre, parseNxn, type NxnGoal } from "./nxn";
+import { expandAlg } from "./notation";
+import { nxnCase, nxnPre, nxnSolvesExactly, parseNxn, type NxnGoal } from "./nxn";
 import { applyPyraminxAlg, decodePyraminx, encodePyraminx } from "./pyraminx";
 import { parseSq1, sq1Solves, type Sq1Goal } from "./sq1";
 import { parseSkewb, skewbCase, skewbPre } from "./skewb";
@@ -56,7 +58,7 @@ const M_PRE = new Map<string, string>();
  * fit the picture), what an own algorithm needs. Its picture, scramble and set-up are turned by them.
  */
 export function preTurns(set: AlgSet, c: AlgCase, sAlg: string): string {
-  if (set.puzzle === "sq1" || c.aAlgs.includes(sAlg)) return "";
+  if (set.puzzle === "sq1" || set.puzzle === "bld" || c.aAlgs.includes(sAlg)) return "";
   const sKey = `${set.sId}:${c.sName}:${sAlg}`;
   const sPre = M_PRE.get(sKey) ?? casePre(set, c, sAlg) ?? "";
   M_PRE.set(sKey, sPre);
@@ -72,7 +74,7 @@ const coreOf = (sAlg: string) => sAlg.replace(/^([Uy](2'?|')? )+/, "");
  */
 export function shownAlg(set: AlgSet, c: AlgCase, sEdit: string | undefined): string {
   if (sEdit === undefined) return c.sAlg;
-  if (set.puzzle === "sq1" || set.puzzle === "fto" || c.aAlgs.includes(sEdit)) return sEdit;
+  if (set.puzzle === "sq1" || set.puzzle === "fto" || set.puzzle === "bld" || c.aAlgs.includes(sEdit)) return sEdit;
   return c.aAlgs.find((s) => coreOf(s) === coreOf(sEdit)) ?? sEdit;
 }
 
@@ -97,6 +99,11 @@ export function checkAlg(set: AlgSet, c: AlgCase, sAlg: string): AlgCheck {
     const parsed = parseFto(sAlg);
     if ("sBad" in parsed) return bad(parsed.sBad);
     bSolves = casePre(set, c, sAlg) !== null;
+  } else if (set.puzzle === "bld") {
+    // Blind there is no "up to a turn of the top": exactly this case, commutator notation allowed.
+    const read = expandAlg(sAlg);
+    if ("sBad" in read) return bad(read.sBad);
+    bSolves = nxnSolvesExactly(3, cached(set, c, () => nxnCase(3, bldMoves(c, c.sBase))), bldMoves(c, sAlg));
   } else {
     const parsed = parseNxn(nSizeOf(set), sAlg);
     if ("sBad" in parsed) return bad(parsed.sBad);

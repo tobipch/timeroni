@@ -61,6 +61,13 @@ export const A_UPDATES: readonly UpdateDay[] = [
     aItems: [{ icon: "card", area: "app", sName: "Your early days", sText: "Your first weeks with Timeroni as a short story, with a ticket to share. Tap the top row in Settings." }],
   },
   {
+    sDate: "2026-12-30",
+    aItems: [
+      { icon: "cube", area: "tools", sName: "3BLD in the Alg Trainer", sText: "Corner and edge commutators from every buffer, and parities, with your own letters. In Tools, under Alg Trainer: 3BLD." },
+      { icon: "target", area: "tools", sName: "M2 and Orozco", sText: "Practise the single targets of M2 for edges and Orozco for corners. In Tools, under Alg Trainer: 3BLD." },
+    ],
+  },
+  {
     sDate: "2026-12-29",
     aItems: [
       { icon: "plus", area: "tools", sName: "Weekly solves in your session", sText: 'Turn on "Add to my session" below a Weekly Competition event and choose the session. Every solve you send is kept there too.' },

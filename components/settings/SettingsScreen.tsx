@@ -130,6 +130,7 @@ const S_RESET = "my-2 self-start rounded-lg bg-surface-2 px-3 py-2 text-sm font-
 const A_LICENSES: readonly [string, string][] = [
   ["Recursive font", "SIL OFL 1.1"],
   ["cubing.js", "MPL-2.0 or GPL-3.0-or-later"],
+  ["BLDDB (Zixing Wang), 3BLD algorithms", "GPL-3.0"],
   ["FTO solver (Chen Shuang, cs0x7f)", "MIT"],
   ["Puzzle icons (cubing/icons)", "MIT"],
   ["Next.js, React, Zod, uqr", "MIT"],

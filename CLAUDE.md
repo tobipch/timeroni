@@ -59,7 +59,7 @@ components/stats/     StatsScreen, StatsCards (BEST | CURRENT), CompsimBlocks, S
 components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, useToolTimer (timer machine of every tool), SaveToSession ("Add to my session": Cube Battle, Weekly Competition), useScrambleForRoom (scramble of a Cube Battle round, with retry),
                       TimerOnlyTool, ScrambleOnlyTool, ScrambleGeneratorTool, CalculatorTool, RoomTimer (timer of the rooms
                       tools), useRoom (rooms polling, pause, actions), RoomParts (one-screen frame of the rooms tools); goals/ (GoalsTool),
-                      solver/ (SolverTool), algs/ (AlgTrainerTool, LearnView, algParts, CaseDiagram), LinearFmcTool (smart cube); versus/ (Versus, 2-4 players),
+                      solver/ (SolverTool), algs/ (AlgTrainerTool, LearnView, algParts, CaseDiagram, BldSettings), LinearFmcTool (smart cube); versus/ (Versus, 2-4 players),
                       battle/ (Cube Battle: BattleTool lobby, BattleRoom, Tournament (setup, bracket, match, podium), InviteSheet, useBattleRoom actions), prestige/ (Manchester Prestige: PrestigeTool
                       lobby, PrestigeRoom, StoryCard (hero, story sheets), SecretStory (ticket, title / lost screens, star strip, spirit popup), RoundResult (count the sum), HistorySheet, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts / artWallis.ts /
                       fxArt.ts scenes, sound.ts, usePrestigeRoom actions)
@@ -90,7 +90,8 @@ lib/solver/           firstSteps.ts (optimal cross / xcross / xxcross / eocross 
 lib/algs/             pll.ts (21 PLL cases), sets.ts (puzzles, sets, corner shapes, case setups), cube.ts (state codes,
                       AUF, top stickers), pyraminx.ts (moves, sticker model, net), skewb.ts, fto.ts, sq1.ts (Karnaukh notation), nxn.ts (5x5)
                       (models, set-ups, nets), check.ts (own algorithm check), data/*.ts (cases; *Algs.ts the
-                      alternatives), trainer.ts (device state per set, weighted pick), learn.ts (Learn mode: levels, due days, merge)
+                      alternatives; 3BLD written by scripts/gen-algs/bld.ts), bld.ts (3BLD cases: commutators, M2, Orozco, parities), bldScheme.ts
+                      (buffer order, letters), notation.ts (commutators -> moves), trainer.ts (device state per set, weighted pick), learn.ts (Learn mode: levels, due days, merge)
 lib/db/               schema.ts (Zod model), database.ts (Dexie schema versions), wal.ts (write-ahead log)
 lib/data/             dataStore.ts (local-first data layer), client.ts (singleton + useData hook)
 lib/export/           formats.ts (CSV, ODS, csTimer JSON, Timeroni backup), zip.ts (stored zip), run.ts,
@@ -129,7 +130,7 @@ lib/settings/         schema.ts (Zod model, no React; server-safe), settings.ts 
                       groups, migrations), storageKey.ts, themeScript.ts (pre-paint appearance override),
                       gradient.ts (static / dynamic gradient)
 scripts/              build-cubing.mjs + cubing entry files (smartcube-entry.ts: GAN / MoYu libraries), migrate.mjs (database migrations), move-db.mjs (Neon <-> MariaDB copy + verify), tutorial-shots.mjs (tool tutorial screenshots), gen-algs/ (Alg
-                      Trainer generator: search3.ts IDA*, gen.ts, write.ts, oll.ts)
+                      Trainer generator: search3.ts IDA*, gen.ts, write.ts, oll.ts, bld.ts)
 tests/unit/           Vitest (fake-indexeddb for the data layer; server tests on a real MariaDB via testDb.ts, TEST_DATABASE_URL)
 tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents; load.spec = 20k solves)
 ```
@@ -241,7 +242,7 @@ there (not here) in the same style. Add a new file and a row below for a new are
 - Phase 7 (settings and polish): done (2026-12-07). Gradient (accent) setting, font settings (preview,
   casualness, cursive), detailed time trend, no duplicate "Session 1" on new devices, accessibility
   check (axe WCAG 2.1 AA in both themes, `tests/e2e/a11y.spec.ts`), Manchester Prestige tool, Cube Battle tool,
-  theme presets and background image, Goals / Solver / Alg Trainer tools (PLL, OLL, COLL, ZBLL, CMLL, CLL, EG, L4E, Square-1 EO / CP / EP / PBL) and daily stats, FMC /
+  theme presets and background image, Goals / Solver / Alg Trainer tools (PLL, OLL, COLL, ZBLL, CMLL, CLL, EG, L4E, Square-1 EO / CP / EP / PBL, 3BLD) and daily stats, FMC /
   MultiBLD entry with event clock, empty room cleanup, record crowns, Help & About (privacy text for sync, record
   crowns and rooms; license list incl. the FTO solver's MIT notice). Left open on purpose (web limits): haptic
   intensity / type (only `vibrate`), "Show Previous Time" (iPad-only panel in CubeTime).

@@ -1,3 +1,4 @@
+import { bldMoves } from "./bld";
 import { preTurns } from "./check";
 import type { AlgCase, AlgSet } from "./sets";
 import { sq1Setup } from "./sq1";
@@ -21,7 +22,7 @@ export function setupMoves(set: AlgSet, c: AlgCase, sAlg: string): string {
   if (c.sSetup) return `${c.sSetup} ${preTurns(set, c, sAlg)}`.trim();
   if (set.puzzle === "sq1") return sq1Setup(sAlg, true);
   const bThirds = set.puzzle === "skewb" || set.puzzle === "pyram";
-  return sAlg
+  return (set.puzzle === "bld" ? bldMoves(c, sAlg) : sAlg)
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/\(cancel\)/gi, " ")
     .replace(/[()[\].]/g, " ")

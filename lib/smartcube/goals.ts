@@ -1,6 +1,6 @@
 /**
  * When an Alg Trainer case is done on a smart cube, in the trainer's frame (yellow on top, green in front;
- * the last layer is U). Every goal allows a final U turn (AUF); OLL, COLL and CMLL leave their open part.
+ * the last layer is U; 3BLD: white on top). Every goal allows a final U turn (AUF); OLL, COLL and CMLL leave their open part.
  */
 import { applyFaceTurn, solvedState, type CubeState } from "@/lib/scramble/subsets";
 
@@ -20,7 +20,16 @@ const allSolved: Goal = (state) => {
 };
 const f2l = (state: CubeState) => A_NOT_U_EDGES.every((n) => solvedPiece(state, "EDGES", n)) && A_D_CORNERS.every((n) => solvedPiece(state, "CORNERS", n));
 
+/** M2: done after the target's algorithm; the M2 that solves the cube may follow. */
+const solvedButM2: Goal = (state) => allSolved(state) || allSolved(applyFaceTurn(applyFaceTurn(state, "R", 2), "L", 2));
+
 const M_GOALS: Record<string, Goal> = {
+  // 3BLD: no AUF, exactly the solved cube.
+  bldc: allSolved,
+  blde: allSolved,
+  orozco: allSolved,
+  bldpar: allSolved,
+  m2: solvedButM2,
   pll: withAuf(allSolved),
   zbll: withAuf(allSolved),
   oll: (state) => f2l(state) && A_U.every((n) => state.EDGES.orientation[n] === 0 && state.CORNERS.orientation[n] === 0),

@@ -5,7 +5,7 @@ import { Modal } from "@/components/Modal";
 import { useDayStart } from "@/components/stats/useDayStart";
 import { useToolTimer } from "@/components/tools/useToolTimer";
 import { A_GAP_DAYS, askLater, inDays, known, learnDay, learnKey, learnPlan, learnQueue, N_LEARNED_LEVEL, N_MAX_NEW_PER_DAY, N_TOP_LEVEL, nextLevel, planned, rate, shown, type LearnEntry, type LearnItem, type LearnRating } from "@/lib/algs/learn";
-import type { AlgCase, AlgSet } from "@/lib/algs/sets";
+import { isFolded, type AlgCase, type AlgSet } from "@/lib/algs/sets";
 import { getServerSettings, getSettings, subscribeSettings, updateSettings, usePrecision } from "@/lib/settings/settings";
 import { formatMs } from "@/lib/timer/time";
 import { algOf, AlgText, caseLabel, FoldedCases, GroupLine, GroupTag, groupLabel, learnOrder, SetupLine, shortName, type Edits } from "./algParts";
@@ -58,9 +58,9 @@ export function LearnHome({ set, sSetKey, aCases, edits, onStart }: Props & { aC
   const S_STEP = "grid h-11 w-11 place-items-center text-2xl font-semibold text-accent-text disabled:opacity-30";
   const levelOf = (c: AlgCase) => settings.algLearn[learnKey(sSetKey, c.sName)]?.[0] ?? 0;
   const grid = (aIn: AlgCase[]) => (
-    <div className={`grid gap-2 ${set.aGroups ? "grid-cols-[repeat(auto-fill,minmax(92px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(76px,1fr))]"}`}>
+    <div className={`grid gap-2 ${isFolded(set) ? "grid-cols-[repeat(auto-fill,minmax(92px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(76px,1fr))]"}`}>
       {aIn.map((c) => (
-        <button key={c.sName} type="button" aria-label={caseLabel(set, c.sName)} className="flex flex-col items-center gap-1.5 rounded-xl bg-surface px-1 pt-2 pb-2.5" onClick={() => setOpen(c)} data-testid="learn-case">
+        <button key={c.sName} type="button" aria-label={caseLabel(set, c)} className="flex flex-col items-center gap-1.5 rounded-xl bg-surface px-1 pt-2 pb-2.5" onClick={() => setOpen(c)} data-testid="learn-case">
           <CaseDiagram set={set} c={c} nSize={52} sAlg={algOf(edits, set, c)} />
           <span className="flex flex-1 items-center text-center text-sm leading-tight font-semibold">{shortName(c)}</span>
           <GroupLine set={set} c={c} />
@@ -95,7 +95,7 @@ export function LearnHome({ set, sSetKey, aCases, edits, onStart }: Props & { aC
             </span>
           </div>
         </section>
-        {set.aGroups ? (
+        {isFolded(set) ? (
           <FoldedCases aCases={aCases} icon={(c) => <CaseDiagram set={set} c={c} nSize={36} bTopOnly />} side={(aIn) => `${aIn.filter((c) => levelOf(c) >= N_LEARNED_LEVEL).length} / ${aIn.length} learned`}>
             {grid}
           </FoldedCases>
@@ -129,7 +129,7 @@ function CaseSheet({ set, sSetKey, c, edits, entry, nToday, onClose }: Props & {
   const bLearned = entry !== undefined && entry[0] >= N_LEARNED_LEVEL;
   const bDue = entry !== undefined && entry[1] <= nToday;
   return (
-    <Modal sTitle={caseLabel(set, c.sName)} bOpen onClose={onClose}>
+    <Modal sTitle={caseLabel(set, c)} bOpen onClose={onClose}>
       <div className="flex flex-col items-center gap-3 text-center" data-testid="learn-sheet">
         <CaseDiagram set={set} c={c} nSize={120} sAlg={algOf(edits, set, c)} />
         <GroupTag set={set} c={c} />
@@ -223,7 +223,7 @@ function NewCard({ set, c, edits, top, onSeen }: Omit<Props, "sSetKey"> & { c: A
         <div>
           <p className="text-[15px] text-muted [@media(max-height:500px)]:hidden">New case</p>
           <div className="flex flex-wrap items-center justify-center gap-x-2">
-            <h2 className="text-[28px] leading-tight font-bold">{caseLabel(set, c.sName)}</h2>
+            <h2 className="text-[28px] leading-tight font-bold">{caseLabel(set, c)}</h2>
             <GroupTag set={set} c={c} />
           </div>
         </div>
@@ -282,7 +282,7 @@ function AskCard({ set, c, edits, top, nLevel, onRate }: Omit<Props, "sSetKey"> 
             <div className="flex flex-col gap-4">
               <div>
                 <div className="flex flex-wrap items-center justify-center gap-x-2">
-                  <h2 className="text-[28px] leading-tight font-bold">{caseLabel(set, c.sName)}</h2>
+                  <h2 className="text-[28px] leading-tight font-bold">{caseLabel(set, c)}</h2>
                   <GroupTag set={set} c={c} />
                 </div>
                 {answer.nMs !== null && (
@@ -370,7 +370,7 @@ function DoneToday({ set, sSetKey, aCases, edits, aDone, onBack }: { edits: Edit
                 <li key={s} className="flex min-h-14 items-center gap-3 border-t border-muted/20 first:border-t-0">
                   <CaseDiagram set={set} c={c} nSize={34} sAlg={algOf(edits, set, c)} />
                   <span className="flex min-w-0 flex-col">
-                    <b className="truncate">{c.sName}</b>
+                    <b className="truncate">{caseLabel(set, c)}</b>
                     <span className="truncate text-xs text-muted">{groupLabel(set, c)}</span>
                   </span>
                   <Dots nLevel={entry?.[0] ?? 0} />
