@@ -203,6 +203,10 @@ the next solve closes it), else one quiet line under the time. No setting. The s
   `timeroni.nextScrambles.v1`, the 20 keys used last). The next app start, tab return or session switch shows it at
   once; cubing.js loads and searches the one after it in the background (before: 1.6 s for 3x3, 4.4 s for 4x4 at
   4x CPU). Taking a scramble removes it, also for other tabs, so none is shown twice.
+  Reserve (2026-12-30): with the stock full, one scramble each for up to 6 other sessions with a slow event (`lib/scramble/reserve.ts`:
+  4x4, 4BLD, Square-1, FTO, FMC, relay; pinned first) is searched the same way, a failing key once. Switching to such a session
+  showed "Generating scramble..." for up to 2.2 s (4x4) before. Scramble Only, Versus, Linear FMC and Cube Battle take from the same
+  store (`toolStash`), but leave the timer's shown scramble alone and do not fill the stock.
   With one scramble in stock, a second one right after opening the app (skip, short solve, reload) still waited for
   the search to start up: 3x3 1.4 s, 4x4 3.2 s at 4x CPU; with three it is there at once.
 - The scramble on the screen stays until it is solved or skipped (bug hunt 2026-12-23: a tab switch, a reload or a

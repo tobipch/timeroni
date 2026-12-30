@@ -1,6 +1,7 @@
 import { cube2x2x2, cube3x3x3 } from "cubing/puzzles";
 import { describe, expect, it } from "vitest";
 import { A_COLOURS, formatMoves, M_SOLVER_STEPS, parseMoves, rotateMoves, solveStep, type Move, type StepId } from "@/lib/solver/firstSteps";
+import { solveRow } from "@/lib/solver/solveRow";
 
 type Orbit = { pieces: number[]; orientation: number[] };
 type Orbits = { EDGES: Orbit; CORNERS: Orbit };
@@ -129,4 +130,17 @@ describe("solver: first steps", () => {
       }
     }
   }, 60_000);
+});
+
+describe("one line of the result list (worker)", () => {
+  it("answers like the solver itself, for 3x3 and FTO", () => {
+    const direct = solveStep(parseMoves("R U F2 L'") ?? [], "cross", "white");
+    expect(solveRow({ sMoves: "R U F2 L'", step: "cross", colour: "white" })).toEqual({ colour: "white", sRotation: direct.sRotation, sMoves: formatMoves(direct.aMoves), nMoves: direct.aMoves.length });
+    const fto = solveRow({ sMoves: "R U L", step: "center", colour: "white" });
+    expect(fto).toMatchObject({ colour: "white", sRotation: "" });
+    expect(fto.sFace).toBeTruthy();
+    // Nonsense is a solved puzzle, not a crash of the worker.
+    expect(solveRow({ sMoves: "?", step: "cross", colour: "white" }).nMoves).toBe(0);
+    expect(solveRow({ sMoves: "?", step: "center", colour: "white" }).nMoves).toBe(0);
+  });
 });

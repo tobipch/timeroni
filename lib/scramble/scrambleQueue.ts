@@ -41,6 +41,9 @@ export class ScrambleQueue {
   private nRetry = 0;
   private bPaused = false;
   private bRefillPlanned = false;
+  /** Queue keys that get one scramble in advance once the shown event's stock is full. */
+  private aReserve: readonly string[] = [];
+  private bReserveBusy = false;
   private listeners = new Set<() => void>();
 
   // Wrapped: called as this.schedule(), a bare setTimeout would get the queue as `this`, which Safari rejects.
@@ -98,6 +101,12 @@ export class ScrambleQueue {
     this.load(null);
   }
 
+  /** Keys (other sessions) whose first scramble should not wait for the search; each is tried once. */
+  setReserve(aKeys: readonly string[]): void {
+    this.aReserve = aKeys;
+    this.maybePrefetch();
+  }
+
   pause(): void {
     this.bPaused = true;
   }
@@ -152,14 +161,45 @@ export class ScrambleQueue {
     );
   }
 
-  /** Fills the stock one search at a time, with pauses (without a stash the one prefetched scramble is enough). */
+  /** The next key of the reserve without a scramble to start with. */
+  private takeReserveKey(): string | null {
+    const { stash } = this;
+    const sKey = stash ? this.aReserve.find((s) => s !== this.eventId && stash.count(s) === 0 && stash.shown(s) === null) : undefined;
+    // Not again if it fails or cannot be stored: that would search forever.
+    if (sKey !== undefined) this.aReserve = this.aReserve.filter((s) => s !== sKey);
+    return sKey ?? null;
+  }
+
+  private async prepareReserve(sKey: string): Promise<void> {
+    this.bReserveBusy = true;
+    try {
+      this.stash?.put(sKey, await this.generate(sKey));
+    } catch {
+      // Only a head start: opening that session searches again and reports a failure.
+    }
+    this.bReserveBusy = false;
+    this.maybePrefetch();
+  }
+
+  /**
+   * Fills the stock one search at a time, with pauses (without a stash the one prefetched scramble is enough),
+   * then the reserve.
+   */
   private planRefill(): void {
-    if (this.bRefillPlanned || !this.prefetch?.bStashed || (this.stash?.count(this.eventId) ?? N_STOCK) >= N_STOCK) return;
+    if (this.bRefillPlanned || this.bReserveBusy || !this.prefetch?.bStashed) return;
+    const bFull = (this.stash?.count(this.eventId) ?? N_STOCK) >= N_STOCK;
+    if (bFull && this.aReserve.length === 0) return;
     this.bRefillPlanned = true;
     this.schedule(() => {
       this.bRefillPlanned = false;
       // Used, switched or paused meanwhile: advance(), setEvent() and resume() search and plan again.
       if (this.bPaused || !this.prefetch?.bStashed) return;
+      if ((this.stash?.count(this.eventId) ?? N_STOCK) >= N_STOCK) {
+        const sKey = this.takeReserveKey();
+        if (sKey !== null) void this.prepareReserve(sKey);
+        else this.aReserve = [];
+        return;
+      }
       this.prefetch = null;
       this.maybePrefetch();
     }, N_REFILL_DELAY_MS);

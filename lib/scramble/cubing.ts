@@ -9,11 +9,13 @@ import { randomPyraminxState, type PyraminxState } from "./pyraminx";
 import { randomSkewbWalk } from "./skewb";
 import { randomMegaminxState, type MegaminxState } from "./megaminx";
 import type { LayerVariant } from "@/lib/solver/firstSteps";
+import type { SolverQuery, SolverRow } from "@/lib/solver/solveRow";
 import { M_3X3_PART, parityPrefix } from "./bigCube";
 import { randomBldState } from "./bldScrambles";
 import { easyCrossState, M_SUBSETS, random2gllState, random2x2State, randomSubsetState, type CubeState, type Subset2x2Id } from "./subsets";
 import { longScramble2x2, scramble2x2 } from "./solve2x2";
 import { joinRelay, relayParts } from "./relay";
+import { toolStash } from "./scrambleStash";
 
 /*
  * cubing.js is bundled separately with esbuild (scripts/build-cubing.mjs) and
@@ -58,34 +60,52 @@ function loadOnce<T>(get: () => Promise<T> | null, set: (p: Promise<T> | null) =
 }
 
 const S_SOLVER_WORKER_URL = "/vendor/cubing/solver-worker.js";
-let worker: Worker | null = null;
-let nNextRequest = 0;
-const M_PENDING = new Map<number, { resolve: (s: string) => void; reject: (e: Error) => void }>();
+type WorkerRequest = { sKind: "square1" | "fto" | "steps"; sType: string } | { sKind: "solve"; query: SolverQuery };
 
-/** Square-1 and FTO types and the searched step scrambles (sType: the queue key): their solvers need up to seconds, so they run in a module worker. */
-function workerScramble(sKind: "square1" | "fto" | "steps", sType: string): Promise<string> {
-  if (!worker) {
+let nNextRequest = 0;
+
+/** The solver worker, started on the first request; T is what its requests answer. */
+class SolverWorker<T> {
+  private worker: Worker | null = null;
+  private mPending = new Map<number, { resolve: (result: T) => void; reject: (e: Error) => void }>();
+
+  ask(request: WorkerRequest): Promise<T> {
+    this.worker ??= this.start();
+    const { worker } = this;
+    const nId = nNextRequest++;
+    return new Promise((resolve, reject) => {
+      this.mPending.set(nId, { resolve, reject });
+      worker.postMessage({ nId, ...request });
+    });
+  }
+
+  private start(): Worker {
     const created = new Worker(S_SOLVER_WORKER_URL, { type: "module" });
-    created.onmessage = (event: MessageEvent<{ nId: number; sScramble?: string; sError?: string }>) => {
-      const pending = M_PENDING.get(event.data.nId);
-      M_PENDING.delete(event.data.nId);
-      if (event.data.sScramble !== undefined) pending?.resolve(event.data.sScramble);
+    created.onmessage = (event: MessageEvent<{ nId: number; result?: T; sError?: string }>) => {
+      const pending = this.mPending.get(event.data.nId);
+      this.mPending.delete(event.data.nId);
+      if (event.data.result !== undefined) pending?.resolve(event.data.result);
       else pending?.reject(new Error(event.data.sError ?? "Solver worker failed"));
     };
     created.onerror = (event) => {
       // A broken worker fails every open request; the next request starts a new one.
-      for (const pending of M_PENDING.values()) pending.reject(new Error(event.message || "Solver worker failed"));
-      M_PENDING.clear();
-      worker = null;
+      for (const pending of this.mPending.values()) pending.reject(new Error(event.message || "Solver worker failed"));
+      this.mPending.clear();
+      this.worker = null;
     };
-    worker = created;
+    return created;
   }
-  const nId = nNextRequest++;
-  return new Promise((resolve, reject) => {
-    M_PENDING.set(nId, { resolve, reject });
-    worker?.postMessage({ nId, sKind, sType });
-  });
 }
+
+const scrambleWorker = new SolverWorker<string>();
+/** Of its own: a scramble search of seconds must not hold up the Solver tool, nor the other way round. */
+const solveWorker = new SolverWorker<SolverRow>();
+
+/** Square-1 and FTO types and the searched step scrambles (sType: the queue key): their solvers need up to seconds, so they run in a module worker. */
+const workerScramble = (sKind: "square1" | "fto" | "steps", sType: string): Promise<string> => scrambleWorker.ask({ sKind, sType });
+
+/** Solver tool: the shortest solution of a step for one colour. */
+export const solveInWorker = (query: SolverQuery): Promise<SolverRow> => solveWorker.ask({ sKind: "solve", query });
 
 /** A 2x2x2 scramble in R, U, F; random states (WCA, "Optimal") get 11 moves as WCA scrambles, the cases their shortest. */
 function random2x2Scramble(sId: Subset2x2Id): string {
@@ -155,6 +175,11 @@ export async function generateScramble(sKey: string): Promise<string> {
   // MultiBLD attempts are made of 3BLD scrambles (one per cube).
   const alg = await mod.randomScrambleForEvent(sEvent === "333mbf" ? "333bf" : sEvent);
   return alg.toString();
+}
+
+/** For the tools: one prepared by the timer if there is any (it is used up), else a new search. */
+export async function preparedScramble(sKey: string): Promise<string> {
+  return toolStash.take(sKey) ?? generateScramble(sKey);
 }
 
 export function loadTwisty(): Promise<TwistyModule> {

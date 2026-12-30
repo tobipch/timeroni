@@ -99,6 +99,9 @@ describe("tournament rules", () => {
     const one = addCupResult(withScramble, "p1", at, 9000);
     expect(addCupResult(one, "p1", at, 1)).toBe(one);
     expect(addCupResult(one, "p4", { ...at, nSolve: 2 }, 1)).toBe(one);
+    // The last result of a solve brings the scramble of the next one along; without it the players send one.
+    expect(addCupResult(one, "p4", at, 8000).aRounds[0]?.[0]).toMatchObject({ nSolve: 2, sScramble: null });
+    expect(addCupResult(one, "p4", at, 8000, "F2").aRounds[0]?.[0]).toMatchObject({ nSolve: 2, sScramble: "F2" });
   });
 
   it("hides the other one's time and foreign scrambles", () => {

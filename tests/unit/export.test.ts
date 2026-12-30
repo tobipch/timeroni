@@ -205,11 +205,11 @@ describe("phases", () => {
     expect(sessionCsv(exported("S", [{ timeMs: 1000 }])).split("\r\n")[0]).toBe("Time,Penalty,Comment,Scramble,Date");
   });
 
-  it("csTimer JSON appends the split points newest first and reads back as the same phases", () => {
+  it("csTimer JSON appends the split points newest first and reads back as the same phases", async () => {
     const raw = JSON.parse(csTimerJson([multi()])) as { session1: unknown[][] };
     expect(raw.session1[0]?.[0]).toEqual([0, 40000, 25000, 10000]);
     expect(raw.session1[1]?.[0]).toEqual([0, 9000]);
-    const parsed = parseImport(csTimerJson([multi()]));
+    const parsed = await parseImport(csTimerJson([multi()]));
     if (parsed.format !== "cstimer") throw new Error("not csTimer");
     expect(parsed.sessions[0]?.solves.map((s) => s.phasesMs)).toEqual([[10000, 25000, 40000], undefined]);
   });

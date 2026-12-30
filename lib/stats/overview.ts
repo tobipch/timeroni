@@ -96,13 +96,29 @@ const N_MIN_FASTER = 1;
 const N_NEAR_MS = 100;
 const N_MIN_WAIT = 10;
 
+const isSpace = (nCode: number): boolean => nCode === 32 || (nCode >= 9 && nCode <= 13) || nCode === 160;
+
 /** Face turns, rotations, clock and Square-1 moves of a scramble text. */
 export function countMoves(sScramble: string): number {
   // Line by line: a relay has a labelled line ("2x2: R U") per puzzle, "3x3 #1: F" for repeated ones.
-  return sScramble.split("\n").reduce((n, sLine) => {
-    const sMoves = sLine.slice(sLine.indexOf(":") + 1);
+  return sScramble.split("\n").reduce((nSum, sLine) => {
+    const nFrom = sLine.indexOf(":") + 1;
     // Square-1: "(1,0)/ (3,-3)/" = one move per pair and per slash.
-    return n + [...sMoves.matchAll(sMoves.includes("(") ? /[(/]/g : /\S+/g)].length;
+    const bSquare1 = sLine.includes("(", nFrom);
+    // Character by character: the account page counts every stored scramble, a regular expression takes several times longer.
+    let n = 0;
+    let bInMove = false;
+    for (let i = nFrom; i < sLine.length; i++) {
+      const nCode = sLine.charCodeAt(i);
+      if (bSquare1) {
+        if (nCode === 40 || nCode === 47) n++;
+      } else {
+        const bMove = !isSpace(nCode);
+        if (bMove && !bInMove) n++;
+        bInMove = bMove;
+      }
+    }
+    return nSum + n;
   }, 0);
 }
 

@@ -24,6 +24,9 @@ const cupPlace = {
   nIndex: z.number().check(z.int(), z.gte(0), z.lt(N_CUP_MAX_PLAYERS)),
   nSolve: z.number().check(z.int(), z.gte(1)),
 };
+/** With a result: the scramble this device has ready, for the next round if the result finishes this one. */
+const nextSchema = z.object({ event: eventSchema, scramble: scrambleSchema });
+export type CbNextScramble = z.infer<typeof nextSchema>;
 const openRound = { nRound: z.number().check(z.int(), z.gte(1)) };
 
 export const cbRequestSchema = z.discriminatedUnion("action", [
@@ -32,7 +35,7 @@ export const cbRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("poll"), ...inRoom, ...known }),
   /** The scramble of the open round: the first one sent counts (every device then shows it). */
   z.object({ action: z.literal("scramble"), ...inRoom, ...known, ...openRound, event: eventSchema, scramble: scrambleSchema }),
-  z.object({ action: z.literal("submit"), ...inRoom, ...known, ...openRound, ms: msSchema }),
+  z.object({ action: z.literal("submit"), ...inRoom, ...known, ...openRound, ms: msSchema, next: z.optional(nextSchema) }),
   /** Everyone switches to another event: the open round starts over with a new scramble. */
   z.object({ action: z.literal("event"), ...inRoom, ...known, event: eventSchema }),
   /** Battle (fastest wins) or together (the sum of everyone's times): for everyone, from the open round on. */
@@ -42,7 +45,7 @@ export const cbRequestSchema = z.discriminatedUnion("action", [
   /** Everyone who is in the room now takes part. */
   z.object({ action: z.literal("cupStart"), ...inRoom, ...known, nTo: cupWinsSchema, draw: z.enum(A_CUP_DRAWS) }),
   z.object({ action: z.literal("cupScramble"), ...inRoom, ...known, ...cupPlace, scramble: scrambleSchema }),
-  z.object({ action: z.literal("cupSubmit"), ...inRoom, ...known, ...cupPlace, ms: msSchema }),
+  z.object({ action: z.literal("cupSubmit"), ...inRoom, ...known, ...cupPlace, ms: msSchema, next: z.optional(nextSchema) }),
   /** Ends a tournament (also a finished one): back to its settings, for everyone. */
   z.object({ action: z.literal("cupEnd"), ...inRoom, ...known, nId: z.number().check(z.int(), z.gte(1)) }),
   z.object({ action: z.literal("leave"), ...inRoom, ...known, target: z.optional(pidSchema) }),

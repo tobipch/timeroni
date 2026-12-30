@@ -68,6 +68,20 @@ describe("Cube Battle server", () => {
     expect(state(await send(db, { action: "submit", ...A, code: sCode, nRound: 1, ms: 5000 })).aSubmitted).toEqual([]);
   });
 
+  it("the scramble that comes with the last result opens the next round, unless it is for another event or the old one", async () => {
+    const db = await serverDb();
+    const sCode = await room(db);
+    const submit = (p: typeof A, nRound: number, next?: { event: "333" | "222"; scramble: string }) => send(db, { action: "submit", ...p, code: sCode, nRound, ms: 9000, next });
+    // Not the last result: nothing changes for the open round.
+    expect(state(await submit(B, 1, { event: "333", scramble: "B2" })).sScramble).toBe("R U R'");
+    expect(state(await submit(A, 1, { event: "333", scramble: "F2" }))).toMatchObject({ nRound: 2, sScramble: "F2" });
+    await submit(A, 2);
+    expect(state(await submit(B, 2, { event: "222", scramble: "U2" }))).toMatchObject({ nRound: 3, sScramble: null });
+    state(await send(db, { action: "scramble", ...A, code: sCode, nRound: 3, event: "333", scramble: "L2" }));
+    await submit(A, 3);
+    expect(state(await submit(B, 3, { event: "333", scramble: "L2" }))).toMatchObject({ nRound: 4, sScramble: null });
+  });
+
   it("together mode: set at creation or switched by anyone, kept with every round", async () => {
     const db = await serverDb();
     const created = state(await send(db, { action: "create", ...A, name: "Anna", mode: "team" }));

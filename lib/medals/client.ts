@@ -3,6 +3,7 @@ import * as z from "zod/mini";
 import { N_LEARNED_LEVEL } from "@/lib/algs/learn";
 import { getDataStore } from "@/lib/data/client";
 import type { Session, Solve } from "@/lib/db/schema";
+import { nextTask } from "@/lib/platform/slices";
 import { pastRecordsFor, useRecords } from "@/lib/records/client";
 import type { RegionRecords } from "@/lib/records/records";
 import { getServerSettings, getSettings, subscribeSettings, type Settings } from "@/lib/settings/settings";
@@ -133,10 +134,17 @@ export async function checkMedals(solve: Solve, records: RegionRecords | null, n
   const aWeeks = storedWeeks();
   // Records that arrived, learned cases and weekly places upgrade medals too, but not because of this solve.
   const sOther = `${learnedCount(settings)}|${settings.nDayStartHour}|${JSON.stringify(aWeeks)}`;
-  const build = (aSolves: Solve[]) => buildMedals(aSolves, sessions, summarizeDays(aSolves, settings.nDayStartHour), records, aWeeks);
+  // In parts: together they would hold up the next attempt with many solves.
+  const build = async (aSolves: Solve[]) => {
+    const mDays = summarizeDays(aSolves, settings.nDayStartHour);
+    await nextTask();
+    const aGroups = buildMedals(aSolves, sessions, mDays, records, aWeeks);
+    await nextTask();
+    return aGroups;
+  };
   const aAll = [...others.aSolves, ...solves];
-  const aBefore = (last?.records === records && last.sOther === sOther ? last.aGroups : null) ?? build(aAll.filter((s) => s.id !== solve.id));
-  const aAfter = build(aAll);
+  const aBefore = (last?.records === records && last.sOther === sOther ? last.aGroups : null) ?? (await build(aAll.filter((s) => s.id !== solve.id)));
+  const aAfter = await build(aAll);
   last = { records, sOther, aGroups: aAfter };
   return upgradedMedals(aBefore, aAfter);
 }

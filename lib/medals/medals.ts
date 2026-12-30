@@ -109,6 +109,16 @@ const N_FAST_EVENT = 1000;
 function isBelievable(event: EventId, aValues: readonly (number | null)[], i: number, nWorld: number | undefined): boolean {
   const nValue = aValues[i] as number;
   if (nWorld !== undefined && nValue < nWorld / 2) return false;
+  // Nearly every solve: at least three neighbours are not much slower, so it cannot be a slip (no sorting needed).
+  let nAround = 0;
+  let nNear = 0;
+  for (let j = Math.max(0, i - N_AROUND); j <= i + N_AROUND && j < aValues.length; j++) {
+    const n = aValues[j];
+    if (j === i || n === null || n === undefined) continue;
+    nAround++;
+    if (n * 0.6 <= nValue) nNear++;
+  }
+  if (nAround >= N_MIN_AROUND && nNear >= 3) return true;
   const aAround = [...aValues.slice(Math.max(0, i - N_AROUND), i), ...aValues.slice(i + 1, i + 1 + N_AROUND)].filter((n) => n !== null).sort((a, b) => a - b);
   const nMedian = aAround[aAround.length >> 1];
   // Values are hundredths.

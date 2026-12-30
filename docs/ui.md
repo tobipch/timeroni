@@ -66,6 +66,8 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   a saved solve, only while the timer stands still, the medals with and without it are compared (`checkMedals`; the
   other sessions' solves are read once) and an upgrade shows as a pop-up after the record and goal pop-ups. The code is
   loaded only with the setting on.
+  Speed (2026-12-30): the card is worked out 0.1 s after the rest of the account page is shown; the page keeps its last overview
+  for 10 minutes (`AccountPage`, dropped by any new solve or change).
 - **"Your early days"** (recap, user request 2026-12-27, approved prototype; `lib/recap/`, `components/recap/`): out on
   31 December 2026 by the device's date (`S_RECAP_DAY`), for everyone with 10 solves in the early days (from the launch,
   29 November, to the end of 31 December; with an imported history from before that, from the first session on). Until

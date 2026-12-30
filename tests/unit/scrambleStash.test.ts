@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
-import { N_STOCK, scrambleStash } from "@/lib/scramble/scrambleStash";
+import { reserveKeys } from "@/lib/scramble/reserve";
+import { N_STOCK, scrambleStash, toolStash } from "@/lib/scramble/scrambleStash";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 let mStorage: Map<string, string>;
@@ -207,5 +208,69 @@ describe("ScrambleQueue with a stash", () => {
     await flush();
     queue.advance();
     expect(shown(queue)).toBe("333-2");
+  });
+});
+
+describe("reserve for other sessions", () => {
+  function queueWithReserve(generate: (s: string) => Promise<string>) {
+    const aScheduled: (() => void)[] = [];
+    const queue = new ScrambleQueue(generate, "333", (fn) => aScheduled.push(fn), scrambleStash);
+    const runAll = async () => {
+      for (let i = 0; i < 20 && aScheduled.length > 0; i++) {
+        aScheduled.shift()?.();
+        await flush();
+      }
+    };
+    return { queue, aScheduled, runAll };
+  }
+
+  it("prepares one scramble per key once the own stock is full, and that session starts with it", async () => {
+    const generate = generator();
+    const { queue, runAll } = queueWithReserve(generate);
+    scrambleStash.put("sq1", "kept");
+    queue.setReserve(["333", "444", "sq1", "fto"]);
+    queue.start();
+    await flush();
+    expect(generate.mock.calls.every(([s]) => s === "333")).toBe(true);
+    await runAll();
+    expect(scrambleStash.count("333")).toBe(N_STOCK);
+    expect(generate.mock.calls.map(([s]) => s).filter((s) => s !== "333")).toEqual(["444", "fto"]);
+    expect(["444", "sq1", "fto"].map((s) => scrambleStash.count(s))).toEqual([1, 1, 1]);
+    queue.setEvent("444");
+    expect(queue.getSnapshot()).toMatchObject({ status: "ready", eventId: "444" });
+  });
+
+  it("tries a failing key once and does not search while paused", async () => {
+    const generate = vi.fn((sKey: string) => (sKey === "444" ? Promise.reject(new Error("no")) : Promise.resolve(`${sKey}-${Math.random()}`)));
+    const { queue, aScheduled, runAll } = queueWithReserve(generate);
+    queue.start();
+    await flush();
+    await runAll();
+    queue.setReserve(["444", "fto"]);
+    queue.pause();
+    await runAll();
+    expect(generate.mock.calls.some(([s]) => s === "444")).toBe(false);
+    queue.resume();
+    await runAll();
+    expect(generate.mock.calls.map(([s]) => s).filter((s) => s !== "333")).toEqual(["444", "fto"]);
+    expect(aScheduled).toEqual([]);
+  });
+
+  it("picks the slow events of the other sessions, pinned ones first", () => {
+    const s = (id: string, event: string, more: object = {}) => ({ id, event, type: "standard", ...more }) as Parameters<typeof reserveKeys>[0][number];
+    const settings = { bldScrambleSpec: "", stepScrambleSpec: "" } as unknown as Parameters<typeof reserveKeys>[2];
+    const aSessions = [s("a", "444"), s("b", "333"), s("c", "sq1"), s("d", "sq1"), s("e", "fto", { bPinned: true }), s("f", "444bf", { type: "timeronly" }), s("g", "333fm", { type: "compsim" })];
+    expect(reserveKeys(aSessions, "a", settings)).toEqual(["fto", "sq1", "333fm"]);
+  });
+
+  it("tools use the prepared scrambles but leave the timer's shown one alone", () => {
+    scrambleStash.setShown("444", "on the timer");
+    scrambleStash.put("444", "next");
+    expect(toolStash.shown("444")).toBeNull();
+    toolStash.setShown("444", "in the tool");
+    expect(scrambleStash.shown("444")).toBe("on the timer");
+    expect(toolStash.count("444")).toBe(N_STOCK);
+    expect(toolStash.take("444")).toBe("next");
+    expect(toolStash.take("444")).toBeNull();
   });
 });

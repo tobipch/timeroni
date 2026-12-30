@@ -86,7 +86,7 @@ lib/records/          Record crowns: countries.ts (WCA countries / continents), 
                       past.ts (beaten records, for the medals), client.ts (device cache, useRecords); app/api/records (WCA API proxy)
 lib/goals/            goals.ts (Zod model in the settings, progress, titles), client.ts (today's solves, announce once)
 lib/solver/           firstSteps.ts (optimal cross / xcross / xxcross / eocross / first block / 2x2x2 / 2x2x3 /
-                      eoline, 2x2 face / layer; tables + IDA*), ftoSteps.ts (FTO first center, + triple, first block)
+                      eoline, 2x2 face / layer; tables + IDA*), ftoSteps.ts (FTO first center, + triple, first block), solveRow.ts (one result line, runs in the worker)
 lib/algs/             pll.ts (21 PLL cases), sets.ts (puzzles, sets, corner shapes, case setups), cube.ts (state codes,
                       AUF, top stickers), pyraminx.ts (moves, sticker model, net), skewb.ts, fto.ts, sq1.ts (Karnaukh notation), nxn.ts (5x5)
                       (models, set-ups, nets), check.ts (own algorithm check), data/*.ts (cases; *Algs.ts the
@@ -119,10 +119,10 @@ lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, use
                       server, cubing.js in Node), wca.ts (WCA API), battle.ts (Cube Battle rooms), rooms.ts (shared room model: join, poll, leave, results,
                       round close, sweep), roomRoute.ts (shared POST handler of the rooms APIs), env.ts, clientIp.ts (hashed IP for rate limits), roomLimits.ts,
                       db/schema.ts (Drizzle, MariaDB), db/client.ts (mysql2 pool, strict sql_mode); migrations in drizzle/
-lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), scrambleStash.ts (shown and next scramble kept for the next start), multiStash.ts (MultiBLD attempt), batch.ts (generator),
+lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), scrambleStash.ts (shown and next scramble kept for the next start), reserve.ts (slow events of other sessions prepared), multiStash.ts (MultiBLD attempt), batch.ts (generator),
                       redo.ts ("Redo scramble" handoff to the timer), oldScrambles.ts (old scrambles that come back)
 lib/share/            solveImage.ts ("Share Solve" PNG card)
-lib/platform/         installTarget.ts (install case per device, banner snooze; pure) + install.ts (install event), haptics.ts (triggerHaptic), timeoutSignal.ts (request timeouts), btTimer.ts (GAN timer over Web Bluetooth), stackmat.ts (Stackmat on the audio input; worklet in public/worklets/), smartCube.ts (GAN / MoYu smart cube connection + tracking store), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts, ghostClicks.ts (a stop never clicks a control),
+lib/platform/         installTarget.ts (install case per device, banner snooze; pure) + install.ts (install event), haptics.ts (triggerHaptic), timeoutSignal.ts (request timeouts), slices.ts (long work in short parts), btTimer.ts (GAN timer over Web Bluetooth), stackmat.ts (Stackmat on the audio input; worklet in public/worklets/), smartCube.ts (GAN / MoYu smart cube connection + tracking store), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts, ghostClicks.ts (a stop never clicks a control),
                       saveFiles.ts (share sheet on touch devices, downloads elsewhere)
 lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow),
                       shareTarget.ts (Android "Share to Timeroni" inbox)
