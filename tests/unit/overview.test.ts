@@ -27,15 +27,17 @@ describe("longest flames", () => {
       const n = random();
       return solve(Math.round(20000 - i * 12 + random() * 5000), i, { penalty: n < 0.03 ? "dnf" : n < 0.08 ? "plus2" : "none" });
     });
-    const aShown = a.map((_, i) => currentStreak(a.slice(0, i + 1).reverse(), false));
+    const aShown = a.map((_, i) => currentStreak(a.slice(0, i + 1).reverse(), false).nLength);
+    // It grows by one or ends, it never shrinks.
+    aShown.forEach((n, i) => expect([0, (aShown[i - 1] ?? 0) + 1]).toContain(n));
     const nMax = Math.max(...aShown);
     expect(nMax).toBeGreaterThan(5);
     expect(longestSubMeanStreak(a)).toEqual({ nLength: nMax, nIndex: aShown.indexOf(nMax) });
   });
 
-  it("drops earlier solves that a falling mean overtakes", () => {
-    // 20, 14 (mean 17), 5 (mean 13): the 14 is no longer under the mean, so the badge stays at 1.
-    expect(longestSubMeanStreak([20000, 14000, 5000].map((n, i) => solve(n, i))).nLength).toBe(1);
+  it("keeps earlier solves that a falling mean overtakes", () => {
+    // 20, 14 (mean 17), 5 (mean 13): the streak is measured against the 17 of its start.
+    expect(longestSubMeanStreak([20000, 14000, 5000].map((n, i) => solve(n, i)))).toEqual({ nLength: 2, nIndex: 2 });
     expect(longestSubMeanStreak([])).toEqual({ nLength: 0, nIndex: -1 });
     expect(longestSubMeanStreak([solve(1000, 0, { penalty: "dnf" })]).nLength).toBe(0);
   });

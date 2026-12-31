@@ -1,10 +1,9 @@
 import type { Solve } from "@/lib/db/schema";
 import { DNF, effectiveMs, type TimedResult } from "./average";
-import { sessionMean } from "./summary";
 
 /**
- * Streaks (tester idea, user choice "A"): the newest solves in a row that are faster than the session mean.
- * Also within the bars' grey 1 % band (user request: a time just under the mean keeps the streak alive). BLD:
+ * Streaks (tester idea, user choice "A"): the newest solves in a row that are faster than the session mean
+ * of the moment the streak began. Also within the bars' grey 1 % band (user request: a time just under the mean keeps the streak alive). BLD:
  * successes in a row. A new tier every 3 (user choice, variant 2): 1-3 flames, then frames of bronze,
  * silver, gold, platinum, emerald, ruby and diamond (30+).
  */
@@ -17,60 +16,53 @@ export interface LongestStreak {
   nIndex: number;
 }
 
-export function currentStreak(solvesNewestFirst: readonly Solve[], bBld: boolean): number {
-  let n = 0;
-  if (bBld) {
-    for (const s of solvesNewestFirst) {
-      if (s.penalty === "dnf") break;
-      n++;
-    }
-    return n;
-  }
-  const nMean = sessionMean(solvesNewestFirst.map(effectiveMs));
-  if (nMean === null || nMean === DNF) return 0;
-  for (const s of solvesNewestFirst) {
-    if (s.penalty === "dnf" || effectiveMs(s) >= nMean) break;
-    n++;
-  }
-  return n;
+export interface CurrentStreak {
+  nLength: number;
+  /** The mean the streak is measured against; null in BLD or without a streak. */
+  nMeanMs: number | null;
 }
 
 /**
- * The highest number the badge ever showed for these solves (oldest first): at every solve, the results in a
- * row up to it that were faster than the mean of that moment. nIndex = the solve it was reached at.
+ * Oldest first. A streak starts with a result under the session mean of that moment (this result included) and
+ * keeps that mean until a DNF or a result that is not under it (user request 2026-12-31: the falling mean used to
+ * drop earlier solves, so a fast solve could shorten the streak). The mean only falls during a streak, so the
+ * result that ends one never starts the next.
  */
-export function longestSubMeanStreak(solvesOldestFirst: readonly TimedResult[]): LongestStreak {
-  const best: LongestStreak = { nLength: 0, nIndex: -1 };
-  const aValues = solvesOldestFirst.map(effectiveMs);
-  // Slowest results of the current run, falling: the first one decides how far back the run reaches. A faster
-  // result only lowers the mean, so the start of a run never moves back.
-  const aSlowest: number[] = [];
-  let nHead = 0;
-  let nStart = 0;
+function subMeanStreaks(aSolves: readonly TimedResult[]): { current: CurrentStreak; longest: LongestStreak } {
+  const longest: LongestStreak = { nLength: 0, nIndex: -1 };
+  let nLength = 0;
+  let nMean = 0;
   let nSum = 0;
   let nFinite = 0;
-  for (let i = 0; i < aValues.length; i++) {
-    const nValue = aValues[i] as number;
-    if (nValue !== DNF) {
+  let i = 0;
+  for (const solve of aSolves) {
+    const nValue = effectiveMs(solve);
+    if (nValue === DNF) {
+      nLength = 0;
+    } else {
       nSum += nValue;
       nFinite++;
+      if (nLength === 0) nMean = nSum / nFinite;
+      nLength = nValue < nMean ? nLength + 1 : 0;
     }
-    const nMean = nSum / nFinite;
-    if (nValue === DNF || nValue >= nMean) {
-      nStart = i + 1;
-      aSlowest.length = 0;
-      nHead = 0;
-      continue;
+    if (nLength > longest.nLength) {
+      longest.nLength = nLength;
+      longest.nIndex = i;
     }
-    while (aSlowest.length > nHead && (aValues[aSlowest[aSlowest.length - 1] as number] as number) <= nValue) aSlowest.pop();
-    aSlowest.push(i);
-    while ((aValues[aSlowest[nHead] as number] as number) >= nMean) nStart = (aSlowest[nHead++] as number) + 1;
-    if (i - nStart + 1 > best.nLength) {
-      best.nLength = i - nStart + 1;
-      best.nIndex = i;
-    }
+    i++;
   }
-  return best;
+  return { current: { nLength, nMeanMs: nLength > 0 ? nMean : null }, longest };
+}
+
+export function currentStreak(solvesNewestFirst: readonly Solve[], bBld: boolean): CurrentStreak {
+  if (!bBld) return subMeanStreaks([...solvesNewestFirst].reverse()).current;
+  const nDnf = solvesNewestFirst.findIndex((s) => s.penalty === "dnf");
+  return { nLength: nDnf < 0 ? solvesNewestFirst.length : nDnf, nMeanMs: null };
+}
+
+/** The highest number the badge ever showed for these solves (oldest first). nIndex = the solve it was reached at. */
+export function longestSubMeanStreak(solvesOldestFirst: readonly TimedResult[]): LongestStreak {
+  return subMeanStreaks(solvesOldestFirst).longest;
 }
 
 /** BLD: the most successes in a row. */

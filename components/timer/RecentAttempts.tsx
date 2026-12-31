@@ -61,7 +61,7 @@ function MeanBars({ aSlots, nMean }: { aSlots: (Solve | null)[]; nMean: number |
   );
 }
 
-export function RecentAttempts({ solves, bBld = true }: { solves: readonly Solve[]; bBld?: boolean }) {
+export function RecentAttempts({ solves, bComplete, bBld }: { solves: readonly Solve[]; bComplete: boolean; bBld: boolean }) {
   const nDp = precisionFor(solves[0]?.event, usePrecision());
   const [bOpen, setOpen] = useState(false);
   const [sSelectedId, setSelectedId] = useState<string | null>(null);
@@ -85,7 +85,7 @@ export function RecentAttempts({ solves, bBld = true }: { solves: readonly Solve
 
   return (
     <div className="relative">
-      {!bOpen && <StreakBadge solves={solves} bBld={bBld} />}
+      {!bOpen && bComplete && <StreakBadge solves={solves} bBld={bBld} />}
       <button
         type="button"
         aria-label={`${sLabel}. Show details`}

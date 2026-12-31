@@ -1,9 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { TierFlames } from "@/components/TierFlames";
 import type { Solve } from "@/lib/db/schema";
-import { DNF, effectiveMs } from "@/lib/stats/average";
-import { sessionMean } from "@/lib/stats/summary";
 import { A_STREAK_TIER_NAMES, currentStreak, streakTier } from "@/lib/stats/streak";
 import { usePrecision } from "@/lib/settings/settings";
 import { precisionFor } from "@/lib/stats/format";
@@ -18,12 +16,11 @@ import { formatMs } from "@/lib/timer/time";
 export function StreakBadge({ solves, bBld }: { solves: readonly Solve[]; bBld: boolean }) {
   const nDp = precisionFor(solves[0]?.event, usePrecision());
   const [bExplain, setExplain] = useState(false);
-  const nStreak = currentStreak(solves, bBld);
+  const { nLength: nStreak, nMeanMs } = useMemo(() => currentStreak(solves, bBld), [solves, bBld]);
   const nTier = streakTier(nStreak);
   if (nTier === 0) return null;
-  const nMean = bBld ? null : sessionMean(solves.map(effectiveMs));
   const sTier = A_STREAK_TIER_NAMES[nTier] ?? "";
-  const sWhat = bBld ? `${nStreak} successes in a row` : `${nStreak} in a row faster than the mean${nMean !== null && nMean !== DNF ? ` (${formatMs(Math.round(nMean), nDp)})` : ""}`;
+  const sWhat = nMeanMs === null ? `${nStreak} successes in a row` : `${nStreak} in a row under ${formatMs(Math.round(nMeanMs), nDp)}, your mean at the start`;
   return (
     <button
       // A new tier remounts the badge, so its pop animation plays again.

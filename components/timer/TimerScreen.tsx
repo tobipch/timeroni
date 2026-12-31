@@ -1439,7 +1439,7 @@ export function TimerScreen() {
             style={{ height: nFooterPx }}
           >
             {/* Comp sim: the round's slots below the time take this part (on small phones they met the bars). */}
-            {countKind !== "multi" && !bCompsim && <RecentAttempts solves={data.solves} bBld={bBldEvent} />}
+            {countKind !== "multi" && !bCompsim && <RecentAttempts solves={data.solves} bComplete={data.bSolvesComplete} bBld={bBldEvent} />}
             <div className={imageSize === "large" ? "flex flex-col gap-3" : "flex items-end justify-between gap-3"}>
             {bScrambleImage ? (
               <div className={`flex items-center justify-center rounded-xl bg-surface p-2 ${sImageCard}`} data-testid="timer-scramble-image">

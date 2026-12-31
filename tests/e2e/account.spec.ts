@@ -17,8 +17,8 @@ test("account overview: numbers over the solves, flames, days, clock and bests",
   await expect(page.getByTestId("account-hero")).toContainText("solves on 1 day");
   await expect(page.getByTestId("account-hero").locator("dl")).toContainText("24");
   await expect(page.getByTestId("account-day-streak")).toHaveText("1");
-  // 14 (mean 17), 13 (15.7), 12 (14.75: the 14 stays under it), 11 (mean 14.0: the 14 is not faster any more).
-  await expect(page.getByTestId("account-flame-count")).toHaveText("3");
+  // 14 starts it (mean 17), which stays the mean to beat: 13, 12 and 11 follow, the 19 ends it.
+  await expect(page.getByTestId("account-flame-count")).toHaveText("4");
   await expect(page.getByTestId("account-flames")).toContainText("Best tier: 1 flame. Next: 2 flames from 6 in a row.");
 
   const days = page.getByTestId("account-days");
