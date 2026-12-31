@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Solve } from "@/lib/db/schema";
-import { currentStreak, streakTier } from "@/lib/stats/streak";
+import { currentStreak, longestSubMeanStreak, streakTier } from "@/lib/stats/streak";
 
 let nId = 0;
 const solve = (timeMs: number, penalty: Solve["penalty"] = "none"): Solve =>
@@ -10,22 +10,31 @@ const length = (solvesNewestFirst: Solve[], bBld: boolean) => currentStreak(solv
 
 describe("streaks", () => {
   it("counts the newest solves faster than the mean, also just under it", () => {
-    // Newest first. 16, 14 (mean 15) starts at 1, then everything under 15 counts.
+    // Newest first; means 16, 15, 13.33, 12.49, 11.79, 11.33: all but the first are under the mean of their moment.
     const a = [solve(9000), solve(9000), solve(9950), solve(10000), solve(14000), solve(16000)];
-    expect(currentStreak(a, false)).toEqual({ nLength: 5, nMeanMs: 15000 });
-    // 12, 10 (mean 11): within 1 % under it (grey in the bars) keeps the streak alive, exactly the mean breaks it.
+    expect(currentStreak(a, false)).toEqual({ nLength: 5, nMeanMs: 67950 / 6 });
+    // 12, 10, then 10.95 (mean 10.983): within 1 % under it (grey in the bars) keeps the streak alive, exactly the mean breaks it.
     expect(length([solve(10950), solve(10000), solve(12000)], false)).toBe(2);
     expect(currentStreak([solve(11000), solve(10000), solve(12000)], false)).toEqual({ nLength: 0, nMeanMs: null });
   });
 
-  it("keeps the mean from its start, so a faster solve never shortens it", () => {
-    // 20, 14 (mean 17), 5 (mean now 13, the 14 is no longer under it): still 2, and 16 makes it 3.
+  it("judges each solve once, so a faster solve never shortens it", () => {
+    // 20, 14 (mean 17), 5 (mean now 13, the 14 is no longer under it): still 2.
     const a = [solve(5000), solve(14000), solve(20000)];
-    expect(currentStreak(a, false)).toEqual({ nLength: 2, nMeanMs: 17000 });
-    expect(length([solve(16000), ...a], false)).toBe(3);
-    // 17 ends it; the next streak takes the mean of its own start: (20 + 14 + 5 + 17 + 9) / 5.
+    expect(currentStreak(a, false)).toEqual({ nLength: 2, nMeanMs: 13000 });
+    // 16 is under the 17 of the start, but not under the mean of now (13.75): it ends the streak.
+    expect(length([solve(16000), ...a], false)).toBe(0);
+    // So does 17 (mean 14); then 9 (mean 13) starts the next one.
     expect(length([solve(17000), ...a], false)).toBe(0);
     expect(currentStreak([solve(9000), solve(17000), ...a], false)).toEqual({ nLength: 1, nMeanMs: 13000 });
+  });
+
+  it("ends in a session that keeps improving", () => {
+    // 100, 60, then around 40: 45 is far under the mean at the start (80), but not under the mean of its moment.
+    const aOldestFirst = [100000, 60000, ...Array.from({ length: 600 }, (_, i) => (i % 10 === 9 ? 45000 : 40000))];
+    const { nLength, nIndex } = longestSubMeanStreak(aOldestFirst.map((n) => solve(n)));
+    expect(nLength).toBeLessThan(30);
+    expect(nIndex).toBeLessThan(30);
   });
 
   it("+2 counts with its penalty, a DNF breaks the streak", () => {

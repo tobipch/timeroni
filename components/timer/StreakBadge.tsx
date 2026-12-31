@@ -20,7 +20,7 @@ export function StreakBadge({ solves, bBld }: { solves: readonly Solve[]; bBld: 
   const nTier = streakTier(nStreak);
   if (nTier === 0) return null;
   const sTier = A_STREAK_TIER_NAMES[nTier] ?? "";
-  const sWhat = nMeanMs === null ? `${nStreak} successes in a row` : `${nStreak} in a row under ${formatMs(Math.round(nMeanMs), nDp)}, your mean at the start`;
+  const sWhat = nMeanMs === null ? `${nStreak} successes in a row` : `${nStreak} in a row under your mean (now ${formatMs(Math.round(nMeanMs), nDp)})`;
   return (
     <button
       // A new tier remounts the badge, so its pop animation plays again.

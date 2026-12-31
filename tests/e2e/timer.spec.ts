@@ -402,13 +402,13 @@ test("streak badge: from 3 solves faster than the mean, a new tier every 3, a sl
   await expect(badge).toHaveAttribute("data-tier", "1");
   await expect(badge).toContainText("3");
   await badge.click();
-  await expect(badge).toContainText("3 in a row under 15.000, your mean at the start");
+  await expect(badge).toContainText("3 in a row under your mean (now 13.667)");
   // Three more fast solves: 6 in a row, tier 2 (two flames).
   await seedSolves(page, [9_000, 9_000, 9_000], 12);
   await expect(badge).toHaveAttribute("data-tier", "2");
   await expect(badge).toContainText("6");
   await expect(badge.locator("svg")).toHaveCount(2);
-  // Much faster ones pull the mean under the 9 s solves: they still count, the mean of the start stays.
+  // Much faster ones pull the mean under the 9 s solves: they still count, each was judged at its moment.
   await seedSolves(page, Array.from({ length: 12 }, () => 1_000), 24);
   await expect(badge).toHaveText("18");
   // A slow solve ends the streak.

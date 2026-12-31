@@ -36,7 +36,7 @@ describe("longest flames", () => {
   });
 
   it("keeps earlier solves that a falling mean overtakes", () => {
-    // 20, 14 (mean 17), 5 (mean 13): the streak is measured against the 17 of its start.
+    // 20, 14 (mean 17), 5 (mean 13): the 14 was under the mean of its moment and stays in.
     expect(longestSubMeanStreak([20000, 14000, 5000].map((n, i) => solve(n, i)))).toEqual({ nLength: 2, nIndex: 2 });
     expect(longestSubMeanStreak([])).toEqual({ nLength: 0, nIndex: -1 });
     expect(longestSubMeanStreak([solve(1000, 0, { penalty: "dnf" })]).nLength).toBe(0);

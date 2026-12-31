@@ -46,7 +46,7 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   the totals but belong to no event. The official WCA single comes from the record crowns' data (`useRecords`), so it
   needs sign-in and "Record Crowns" on.
   Longest flame streak (user request): the highest number the streak badge ever showed in a session
-  (`longestSubMeanStreak`, mean of the moment the streak began, not today's; docs/timer.md), with its tier; BLD successes in a row
+  (`longestSubMeanStreak`, each solve against the mean of its own moment, not today's; docs/timer.md), with its tier; BLD successes in a row
   below. As on the timer, comp sim and MultiBLD have none.
 - **Medals** (user request 2026-12-27, approved prototype; `lib/medals/`, `components/medals/`): the last card of the
   account page. 14 medals (`medalGroups`, pure), each a quest line that turns the same medal into the next metal, bronze

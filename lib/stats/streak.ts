@@ -2,8 +2,8 @@ import type { Solve } from "@/lib/db/schema";
 import { DNF, effectiveMs, type TimedResult } from "./average";
 
 /**
- * Streaks (tester idea, user choice "A"): the newest solves in a row that are faster than the session mean
- * of the moment the streak began. Also within the bars' grey 1 % band (user request: a time just under the mean keeps the streak alive). BLD:
+ * Streaks (tester idea, user choice "A"): the newest solves in a row that were each faster than the session mean
+ * of their own moment. Also within the bars' grey 1 % band (user request: a time just under the mean keeps the streak alive). BLD:
  * successes in a row. A new tier every 3 (user choice, variant 2): 1-3 flames, then frames of bronze,
  * silver, gold, platinum, emerald, ruby and diamond (30+).
  */
@@ -18,15 +18,15 @@ export interface LongestStreak {
 
 export interface CurrentStreak {
   nLength: number;
-  /** The mean the streak is measured against; null in BLD or without a streak. */
+  /** Today's session mean, which the next solve has to beat; null in BLD or without a streak. */
   nMeanMs: number | null;
 }
 
 /**
- * Oldest first. A streak starts with a result under the session mean of that moment (this result included) and
- * keeps that mean until a DNF or a result that is not under it (user request 2026-12-31: the falling mean used to
- * drop earlier solves, so a fast solve could shorten the streak). The mean only falls during a streak, so the
- * result that ends one never starts the next.
+ * Oldest first. Every result is judged once, against the session mean of its own moment (this result included):
+ * under it the streak grows, otherwise (or with a DNF) it ends. A mean that falls later never takes a solve back
+ * out (user request 2026-12-31: a fast solve must not shorten the streak). The mean must not stay frozen at the
+ * start of the streak either: in a session that improves, nothing would ever end it (610 in a row).
  */
 function subMeanStreaks(aSolves: readonly TimedResult[]): { current: CurrentStreak; longest: LongestStreak } {
   const longest: LongestStreak = { nLength: 0, nIndex: -1 };
@@ -42,7 +42,7 @@ function subMeanStreaks(aSolves: readonly TimedResult[]): { current: CurrentStre
     } else {
       nSum += nValue;
       nFinite++;
-      if (nLength === 0) nMean = nSum / nFinite;
+      nMean = nSum / nFinite;
       nLength = nValue < nMean ? nLength + 1 : 0;
     }
     if (nLength > longest.nLength) {

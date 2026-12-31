@@ -166,13 +166,14 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   full-width card with the stats as the one-row card below. Footer heights stay fixed per layout (`footerLayout`).
   Streak badge (tester idea, user choice "A" of four mock-ups, tiers from variant 2 of a second set;
   `lib/stats/streak.ts`, `StreakBadge` in `RecentAttempts`): the newest solves in a row that are faster than the
-  session mean of the moment the streak began. That mean stays until the streak ends (user request 2026-12-31: with
-  today's mean a fast solve lowered it and cut older solves off, 27 became 22; the bars still use today's mean)
+  session mean of their own moment, each judged once (user request 2026-12-31: with today's mean for all of them a
+  fast solve lowered it and cut older solves off, 27 became 22; the bars still use today's mean). Never freeze the
+  mean at the start of the streak: in an improving session it then hardly ever ends (user saw 610)
   (also inside the bars' grey 1 % band, user request; BLD: successes); from 3 a pill floats above the bars,
   right (absolute, layout never moves); a new tier every 3 (`streakTier`, max 10 from 30): 1 / 2 / 3 flames
   in orange with growing glow, then frames of bronze, silver, gold, platinum, emerald, ruby, diamond (with a
   sparkle) (`.streak-t1..10` in globals.css, own SVG flame); pops when a tier is reached; a tap shows
-  "n in a row under x, your mean at the start". The longest one of all sessions is on the account overview (docs/ui.md).
+  "n in a row under your mean (now x)". The longest one of all sessions is on the account overview (docs/ui.md).
 - The timer shows the latest solve of the session after a reload (so swipes/penalties apply to it), and
   after a delete on the timer the solve before it, as it ended (time, +2 or DNF; user request).
   A shown DNF keeps its raw time in parentheses below it, above the phases, in the phase font (user
