@@ -1,8 +1,8 @@
 "use client";
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Segmented } from "@/components/tools/RoomParts";
 import { foldFeed, type FeedItem } from "@/lib/play/feed";
-import { N_MESSAGE_MAX, type FeedEntry } from "@/lib/play/protocol";
+import { A_REACTIONS, N_MESSAGE_MAX, type FeedEntry } from "@/lib/play/protocol";
 import { listNames, pbText } from "@/lib/play/texts";
 import { formatMs, type TimePrecision } from "@/lib/timer/time";
 import { S_FIELD } from "./parts";
@@ -10,7 +10,7 @@ import { S_FIELD } from "./parts";
 const nameOf = (who: { pid: string; name: string }, sMe: string): string => (who.pid === sMe ? "You" : who.name);
 
 /** "Nice: Mia and Tim, Wow: You" */
-export function reactionsText(item: FeedItem, sMe: string): string {
+function reactionsText(item: FeedItem, sMe: string): string {
   const mNames = new Map<string, string[]>();
   for (const r of item.aReactions) mNames.set(r.word, [...(mNames.get(r.word) ?? []), nameOf(r, sMe)]);
   return [...mNames].map(([sWord, aNames]) => `${sWord}: ${listNames(aNames)}`).join(" \u00b7 ");
@@ -40,19 +40,46 @@ export function FeedTicker({ aLog, sMe, nDp }: { aLog: readonly FeedEntry[]; sMe
   return <span className="min-w-0 flex-1 truncate text-left">{last ? <Line item={last} sMe={sMe} nDp={nDp} /> : "Say something"}</span>;
 }
 
+type React = (sId: string, word: (typeof A_REACTIONS)[number] | null) => void;
+
+/** One tap on the newest PB of somebody else; a second one takes it back. */
+function Reactions({ item, sMe, onReact }: { item: FeedItem & { id: string }; sMe: string; onReact: React }) {
+  const sMine = item.aReactions.find((r) => r.pid === sMe)?.word;
+  return (
+    <span className="mt-1.5 flex gap-1.5">
+      {A_REACTIONS.map((word) => (
+        <button key={word} type="button" aria-pressed={sMine === word} className={`min-h-11 rounded-xl px-4 text-[15px] font-semibold ${sMine === word ? "bg-fg text-bg" : "bg-surface-2"}`} onClick={() => onReact(item.id, sMine === word ? null : word)}>
+          {word}
+        </button>
+      ))}
+    </span>
+  );
+}
+
 /** Messages, PBs, who came and went. */
-export function Feed({ aLog, sMe, nDp, onSay }: { aLog: readonly FeedEntry[]; sMe: string; nDp: TimePrecision; onSay: (sText: string) => void }) {
+export function Feed({ aLog, sMe, nDp, onSay, onReact }: { aLog: readonly FeedEntry[]; sMe: string; nDp: TimePrecision; onSay: (sText: string) => void; onReact: React }) {
   const [show, setShow] = useState<"all" | "pb">("all");
   const [sText, setText] = useState("");
   const elList = useRef<HTMLUListElement>(null);
   const aItems = foldFeed(aLog);
   const aPbs = aItems.filter((i) => i.k === "pb");
   const aShown = show === "pb" ? aPbs : aItems;
+  const sReactTo = aPbs.filter((i) => i.pid !== sMe).at(-1)?.id;
   const nLast = aShown.at(-1)?.n;
   useLayoutEffect(() => {
     const el = elList.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [nLast, show]);
+  // Opened in a sheet it has no height yet at first; a screen keyboard makes it lower.
+  useEffect(() => {
+    const el = elList.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     const s = sText.trim();
@@ -60,6 +87,8 @@ export function Feed({ aLog, sMe, nDp, onSay }: { aLog: readonly FeedEntry[]; sM
     onSay(s);
     setText("");
     setShow("all");
+    // On wide screens the timer stands beside it: Space is for the timer again.
+    if (matchMedia("(pointer: fine)").matches) (document.activeElement as HTMLElement | null)?.blur();
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2.5" data-testid="play-feed">
@@ -88,6 +117,7 @@ export function Feed({ aLog, sMe, nDp, onSay }: { aLog: readonly FeedEntry[]; sM
                   <span className="font-mono text-[22px] font-bold text-pb-text">{pbValue(item, nDp)}</span>
                 </span>
                 {item.aReactions.length > 0 && <small className="text-sm text-muted">{reactionsText(item, sMe)}</small>}
+                {item.id === sReactTo && <Reactions item={item} sMe={sMe} onReact={onReact} />}
               </>
             ) : (
               <Line item={item} sMe={sMe} nDp={nDp} />

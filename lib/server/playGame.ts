@@ -7,7 +7,7 @@ import { getEvent } from "@/lib/scramble/events";
  */
 
 /** People finish the solve they are in and see the question only then. */
-export const N_JOIN_MS = 30_000;
+export const N_JOIN_MS = 60_000;
 /** Everyone asked has answered: a moment to put the phone down. */
 const N_ANSWERED_MS = 1500;
 /** The result of a round stays this long; a penalty can still be changed. */

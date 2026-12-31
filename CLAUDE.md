@@ -63,11 +63,12 @@ components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, u
                       battle/ (Cube Battle: BattleTool lobby, BattleRoom, Tournament (setup, bracket, match, podium), InviteSheet, useBattleRoom actions), prestige/ (Manchester Prestige: PrestigeTool
                       lobby, PrestigeRoom, StoryCard (hero, story sheets), SecretStory (ticket, title / lost screens, star strip, spirit popup), RoundResult (count the sum), HistorySheet, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts / artWallis.ts /
                       fxArt.ts scenes, sound.ts, usePrestigeRoom actions)
-                      play/ (Playground and Battle royale: PlayTool lobbies, PlayRoom, People, Feed, Notices (PB panel, race question), GameOptions, GameView; usePlayRoom, usePlaySolves, useEventHistory, useOwnScramble)
+                      play/ (Battle royale and what it shares with the Playground: RoyaleTool, GameScreen, People, Feed, Notices, GameOptions, GameView; usePlayRoom, usePlaySolves, useEventHistory)
                       weekly/ (Weekly Competition: WeeklyTool grid, WeeklyEvent solves + timer + ranking, CountAttempts FMC / MultiBLD)
 components/updates/   UpdatesPage (Settings > Updates), useUnseenUpdate (red dot)
 components/account/   AccountPage (Settings, account row: overview over all sessions): PracticeDays, FlameCard, CubingClock, EventBests + BestTrend, OddFactsCard, parts
 components/medals/    MedalsCard (account page: rail, all medals, steps), MedalImage (SVG), MedalToast (timer pop-up, setting); rules in lib/medals/ (docs/ui.md)
+components/playground/ Playground on the timer: PlaygroundGate (shell), PlaygroundHost, StartSheet, RoomRunner, FriendsBar, Overview, useTimerSolves, useNotice (docs/tools.md)
 components/recap/     "Your early days" from 31 December 2026: RecapGate + RecapInvite (timer), RecapCard (account page), RecapStory, recapCards, PuzzleArt, ticketImage; data in lib/recap/
 components/official/  Congratulation for a new official PR: OfficialPrGate + OfficialPrWatch (timer), OfficialPrDialog, OfficialPrCard (account page); lib/official/ (docs/stats.md)
 components/christmas/ ChristmasGate (when to show), ChristmasPopup (25 December, docs/ui.md); lib/christmas/ (due once per year, local)
@@ -104,7 +105,7 @@ lib/prestige/         Manchester Prestige: rules.ts (rounding, Wiise / Marokanne
                       story.ts (levels, events, seeded journey, storyState), secret.ts and wallis.ts (the two secret journeys), i18n.ts (Swiss German / English),
                       protocol.ts (Zod wire format; also the shared room schemas), client.ts (identity, API call)
 lib/battle/           Cube Battle: rules.ts (winners, ranking, standings), tournament.ts (bracket, matches), protocol.ts (Zod wire format), client.ts (identity, API call)
-lib/play/             Playground and Battle royale: game.ts (races, hearts, fair score), history.ts (own number, PBs), feed.ts (log -> entries),
+lib/play/             Playground and Battle royale: game.ts (races, hearts, fair score), history.ts (own number, PBs), feed.ts (log -> entries), ownSolves.ts (PBs of a new solve), timerLink.ts (timer <-> room),
                       protocol.ts (Zod wire format), client.ts (identity, API call), texts.ts
 lib/weekly/           Weekly Competition: rules.ts (weeks, formats, WCA units, ranking, unrealistic results), protocol.ts (Zod wire format),
                       client.ts (API call, open attempt on the device, tile text)

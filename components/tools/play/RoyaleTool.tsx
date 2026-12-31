@@ -1,78 +1,55 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
-import { ChevronRightIcon, HeartIcon, PlaygroundIcon } from "@/components/Icons";
+import { HeartIcon } from "@/components/Icons";
 import { RoomPage, RoomSwitch } from "@/components/tools/RoomParts";
 import { useSaveToSession } from "@/components/tools/SaveToSession";
 import { ToolHeader } from "@/components/tools/ToolHeader";
 import { useData } from "@/lib/data/client";
-import { callMyRooms, callPlay, loadPlayIdentity, savePlayIdentity, withRoom, type PlayCallResult, type PlayIdentity, type PlayState } from "@/lib/play/client";
-import type { MyRoom, RoomKind } from "@/lib/play/protocol";
-import { closesText, listNames } from "@/lib/play/texts";
+import { callPlay, loadPlayIdentity, savePlayIdentity, withRoom, type PlayCallResult, type PlayIdentity, type PlayState } from "@/lib/play/client";
+import { playProblem } from "@/lib/play/texts";
 import { codeSchema, N_NAME_MAX } from "@/lib/prestige/protocol";
 import type { RoomProblem } from "@/lib/rooms/client";
 import { A_TIMED_EVENTS, type EventId } from "@/lib/scramble/events";
+import { GameScreen } from "./GameScreen";
 import { RoyaleOptions, useOwnBase, type Options } from "./GameOptions";
-import { S_BIG_BUTTON, S_FIELD } from "./parts";
-import { PlayRoom } from "./PlayRoom";
-
-const M_TEXT: Record<RoomKind, { sName: string; sTitle: string; sIntro: string; sOpen: string }> = {
-  playground: {
-    sName: "Playground",
-    sTitle: "Cube together, each your own thing",
-    sIntro: "Solve what you like or just hang out, and race the others when you feel like it. When someone sets a PB, everyone in the room sees it.",
-    sOpen: "Open a new room",
-  },
-  royale: {
-    sName: "Battle royale",
-    sTitle: "Last one standing",
-    sIntro: "Everyone solves the same scramble. The slowest loses a heart, and without hearts you are out. For 3 people or more, each on their own phone.",
-    sOpen: "Open a room",
-  },
-};
-
-function problemText(problem: RoomProblem, sName: string): string {
-  if (problem === "unavailable") return `${sName} is not available yet (the server has no database).`;
-  if (problem === "room") return "This room does not exist (any more).";
-  if (problem === "offline") return "No connection. Check your internet and try again.";
-  if (problem === "rate") return "Too many requests. Wait a moment.";
-  return "Something went wrong. Try again.";
-}
+import { Middle, S_BIG_BUTTON, S_FIELD, S_LINK } from "./parts";
+import { usePlayRoom } from "./usePlayRoom";
 
 const isRoomCode = (s: string): boolean => codeSchema.safeParse(s).success;
 const isTimed = (event: EventId | undefined): event is EventId => A_TIMED_EVENTS.some((e) => e.id === event);
 
-/** The Playgrounds of this device that are still open: who is there, or when they close. */
-function MyRooms({ aRooms, bBusy, nNow, onOpen }: { aRooms: readonly MyRoom[]; bBusy: boolean; nNow: number; onOpen: (sCode: string) => void }) {
-  if (aRooms.length === 0) return null;
-  const nameText = (aNames: readonly string[]) => (aNames.length <= 3 ? `${listNames(aNames)} ${aNames.length === 1 ? "is" : "are"} here` : `${aNames.slice(0, 3).join(", ")} and ${aNames.length - 3} more are here`);
-  return (
-    <section aria-label="Your rooms">
-      <h3 className="mx-1 mb-1.5 text-sm text-muted">Your rooms</h3>
-      <ul className="overflow-hidden rounded-[14px] bg-surface shadow-sm" data-testid="play-my-rooms">
-        {aRooms.map((r) => (
-          <li key={r.code} className="border-t border-muted/20 first:border-t-0">
-            <button type="button" disabled={bBusy} className="flex min-h-16 w-full items-center gap-3 px-3.5 py-2.5 text-left disabled:opacity-60" onClick={() => onOpen(r.code)}>
-              <span className="min-w-0 flex-1">
-                <b className="block font-mono text-[17px] tracking-wider">{r.code}</b>
-                <span className={`block truncate text-sm ${r.names.length > 0 ? "text-accent-text" : "text-muted"}`}>{r.names.length > 0 ? nameText(r.names) : `Nobody here${r.nClosesAt === null ? "" : `, ${closesText(r.nClosesAt, nNow)}`}`}</span>
-              </span>
-              <ChevronRightIcon className="shrink-0 text-muted" />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+/** A joined Battle royale room. */
+function RoyaleRoom({ identity, initial, onExit }: { identity: PlayIdentity; initial: PlayState; onExit: (problem: RoomProblem | null) => void }) {
+  const room = usePlayRoom(identity, initial, onExit);
+  const { state } = room;
+  const close = () => {
+    void room.leave();
+    onExit(null);
+  };
+  if (!state.game || !state.members.some((m) => m.pid === identity.pid && m.bActive)) {
+    return (
+      <div className="flex h-full flex-col p-4" data-testid="play-room">
+        <Middle sTitle="You are out of the room">
+          <button type="button" className={`${S_BIG_BUTTON} mt-2 max-w-60`} onClick={() => void room.rejoin()}>
+            Join again
+          </button>
+          <button type="button" className={S_LINK} onClick={() => onExit(null)}>
+            Close
+          </button>
+        </Middle>
+      </div>
+    );
+  }
+  return <GameScreen identity={identity} room={room} view={state.game} onActive={room.setPaused} onBack={close} />;
 }
 
 /**
- * Playground and Battle royale (Tools, user request, approved prototype 2026-12-31): two tools of their own that share
- * rooms, timer and people. Lobby (name, code, own rooms or the game's options), then the room.
+ * Battle royale (Tools, user request, approved prototype 2026-12-31); it shares rooms, people and races' screen with the
+ * Playground (components/playground). Lobby (name, code, the game's options), then the room.
  */
-export function PlayTool({ kind, sInvite = null, onClose }: { kind: RoomKind; sInvite?: string | null; onClose: () => void }) {
-  const text = M_TEXT[kind];
-  const [identity, setIdentity] = useState<PlayIdentity>(() => loadPlayIdentity(kind));
-  // An invite link (/tools?tool=playground&room=ABCD) wins over the last room of this device.
+export function RoyaleTool({ sInvite = null, onClose }: { sInvite?: string | null; onClose: () => void }) {
+  const [identity, setIdentity] = useState<PlayIdentity>(() => loadPlayIdentity("royale"));
+  // An invite link (/tools?tool=royale&room=ABCD) wins over the last room of this device.
   const [sStartRoom] = useState(() => {
     const sCodeOfInvite = sInvite?.trim().toUpperCase() ?? "";
     return isRoomCode(sCodeOfInvite) ? sCodeOfInvite : identity.room;
@@ -81,7 +58,6 @@ export function PlayTool({ kind, sInvite = null, onClose }: { kind: RoomKind; sI
   const [problem, setProblem] = useState<RoomProblem | null>(null);
   const [bBusy, setBusy] = useState(() => Boolean(sStartRoom && identity.name));
   const [sCode, setCode] = useState(sStartRoom ?? "");
-  const [rooms, setRooms] = useState<{ aRooms: MyRoom[]; nNow: number } | null>(null);
 
   const { activeSession } = useData();
   const sessionEvent = isTimed(activeSession?.event) ? activeSession.event : "333";
@@ -93,7 +69,7 @@ export function PlayTool({ kind, sInvite = null, onClose }: { kind: RoomKind; sI
   const update = (patch: Partial<PlayIdentity>) => {
     setIdentity((current) => {
       const next = { ...current, ...patch };
-      savePlayIdentity(kind, next);
+      savePlayIdentity("royale", next);
       return next;
     });
   };
@@ -107,7 +83,7 @@ export function PlayTool({ kind, sInvite = null, onClose }: { kind: RoomKind; sI
     }
     if (result.response.bUnchanged) return;
     const { state } = result.response;
-    update({ room: state.code, name: sName, aRooms: withRoom(loadPlayIdentity(kind).aRooms, state.code) });
+    update({ room: state.code, name: sName, aRooms: withRoom(loadPlayIdentity("royale").aRooms, state.code) });
     setJoined(state);
   };
   const join = async (sRoom: string, sName: string) => {
@@ -133,18 +109,6 @@ export function PlayTool({ kind, sInvite = null, onClose }: { kind: RoomKind; sI
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const bInRoom = joined !== null;
-  useEffect(() => {
-    if (kind !== "playground" || bInRoom) return;
-    let bCancelled = false;
-    void callMyRooms(kind, loadPlayIdentity(kind)).then((aRooms) => {
-      if (!bCancelled && aRooms) setRooms({ aRooms, nNow: Date.now() });
-    });
-    return () => {
-      bCancelled = true;
-    };
-  }, [kind, bInRoom]);
-
   /** The name, or the field takes the focus. */
   const readName = (): string | null => {
     const sName = identity.name.trim();
@@ -167,19 +131,15 @@ export function PlayTool({ kind, sInvite = null, onClose }: { kind: RoomKind; sI
     const auth = { pid: identity.pid, token: identity.token, name: sName };
     const base = options.fair === "real" ? null : (own.base ?? null);
     finish(
-      await callPlay(
-        kind === "playground"
-          ? { action: "create", ...auth, kind, event: sessionEvent }
-          : { action: "create", ...auth, kind, event: options.event, royale: { event: options.event, fair: options.fair, base, n: options.n === 1 ? 1 : options.n === 2 ? 2 : 3 } },
-      ),
+      await callPlay({ action: "create", ...auth, kind: "royale", event: options.event, royale: { event: options.event, fair: options.fair, base, n: options.n === 1 ? 1 : options.n === 2 ? 2 : 3 } }),
       sName,
     );
   };
 
   if (joined) {
     return (
-      <RoomPage sTestId={kind}>
-        <PlayRoom
+      <RoomPage sTestId="royale">
+        <RoyaleRoom
           key={joined.code}
           identity={identity}
           initial={joined}
@@ -194,22 +154,18 @@ export function PlayTool({ kind, sInvite = null, onClose }: { kind: RoomKind; sI
     );
   }
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-bg" data-testid={kind}>
-      <ToolHeader sName={text.sName} icon={kind === "royale" ? <HeartIcon width="18" height="18" className="text-accent-text" /> : <PlaygroundIcon className="text-accent-text" />} onClose={onClose} />
+    <div className="fixed inset-0 z-40 flex flex-col bg-bg" data-testid="royale">
+      <ToolHeader sName="Battle royale" icon={<HeartIcon width="18" height="18" className="text-accent-text" />} onClose={onClose} />
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4">
         <div className="mx-auto flex min-h-full max-w-xl flex-col gap-4">
           <div>
-            <h2 className="text-[26px] leading-tight font-bold tracking-tight text-balance">{text.sTitle}</h2>
-            <p className="mt-1.5 text-muted">{text.sIntro}</p>
+            <h2 className="text-[26px] leading-tight font-bold tracking-tight text-balance">Last one standing</h2>
+            <p className="mt-1.5 text-muted">Everyone solves the same scramble. The slowest loses a heart, and without hearts you are out. For 3 people or more, each on their own phone.</p>
           </div>
           <label className="block">
             <span className="mb-1.5 ml-0.5 block text-sm text-muted">Your name</span>
             <input id="play-name" className={S_FIELD} maxLength={N_NAME_MAX} autoComplete="nickname" placeholder="Name" value={identity.name} onChange={(e) => update({ name: e.target.value })} />
           </label>
-          {rooms && kind === "playground" && <MyRooms aRooms={rooms.aRooms} nNow={rooms.nNow} bBusy={bBusy} onOpen={(sRoom) => {
-            const sName = readName();
-            if (sName) void join(sRoom, sName);
-          }} />}
           <form className="flex gap-2" onSubmit={onJoin}>
             <input
               id="play-code-input"
@@ -228,20 +184,18 @@ export function PlayTool({ kind, sInvite = null, onClose }: { kind: RoomKind; sI
           </form>
           {problem && (
             <p className="rounded-lg bg-holding/15 px-3 py-2 text-sm" role="alert" data-testid="play-problem">
-              {problemText(problem, text.sName)}
+              {playProblem(problem, "Battle royale")}
             </p>
           )}
-          {kind === "royale" && (
-            <section aria-label="Or open your own room" className="flex flex-col gap-3">
+          <section aria-label="Or open your own room" className="flex flex-col gap-3">
               <h3 className="mt-1 text-[19px] font-semibold">Or open your own room</h3>
               <RoyaleOptions options={options} onChange={setPicked} own={own} />
               <RoomSwitch bRow sLabel="Add to my session" bOn={saving.choice.bOn} onChange={(bOn) => saving.change({ ...saving.choice, bOn })} />
             </section>
-          )}
           <div className="flex-1" />
           <div className="sticky bottom-0 bg-bg pt-2 pb-[max(16px,env(safe-area-inset-bottom))]">
-            <button type="button" className={S_BIG_BUTTON} disabled={bBusy || (kind === "royale" && !own.bReady)} onClick={() => void onCreate()}>
-              {text.sOpen}
+            <button type="button" className={S_BIG_BUTTON} disabled={bBusy || !own.bReady} onClick={() => void onCreate()}>
+              Open a room
             </button>
           </div>
         </div>

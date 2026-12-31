@@ -2,28 +2,28 @@
 import { useEffect, useState } from "react";
 import { sessionsRead } from "@/components/tools/SaveToSession";
 import { getDataStore } from "@/lib/data/client";
-import { loadSaveChoice, targetSession } from "@/lib/data/saveTimes";
-import { baseFor, eventHistory, type EventHistory } from "@/lib/play/history";
+import { loadSaveChoice, targetSession, type SaveTool } from "@/lib/data/saveTimes";
+import { baseFor, eventHistory } from "@/lib/play/history";
+import type { OwnHistory } from "@/lib/play/ownSolves";
 import type { Base, Fair } from "@/lib/play/game";
 import { isOfficialScramble } from "@/lib/records/records";
 import { useRecords } from "@/lib/records/client";
 import type { EventId } from "@/lib/scramble/events";
 import { effectiveMs } from "@/lib/stats/average";
 
-export interface OwnHistory {
-  event: EventId;
-  history: EventHistory;
-  /** Values of the session the solves go to, oldest first (the running ao5 and ao12). */
-  aTail: number[];
+/** Which session the solves go to: the timer's (`sSessionId`) or the one a tool saves to. */
+interface Target {
+  sSessionId?: string | undefined;
+  tool?: SaveTool | undefined;
 }
 
 /** Every solve of the event with a competition scramble, session by session. */
-async function readHistory(event: EventId): Promise<OwnHistory> {
+async function readHistory(event: EventId, { sSessionId, tool = "race" }: Target): Promise<OwnHistory> {
   const store = getDataStore();
   await sessionsRead(store);
   const { sessions, activeSession } = store.getSnapshot();
-  const { bOn, mSessions } = loadSaveChoice("playground");
-  const sTarget = bOn ? targetSession(sessions, activeSession, event, mSessions[event])?.id : undefined;
+  const { bOn, mSessions } = loadSaveChoice(tool);
+  const sTarget = sSessionId ?? (bOn ? targetSession(sessions, activeSession, event, mSessions[event])?.id : undefined);
   const aSessions = [];
   let aTail: number[] = [];
   for (const session of sessions) {
@@ -36,13 +36,13 @@ async function readHistory(event: EventId): Promise<OwnHistory> {
   return { event, history: eventHistory(aSessions, Date.now()), aTail };
 }
 
-/** What this device knows about the event; null while it is being read. */
-export function useEventHistory(event: EventId | null): OwnHistory | null {
+/** What this device knows about the event; null while it is being read. Another `nVersion` reads it again. */
+export function useEventHistory(event: EventId | null, { sSessionId, tool }: Target = {}, nVersion = 0): OwnHistory | null {
   const [own, setOwn] = useState<OwnHistory | null>(null);
   useEffect(() => {
     if (!event) return;
     let bCancelled = false;
-    readHistory(event).then(
+    readHistory(event, { sSessionId, tool }).then(
       (next) => {
         if (!bCancelled) setOwn(next);
       },
@@ -55,7 +55,7 @@ export function useEventHistory(event: EventId | null): OwnHistory | null {
     return () => {
       bCancelled = true;
     };
-  }, [event]);
+  }, [event, sSessionId, tool, nVersion]);
   return own?.event === event ? own : null;
 }
 

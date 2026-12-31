@@ -77,8 +77,10 @@ export const pgRequestSchema = z.discriminatedUnion("action", [
     dare: z.optional(z.object({ pid: pidSchema, id: solveIdSchema })),
     game: z.optional(z.object({ ...gameId, nRound: z.number().check(z.int(), z.gte(1)), next: z.optional(scrambleSchema) })),
   }),
-  /** The penalty of the newest own solve changed; the PBs are the ones it has now. */
+  /** The penalty of an own solve changed; the PBs are the ones it has now. */
   z.object({ action: z.literal("penalty"), ...inRoom, ...known, id: solveIdSchema, pen: penaltySchema, pbs: pbsSchema }),
+  /** An own solve was deleted. */
+  z.object({ action: z.literal("unsolve"), ...inRoom, ...known, id: solveIdSchema }),
   z.object({ action: z.literal("say"), ...inRoom, ...known, id: solveIdSchema, text: messageSchema }),
   z.object({ action: z.literal("react"), ...inRoom, ...known, id: solveIdSchema, word: z.nullable(z.enum(A_REACTIONS)) }),
   z.object({ action: z.literal("race"), ...inRoom, ...known, ...rules, n: pointsSchema, asked: z.array(pidSchema).check(z.minLength(1), z.maxLength(64)) }),

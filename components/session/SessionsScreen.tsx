@@ -40,7 +40,7 @@ const M_TYPES: Record<SessionType, { sName: string; sDescription: string }> = {
   },
   timeronly: { sName: "Timer Only", sDescription: "Just a timer: no scrambles are generated or saved." },
 };
-const A_NORMAL: readonly SessionType[] = ["standard", "multiphase", "playground"];
+const A_NORMAL: readonly SessionType[] = ["standard", "multiphase"];
 const A_OTHER: readonly SessionType[] = ["compsim", "timeronly"];
 const N_PHASES_MIN = 2;
 const N_PHASES_MAX = 8;

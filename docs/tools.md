@@ -6,7 +6,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
 - **Tools** (package 6c, CubeTime's ToolsList): "Tools" bubble top right in Sessions -> /tools (Sessions tab
   stays selected). List (user decision 2026-12-17, mock-up `tools-menu/runde-1`, variant C with
   the live state of B): tiles in two columns, grouped Practice (Alg Trainer, Solver, Goals, Linear FMC), With
-  friends (Playground over both columns, Battle royale, Cube Battle, Versus, Manchester Prestige), Timer and scrambles (Timer Only, Scramble Only, Scramble
+  friends (Battle royale, Cube Battle, Versus, Manchester Prestige), Timer and scrambles (Timer Only, Scramble Only, Scramble
   Generator, Calculator). Each tile: icon, name, one line; the line shows the live state in the normal text
   colour when there is one, else a short description in grey (`lib/tools/status.ts`, read again whenever the list
   shows): Alg Trainer "PLL - mean 1.92" (mean of the recent means of the set in use, once it has times), Goals
@@ -320,19 +320,29 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   loses the open match. Who joins later watches. The battle's open round waits meanwhile and goes on afterwards;
   while a tournament runs the mode switch is hidden (room menu: "End the tournament for everyone"). Both
   semi-final losers are third. "Add to my session" works as in a battle.
-- **Playground** and **Battle royale** (Tools, user requests and approved prototype 2026-12-31; two tools of their own, the
-  user wanted the royale "a different menu, not inside the Playground"). They share rooms, people and timer:
-  `components/tools/play/` (`PlayTool` lobbies, `PlayRoom` the room, `People`, `Feed`, `Notices`, `GameOptions`,
-  `GameView`; hooks `usePlayRoom`, `usePlaySolves`, `useEventHistory`, `useOwnScramble`), `lib/play/`, `lib/server/play.ts`
-  (rooms) and `playGame.ts` (referee), `/api/play`, tables `pg_rooms`, `pg_members`, `pg_feed` (migration 0006).
-  - **Playground**: everyone solves their own event with their own scrambles, or only hangs out (no timer, messages
-    instead). The list shows the others' last ten times as bars (tall = slow), the running timer or the last time; a tap
-    on a person shows PB, ao5, ao12, the scramble ("Try this scramble": both times go to the feed), Challenge and Remove.
-    Solves go to the own session (on by default, unlike the other tools: it is normal practice) and to the room at once,
-    without "Send"; OK / +2 / DNF of the newest one can be changed afterwards.
+- **Playground** (part of the timer) and **Battle royale** (Tools; user requests, approved prototype 2026-12-31). They
+  share rooms, people and the screen of a game: `components/tools/play/` (`RoyaleTool` lobby, `GameScreen`, `People`,
+  `Feed`, `Notices`, `GameOptions`, `GameView`; hooks `usePlayRoom`, `usePlaySolves` (games), `useEventHistory`),
+  `lib/play/`, `lib/server/play.ts` (rooms) and `playGame.ts` (referee), `/api/play`, tables `pg_rooms`, `pg_members`,
+  `pg_feed` (migration 0006).
+  - **Playground on the timer** (user request 2026-12-31: as a tool of its own it doubled the timer; `components/playground/`):
+    signed in with WCA (checked on the device only, the server does not ask), the two people in the timer's header open the
+    start sheet: create a room, type a code, or an earlier room. Solves stay in the own sessions, which can be switched
+    freely; the room gets each solve, its penalty, a resumed time and a delete (`useTimerSolves` compares with the data
+    store, so changes in the Times tab count as well). Only times go out: no FMC, MultiBLD or Timer Only.
+  - **Friends' line** (`FriendsBar`, user's choice: B, look 2 as a breadcrumb): under the header, in a turquoise used nowhere
+    else. The bright part with the number of people live opens the overview, a lighter part comes out of it for PBs (8 s),
+    messages and race results (6 s), and for a challenge until it is answered. The lighter part takes no touches (they go to
+    the timer), nothing appears during an attempt and the time never moves. A swipe up opens the overview, too.
+  - **Overview**: people (last ten times as bars, tall = slow; running timer or last time), messages, races. A tap on a person
+    shows PB, ao5, ao12, the scramble ("Try this scramble": it comes to the timer, both times go to the feed), Challenge and
+    Remove. A challenge is only answered here, never on the timer. From 1024 px width it stands beside the timer instead.
+  - `lib/play/timerLink.ts` is all the timer loads: it says what it does (`tellPhase`, `tellSolve`), the room listens. The
+    room lives in the shell (`PlaygroundGate`), so it goes on in the other tabs; after a reload within 2 hours it is entered
+    again. A race covers the timer (`setTimerTaken`), its solves go to a session of the event.
   - **PBs** (single, ao5, ao12) are found on the device from every solve of the event with a competition scramble; an
-    ao5 / ao12 counts only within a session. Everyone sees a yellow panel for 8 s (one line during a game), never during
-    an own attempt. A changed penalty takes the PB back for everyone, a false start is not told. No PBs before five solves.
+    ao5 / ao12 counts only within a session. The others see it in the friends' line (a yellow one during a game), never during
+    an own attempt; "Nice", "Wow" and "How?" are in the overview. A changed penalty takes the PB back for everyone, a false start is not told. No PBs before five solves.
   - **Rooms stay** for 24 hours after the last person was seen, with their messages (user decision). The device remembers
     up to 12 rooms ("Your rooms"). Expired ones refuse to be joined and are deleted when the next room is made. The feed is
     a log that only grows (`lib/play/feed.ts` folds in reactions and PBs that were taken back); the newest 300 entries stay.
@@ -340,7 +350,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
     is limited to 300 per hour and IP, so nobody finds rooms with messages by trying codes.
   - **Races** (inside the Playground): who, event, points 1 / 3 / 5 or "No limit" (user request: past five points, stop
     whenever you want). With two players either can stop, else who started; an unfinished round does not count; "Keep going"
-    goes on with the points. Asked people have 30 s; the race starts at once when everybody has answered.
+    goes on with the points. Asked people have 60 s (they may be in a solve); the race starts at once when everybody has answered.
   - **Battle royale**: 3 to 16 people, 1 to 3 hearts, the slowest loses one; all level or all DNF: nobody. The host starts;
     whoever opens the room is in, late ones watch. "Play again" keeps the room. Hearts stay the same to the end (the user
     did not want it faster near the end). Rooms go like those of Cube Battle.
@@ -351,7 +361,8 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
     stays 6 s, then the next round opens with a scramble a device had ready. Who is missing gets a DNF: the last one after
     60 s or four times the own number, never while that timer runs. The others' times stay secret until the own one is in.
   - Not built on purpose: tile on the admin page, tutorials, home screen shortcut, `move-db.mjs`.
-  - The session type "Playground" (CubeTime) has the same name and keeps it.
+  - The session type "Playground" (CubeTime) cannot be made any more (user decision 2026-12-31, nobody used it); those that
+    exist keep working.
 - **Manchester Prestige** (Tools, user request, approved prototype v3, variant A: own API + database (MariaDB) with
   polling): several players on their own devices solve a 3x3 at the same time (own cubing.js scramble per
   device and round). Times are rounded half up to whole seconds (+2 included), the group's sum counts, the

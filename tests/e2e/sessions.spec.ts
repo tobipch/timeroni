@@ -374,8 +374,23 @@ test("quick switch in one movement: hold the Sessions tab, slide onto a session,
   await expect(page.getByTestId("session-picker")).toContainText("Second");
 });
 
-test("playground changes the puzzle on the timer; timer only times without scrambles", async ({ page }) => {
-  await createSession(page, "Play", "Playground");
+test("an old playground session changes the puzzle on the timer; timer only times without scrambles", async ({ page }) => {
+  // New ones cannot be made any more (user decision 2026-12-31); those that exist stay.
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("timeroni");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error("open failed"));
+    });
+    const tx = db.transaction("sessions", "readwrite");
+    const store = tx.objectStore("sessions");
+    const all = store.getAll();
+    all.onsuccess = () => store.put({ ...(all.result[0] as object), name: "Play", type: "playground" });
+    await new Promise((resolve) => (tx.oncomplete = resolve));
+    db.close();
+  });
+  await page.reload();
+  await expect(page.getByTestId("session-picker")).toContainText("Play");
   const scramble = page.getByTestId("scramble");
   const sBefore = (await scramble.textContent()) ?? "";
   await page.getByTestId("session-pill").getByLabel("Puzzle").selectOption({ label: "Pyraminx" });

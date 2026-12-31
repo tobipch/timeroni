@@ -1,5 +1,6 @@
 import { getEvent, type EventId } from "@/lib/scramble/events";
 import type { Base, Fair, Game } from "./game";
+import type { RoomProblem } from "@/lib/rooms/client";
 import type { PbClaim, PbKind } from "./history";
 
 /* Texts of the Playground and the Battle royale. */
@@ -41,4 +42,12 @@ export function closesText(nClosesAt: number, nNow: number): string {
   if (nMinutes < 60) return `closes in ${nMinutes} min`;
   const nHours = Math.round(nMinutes / 60);
   return `closes in ${nHours} ${nHours === 1 ? "hour" : "hours"}`;
+}
+
+export function playProblem(problem: RoomProblem, sName: string): string {
+  if (problem === "unavailable") return `${sName} is not available yet (the server has no database).`;
+  if (problem === "room") return "This room does not exist (any more).";
+  if (problem === "offline") return "No connection. Check your internet and try again.";
+  if (problem === "rate") return "Too many requests. Wait a moment.";
+  return "Something went wrong. Try again.";
 }

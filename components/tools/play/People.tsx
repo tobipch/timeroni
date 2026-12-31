@@ -42,7 +42,7 @@ interface ListProps {
 
 /** Who is here and what they solve right now. */
 export function PeopleList({ aOthers, aRacing, nClockMs, nDp, isBusy, onPick }: ListProps) {
-  if (aOthers.length === 0) return <p className="border-y border-muted/20 py-4 text-[15px] text-muted">Nobody else is here yet. Tap Invite to show the code or send a link.</p>;
+  if (aOthers.length === 0) return <p className="border-y border-muted/20 py-4 text-[15px] text-muted">Nobody else is here yet. Invite friends with the code or a link.</p>;
   return (
     <ul className="max-h-full overflow-y-auto overscroll-contain border-y border-muted/20" data-testid="play-people">
       {aOthers.map((m) => {
@@ -79,13 +79,15 @@ interface WhoProps {
   person: PgMember;
   nDp: TimePrecision;
   bCanChallenge: boolean;
+  /** Name of the event a session is needed for to try the scramble; null = the open one fits. */
+  sTryIn: string | null;
   onChallenge: () => void;
   onTry: () => void;
   onRemove: () => void;
 }
 
 /** One person: the bests, the last solves, a challenge and the scramble of the newest solve. */
-export function WhoSheet({ person, nDp, bCanChallenge, onChallenge, onTry, onRemove }: WhoProps) {
+export function WhoSheet({ person, nDp, bCanChallenge, sTryIn, onChallenge, onTry, onRemove }: WhoProps) {
   const [bAsked, setAsked] = useState(false);
   const aValues = person.log.map(resultMs);
   const average = (n: number) => {
@@ -141,8 +143,8 @@ export function WhoSheet({ person, nDp, bCanChallenge, onChallenge, onTry, onRem
         {bCanChallenge ? `Challenge ${person.name}` : "A race is running"}
       </button>
       {last && person.sScramble && (
-        <button type="button" className="min-h-[50px] w-full rounded-[13px] bg-surface-2 text-[17px] font-semibold" onClick={onTry}>
-          Try this scramble
+        <button type="button" className="min-h-[50px] w-full rounded-[13px] bg-surface-2 text-[17px] font-semibold disabled:text-muted" disabled={sTryIn !== null} onClick={onTry}>
+          {sTryIn ? `To try the scramble, open ${sTryIn}` : "Try this scramble"}
         </button>
       )}
       {/* Second tap: a wrong one must not throw a friend out. */}

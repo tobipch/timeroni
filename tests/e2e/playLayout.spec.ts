@@ -53,20 +53,35 @@ function game(patch: Partial<PgGame> = {}): PgGame {
   return { nId: 4, type: "royale", by: pid(1), event: "333", n: 3, fair: "month", st: "result", aAsked: [], aNo: [], players, nRound: 5, cur: { scramble: S_SCRAMBLE, res, bDone: true }, sNext: null, nUntil: Date.now() + 60_000, bLast: false, bStopped: false, aDone: Object.keys(res), ...patch };
 }
 
-/** Opens the tool in a joined room; `show` changes what the server answers from then on. */
+/** Opens the timer or the tool in a joined room; `show` changes what the server answers from then on. */
 async function openRoom(page: Page, kind: "playground" | "royale", first: () => PgState): Promise<(next: () => PgState) => void> {
   let answer = first;
   await page.route("**/api/play", (route) => {
     const { action } = route.request().postDataJSON() as { action: string };
     return route.fulfill({ json: action === "rooms" ? { rooms: [{ code: "KXRT", names: ["Anna", "Mia", "Ben", "Luca", "Jan"], nClosesAt: null }, { code: "RUFF", names: [], nClosesAt: Date.now() + 9 * 3_600_000 }], nNow: Date.now() } : { bUnchanged: false, state: answer() } });
   });
+  await page.route("**/api/account", (route) => route.fulfill({ json: { bConfigured: true, user: { id: "u1", name: "Tobi Muster", image: null, wcaId: null } } }));
+  await page.route("**/api/sync", (route) => route.fulfill({ status: 503, json: { error: "unavailable" } }));
   await openTimer(page);
   const identity = { pid: S_ME, token: "e2eToken000000000000000000000000000001", name: "Tobi", room: "KXRT", aRooms: ["KXRT", "RUFF"] };
   await page.evaluate(([sKey, sValue]) => localStorage.setItem(sKey, sValue), [`timeroni.${kind}.v1`, JSON.stringify(identity)] as const);
-  await page.goto(`/tools?tool=${kind}`);
-  await expect(page.getByTestId("play-room")).toBeVisible();
+  if (kind === "playground") {
+    // As after a reload: back into the room.
+    await page.evaluate(() => localStorage.setItem("timeroni.playground.on", String(Date.now())));
+    await page.goto("/");
+    await expect(page.getByTestId("timer-root")).toHaveAttribute("data-playground");
+    await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+  } else {
+    await page.goto("/tools?tool=royale");
+    await expect(page.getByTestId("play-room")).toBeVisible();
+  }
   return (next) => (answer = next);
 }
+
+const withPb = (): PgState => {
+  const now = state();
+  return { ...now, rounds: [...now.rounds, { k: "pb", n: 6, pid: pid(4), name: "Christoph Alexander", id: "pb-000002", event: "333oh", pbs: [{ kind: "single", ms: 14_120, before: 15_870 }, { kind: "ao5", ms: 16_020, before: 16_100 }] }] };
+};
 
 const shot = async (page: Page, sName: string): Promise<void> => {
   if (process.env.PLAY_SHOTS) await page.screenshot({ path: `${process.env.PLAY_SHOTS}/${sName}.png` });
@@ -82,12 +97,26 @@ for (const [nWidth, nHeight] of [
   test(`a full Playground and a royale fit on ${nWidth} x ${nHeight}`, async ({ page }, testInfo) => {
     test.skip(!testInfo.project.name.startsWith("desktop") && nWidth >= 900, "wide screens on the desktop project only");
     await page.setViewportSize({ width: nWidth, height: nHeight });
-    await openRoom(page, "playground", () => state());
-    await expect(page.getByTestId("play-scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
+    await openTimer(page);
+    const nTimeY = (await page.getByTestId("time").boundingBox())?.y;
+    const showOwn = await openRoom(page, "playground", () => state());
+    await shot(page, `fit-${nWidth}-rest`);
+    showOwn(withPb);
+    if (nWidth < 1024) {
+      await expect(page.getByTestId("pg-note")).toHaveText("Christoph AlexanderOH PB14.120");
+      const [note, scramble] = await Promise.all([page.getByTestId("pg-note").boundingBox(), page.getByTestId("scramble").boundingBox()]);
+      expect((note?.x ?? 0) + (note?.width ?? 0)).toBeLessThanOrEqual(nWidth - 16);
+      expect((note?.y ?? 0) + (note?.height ?? 0)).toBeLessThanOrEqual(scramble?.y ?? 0);
+      // The line takes no space from the timer: the time stays where it always is.
+      expect((await page.getByTestId("time").boundingBox())?.y).toBe(nTimeY);
+      await shot(page, `fit-${nWidth}-pb`);
+      await page.getByTestId("pg-bar").getByRole("button").click();
+    }
     await expect(page.getByTestId("play-people").getByRole("listitem")).toHaveCount(8);
-    expect(await overflow(page, "playground")).toEqual({ nOver: 0, nWide: 0 });
-    expect((await page.getByTestId("play-timer").boundingBox())?.height).toBeGreaterThan(150);
-    await shot(page, `fit-${nWidth}-playground`);
+    await expect(page.getByTestId("play-feed").getByRole("textbox")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Leave the room" })).toBeInViewport({ ratio: 1 });
+    expect(await overflow(page, "pg-overview")).toEqual({ nOver: 0, nWide: 0 });
+    await shot(page, `fit-${nWidth}-overview`);
     await page.unrouteAll();
     const show = await openRoom(page, "royale", () => state({ kind: "royale", game: game() }));
     // The one who loses the heart is in view, even at the end of the list.
@@ -98,7 +127,8 @@ for (const [nWidth, nHeight] of [
     await expect(page.getByTestId("play-timer")).toBeVisible();
     expect(await overflow(page, "royale")).toEqual({ nOver: 0, nWide: 0 });
     await shot(page, `fit-${nWidth}-round`);
-    expect(consoleProblems(page)).toEqual([]);
+    // The faked account has no sync behind it.
+    expect(consoleProblems(page).filter((s) => !/sync/i.test(s))).toEqual([]);
   });
 }
 
@@ -120,7 +150,7 @@ test("long scrambles take their space from the list, the time stays in view", as
     sLong = sScramble;
     await expect(page.getByTestId("play-scramble")).toContainText(sScramble.slice(-11));
     await shot(page, `long-${sName.split(" ")[0]}-${nWidth}`);
-    expect({ sName, nWidth, ...(await overflow(page, "playground")) }).toEqual({ sName, nWidth, nOver: 0, nWide: 0 });
+    expect({ sName, nWidth, ...(await overflow(page, "playground-race")) }).toEqual({ sName, nWidth, nOver: 0, nWide: 0 });
     await expect(page.getByTestId("play-time")).toBeInViewport({ ratio: 1 });
     // Nothing runs into the row below the timer.
     const [timer, scramble] = await Promise.all([page.getByTestId("play-timer").boundingBox(), page.getByTestId("play-scramble").boundingBox()]);
@@ -143,46 +173,49 @@ for (const colorScheme of ["dark", "light"] as const) {
       await expect(page.getByRole("dialog")).toHaveCount(0);
     };
     const show = await openRoom(page, "playground", () => state());
-    await expect(page.getByTestId("play-scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
-    await check("room");
-    await page.getByTestId("play-event").click();
-    await check("event");
-    await closeSheet();
+    const bWide = (page.viewportSize()?.width ?? 0) >= 1024;
+    const openOverview = async () => {
+      if (!bWide) await page.getByTestId("pg-bar").getByRole("button").click();
+      await expect(page.getByTestId("pg-overview")).toBeVisible();
+    };
+    await check("rest");
+    await openOverview();
+    await check("overview");
     await page.getByTestId("play-people").getByRole("button", { name: /Christoph/ }).click();
     await check("person");
     await page.getByRole("button", { name: "Challenge Christoph Alexander" }).click();
     await check("race");
-    await closeSheet();
-    if (await page.getByTestId("play-ticker").isVisible()) {
-      await page.getByTestId("play-ticker").click();
-      await check("feed");
-      await closeSheet();
-    }
+    await page.getByRole("dialog", { name: "Start a race" }).getByRole("button", { name: "Close" }).click();
+    if (!bWide) await closeSheet();
     const race = (patch: Partial<PgGame>) => game({ type: "race", n: 0, ...patch });
     const offer = race({ st: "join", aAsked: [S_ME], players: game().players.slice(1, 2) });
     show(() => state({ game: offer }));
+    if (!bWide) {
+      await expect(page.getByTestId("pg-note")).toContainText("Anna challenges you: 3x3, no limit");
+      await check("challenge");
+    }
+    await openOverview();
     await expect(page.getByTestId("play-offer")).toBeVisible();
     await check("offer");
-    const withPb = () => {
-      const now = state();
-      return { ...now, rounds: [...now.rounds, { k: "pb" as const, n: 6, pid: pid(4), name: "Christoph Alexander", id: "pb-000002", event: "333oh", pbs: [{ kind: "single" as const, ms: 14_120, before: 15_870 }, { kind: "ao5" as const, ms: 16_020, before: 16_100 }] }] };
-    };
+    if (!bWide) await closeSheet();
     show(withPb);
-    await expect(page.getByTestId("play-pb")).toBeVisible();
+    if (!bWide) await expect(page.getByTestId("pg-note")).toContainText("14.12");
     await check("pb");
     show(() => state({ game: race({ st: "join", by: S_ME, aAsked: [pid(1), pid(2), pid(3)], aNo: [pid(3)], players: game().players.slice(0, 2) }) }));
     await expect(page.getByTestId("play-game")).toBeVisible();
     await check("race-join");
     show(() => state({ game: race({}) }));
-    await expect(page.getByRole("button", { name: "Back to the room" }).or(page.getByRole("heading", { name: /win/ }))).toBeVisible();
+    await expect(page.getByRole("button", { name: "Back to the timer" }).or(page.getByRole("heading", { name: /win/ }))).toBeVisible();
     await check("race-result");
     show(() => state({ game: race({ st: "end", bStopped: true, by: S_ME }) }));
     await expect(page.getByRole("button", { name: "Keep going" })).toBeVisible();
     await check("race-end");
-    await page.getByRole("button", { name: "Back to the room" }).click();
+    await page.getByRole("button", { name: "Back to the timer" }).click();
+    await openOverview();
     await page.getByRole("button", { name: "Leave the room" }).click();
+    await page.getByTestId("pg-start").click();
     await expect(page.getByTestId("play-my-rooms").getByRole("listitem")).toHaveCount(2);
-    await check("lobby");
+    await check("start");
     expect(aReport).toEqual([]);
   });
 }

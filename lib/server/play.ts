@@ -157,7 +157,7 @@ function onPenalty(visit: Visit, request: Extract<InRoomRequest, { action: "pena
   const { game, me } = visit;
   const { id, pen } = request;
   const aLog = logOf(me);
-  const last = aLog.at(-1);
+  const told = aLog.find((s) => s.id === id);
   const pbs = pen === "dnf" ? [] : request.pbs;
   const mine = game?.cur.res[me.pid];
   if (game && mine?.id === id && mine.pen !== pen && (game.st === "solve" || game.st === "result")) {
@@ -166,9 +166,19 @@ function onPenalty(visit: Visit, request: Extract<InRoomRequest, { action: "pena
     if (game.st === "result") game.nUntil = Math.max(game.nUntil ?? 0, visit.nNow + N_AFTER_PENALTY_MS);
     visit.setGame(game);
   }
-  if (last?.id !== id || last.pen === pen) return;
-  visit.change(me.pid, { log: [...aLog.slice(0, -1), { ...last, pen, bPb: pbs.length > 0 }], best: bestWith(me.best, pbs) });
-  addPbs(visit, id, me.event ?? "", pbs, last.bPb);
+  if (!told || told.pen === pen) return;
+  visit.change(me.pid, { log: aLog.map((s) => (s === told ? { ...s, pen, bPb: pbs.length > 0 } : s)), best: bestWith(me.best, pbs) });
+  addPbs(visit, id, me.event ?? "", pbs, told.bPb);
+}
+
+/** Deleted on the device: gone for the others, too. The scramble shown is the newest solve's, so it goes with it. */
+function onUnsolve(visit: Visit, id: string): void {
+  const { me } = visit;
+  const aLog = logOf(me);
+  const told = aLog.find((s) => s.id === id);
+  if (!told) return;
+  visit.change(me.pid, { log: aLog.filter((s) => s !== told), ...(aLog.at(-1) === told ? { scramble: null } : {}) });
+  addPbs(visit, id, "", [], told.bPb);
 }
 
 function onEvent(visit: Visit, event: EventId | null, nBest: number | null): void {
@@ -437,6 +447,9 @@ async function act(tx: Tx, visit: Visit, request: Exclude<InRoomRequest, { actio
       break;
     case "penalty":
       onPenalty(visit, request);
+      break;
+    case "unsolve":
+      onUnsolve(visit, request.id);
       break;
     case "say":
       if (room.kind === "playground") visit.add({ k: "msg", pid: me.pid, name: me.name, id: request.id, text: request.text });

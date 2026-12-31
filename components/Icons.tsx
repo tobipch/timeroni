@@ -646,3 +646,13 @@ export function ExternalIcon(props: SVGProps<SVGSVGElement>) {
     </Icon>
   );
 }
+
+/** Two people (the Playground on the timer). */
+export function PeopleIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="20" height="20" strokeWidth="2" {...props}>
+      <circle cx="9" cy="8" r="3.6" />
+      <path d="M2.5 20c0-3.8 2.7-6 6.5-6s6.5 2.2 6.5 6M16 4.8a3.4 3.4 0 0 1 0 6.4M18.5 14.6c2 .8 3 2.6 3 5.4" />
+    </Icon>
+  );
+}

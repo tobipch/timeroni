@@ -244,3 +244,5 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   it fits between header and time (6x6, 7x7 and Megaminx were cut off at the top and bottom on small phones);
   `ScrambleBar` measures `scramble-area`. Typing mode, FMC / MultiBLD entry and the Scramble Only tool scroll
   with "safe" centring, so an overflowing scramble starts at the top instead of being cut off for good.
+- **Playground** (user request 2026-12-31): cube with friends while solving in the own sessions. Button in the header when
+  signed in with WCA, friends' line under it, swipe up = overview; docs/tools.md.

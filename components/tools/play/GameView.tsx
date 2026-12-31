@@ -216,7 +216,7 @@ export function GameMiddle(props: ActionProps) {
   const sMine = nDeviation === null ? "" : `You were ${Math.abs(nDeviation * 100).toFixed(2)}% ${nDeviation < 0 ? "faster" : "slower"} than your ${M_FAIR_SHORT[game.fair]}.`;
   const back = (
     <button type="button" className={S_LINK} onClick={onBack}>
-      {game.type === "royale" ? "Leave" : "Back to the room"}
+      {game.type === "royale" ? "Leave" : "Back to the timer"}
     </button>
   );
   const line = (s: string) => <p className="max-w-[34ch] text-[15px] text-balance text-muted">{s}</p>;

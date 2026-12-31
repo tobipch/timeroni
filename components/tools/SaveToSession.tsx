@@ -8,7 +8,7 @@ import { getEvent, type EventId } from "@/lib/scramble/events";
 
 /* Own results of a tool into a normal session ("Add to my session"): Cube Battle, Weekly Competition, Playground. */
 
-const M_TOOL_NAME: Record<SaveTool, string> = { battle: "Cube Battle", weekly: "Weekly", playground: "Playground" };
+const M_TOOL_NAME: Record<SaveTool, string> = { battle: "Cube Battle", weekly: "Weekly", playground: "Battle royale", race: "Playground" };
 const newName = (tool: SaveTool, sEvent: EventId): string => `${M_TOOL_NAME[tool]} ${getEvent(sEvent).name}`;
 
 /** Right after a reload the sessions may not be read yet; without them a new session would be made. */
@@ -45,7 +45,8 @@ export function useSaveToSession(tool: SaveTool) {
         setStatus("Could not create the session.");
         return null;
       }
-      change({ ...choice, mSessions: { ...choice.mSessions, [sEvent]: target.id } });
+      // A race looks for a fitting session every time (and finds this one).
+      if (tool !== "race") change({ ...choice, mSessions: { ...choice.mSessions, [sEvent]: target.id } });
     }
     const saved = await store.addSolve(input, target.id);
     setStatus(saved?.bSaved ? `Saved to ${target.name}.` : "Not saved yet: it is retried (see the banner).");

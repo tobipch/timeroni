@@ -60,7 +60,6 @@ const M_TYPE_BUTTON: Record<string, string> = {
   Multiphase: "Multiphase",
   "Comp sim": "Compsim",
   Compsim: "Compsim",
-  Playground: "Playground",
   "Timer Only": "Timer Only",
 };
 

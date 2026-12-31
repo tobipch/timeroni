@@ -124,6 +124,24 @@ describe("Playground", () => {
     await rejects(send({ action: "poll", ...D, code }, nLater), "auth");
   });
 
+  it("a penalty or delete of any known solve is told, and takes its PB back", async () => {
+    const code = await playground();
+    const pbs = [{ kind: "single" as const, ms: 9000, before: 9500 }];
+    const first = solve(A, code, 9000, { pbs });
+    const second = solve(A, code, 10_000);
+    if (first.action !== "solve" || second.action !== "solve") throw new Error("solves");
+    await send(first);
+    await send(second);
+    let s = await send({ action: "penalty", ...A, code, id: first.id, pen: "plus2", pbs: [] });
+    expect(s.members[0]?.log).toMatchObject([{ id: first.id, pen: "plus2", bPb: false }, { id: second.id, pen: "none" }]);
+    expect(s.rounds.at(-1)).toMatchObject({ k: "gone", id: first.id });
+    s = await send({ action: "unsolve", ...A, code, id: second.id });
+    expect(s.members[0]).toMatchObject({ sScramble: null, log: [{ id: first.id }] });
+    // Somebody else's solve is not touched.
+    s = await send({ action: "unsolve", ...B, code, id: first.id });
+    expect(s.members[0]?.log).toHaveLength(1);
+  });
+
   it("keeps the newest feed entries only", async () => {
     const code = await playground();
     await db.update(schema.pgRooms).set({ feedN: 1000 }).where(eq(schema.pgRooms.code, code));

@@ -228,7 +228,7 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   no mini charts (Tobi's decisions). Tap = activate;
   long press = Customise (name, event, pin, compsim target), Pin / Unpin, Merge With... (below), Delete Session (confirm; soft
   delete with undo; disabled for the last session). "+ New Session" -> "Add New Session" (Normal: Standard
-  Session, Multiphase, Playground; Other: Compsim, Timer Only) -> "New <Type> Session" (Session Name,
+  Session, Multiphase; Other: Compsim, Timer Only) -> "New <Type> Session" (Session Name,
   description, phases 2-8, compsim target required, Session Event select + puzzle grid, "Pin Session?",
   Create). Types: `playground` changes its event from the timer pill (each solve keeps its event);
   `timeronly` generates no scrambles (no scramble text or image; the timer starts without waiting).
