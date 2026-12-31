@@ -47,8 +47,9 @@ const T: RoomTimerTexts = {
 const N_NOTICES_MAX = 3;
 
 /** One screen: on phones a column, on wide screens the timer left, people and messages right. */
-const S_ROOM = "mx-auto flex min-h-full w-full max-w-xl flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-[max(12px,env(safe-area-inset-bottom))] min-[900px]:grid min-[900px]:h-full min-[900px]:max-w-[1080px] min-[900px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] min-[900px]:grid-rows-[auto_auto_minmax(0,1fr)] min-[900px]:gap-x-10";
-const S_TOP = "relative shrink-0 min-[900px]:col-start-2 min-[900px]:row-start-2";
+const S_ROOM = "mx-auto flex h-full w-full max-w-xl flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-[max(12px,env(safe-area-inset-bottom))] min-[900px]:grid min-[900px]:max-w-[1080px] min-[900px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] min-[900px]:grid-rows-[auto_auto_minmax(0,1fr)] min-[900px]:gap-x-10";
+/** The list on top gives way to a long scramble (down to two and a half rows), a notice in its place does not. */
+const S_TOP = "relative min-[900px]:col-start-2 min-[900px]:row-start-2";
 const S_MAIN = "flex flex-1 flex-col gap-2.5 min-[900px]:col-start-1 min-[900px]:row-span-2 min-[900px]:row-start-2 min-[900px]:min-h-0";
 
 type Sheet = { id: "event" } | { id: "feed" } | { id: "leave" } | { id: "race"; sChallenge: string | null } | { id: "who"; sPid: string };
@@ -360,7 +361,7 @@ export function PlayRoom({ identity, initial, onExit }: Props) {
         </button>
       </header>
 
-      <div className={`${S_TOP} ${bRoyale ? "h-[300px] min-[900px]:row-span-2 min-[900px]:h-auto min-[900px]:min-h-0 [@media(max-height:700px)_and_(max-width:899px)]:h-[252px]" : "h-[250px] [@media(max-height:700px)]:h-[204px]"}`}>
+      <div className={`${S_TOP} ${offer || notice ? "shrink-0" : "min-h-[112px]"} ${bRoyale ? "h-[300px] min-[900px]:row-span-2 min-[900px]:h-auto min-[900px]:min-h-0 [@media(max-height:700px)_and_(max-width:899px)]:h-[252px]" : "h-[250px] [@media(max-height:700px)]:h-[204px]"}`}>
         {offer ? (
           <Offer
             key={offer.nId}

@@ -6,8 +6,8 @@ import { consoleProblems, expectPhase, openTimer, pointer } from "./helpers";
 const S_OLD = "R U F2 D L2 B U2 R' F D2 L B2 U R2 F' D B U' L2 F2";
 const N_DAY = 86_400_000;
 
-async function openLearn(page: Page) {
-  await page.goto("/tools");
+async function openLearn(page: Page, bOnTools = false) {
+  if (!bOnTools) await page.goto("/tools");
   await page.getByRole("button", { name: /^Alg Trainer/ }).click();
   await page.getByRole("button", { name: "3x3", exact: true }).click();
   await page.getByRole("button", { name: /^PLL/ }).click();
@@ -49,7 +49,8 @@ test("Learn: new cases are shown, asked again and planned; the progress stays", 
   await page.clock.setFixedTime(Date.now() + 3 * N_DAY);
   await page.goto("/tools");
   await expect(page.getByRole("button", { name: /^Alg Trainer/ })).toContainText("2 cases to repeat today");
-  await openLearn(page);
+  // Not a second page load right after the first: WebKit reports the account request it aborts.
+  await openLearn(page, true);
   await expect(page.getByTestId("learn-start")).toContainText("2");
   expect(consoleProblems(page)).toEqual([]);
 });

@@ -102,6 +102,32 @@ for (const [nWidth, nHeight] of [
   });
 }
 
+const times = (n: number, sMove: string): string => Array(n).fill(sMove).join(" ");
+const A_LONG = [
+  ["3x3 on three lines", times(21, "R2"), 360, 640],
+  ["4x4", times(46, "Rw2"), 390, 780],
+  ["Megaminx", Array(7).fill(`${times(10, "R++")} U'`).join("\n"), 390, 780],
+  ["7x7", times(100, "3Rw2"), 390, 844],
+  ["7x7", times(100, "3Rw2"), 1280, 800],
+] as const;
+test("long scrambles take their space from the list, the time stays in view", async ({ page }) => {
+  let sLong: string = S_SCRAMBLE;
+  const show = await openRoom(page, "playground", () => state({ game: game({ type: "race", n: 0, st: "solve", cur: { scramble: sLong, res: {}, bDone: false }, aDone: [], nUntil: null }) }));
+  const next = (): PgState => state({ game: game({ type: "race", n: 0, st: "solve", cur: { scramble: sLong, res: {}, bDone: false }, aDone: [], nUntil: null }) });
+  show(next);
+  for (const [sName, sScramble, nWidth, nHeight] of A_LONG) {
+    await page.setViewportSize({ width: nWidth, height: nHeight });
+    sLong = sScramble;
+    await expect(page.getByTestId("play-scramble")).toContainText(sScramble.slice(-11));
+    await shot(page, `long-${sName.split(" ")[0]}-${nWidth}`);
+    expect({ sName, nWidth, ...(await overflow(page, "playground")) }).toEqual({ sName, nWidth, nOver: 0, nWide: 0 });
+    await expect(page.getByTestId("play-time")).toBeInViewport({ ratio: 1 });
+    // Nothing runs into the row below the timer.
+    const [timer, scramble] = await Promise.all([page.getByTestId("play-timer").boundingBox(), page.getByTestId("play-scramble").boundingBox()]);
+    expect((scramble?.y ?? 0) + (scramble?.height ?? 0), sName).toBeLessThan((timer?.y ?? 0) + (timer?.height ?? 0) - 50);
+  }
+});
+
 for (const colorScheme of ["dark", "light"] as const) {
   test(`rooms, notices and sheets have no WCAG A/AA violations (${colorScheme})`, async ({ page }) => {
     test.setTimeout(90_000);
