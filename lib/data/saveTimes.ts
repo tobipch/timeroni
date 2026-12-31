@@ -3,10 +3,11 @@ import type { Session, Solve } from "@/lib/db/schema";
 import { averageOfValues, DNF, effectiveMs, meanOfValues } from "@/lib/stats/average";
 
 /**
- * Times of a tool (Cube Battle, Weekly Competition) into a normal session (user request): off by default, a
+ * Times of a tool (Cube Battle, Weekly Competition, Playground) into a normal session (user request): off by
+ * default (on in the Playground: solves there are normal practice), a
  * per-device choice of its own for each tool. The target session is remembered per event.
  */
-export type SaveTool = "battle" | "weekly";
+export type SaveTool = "battle" | "weekly" | "playground";
 const storageKey = (tool: SaveTool): string => `timeroni.${tool}.save.v1`;
 /** Chosen instead of a session: the next save makes a new one. */
 export const S_NEW_SESSION = "new";
@@ -27,7 +28,7 @@ export function loadSaveChoice(tool: SaveTool): SaveChoice {
     // Broken JSON or storage blocked: off, as on a new device.
     console.warn("Choice 'Add to my session' not readable:", cause);
   }
-  return { bOn: false, mSessions: {} };
+  return { bOn: tool === "playground", mSessions: {} };
 }
 
 export function storeSaveChoice(tool: SaveTool, choice: SaveChoice): void {

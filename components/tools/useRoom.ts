@@ -23,18 +23,18 @@ type RoomPoll = { action: "poll" } & RoomRequestBase;
 type RoomJoin = { action: "join"; pid: string; token: string; code: string; name: string };
 
 /**
- * A joined room of a rooms tool (Manchester Prestige, Cube Battle): polls every 1-5 s while the page is
+ * A joined room of a rooms tool (Manchester Prestige, Cube Battle, Playground): polls every 1-5 s while the page is
  * visible (at once when it becomes visible again, backing off on errors) and applies every answer. While
  * an attempt runs (`setPaused(true)`) answers are kept and shown only after the stop: no React work during
  * a solve. `act` sends an action built from the request base and the current state.
  */
-export function useRoom<S extends RoomStateBase & { nMyMs: number | null; members: readonly { bActive: boolean }[] }, Req>(
+export function useRoom<S extends RoomStateBase & { nMyMs?: number | null; members: readonly { bActive: boolean }[] }, Req>(
   call: (request: Req | RoomPoll | RoomJoin) => Promise<RoomCallResult<RoomResponse<S>>>,
   identity: RoomIdentityBase,
   initial: S,
   onGone: (problem: RoomProblem) => void,
   /** Only the others' results are missing: polls are faster. Default: the own result of the open round is in. */
-  isWaiting: (state: S) => boolean = (s) => s.nMyMs !== null,
+  isWaiting: (state: S) => boolean = (s) => typeof s.nMyMs === "number",
 ) {
   const stateRef = useRef<S>(initial);
   const [state, setState] = useState<S>(initial);

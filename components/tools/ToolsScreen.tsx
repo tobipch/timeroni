@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { BattleIcon, CamelIcon, ChevronLeftIcon, ChevronRightIcon, CrownSolidIcon, CubeIcon, FunctionIcon, GridIcon, SmartCubeIcon, SolverIcon, StackIcon, TargetIcon, TimerIcon, VersusIcon } from "@/components/Icons";
+import { BattleIcon, CamelIcon, ChevronLeftIcon, ChevronRightIcon, CrownSolidIcon, CubeIcon, FunctionIcon, GridIcon, HeartIcon, PlaygroundIcon, SmartCubeIcon, SolverIcon, StackIcon, TargetIcon, TimerIcon, VersusIcon } from "@/components/Icons";
 import { loadTrainer } from "@/lib/algs/trainer";
 import { S_BATTLE_KEY } from "@/lib/battle/client";
 import { dueCount, learnDay } from "@/lib/algs/learn";
 import { loadProgress } from "@/lib/goals/client";
+import { M_PLAY_KEY } from "@/lib/play/storageKey";
 import { S_PRESTIGE_KEY } from "@/lib/prestige/client";
 import { getSettings, usePrecision } from "@/lib/settings/settings";
 import { formatAverageMs, type TimePrecision } from "@/lib/timer/time";
@@ -32,10 +33,11 @@ const LinearFmcTool = dynamic(() => import("@/components/tools/LinearFmcTool").t
 const AlgTrainerTool = dynamic(() => import("@/components/tools/algs/AlgTrainerTool").then((m) => m.AlgTrainerTool));
 const VersusTool = dynamic(() => import("@/components/tools/versus/VersusTool").then((m) => m.VersusTool));
 const BattleTool = dynamic(() => import("@/components/tools/battle/BattleTool").then((m) => m.BattleTool));
+const PlayTool = dynamic(() => import("@/components/tools/play/PlayTool").then((m) => m.PlayTool));
 const WeeklyTool = dynamic(() => import("@/components/tools/weekly/WeeklyTool").then((m) => m.WeeklyTool));
 const PrestigeTool = dynamic(() => import("@/components/tools/prestige/PrestigeTool").then((m) => m.PrestigeTool));
 
-type ToolId = "weekly" | "timer" | "scramble" | "generator" | "calculator" | "goals" | "solver" | "algs" | "linearfmc" | "versus" | "battle" | "prestige";
+type ToolId = "weekly" | "timer" | "scramble" | "generator" | "calculator" | "goals" | "solver" | "algs" | "linearfmc" | "versus" | "battle" | "prestige" | "playground" | "royale";
 
 interface Tool {
   id: ToolId;
@@ -43,6 +45,8 @@ interface Tool {
   icon: ReactNode;
   /** A few words; the tile shows the live state instead when there is one. */
   sDesc: string;
+  /** Both columns. */
+  bWide?: boolean;
 }
 
 const N_ICON = 22;
@@ -61,6 +65,8 @@ const A_GROUPS: { sTitle: string; aTools: Tool[] }[] = [
   {
     sTitle: "With friends",
     aTools: [
+      { id: "playground", sName: "Playground", icon: <PlaygroundIcon width={N_ICON} height={N_ICON} />, sDesc: "Cube together, race, share PBs", bWide: true },
+      { id: "royale", sName: "Battle royale", icon: <HeartIcon width={N_ICON} height={N_ICON} />, sDesc: "Last one standing" },
       { id: "battle", sName: "Cube Battle", icon: <BattleIcon width={N_ICON} height={N_ICON} />, sDesc: "Each on their own phone" },
       { id: "versus", sName: "Versus", icon: <VersusIcon width={N_ICON} height={N_ICON} />, sDesc: "2 to 4 on one device" },
       { id: "prestige", sName: "Manchester Prestige", icon: <CamelIcon width={N_ICON} height={N_ICON} />, sDesc: "One sum for the group" },
@@ -105,6 +111,10 @@ function useLiveStatus(nDp: TimePrecision, bListShown: boolean): { mText: Partia
     if (nDue > 0) mNext.algs = `${nDue} ${nDue === 1 ? "case" : "cases"} to repeat today`;
     const sBattle = storedRoom(readStorage(S_BATTLE_KEY));
     if (sBattle) mNext.battle = `In room ${sBattle}`;
+    for (const kind of ["playground", "royale"] as const) {
+      const sRoom = storedRoom(readStorage(M_PLAY_KEY[kind]));
+      if (sRoom) mNext[kind] = `In room ${sRoom}`;
+    }
     const sPrestige = storedRoom(readStorage(S_PRESTIGE_KEY));
     if (sPrestige) mNext.prestige = `In room ${sPrestige}`;
     // Device state is only known on the client (the page is prerendered).
@@ -199,6 +209,7 @@ export function ToolsScreen() {
   if (tool === "algs") return <AlgTrainerTool onClose={close} />;
   if (tool === "linearfmc") return <LinearFmcTool onClose={close} />;
   if (tool === "versus") return <VersusTool onClose={close} />;
+  if (tool === "playground" || tool === "royale") return <PlayTool key={tool} kind={tool} sInvite={sInvite} onClose={close} />;
   if (tool === "battle") return <BattleTool sInvite={sInvite} onClose={close} />;
   if (tool === "prestige") return <PrestigeTool onClose={close} />;
 
@@ -217,10 +228,10 @@ export function ToolsScreen() {
           <section key={sTitle} aria-label={sTitle}>
             <h2 className="mx-1 mt-3 mb-1.5 text-[13px] font-medium text-muted">{sTitle}</h2>
             <ul className="grid grid-cols-2 gap-2">
-              {aTools.map(({ id, sName, icon, sDesc }) => {
+              {aTools.map(({ id, sName, icon, sDesc, bWide }) => {
                 const sLive = mText[id];
                 return (
-                  <li key={id}>
+                  <li key={id} className={bWide ? "col-span-2" : undefined}>
                     <button type="button" className="press-give flex h-full min-h-[76px] w-full flex-col justify-between gap-1.5 rounded-xl bg-surface px-[11px] py-2.5 text-left shadow-sm" onClick={() => open(id)}>
                       <span className="text-accent-text">{icon}</span>
                       <span className="flex min-w-0 flex-col">

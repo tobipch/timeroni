@@ -190,6 +190,60 @@ export const cbRounds = mysqlTable(
 );
 
 /**
+ * Playground and Battle royale rooms (Tools, user request 2026-12-31): the game (a race or the royale, lib/play/game.ts)
+ * as JSON, the people with their newest solves, and the feed (messages, PBs, who came and went). A Playground stays for
+ * a day after the last person has left (lib/server/play.ts).
+ */
+export const pgRooms = mysqlTable("pg_rooms", {
+  code: varchar("code", { length: 8 }).primaryKey(),
+  createdAt: bigint("created_at", { mode: "number" }).notNull(),
+  updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
+  version: int("version").notNull(),
+  /** "playground" or "royale". */
+  kind: varchar("kind", { length: 16 }).notNull(),
+  /** Number of the newest feed entry and of the last game. */
+  feedN: int("feed_n").notNull(),
+  gameN: int("game_n").notNull(),
+  game: json("game"),
+});
+
+export const pgMembers = mysqlTable(
+  "pg_members",
+  {
+    room: varchar("room", { length: 8 })
+      .notNull()
+      .references(() => pgRooms.code, { onDelete: "cascade" }),
+    pid: varchar("pid", { length: 64 }).notNull(),
+    lastSeen: bigint("last_seen", { mode: "number" }).notNull(),
+    joinedAt: bigint("joined_at", { mode: "number" }).notNull(),
+    name: text("name").notNull(),
+    tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+    /** 0 = left on purpose or removed: only joining brings the person back, a late poll does not. */
+    since: int("since").notNull(),
+    active: boolean("active").notNull(),
+    /** What the person solves; null = only hanging out. */
+    event: varchar("event", { length: 16 }),
+    best: int("best"),
+    log: json("log"),
+    scramble: text("scramble"),
+    startedAt: bigint("started_at", { mode: "number" }),
+  },
+  (t) => [primaryKey({ columns: [t.room, t.pid] })],
+);
+
+export const pgFeed = mysqlTable(
+  "pg_feed",
+  {
+    room: varchar("room", { length: 8 })
+      .notNull()
+      .references(() => pgRooms.code, { onDelete: "cascade" }),
+    n: int("n").notNull(),
+    data: json("data").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.room, t.n] })],
+);
+
+/**
  * Speed of real page loads (speed proposal V7, user decision): one anonymous row per page visit, no
  * account, IP or device id. Rows older than N_VITALS_KEEP_MS are deleted (lib/server/vitals.ts).
  */

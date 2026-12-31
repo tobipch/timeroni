@@ -50,11 +50,12 @@ describe("new updates", () => {
   });
 
   it("a planned day comes out on its date", () => {
-    const nDay = new Date("2026-12-31T00:00:00").getTime();
-    expect(isUpdateOut("2026-12-31", nDay - 1)).toBe(false);
+    const nLater = new Date("2999-12-31T00:00:00").getTime();
+    expect(isUpdateOut("2999-12-31", nLater - 1)).toBe(false);
+    expect(isUpdateOut("2999-12-31", nLater)).toBe(true);
+    const nDay = new Date(`${S_PLANNED_UPDATE}T00:00:00`).getTime();
     expect(latestUpdate(nDay - 1)).toBe(S_LATEST_UPDATE);
-    expect(isUpdateOut("2026-12-31", nDay)).toBe(true);
-    expect(latestUpdate(nDay)).toBe("2026-12-31");
+    expect(latestUpdate(nDay)).toBe(S_PLANNED_UPDATE > S_LATEST_UPDATE ? S_PLANNED_UPDATE : S_LATEST_UPDATE);
     // A wrong clock of the device hides nothing that is out.
     expect(isUpdateOut("2026-12-28", 0)).toBe(true);
     markUpdatesSeen();

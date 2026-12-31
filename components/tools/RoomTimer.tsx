@@ -73,6 +73,12 @@ interface Props {
   /** The timer started. */
   onRunning?: () => void;
   bNoInspection?: boolean;
+  /**
+   * Playground: a result goes at once, without "Send"; its penalty can be changed afterwards (footer). The time at
+   * rest is then `sRestText`.
+   */
+  bAuto?: boolean;
+  sRestText?: string;
 }
 
 /** Type size of the scramble by its length: a 7x7 has to fit above the time as well. */
@@ -90,11 +96,11 @@ const M_IMAGE = { small: "max-h-[120px] max-w-[180px]", medium: "max-h-[150px] m
 const A_ACTIVE = new Set(["inspecting", "holding", "ready", "running", "stopped"]);
 
 /**
- * The player's own timer in a rooms tool (Manchester Prestige, Cube Battle): the main timer's machine (hold time, inspection from the settings) on a
+ * The player's own timer in a rooms tool (Manchester Prestige, Cube Battle, Playground): the main timer's machine (hold time, inspection from the settings) on a
  * touch area, Space on a keyboard, or a typed time. A result is sent only on "Send" (penalty, redo). It
  * fills the height its parent gives it (scramble, time, one row of controls).
  */
-export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, sPuzzle, bCanStart, nMyMs, aWaitingFor, nRound, onSubmit, onActive, onOwnResult, bBlocked = false, footer, note, waitingInfo, bFinal = false, initialPending = null, onPending, onRunning, bNoInspection = false }: Props) {
+export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, sPuzzle, bCanStart, nMyMs, aWaitingFor, nRound, onSubmit, onActive, onOwnResult, bBlocked = false, footer, note, waitingInfo, bFinal = false, initialPending = null, onPending, onRunning, bNoInspection = false, bAuto = false, sRestText }: Props) {
   const elRoot = useRef<HTMLDivElement>(null);
   const elSurface = useRef<HTMLDivElement>(null);
   const elTime = useRef<HTMLDivElement>(null);
@@ -127,13 +133,14 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, sPuzzle
   }
 
   const nPendingMs = pending ? effectiveMs(pending.nTimeMs, pending.penalty) : null;
-  const sRest = nPendingMs !== null ? formatTime(nPendingMs) : nMyMs !== null ? formatTime(nMyMs) : formatTime(0);
+  const sRest = nPendingMs !== null ? formatTime(nPendingMs) : nMyMs !== null ? formatTime(nMyMs) : (sRestText ?? formatTime(0));
   useToolTimer(elRoot, elSurface, elTime, {
     bKeyboard: true,
     bNoInspection,
     canStart: () => bStartableRef.current,
     onResult: ({ nTimeMs, penalty }) => {
       const result = { nTimeMs, penalty };
+      if (bAuto) return void onSubmit(effectiveMs(nTimeMs, penalty), result);
       setPending(result);
       onPending?.(result);
       if (result.penalty !== "dnf") onOwnResultRef.current(effectiveMs(result.nTimeMs, result.penalty));
@@ -220,7 +227,7 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, sPuzzle
               {sScramble ? <ScrambleText sScramble={sScramble} sWidth="(min(100vw, 36rem) - 4.25rem)" /> : t.scrambleLoading}
             </p>
           )}
-          <div className="mp-timer-body flex flex-1 flex-col items-center justify-center gap-2 rounded-[20px] bg-surface-2 px-2 py-3 text-center" data-info={(bWaiting && waitingInfo !== undefined) || undefined}>
+          <div className={`mp-timer-body flex flex-1 flex-col items-center justify-center gap-2 rounded-[20px] px-2 py-3 text-center ${bAuto ? "" : "bg-surface-2"}`} data-info={(bWaiting && waitingInfo !== undefined) || undefined}>
             <div ref={elTime} className="time-display leading-none" data-testid={`${sTestPrefix}-time`}>
               {formatTime(0)}
             </div>
@@ -311,7 +318,8 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, sPuzzle
               {t.typed}
             </button>
           ) : (
-            <span />
+            // The footer fills the row by itself in the Playground.
+            !bAuto && <span />
           )}
           {footer}
         </div>

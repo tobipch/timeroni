@@ -33,7 +33,9 @@ export type UpdateIcon =
   | "medal"
   | "merge"
   | "keyboard"
-  | "stackmat";
+  | "stackmat"
+  | "playground"
+  | "heart";
 
 /** Part of the app; decides the colour of the icon. */
 export type UpdateArea = "timer" | "scrambles" | "stats" | "tools" | "bluetooth" | "app";
@@ -55,10 +57,14 @@ export interface UpdateDay {
 export const N_RECENT_DAYS = 10;
 
 export const A_UPDATES: readonly UpdateDay[] = [
-  // Planned (S_PLANNED_UPDATE in seen.ts): hidden until its day.
   {
     sDate: "2026-12-31",
-    aItems: [{ icon: "card", area: "app", sName: "Your early days", sText: "Your first weeks with Timeroni as a short story, with a ticket to share. Tap the top row in Settings." }],
+    aItems: [
+      { icon: "playground", area: "tools", sName: "Playground", sText: "A room to cube together: everyone solves what they like, writes messages and sees every PB. In Tools, under Playground." },
+      { icon: "battle", area: "tools", sName: "Races in the Playground", sText: "Challenge one person or everyone. Times can count against your own mean, so it is fair for all. Tap Race in a room." },
+      { icon: "heart", area: "tools", sName: "Battle royale", sText: "For 3 people or more: the slowest loses a heart, and the last one standing wins. In Tools, under Battle royale." },
+      { icon: "card", area: "app", sName: "Your early days", sText: "Your first weeks with Timeroni as a short story, with a ticket to share. Tap the top row in Settings." },
+    ],
   },
   {
     sDate: "2026-12-30",

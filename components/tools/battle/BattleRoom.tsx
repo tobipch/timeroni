@@ -256,7 +256,9 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
 
   // Own times into a session (per device).
   const { choice: saveChoice, change: changeSaveChoice, sStatus: sSaveStatus, save } = useSaveToSession("battle");
-  const saveTime = (sEvent: EventId, sScramble: string, result: { nTimeMs: number; penalty: Penalty }) => save(sEvent, { timeMs: result.nTimeMs, penalty: result.penalty, scramble: sScramble });
+  const saveTime = async (sEvent: EventId, sScramble: string, result: { nTimeMs: number; penalty: Penalty }): Promise<void> => {
+    await save(sEvent, { timeMs: result.nTimeMs, penalty: result.penalty, scramble: sScramble });
+  };
   const submit = async (nMs: number, result: { nTimeMs: number; penalty: Penalty }) => {
     const sScramble = state.sScramble;
     const sEvent = state.event;

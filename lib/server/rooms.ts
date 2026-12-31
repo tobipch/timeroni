@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { and, asc, eq, lt, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, lt, lte, ne, sql, type SQL } from "drizzle-orm";
 import * as schema from "@/lib/server/db/schema";
 import type { Db } from "@/lib/server/sync";
 import { S_CODE_ALPHABET, type MpErrorCode } from "@/lib/prestige/protocol";
 
 /**
- * The server side shared by the rooms tools (Manchester Prestige, Cube Battle; own API + MariaDB, clients
+ * The server side shared by the rooms tools (Manchester Prestige, Cube Battle, Playground; own API + MariaDB, clients
  * poll). The server is authoritative: it closes a round once every required player (active, joined at or
  * before the round) has a result, drops players who stopped polling, and bumps the room version on every
  * change. Both tools have the same members / results tables; the rooms and rounds differ.
@@ -34,7 +34,12 @@ export class RoomError extends Error {
 }
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-export interface RoomTables {
+/** Who is in a room (every rooms tool). */
+export interface PeopleTables {
+  rooms: typeof schema.mpRooms | typeof schema.cbRooms | typeof schema.pgRooms;
+  members: typeof schema.mpMembers | typeof schema.cbMembers | typeof schema.pgMembers;
+}
+export interface RoomTables extends PeopleTables {
   rooms: typeof schema.mpRooms | typeof schema.cbRooms;
   members: typeof schema.mpMembers | typeof schema.cbMembers;
   results: typeof schema.mpResults | typeof schema.cbResults;
@@ -55,27 +60,30 @@ export const hashToken = (sToken: string): string => createHash("sha256").update
 
 const newCode = (random: () => number): string => Array.from({ length: 4 }, () => S_CODE_ALPHABET[Math.floor(random() * S_CODE_ALPHABET.length)]).join("");
 
-const memberWhere = (t: RoomTables, sCode: string, sPid: string) => and(eq(t.members.room, sCode), eq(t.members.pid, sPid));
+const memberWhere = (t: PeopleTables, sCode: string, sPid: string) => and(eq(t.members.room, sCode), eq(t.members.pid, sPid));
 
-async function memberOf(tx: Tx, t: RoomTables, sCode: string, sPid: string): Promise<Member | null> {
+async function memberOf(tx: Tx, t: PeopleTables, sCode: string, sPid: string): Promise<Member | null> {
   const [member] = await tx.select().from(t.members).where(memberWhere(t, sCode, sPid));
   return member ?? null;
 }
 
 /** The caller's membership; the token must match the one it joined with. */
-export async function authed(tx: Tx, t: RoomTables, caller: Caller, bActive: boolean): Promise<Member> {
+export async function authed(tx: Tx, t: PeopleTables, caller: Caller, bActive: boolean): Promise<Member> {
   const member = await memberOf(tx, t, caller.code, caller.pid);
   if (!member || member.tokenHash !== hashToken(caller.token) || (bActive && !member.active)) throw new RoomError("auth", 403);
   return member;
 }
 
+/** Rooms without an active player for N_ROOM_IDLE_MS. */
+export const isIdle = (t: PeopleTables, nNow: number): SQL =>
+  sql`not exists (select 1 from ${t.members} where ${t.members.room} = ${t.rooms.code} and ${t.members.active} and ${t.members.lastSeen} >= ${nNow - N_ROOM_IDLE_MS})`;
+
 /**
- * A new room: first empty rooms go (see N_ROOM_IDLE_MS), then `insert` tries random codes until one is free
+ * A new room: first empty rooms go (see N_ROOM_IDLE_MS; the Playground keeps its rooms longer), then `insert` tries random codes until one is free
  * (it returns false on a taken code) and the creator joins.
  */
-export async function createRoom(tx: Tx, t: RoomTables, caller: Omit<Caller, "code"> & { name: string }, nNow: number, random: () => number, insert: (sCode: string) => Promise<boolean>): Promise<string> {
-  const nCutoff = nNow - N_ROOM_IDLE_MS;
-  await tx.delete(t.rooms).where(sql`not exists (select 1 from ${t.members} where ${t.members.room} = ${t.rooms.code} and ${t.members.active} and ${t.members.lastSeen} >= ${nCutoff})`);
+export async function createRoom(tx: Tx, t: PeopleTables, caller: Omit<Caller, "code"> & { name: string }, nNow: number, random: () => number, insert: (sCode: string) => Promise<boolean>, isEmpty: SQL = isIdle(t, nNow)): Promise<string> {
+  await tx.delete(t.rooms).where(isEmpty);
   for (let i = 0; i < 20; i++) {
     const sCode = newCode(random);
     if (!(await insert(sCode))) continue;
@@ -86,7 +94,7 @@ export async function createRoom(tx: Tx, t: RoomTables, caller: Omit<Caller, "co
 }
 
 /** Joins (or rejoins) a room. A player coming back joins the open round again; an active one keeps its place. */
-export async function joinRoom(tx: Tx, t: RoomTables, caller: Caller & { name: string }, nRound: number, nNow: number): Promise<void> {
+export async function joinRoom(tx: Tx, t: PeopleTables, caller: Caller & { name: string }, nRound: number, nNow: number): Promise<void> {
   const member = await memberOf(tx, t, caller.code, caller.pid);
   if (member && member.tokenHash !== hashToken(caller.token)) throw new RoomError("auth", 403);
   if (member) {
@@ -106,7 +114,7 @@ export async function pollRoom(tx: Tx, t: RoomTables, caller: Caller, nNow: numb
 }
 
 /** The caller leaves, or (target) removes another player; true if someone left. */
-export async function leaveRoom(tx: Tx, t: RoomTables, caller: Caller & { target?: string | undefined }): Promise<boolean> {
+export async function leaveRoom(tx: Tx, t: PeopleTables, caller: Caller & { target?: string | undefined }): Promise<boolean> {
   await authed(tx, t, caller, caller.target !== undefined && caller.target !== caller.pid);
   const [left] = await tx
     .update(t.members)

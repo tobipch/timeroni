@@ -3,7 +3,7 @@ import { timeoutSignal } from "@/lib/platform/timeoutSignal";
 import { pidSchema, tokenSchema, type MpErrorCode } from "@/lib/prestige/protocol";
 
 /**
- * The browser side shared by the rooms tools (Manchester Prestige, Cube Battle): the device identity in
+ * The browser side shared by the rooms tools (Manchester Prestige, Cube Battle, Playground): the device identity in
  * localStorage (random player id + secret token; not synced, not exported), the API call and the merge of
  * an answer into the state the client has.
  */
@@ -17,7 +17,7 @@ const N_TIMEOUT_MS = 15_000;
 export interface RoomStateBase {
   code: string;
   nVersion: number;
-  nRound: number;
+  /** What only grows: the finished rounds, in the Playground its feed. */
   rounds: readonly { n: number }[];
 }
 export interface RoomIdentityBase {

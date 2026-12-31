@@ -437,6 +437,10 @@ export function SettingsScreen() {
                   <li>A Stackmat timer is read from the audio input on this device. Nothing is recorded or sent.</li>
                   <li>Cube Battle and Manchester Prestige send your player name and results to the room on the server.</li>
                   <li>
+                    Playground and Battle royale do the same, with your event, best times, your usual time for a fair race and your messages. Everyone with
+                    the room code sees them. A Playground is deleted about a day after the last person has left.
+                  </li>
+                  <li>
                     To stop abuse, the server counts requests to rooms, record crowns, speed numbers and problem counts per IP address. Only a hash of the address is
                     kept, for at most two hours.
                   </li>

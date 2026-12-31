@@ -48,10 +48,8 @@ test("recap: nothing before 31 December", async ({ page }) => {
   await expect(page.getByTestId("recap-invite")).toHaveCount(0);
   await openSettings(page, "WCA Sync");
   await expect(page.getByTestId("account-medals")).toBeVisible();
+  // Its line in Settings > Updates is out with the other news of that day (S_LATEST_UPDATE).
   await expect(page.getByTestId("recap-card")).toHaveCount(0);
-  await page.goto("/settings#updates");
-  await expect(page.getByTestId("update-day").first()).toBeVisible();
-  await expect(page.getByText("Your early days")).toHaveCount(0);
 });
 
 test("recap: invitation on 31 December, once; the story and its cards", async ({ page }) => {

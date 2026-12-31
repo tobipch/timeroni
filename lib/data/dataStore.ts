@@ -322,10 +322,11 @@ export class DataStore {
     return { solve, bSaved };
   }
 
-  async setPenalty(sId: string, penalty: Penalty): Promise<boolean> {
+  /** `known`: the solve as it was saved, for one outside the active session (Playground solves). */
+  async setPenalty(sId: string, penalty: Penalty, known?: Solve): Promise<boolean> {
     const solve = this.mSolves.get(sId);
     if (solve) notePenalty(sId, solve.penalty, penalty, this.deps.now());
-    return this.setPenalties([sId], penalty);
+    return this.patchSolves([sId], () => ({ penalty }), known);
   }
 
   /** One penalty for many solves, in one transaction. */
@@ -1054,11 +1055,11 @@ export class DataStore {
     if (aApplied.length > 0) this.logError("storage", `Recovered ${aApplied.length} unsaved change(s) from the last visit.`);
   }
 
-  private async patchSolves(aIds: readonly string[], patch: (solve: Solve) => Partial<Solve>): Promise<boolean> {
+  private async patchSolves(aIds: readonly string[], patch: (solve: Solve) => Partial<Solve>, known?: Solve): Promise<boolean> {
     const nNow = this.now();
     const aRecords: Solve[] = [];
     for (const sId of aIds) {
-      const existing = this.newestVersion(sId);
+      const existing = this.newestVersion(sId) ?? (known?.id === sId ? known : undefined);
       if (!existing) continue;
       const next: Solve = { ...existing, ...patch(existing), updatedAt: nNow };
       if (next.comment === undefined) delete next.comment;

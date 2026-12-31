@@ -2,6 +2,8 @@
 import { useEffect, useState, type ComponentType, type SVGProps } from "react";
 import {
   BattleIcon,
+  HeartIcon,
+  PlaygroundIcon,
   BluetoothIcon,
   BubbleIcon,
   CamelIcon,
@@ -61,6 +63,8 @@ const M_ICON: Record<UpdateIcon, ComponentType<SVGProps<SVGSVGElement>>> = {
   solver: SolverIcon,
   stack: StackIcon,
   stackmat: StackmatIcon,
+  playground: PlaygroundIcon,
+  heart: HeartIcon,
   target: TargetIcon,
   timer: TimerIcon,
   trash: TrashIcon,

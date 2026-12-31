@@ -27,28 +27,28 @@ describe("clientIpKey", () => {
 describe("room limits", () => {
   it("made-up player ids do not help: requests per IP are limited", async () => {
     const db = await serverDb();
-    for (let i = 0; i < N_ROOM_IP_RATE_MAX; i++) expect(await takeRoomLimits(db, "mp", "ip1", `pid${i}`, 150, false, 1000)).toBe(true);
-    expect(await takeRoomLimits(db, "mp", "ip1", "fresh", 150, false, 1000)).toBe(false);
+    for (let i = 0; i < N_ROOM_IP_RATE_MAX; i++) expect(await takeRoomLimits(db, "mp", "ip1", `pid${i}`, 150, "poll", 1000)).toBe(true);
+    expect(await takeRoomLimits(db, "mp", "ip1", "fresh", 150, "poll", 1000)).toBe(false);
     // Another IP and the other tool have their own counters.
-    expect(await takeRoomLimits(db, "mp", "ip2", "fresh", 150, false, 1000)).toBe(true);
-    expect(await takeRoomLimits(db, "cb", "ip1", "fresh", 150, false, 1000)).toBe(true);
+    expect(await takeRoomLimits(db, "mp", "ip2", "fresh", 150, "poll", 1000)).toBe(true);
+    expect(await takeRoomLimits(db, "cb", "ip1", "fresh", 150, "poll", 1000)).toBe(true);
     // 600 sequential database round trips: about 5 s on a CI runner, more than the default timeout.
   }, 30_000);
 
   it("allows N_ROOM_CREATE_IP_MAX new rooms per hour and IP, and keeps the per-player limit", async () => {
     const db = await serverDb();
-    for (let i = 0; i < N_ROOM_CREATE_IP_MAX; i++) expect(await takeRoomLimits(db, "cb", "ip1", `pid${i}`, 150, true, i * 60_000)).toBe(true);
-    expect(await takeRoomLimits(db, "cb", "ip1", "pidX", 150, true, 55 * 60_000)).toBe(false);
-    expect(await takeRoomLimits(db, "cb", "ip1", "pidX", 150, false, 55 * 60_000)).toBe(true);
-    expect(await takeRoomLimits(db, "cb", "ip1", "pidX", 150, true, N_HOUR_MS)).toBe(true);
-    expect(await takeRoomLimits(db, "cb", "ip3", "p", 1, false, 2 * N_HOUR_MS)).toBe(true);
-    expect(await takeRoomLimits(db, "cb", "ip3", "p", 1, false, 2 * N_HOUR_MS)).toBe(false);
+    for (let i = 0; i < N_ROOM_CREATE_IP_MAX; i++) expect(await takeRoomLimits(db, "cb", "ip1", `pid${i}`, 150, "create", i * 60_000)).toBe(true);
+    expect(await takeRoomLimits(db, "cb", "ip1", "pidX", 150, "create", 55 * 60_000)).toBe(false);
+    expect(await takeRoomLimits(db, "cb", "ip1", "pidX", 150, "poll", 55 * 60_000)).toBe(true);
+    expect(await takeRoomLimits(db, "cb", "ip1", "pidX", 150, "create", N_HOUR_MS)).toBe(true);
+    expect(await takeRoomLimits(db, "cb", "ip3", "p", 1, "poll", 2 * N_HOUR_MS)).toBe(true);
+    expect(await takeRoomLimits(db, "cb", "ip3", "p", 1, "poll", 2 * N_HOUR_MS)).toBe(false);
   });
 
   it("creating a room clears rate limit rows older than two hours", async () => {
     const db = await serverDb();
     await takeRateLimit(db, "mp:old", 0);
-    await takeRoomLimits(db, "mp", "ip1", "pid", 150, true, 3 * N_HOUR_MS);
+    await takeRoomLimits(db, "mp", "ip1", "pid", 150, "create", 3 * N_HOUR_MS);
     expect((await db.select().from(schema.rateLimits)).map((r) => r.userId).sort()).toEqual(["ipmp:ip1", "mp:pid", "newmp:ip1"]);
   });
 });

@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import * as z from "zod/mini";
 import { mergeRoomState, postRoomApi, type RoomStateBase } from "@/lib/rooms/client";
 
-const state = (nVersion: number, nRound: number, aRounds: number[]): RoomStateBase => ({ code: "ABCD", nVersion, nRound, rounds: aRounds.map((n) => ({ n })) });
+const state = (nVersion: number, nRound: number, aRounds: number[]): RoomStateBase & { nRound: number } => ({ code: "ABCD", nVersion, nRound, rounds: aRounds.map((n) => ({ n })) });
 
 afterEach(() => {
   vi.unstubAllGlobals();

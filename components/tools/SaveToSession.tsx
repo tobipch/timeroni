@@ -2,16 +2,17 @@
 import { useState } from "react";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { DataStore, NewSolveInput } from "@/lib/data/dataStore";
+import type { Solve } from "@/lib/db/schema";
 import { loadSaveChoice, S_NEW_SESSION, sessionsFor, storeSaveChoice, targetSession, type SaveChoice, type SaveTool } from "@/lib/data/saveTimes";
 import { getEvent, type EventId } from "@/lib/scramble/events";
 
-/* Own results of a tool into a normal session ("Add to my session"): Cube Battle and Weekly Competition. */
+/* Own results of a tool into a normal session ("Add to my session"): Cube Battle, Weekly Competition, Playground. */
 
-const M_TOOL_NAME: Record<SaveTool, string> = { battle: "Cube Battle", weekly: "Weekly" };
+const M_TOOL_NAME: Record<SaveTool, string> = { battle: "Cube Battle", weekly: "Weekly", playground: "Playground" };
 const newName = (tool: SaveTool, sEvent: EventId): string => `${M_TOOL_NAME[tool]} ${getEvent(sEvent).name}`;
 
 /** Right after a reload the sessions may not be read yet; without them a new session would be made. */
-function sessionsRead(store: DataStore): Promise<void> {
+export function sessionsRead(store: DataStore): Promise<void> {
   return new Promise((resolve) => {
     if (store.getSnapshot().status !== "loading") return resolve();
     const unsubscribe = store.subscribe(() => {
@@ -31,19 +32,24 @@ export function useSaveToSession(tool: SaveTool) {
     storeSaveChoice(tool, next);
     setStatus(null);
   };
-  const save = async (sEvent: EventId, input: NewSolveInput): Promise<void> => {
-    if (!choice.bOn) return;
+  /** The saved solve; null = saving is off or it failed. */
+  const save = async (sEvent: EventId, input: NewSolveInput): Promise<Solve | null> => {
+    if (!choice.bOn) return null;
     const store = getDataStore();
     await sessionsRead(store);
     const snap = store.getSnapshot();
     let target = targetSession(snap.sessions, snap.activeSession, sEvent, choice.mSessions[sEvent]);
     if (!target) {
       target = await store.createSession({ name: newName(tool, sEvent), event: sEvent, type: "standard" });
-      if (!target) return setStatus("Could not create the session.");
+      if (!target) {
+        setStatus("Could not create the session.");
+        return null;
+      }
       change({ ...choice, mSessions: { ...choice.mSessions, [sEvent]: target.id } });
     }
     const saved = await store.addSolve(input, target.id);
     setStatus(saved?.bSaved ? `Saved to ${target.name}.` : "Not saved yet: it is retried (see the banner).");
+    return saved?.solve ?? null;
   };
   return { choice, change, sStatus, save };
 }
