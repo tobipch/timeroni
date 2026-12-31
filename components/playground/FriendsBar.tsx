@@ -3,16 +3,16 @@ import type { ReactNode } from "react";
 import { PeopleIcon } from "@/components/Icons";
 
 /**
- * The friends' line under the timer's header (user decision 2026-12-31): like a breadcrumb, the bright part with the
- * number of people opens the overview, a lighter part comes out of it for a notice and goes again. Only the bright part
- * takes touches; the rest belongs to the timer.
+ * The friends' line under the timer's header (user decision 2026-12-31): a quiet pill with the number of people that
+ * opens the overview; for a notice it gets a soft point and the notice slides out from behind it. Only the number
+ * takes touches; the notice belongs to the timer.
  */
 export function FriendsBar({ nLive, sKey, children, onOpen }: { nLive: number; sKey: string; children: ReactNode; onOpen: () => void }) {
   return (
-    <div className="pg-bar" data-testid="pg-bar">
+    <div className="pg-bar" data-note={children ? "" : undefined} data-testid="pg-bar">
       <button type="button" className="pg-live" aria-label={`Playground: ${nLive} live. Open`} onClick={onOpen}>
         <span>
-          <PeopleIcon width="20" height="20" />
+          <PeopleIcon width="18" height="18" />
           {nLive}
         </span>
       </button>

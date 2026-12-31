@@ -330,10 +330,11 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
     start sheet: create a room, type a code, or an earlier room. Solves stay in the own sessions, which can be switched
     freely; the room gets each solve, its penalty, a resumed time and a delete (`useTimerSolves` compares with the data
     store, so changes in the Times tab count as well). Only times go out: no FMC, MultiBLD or Timer Only.
-  - **Friends' line** (`FriendsBar`, user's choice: B, look 2 as a breadcrumb): under the header, in a turquoise used nowhere
-    else. The bright part with the number of people live opens the overview, a lighter part comes out of it for PBs (8 s),
-    messages and race results (6 s), and for a challenge until it is answered. The lighter part takes no touches (they go to
+  - **Friends' line** (`FriendsBar`, user decision 2026-12-31, "soft point"): a quiet pill under the header, in a turquoise
+    used nowhere else. The number of people live opens the overview; a lighter part slides out from behind its point for PBs (8 s),
+    messages and race results (6 s), and for a challenge until it is answered. The notice takes no touches (they go to
     the timer), nothing appears during an attempt and the time never moves. A swipe up opens the overview, too.
+    Pictures of all states: `docs/images/playground/`.
   - **Overview**: people (last ten times as bars, tall = slow; running timer or last time), messages, races. A tap on a person
     shows PB, ao5, ao12, the scramble ("Try this scramble": it comes to the timer, both times go to the feed), Challenge and
     Remove. A challenge is only answered here, never on the timer. From 1024 px width it stands beside the timer instead.

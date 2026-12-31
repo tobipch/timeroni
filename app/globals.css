@@ -46,6 +46,8 @@
   --color-pb-step: #ffd45c;
   /* The same yellow for small text (enough contrast in the light theme). */
   --color-pb-text: #ffd45c;
+  --color-friends: #4cc9d4;
+  --color-friends-text: #6fd3dc;
   /* The Root in Manchester Prestige. */
   --color-mp-root: #f2b25d;
   /* Theme presets (lib/settings/themes.ts) set --p-* on <html>; the original colours are the fallbacks. */
@@ -67,6 +69,8 @@
     --color-accent-text: var(--p-light-accent-text, #405fc3);
     --color-pb-step: #b88400;
     --color-pb-text: #8a6200;
+    --color-friends: #19a5b2;
+    --color-friends-text: #085a63;
     --color-mp-root: #8a5200;
     color-scheme: light;
   }
@@ -83,6 +87,8 @@
   --color-accent-text: var(--p-light-accent-text, #405fc3);
   --color-pb-step: #b88400;
   --color-pb-text: #8a6200;
+  --color-friends: #19a5b2;
+  --color-friends-text: #085a63;
   --color-mp-root: #8a5200;
   color-scheme: light;
 }
@@ -258,8 +264,9 @@ html[data-font-full] {
   }
 }
 /*
- * The friends' line of the Playground (FriendsBar): like a breadcrumb. Its own turquoise, used nowhere else on the timer,
- * so nobody takes it for the own statistics. The header is 47 px high (12 + 35).
+ * The friends' line of the Playground (FriendsBar): the number of people with a soft point, the notice comes out from
+ * behind it, so its colour already lies behind the point. Its own turquoise, used nowhere else on the timer, so nobody
+ * takes it for the own statistics. The header is 47 px high (12 + 35).
  */
 .pg-slot {
   position: relative;
@@ -282,47 +289,55 @@ html[data-font-full] {
   min-width: 0;
   max-width: 100%;
   align-items: center;
-  font-size: 15px;
-  color: #06282c;
+  font-size: 14px;
 }
 .pg-live {
+  position: relative;
+  z-index: 1;
   display: flex;
   height: 44px;
+  min-width: 44px;
   flex: none;
   align-items: center;
+  border-radius: 15px;
   pointer-events: auto;
 }
 .pg-live > span {
   display: flex;
-  height: 34px;
+  height: 30px;
   align-items: center;
-  gap: 6px;
-  border-radius: 8px 0 0 8px;
-  background: #4cc9d4;
-  padding: 0 21px 0 11px;
-  font-weight: 700;
+  gap: 5px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--color-friends) 30%, var(--color-bg));
+  padding: 0 11px 0 10px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%);
+  color: var(--color-friends-text);
+}
+.pg-bar[data-note] .pg-live > span {
+  border-radius: 15px 0 0 15px;
+  padding-right: 20px;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%);
 }
 .pg-live:focus-visible {
   outline: 2px solid var(--color-fg);
 }
 .pg-status {
   min-width: 0;
+  margin-left: -12px;
   overflow: hidden;
 }
 .pg-note {
   display: flex;
-  height: 34px;
+  height: 30px;
   align-items: center;
-  margin-left: -9px;
-  background: #c9f0f3;
-  padding: 0 22px 0 23px;
+  border-radius: 0 15px 15px 0;
+  background: color-mix(in srgb, var(--color-friends) 13%, var(--color-bg));
+  padding: 0 14px 0 20px;
   white-space: nowrap;
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%);
 }
 .pg-note b {
-  font-weight: 700;
+  font-weight: 600;
 }
 /* Phones in landscape: beside the session name, there is no line to spare. */
 @media (orientation: landscape) and (max-height: 500px) {
