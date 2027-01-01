@@ -17,7 +17,7 @@ const shot = async (page: Page, sName: string): Promise<void> => {
 async function device(browser: Browser, sName: string): Promise<Page> {
   // No service worker: in WebKit it takes the requests, and page.route never sees them (the broken connection below).
   const context = await browser.newContext({ serviceWorkers: "block" });
-  await context.addCookies([await sessionCookie(`friend-${sName}-${Date.now()}`, `${sName} Muster`)]);
+  await context.addCookies([await sessionCookie(`friend-${sName}-${crypto.randomUUID()}`, `${sName} Muster`)]);
   const page = await context.newPage();
   await openTimer(page);
   await expect(page.getByTestId("friends-bar")).toBeVisible();
@@ -248,9 +248,11 @@ test("friends see solves and PBs, react, hide, and race each other", async ({ br
   await expect(a.getByTestId("play-feed")).toContainText("Ben won a race in 3x3, 2 people");
 
   // The race went into the own sessions.
-  await a.goto("/times");
+  // By the tab bar: a reload would abort a poll for the friends, which WebKit logs as an error.
+  await closeMenu(a);
+  await a.getByRole("link", { name: "Times" }).click();
   await expect(a.getByText("14.00").first()).toBeVisible();
-  await b.goto("/times");
+  await b.getByRole("link", { name: "Times" }).click();
   await expect(b.getByText("18.00").first()).toBeVisible();
   expect([...problems(a), ...problems(b)]).toEqual([]);
 });
