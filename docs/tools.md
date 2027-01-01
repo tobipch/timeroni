@@ -432,7 +432,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   and 50 new rooms / hour per IP and tool (user decision; keys `ipmp:` / `newmp:` + a salted SHA-256 of the IP from
   `x-forwarded-for`, never the address itself). Creating a room deletes rate limit rows older than 2 hours (`pruneRateLimits`). The client
   polls while visible (backoff on errors): every 2 s, every second once the own result is in (the next round shows
-  sooner; up to 8 players, because of the limit per IP address) and every 5 s during an own attempt (2026-12-23). It holds updates back while an attempt runs. Timer
+  sooner; up to 8 players, because of the limit per IP address) and every 25 s during an own attempt; rarely in a room left alone (docs/sync.md "Requests and the free plan"). It holds updates back while an attempt runs. Timer
   (`RoomTimer`, shared with Cube Battle): the main machine via `useToolTimer` (hold, inspection, keyboard), result with OK / +2 / DNF, Redo, Send, or
   a typed time. Story mode (`lib/prestige/story.ts`): random seeded journey (start, 8-14 events, the sea),
   challenges scaled with the player count, water, compasses for big groups (absorb West Saharas), four

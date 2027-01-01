@@ -52,7 +52,7 @@ conventions apply here too.
     updatedAt; tie = server. A restore must be newer than the delete.
   - Settings: General + Appearance keys (`A_SYNCED_KEYS`) as one record, stamped `nSettingsUpdatedAt`,
     `bSettingsDirty` until uploaded; device state (active session, hints, backup reminder) stays local.
-  - Triggers (`startSync` in AppShell): start, every data / settings change (5 s debounce), `online`,
+  - Triggers (`startSync` in AppShell): start, every data / settings change (after 5 s, then together every 2 min: "Requests and the free plan"), `online`,
     `visibilitychange`; never while a solve runs (`isPaused`; an answer arriving during a solve is dropped and the round repeated); one sync across tabs (Web Locks,
     `ifAvailable`); a request without an answer ends after 60 s (else it would hold the lock of every tab); backoff 2 s ... 5 min; 401 = signed out. Status in the Settings Account card (Synced /
     Changes waiting / Syncing / Offline / Sync failed) with Sync Now and Sign Out.
