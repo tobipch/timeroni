@@ -15,13 +15,17 @@ const shot = async (page: Page, sName: string): Promise<void> => {
 
 /** A signed-in device on its timer. */
 async function device(browser: Browser, sName: string): Promise<Page> {
-  const context = await browser.newContext();
+  // No service worker: in WebKit it takes the requests, and page.route never sees them (the broken connection below).
+  const context = await browser.newContext({ serviceWorkers: "block" });
   await context.addCookies([await sessionCookie(`friend-${sName}-${Date.now()}`, `${sName} Muster`)]);
   const page = await context.newPage();
   await openTimer(page);
   await expect(page.getByTestId("friends-bar")).toBeVisible();
   return page;
 }
+
+/** Console problems of a device; WebKit logs the blocked service worker. */
+const problems = (page: Page): string[] => consoleProblems(page).filter((s) => !/service worker/i.test(s));
 
 const isWide = (page: Page): boolean => (page.viewportSize()?.width ?? 0) >= 1024;
 async function openMenu(page: Page): Promise<void> {
@@ -118,6 +122,7 @@ test("friends see solves and PBs, react, hide, and race each other", async ({ br
 
   // Five solves to have a best, then a PB: Ben sees it on his timer and reacts to it.
   for (const s of ["15.00", "14.50", "15.20", "14.80", "15.10"]) await typeOwn(a, s);
+  await expect(a.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: N_LONG });
   const sScramble = (await a.getByTestId("scramble").textContent()) ?? "";
   await typeOwn(a, "12.34");
   await expect(b.getByTestId("friends-online")).toContainText("12.34");
@@ -242,7 +247,7 @@ test("friends see solves and PBs, react, hide, and race each other", async ({ br
   await expect(a.getByText("14.00").first()).toBeVisible();
   await b.goto("/times");
   await expect(b.getByText("18.00").first()).toBeVisible();
-  expect([...consoleProblems(a), ...consoleProblems(b)]).toEqual([]);
+  expect([...problems(a), ...problems(b)]).toEqual([]);
 });
 
 test("two friends write to each other, only the line says who, not what", async ({ browser }) => {
@@ -267,12 +272,17 @@ test("two friends write to each other, only the line says who, not what", async 
   await b.getByTestId("friends-chats").getByRole("button", { name: /Anna/ }).click();
   await expect(chatOf(b)).toContainText("race tonight?");
   // With a broken connection the text stays and goes out with the next try.
-  await b.route("**/api/friends", (route) => route.abort());
+  // In the page itself: in WebKit the service worker sends requests past b.route.
+  await b.evaluate(() => {
+    const real = window.fetch;
+    window.fetch = (input, init) => ((window as { bCut?: boolean }).bCut && String(input).includes("/api/friends") ? Promise.reject(new TypeError("cut")) : real(input, init));
+    Object.assign(window, { bCut: true });
+  });
   await chatOf(b).getByRole("textbox").fill("yes!");
   await chatOf(b).getByRole("button", { name: "Send" }).click();
   await expect(chatOf(b).getByRole("alert")).toHaveText("Not sent. Try again.");
   await expect(chatOf(b).getByRole("textbox")).toHaveValue("yes!");
-  await b.unroute("**/api/friends");
+  await b.evaluate(() => Object.assign(window, { bCut: false }));
   await chatOf(b).getByRole("button", { name: "Send" }).click();
   // Anna's chat is open: it comes by itself.
   await expect(chatOf(a).getByRole("listitem")).toHaveCount(2);
@@ -282,7 +292,7 @@ test("two friends write to each other, only the line says who, not what", async 
   await expect(b.getByTestId("friends-chats")).toContainText("You: yes!");
   await closeMenu(b);
   await expect(b.getByTestId("friends-unread")).toHaveCount(0);
-  expect(consoleProblems(a)).toEqual([]);
+  expect(problems(a)).toEqual([]);
 });
 
 test("another scramble type is named to friends and never gives them a PB", async ({ browser }) => {
@@ -324,7 +334,7 @@ test("another scramble type is named to friends and never gives them a PB", asyn
   await openMenu(b);
   await expect(b.getByTestId("play-feed")).toContainText("12.34");
   await expect(b.getByTestId("play-feed")).not.toContainText(/8\.[01]0/);
-  expect([...consoleProblems(a), ...consoleProblems(b)]).toEqual([]);
+  expect([...problems(a), ...problems(b)]).toEqual([]);
 });
 
 test("one tap invites into a Battle royale, the friend walks in without a code", async ({ browser }) => {
@@ -353,5 +363,5 @@ test("one tap invites into a Battle royale, the friend walks in without a code",
   await a.getByRole("dialog", { name: "Invite friends" }).getByRole("button", { name: "Go in" }).click();
   await expect(a.getByTestId("play-room")).toContainText("Ben");
   await shot(a, "friends-royale");
-  expect([...consoleProblems(a), ...consoleProblems(b)]).toEqual([]);
+  expect([...problems(a), ...problems(b)]).toEqual([]);
 });
