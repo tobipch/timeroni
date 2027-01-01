@@ -5,16 +5,16 @@ import { QrCode } from "@/components/QrCode";
 import { triggerHaptic } from "@/lib/platform/haptics";
 
 interface InviteTool {
-  id: "battle" | "playground" | "royale";
+  id: "battle" | "royale";
   sName: string;
 }
 const BATTLE: InviteTool = { id: "battle", sName: "Cube Battle" };
 
-/** Link that opens the tool and joins the room (ToolsScreen's deep links; the Playground is part of the timer). */
-const inviteUrl = (sOrigin: string, sTool: InviteTool["id"], sCode: string): string => (sTool === "playground" ? `${sOrigin}/?playground=${sCode}` : `${sOrigin}/tools?tool=${sTool}&room=${sCode}`);
+/** Link that opens the tool and joins the room (ToolsScreen's deep links). */
+const inviteUrl = (sOrigin: string, sTool: InviteTool["id"], sCode: string): string => `${sOrigin}/tools?tool=${sTool}&room=${sCode}`;
 
 /**
- * "Invite" in a room (Cube Battle, Playground, Battle royale): a QR code for friends at the same table, plus the link for the
+ * "Invite" in a room (Cube Battle, Battle royale): a QR code for friends at the same table, plus the link for the
  * share sheet (or the clipboard where there is none).
  */
 export function InviteSheet({ sCode, tool = BATTLE, bOpen, onClose, children }: { sCode: string; tool?: InviteTool; children?: ReactNode; bOpen: boolean; onClose: () => void }) {

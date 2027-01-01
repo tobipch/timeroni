@@ -14,6 +14,8 @@ interface Props {
   bFull?: boolean;
   /** Quiet text after the title. */
   sSubtitle?: string;
+  /** A button next to the close button. */
+  action?: ReactNode;
   /** Language of the content where it is not the app's (Manchester Prestige). */
   sLang?: string;
 }
@@ -25,7 +27,7 @@ const subscribeNever = () => () => undefined;
  * portalled to <body>: inside the timer surface (stats card, scramble) the surface's pointer handling
  * and touch-action: none would otherwise swallow taps and scrolling in the dialog.
  */
-export function Modal({ sTitle, bOpen, onClose, children, bSheet = false, bFull = false, sSubtitle, sLang }: Props) {
+export function Modal({ sTitle, bOpen, onClose, children, bSheet = false, bFull = false, sSubtitle, action, sLang }: Props) {
   const elDialog = useRef<HTMLDialogElement>(null);
   // Client only (the dialog starts closed, so the server renders nothing).
   const bClient = useSyncExternalStore(subscribeNever, () => true, () => false);
@@ -65,6 +67,7 @@ export function Modal({ sTitle, bOpen, onClose, children, bSheet = false, bFull 
             {sTitle}
             {sSubtitle && <span className="ml-2.5 text-[15px] font-normal text-muted">{sSubtitle}</span>}
           </h2>
+          {action && <span className="ml-auto">{action}</span>}
           <button
             type="button"
             aria-label="Close"

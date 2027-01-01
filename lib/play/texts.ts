@@ -3,7 +3,7 @@ import type { Base, Fair, Game } from "./game";
 import type { RoomProblem } from "@/lib/rooms/client";
 import type { PbClaim, PbKind } from "./history";
 
-/* Texts of the Playground and the Battle royale. */
+/* Texts of the races, the Battle royale and the PBs. */
 
 export const eventName = (sEvent: string): string => getEvent(sEvent as EventId).name;
 export const M_GAME_NAME: Record<Game["type"], string> = { race: "Race", royale: "Battle royale" };
@@ -35,14 +35,6 @@ export function pbText(sEvent: string, aPbs: readonly PbClaim[]): string {
 }
 
 export const listNames = (aNames: readonly string[]): string => (aNames.length < 2 ? (aNames[0] ?? "") : `${aNames.slice(0, -1).join(", ")} and ${aNames.at(-1)}`);
-
-/** "closes in 9 hours" */
-export function closesText(nClosesAt: number, nNow: number): string {
-  const nMinutes = Math.max(1, Math.round((nClosesAt - nNow) / 60_000));
-  if (nMinutes < 60) return `closes in ${nMinutes} min`;
-  const nHours = Math.round(nMinutes / 60);
-  return `closes in ${nHours} ${nHours === 1 ? "hour" : "hours"}`;
-}
 
 export function playProblem(problem: RoomProblem, sName: string): string {
   if (problem === "unavailable") return `${sName} is not available yet (the server has no database).`;

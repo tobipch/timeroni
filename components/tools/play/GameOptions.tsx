@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import { Segmented } from "@/components/tools/RoomParts";
-import type { PgMember } from "@/lib/play/protocol";
 import { A_FAIR, A_HEARTS, A_RACE_POINTS, type Base, type Fair } from "@/lib/play/game";
 import { M_BASE_SOURCE, M_FAIR_NAME } from "@/lib/play/texts";
 import { A_TIMED_EVENTS, type EventId } from "@/lib/scramble/events";
@@ -120,7 +119,7 @@ export function RoyaleOptions({ options, onChange, own }: { options: Options; on
 }
 
 interface RaceProps {
-  aOthers: readonly PgMember[];
+  aOthers: readonly { pid: string; name: string }[];
   /** Already picked: a challenge. */
   sChallenge: string | null;
   event: EventId;
@@ -142,7 +141,7 @@ export function RaceSetup({ aOthers, sChallenge, event, onAsk }: RaceProps) {
         <p className={S_LABEL}>Who</p>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Who">
           <button type="button" aria-pressed={aWho.length === 0} className={chip(aWho.length === 0)} onClick={() => setWho([])}>
-            Everyone
+            Everyone online
           </button>
           {aOthers.map((m) => {
             const bOn = aWho.includes(m.pid);
@@ -170,7 +169,7 @@ export function RaceSetup({ aOthers, sChallenge, event, onAsk }: RaceProps) {
           disabled={!own.bReady || aAsked.length === 0}
           onClick={() => onAsk({ event: options.event, fair: options.fair, n: options.n as (typeof A_RACE_POINTS)[number], base: options.fair === "real" ? null : (own.base ?? null), asked: aAsked.map((m) => m.pid) })}
         >
-          {aAsked.length === 0 ? "Nobody else is here" : aWho.length === 0 ? "Ask everyone" : aAsked.length === 1 ? `Challenge ${aAsked[0]?.name}` : `Ask ${aAsked.length} people`}
+          {aAsked.length === 0 ? "Nobody is online" : aWho.length === 0 ? "Ask them" : aAsked.length === 1 ? `Challenge ${aAsked[0]?.name}` : `Ask ${aAsked.length} people`}
         </button>
       </div>
     </div>

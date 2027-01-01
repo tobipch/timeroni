@@ -45,7 +45,7 @@ test("Updates: the red dot leads to the new features and is gone after the visit
   await expect(days.nth(1).getByText("New", { exact: true })).toHaveCount(0);
   await expect(dot).toHaveCount(0);
   await page.getByRole("button", { name: "Show older updates" }).click();
-  await expect(days.last().getByRole("heading", { level: 2 })).toHaveText("December 2Wednesday");
+  await expect(days.last().getByRole("heading", { level: 2 })).toHaveText(/^December 2(, 2026)?Wednesday$/);
   await expect(days.last()).toContainText("Manchester Prestige");
 
   await page.getByRole("button", { name: "Settings", exact: true }).click();

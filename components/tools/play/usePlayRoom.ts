@@ -2,14 +2,12 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useRoom, type RoomRequestBase } from "@/components/tools/useRoom";
 import { callPlay, newPlayId, type PlayIdentity, type PlayState } from "@/lib/play/client";
-import type { Base, Fair } from "@/lib/play/game";
 import type { PgRequest } from "@/lib/play/protocol";
 import type { RoomProblem } from "@/lib/rooms/client";
-import type { EventId } from "@/lib/scramble/events";
 
 type Distribute<T, K extends string> = T extends unknown ? Omit<T, K> : never;
 /** An action without what every request carries. */
-export type PlayAction = Distribute<Exclude<PgRequest, { action: "create" | "join" | "rooms" | "poll" }>, keyof RoomRequestBase>;
+export type PlayAction = Distribute<Exclude<PgRequest, { action: "create" | "join" | "poll" }>, keyof RoomRequestBase>;
 
 const N_RETRY_MS = 3000;
 /** About a minute without a connection; after that the round is over anyway. The solve itself is in the session. */
@@ -23,7 +21,7 @@ const isWaiting = (sPid: string) => (state: PlayState) => {
 };
 
 /**
- * A joined Playground or Battle royale room (polling and pause as in every rooms tool). `send` keeps the order of the
+ * A joined room of a race or a Battle royale (polling and pause as in every rooms tool). `send` keeps the order of the
  * actions and tries again while there is no connection: a solve goes without a "Send" button, so nobody would notice.
  */
 export function usePlayRoom(identity: PlayIdentity, initial: PlayState, onGone: (problem: RoomProblem) => void) {
@@ -75,7 +73,6 @@ export function usePlayRoom(identity: PlayIdentity, initial: PlayState, onGone: 
     send,
     sendOnce,
     say: (text: string) => send({ action: "say", id: newPlayId(), text }),
-    race: (options: { event: EventId; fair: Fair; n: 0 | 1 | 3 | 5; base: Base | null; asked: string[] }) => send({ action: "race", ...options }),
     leave: () => leaveWith((base) => ({ action: "leave", ...base })),
   };
 }

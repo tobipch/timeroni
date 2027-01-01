@@ -74,7 +74,7 @@ interface Props {
   onRunning?: () => void;
   bNoInspection?: boolean;
   /**
-   * Playground: a result goes at once, without "Send"; its penalty can be changed afterwards (footer). The time at
+   * Races and Battle royale: a result goes at once, without "Send"; its penalty can be changed afterwards (footer). The time at
    * rest is then `sRestText`.
    */
   bAuto?: boolean;
@@ -96,7 +96,7 @@ const M_IMAGE = { small: "max-h-[120px] max-w-[180px]", medium: "max-h-[150px] m
 const A_ACTIVE = new Set(["inspecting", "holding", "ready", "running", "stopped"]);
 
 /**
- * The player's own timer in a rooms tool (Manchester Prestige, Cube Battle, Playground): the main timer's machine (hold time, inspection from the settings) on a
+ * The player's own timer in a rooms tool (Manchester Prestige, Cube Battle, races, Battle royale): the main timer's machine (hold time, inspection from the settings) on a
  * touch area, Space on a keyboard, or a typed time. A result is sent only on "Send" (penalty, redo). It
  * fills the height its parent gives it (scramble, time, one row of controls).
  */
@@ -318,7 +318,7 @@ export function RoomTimer({ t, formatTime, hint, sTestPrefix, sScramble, sPuzzle
               {t.typed}
             </button>
           ) : (
-            // The footer fills the row by itself in the Playground.
+            // The footer fills the row by itself in races.
             !bAuto && <span />
           )}
           {footer}

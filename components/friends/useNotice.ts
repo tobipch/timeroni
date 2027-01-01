@@ -7,19 +7,19 @@ const M_SHOW_MS: Record<"pb" | "msg" | "win", number> = { pb: 8000, msg: 6000, w
 /** Of what came while nobody looked only the newest ones are shown, one after the other. */
 const N_NOTICES_MAX = 3;
 
-type Notice = Extract<FeedItem, { k: "pb" | "msg" | "win" }>;
+export type Notice = Extract<FeedItem, { k: "pb" | "msg" | "win" }>;
 const isNotice = (i: FeedItem): i is Notice => i.k !== "sys";
 
 /**
  * What the friends' line says right now: the others' PBs, messages and race results, each for a few seconds.
- * `bRest`: nobody can see the line (another tab, the overview); time does not pass during an own attempt either.
+ * `aLog` null = not known yet; what is in the first answer is old. `bRest`: nobody can see the line (another tab, a
+ * question stands there); time does not pass during an own attempt either. `bSeen`: the menu shows them all.
  */
-export function useNotice(aLog: readonly FeedEntry[], sMe: string, bRest: boolean, bSeen: boolean, isBusy: () => boolean): Notice | null {
-  const nLast = aLog.at(-1)?.n ?? 0;
-  const [nClosed, setClosed] = useState(nLast);
-  // The overview shows them all.
-  if (bSeen && nClosed < nLast) setClosed(nLast);
-  const notice = foldFeed(aLog).filter(isNotice).filter((i) => i.n > nClosed && i.pid !== sMe).slice(-N_NOTICES_MAX)[0] ?? null;
+export function useNotice(aLog: readonly FeedEntry[] | null, sMe: string, bRest: boolean, bSeen: boolean, isBusy: () => boolean): Notice | null {
+  const nLast = aLog?.at(-1)?.n ?? 0;
+  const [nClosed, setClosed] = useState<number | null>(null);
+  if (aLog && (nClosed === null || (bSeen && nClosed < nLast))) setClosed(nLast);
+  const notice = foldFeed(aLog ?? []).filter(isNotice).filter((i) => i.n > (nClosed ?? nLast) && i.pid !== sMe).slice(-N_NOTICES_MAX)[0] ?? null;
   const n = notice?.n;
   const nShowMs = notice ? M_SHOW_MS[notice.k] : 0;
   useEffect(() => {

@@ -1,9 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { consoleProblems, expectPhase, openTimer, pointer, setSetting, swipe } from "./helpers";
-import { sessionCookie } from "./syncAuth";
+import { consoleProblems, openTimer } from "./helpers";
 
-/* The Playground on the timer and Battle royale (Tools). With E2E_DATABASE_URL several devices play against the real server. */
+/* Battle royale (Tools). With E2E_DATABASE_URL several devices play against the real server. */
 
 const bDb = Boolean(process.env.E2E_DATABASE_URL);
 const S_NEEDS_DB = "needs E2E_DATABASE_URL (MariaDB) for the rooms";
@@ -29,35 +28,6 @@ async function royaleDevice(browser: Browser, sName: string, sRoom = ""): Promis
     await expect(page.getByTestId("play-room")).toBeVisible();
   }
   return page;
-}
-
-/** A signed-in device on its timer. */
-async function timerDevice(browser: Browser, sName: string): Promise<Page> {
-  const context = await browser.newContext();
-  await context.addCookies([await sessionCookie(`play-${sName}-${Date.now()}`, `${sName} Muster`)]);
-  const page = await context.newPage();
-  await openTimer(page);
-  return page;
-}
-
-const isWide = (page: Page): boolean => (page.viewportSize()?.width ?? 0) >= 1024;
-/** The overview: a sheet on phones, beside the timer on wide screens. */
-async function openOverview(page: Page): Promise<void> {
-  if (!isWide(page)) await page.getByTestId("pg-bar").getByRole("button").click();
-  await expect(page.getByTestId("pg-overview")).toBeVisible();
-}
-async function closeOverview(page: Page): Promise<void> {
-  if (!isWide(page)) await page.getByRole("dialog", { name: "Playground" }).getByRole("button", { name: "Close" }).click();
-}
-
-/** Types a time on the timer screen. */
-async function typeOwn(page: Page, sTime: string): Promise<void> {
-  await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: N_LONG });
-  const elField = page.getByRole("textbox", { name: "Enter time" });
-  if (!(await elField.isVisible())) await setSetting(page, "Timer Mode", "Typing");
-  await elField.fill(sTime);
-  await elField.press("Enter");
-  await expect(elField).toHaveValue("");
 }
 
 /** Types a time into the timer of a race; it goes to the room without "Send" in between. */
@@ -86,165 +56,6 @@ test("without the server the royale's lobby opens and says that the rooms are no
   await expect(page.getByTestId("play-problem")).toHaveText(/not available/);
   await noViolations(page);
   expect(consoleProblems(page).filter((s) => !/503/.test(s))).toEqual([]);
-});
-
-test("Playground: signed out there is no button, an invite link asks for the sign-in", async ({ page }) => {
-  await openTimer(page);
-  await expect(page.getByTestId("pg-start")).toHaveCount(0);
-  // No fade-in: its half-way colours are no finding.
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  // The link of its first day as a tool leads there, too.
-  await page.goto("/tools?tool=playground&room=ABCD");
-  await expect(page.getByTestId("play-start").getByRole("button", { name: "Sign in with WCA" })).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
-  await noViolations(page);
-});
-
-test("Playground: solves of the own session, a PB for everyone, messages, a race, and the room stays", async ({ browser }) => {
-  test.skip(!bDb, S_NEEDS_DB);
-  test.setTimeout(150_000);
-  const a = await timerDevice(browser, "Anna");
-  await a.getByTestId("pg-start").click();
-  // The first name of the account is filled in.
-  await expect(a.getByLabel("Your name")).toHaveValue("Anna");
-  await shot(a, "start");
-  await a.getByRole("button", { name: "Create a room" }).click();
-  await expect(a.getByText("Nobody else is here yet")).toBeVisible();
-  const sCode = (await a.getByTestId("play-code").textContent()) ?? "";
-  await a.getByRole("button", { name: /^Invite/ }).click();
-  await expect(a.getByTestId("cb-invite-url")).toHaveText(new RegExp(`/\\?playground=${sCode}$`));
-  await shot(a, "invite");
-  await a.getByRole("dialog", { name: "Invite" }).getByRole("button", { name: "Close" }).click();
-  await closeOverview(a);
-  await expect(a.getByTestId("pg-start")).toHaveCount(0);
-
-  const b = await timerDevice(browser, "Ben");
-  await b.goto(`/?playground=${sCode}`);
-  await expect(b.getByLabel("Room code")).toHaveValue(sCode);
-  await b.getByRole("button", { name: "Join", exact: true }).click();
-  await openOverview(b);
-  await expect(b.getByTestId("play-people")).toContainText("Anna");
-  if (!isWide(a)) await expect(a.getByTestId("pg-bar").getByRole("button")).toHaveText("2");
-
-  // Anna solves with her timer: Ben sees it running, then the time, the penalty, and that it was deleted.
-  await expect(a.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: N_LONG });
-  await pointer(a, "pointerdown");
-  await expectPhase(a, "ready");
-  await pointer(a, "pointerup");
-  await expect(b.getByTestId("play-people")).toContainText(/Anna 3x3\s*\d\.\d$/);
-  await shot(a, "running");
-  await pointer(a, "pointerdown");
-  await pointer(a, "pointerup");
-  await expect(b.getByTestId("play-people")).toContainText(/\d\.\d\d\d$/);
-  await a.keyboard.press("3");
-  await expect(b.getByTestId("play-people")).toContainText("DNF");
-  await a.keyboard.press("Backspace");
-  await expect(b.getByTestId("play-people")).toContainText("scrambles");
-
-  // Five solves to have a best, then a PB: Ben sees it on his timer.
-  for (const s of ["15.00", "14.50", "15.20", "14.80", "15.10"]) await typeOwn(a, s);
-  await typeOwn(a, "12.34");
-  await expect(b.getByTestId("play-people")).toContainText("12.34");
-  await b.getByTestId("play-feed").getByRole("button", { name: "Wow" }).click();
-  await expect(b.getByTestId("play-feed")).toContainText("Wow: You");
-  await b.getByRole("textbox", { name: "Message" }).fill("how did you do that");
-  await b.getByRole("textbox", { name: "Message" }).press("Enter");
-  await expect(isWide(a) ? a.getByTestId("play-feed") : a.getByTestId("pg-note")).toContainText("how did you do that");
-  await shot(a, "message");
-
-  // Ben tries Anna's scramble.
-  await b.getByTestId("play-people").getByRole("button", { name: /Anna/ }).click();
-  await expect(b.getByTestId("play-who")).toContainText("12.34");
-  await shot(b, "who");
-  await b.getByRole("button", { name: "Try this scramble" }).click();
-  await expect(b.getByRole("dialog")).toHaveCount(0);
-  await typeOwn(b, "19.00");
-  await openOverview(a);
-  await expect(a.getByTestId("play-feed")).toContainText("Anna did 12.34");
-  await expect(a.getByTestId("play-people")).toContainText("19.00");
-
-  // Another session: the room follows.
-  await b.getByRole("link", { name: "Sessions" }).click();
-  await b.getByRole("button", { name: "New Session" }).click();
-  await expect(b.getByRole("dialog", { name: "Add New Session" }).getByRole("button", { name: "Playground" })).toHaveCount(0);
-  await b.getByRole("button", { name: "Standard Session", exact: true }).click();
-  await b.getByLabel("Session Name").fill("Twos");
-  await b.getByLabel("Session Event").selectOption({ label: "2x2" });
-  await b.getByRole("button", { name: "Create", exact: true }).click();
-  await expect(a.getByTestId("play-people")).toContainText("2x2");
-  await b.getByRole("link", { name: "Timer" }).click();
-
-  // A race without a limit, fair by the own mean. Ben has too few solves, so he types his usual time.
-  await a.getByRole("button", { name: "Start a race" }).click();
-  await a.getByRole("button", { name: "No limit" }).click();
-  await a.getByRole("button", { name: "Ask everyone" }).click();
-  if (!isWide(b)) await expect(b.getByTestId("pg-note")).toContainText("Anna challenges you: 3x3, no limit");
-  await shot(b, "challenge");
-  await openOverview(b);
-  await b.getByLabel(/Your usual 3x3 time/).fill("20.00");
-  await shot(b, "offer");
-  await b.getByRole("button", { name: "Accept" }).click();
-  await expect(a.getByTestId("play-game")).toContainText("Ben");
-  await expect(b.getByTestId("play-game")).toBeVisible();
-  await type(b, "18.00");
-  await expect(b.getByTestId("play-sent")).toContainText("Waiting for Anna");
-  await expect(a.getByTestId("play-game")).toContainText("done");
-  await type(a, "14.00");
-  await expect(a.getByRole("heading", { name: "Ben wins the round" })).toBeVisible();
-  await expect(b.getByRole("heading", { name: "You win the round" })).toBeVisible();
-  await shot(a, "race-result");
-  await a.getByRole("button", { name: "Stop race" }).click();
-  await expect(b.getByRole("heading", { name: "You win" })).toBeVisible();
-  await a.getByRole("button", { name: "Back to the timer" }).click();
-  await b.getByRole("button", { name: "Back to the timer" }).click();
-  await expect(b.getByTestId("timer-root")).toBeVisible();
-
-  // A reload keeps the room; leaving it takes the line away, and the room is still in the list.
-  await b.reload();
-  await openOverview(b);
-  await expect(b.getByTestId("play-people")).toContainText("Anna");
-  await openOverviewAndLeave(a);
-  await openOverviewAndLeave(b);
-  await expect(b.getByTestId("pg-bar")).toHaveCount(0);
-  await b.getByTestId("pg-start").click();
-  await expect(b.getByTestId("play-my-rooms")).toContainText(/Nobody here, closes in 24 hours/);
-  await shot(b, "my-rooms");
-  await b.getByTestId("play-my-rooms").getByRole("button").click();
-  await expect(b.getByTestId("pg-start")).toHaveCount(0);
-
-  // The race went into the own session, too.
-  await a.goto("/times");
-  await expect(a.getByText("14.00").first()).toBeVisible();
-  expect([...consoleProblems(a), ...consoleProblems(b)]).toEqual([]);
-});
-
-async function openOverviewAndLeave(page: Page): Promise<void> {
-  if (!(await page.getByTestId("pg-overview").isVisible())) await openOverview(page);
-  await page.getByRole("button", { name: "Leave the room" }).click();
-  await expect(page.getByTestId("pg-start")).toBeVisible();
-}
-
-test("Playground: a swipe up opens the overview, touches on a notice go to the timer", async ({ browser }) => {
-  test.skip(!bDb, S_NEEDS_DB);
-  const a = await timerDevice(browser, "Anna");
-  test.skip(isWide(a), "the overview is always open on wide screens");
-  await a.getByTestId("pg-start").click();
-  await a.getByRole("button", { name: "Create a room" }).click();
-  const sCode = (await a.getByTestId("play-code").textContent()) ?? "";
-  await closeOverview(a);
-  const b = await timerDevice(browser, "Ben");
-  await b.goto(`/?playground=${sCode}`);
-  await b.getByRole("button", { name: "Join", exact: true }).click();
-  await expect(b.getByTestId("pg-bar")).toBeVisible();
-  await swipe(b, "up");
-  await b.getByRole("textbox", { name: "Message" }).fill("hello");
-  await b.getByRole("textbox", { name: "Message" }).press("Enter");
-  await expect(a.getByTestId("pg-note")).toContainText("Ben hello");
-  const sHit = await a.getByTestId("pg-note").evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.getAttribute("data-testid");
-  });
-  expect(sHit).toBe("timer-surface");
 });
 
 test("Battle royale: three devices, the last one standing wins", async ({ browser }) => {

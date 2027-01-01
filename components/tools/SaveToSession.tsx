@@ -6,9 +6,9 @@ import type { Solve } from "@/lib/db/schema";
 import { loadSaveChoice, S_NEW_SESSION, sessionsFor, storeSaveChoice, targetSession, type SaveChoice, type SaveTool } from "@/lib/data/saveTimes";
 import { getEvent, type EventId } from "@/lib/scramble/events";
 
-/* Own results of a tool into a normal session ("Add to my session"): Cube Battle, Weekly Competition, Playground. */
+/* Own results of a tool into a normal session ("Add to my session"): Cube Battle, Weekly Competition, Battle royale, races between friends. */
 
-const M_TOOL_NAME: Record<SaveTool, string> = { battle: "Cube Battle", weekly: "Weekly", playground: "Battle royale", race: "Playground" };
+const M_TOOL_NAME: Record<SaveTool, string> = { battle: "Cube Battle", weekly: "Weekly", playground: "Battle royale", race: "Race" };
 const newName = (tool: SaveTool, sEvent: EventId): string => `${M_TOOL_NAME[tool]} ${getEvent(sEvent).name}`;
 
 /** Right after a reload the sessions may not be read yet; without them a new session would be made. */

@@ -4,15 +4,15 @@ import { pruneRateLimits, takeRateLimit, type Db } from "@/lib/server/sync";
 export const N_ROOM_IP_RATE_MAX = 600;
 /** New rooms per hour and IP address for one room tool (user decision 2026-12-07: 50). */
 export const N_ROOM_CREATE_IP_MAX = 50;
-/** Joins per hour and IP address in the Playground: its rooms have messages, so nobody should find one by trying codes (331,776 of them). */
+/** Joins per hour and IP address in races and Battle royale: their rooms have messages, so nobody should find one by trying codes (331,776 of them). */
 export const N_ROOM_JOIN_IP_MAX = 300;
 export const N_HOUR_MS = 3_600_000;
 
-/** Manchester Prestige, Cube Battle, Playground with Battle royale. */
+/** Manchester Prestige, Cube Battle, races with Battle royale. */
 export type RoomTool = "mp" | "cb" | "pg";
 
 /**
- * Rate limits of the room tools (Manchester Prestige "mp", Cube Battle "cb", Playground and Battle royale "pg"): per IP address first (player
+ * Rate limits of the room tools (Manchester Prestige "mp", Cube Battle "cb", races and Battle royale "pg"): per IP address first (player
  * ids are made up by the client, so a limit per player id alone can be dodged), then per player id.
  * Creating a room also clears old rate limit rows.
  */

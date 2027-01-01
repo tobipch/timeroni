@@ -264,11 +264,11 @@ html[data-font-full] {
   }
 }
 /*
- * The friends' line of the Playground (FriendsBar): the number of people with a soft point, the notice comes out from
+ * The friends' line (FriendsBar): the number of friends online with a soft point, the notice comes out from
  * behind it, so its colour already lies behind the point. Its own turquoise, used nowhere else on the timer, so nobody
  * takes it for the own statistics. The header is 47 px high (12 + 35).
  */
-.pg-slot {
+.fr-slot {
   position: relative;
   z-index: 11;
   display: flex;
@@ -277,21 +277,21 @@ html[data-font-full] {
   align-items: center;
   padding: 0 16px;
 }
-.pg-over {
+.fr-over {
   position: absolute;
   inset: 51px 0 auto;
 }
-.timer-root[data-playground] .timer-scramble-area {
+.timer-root[data-friends] .timer-scramble-area {
   top: 50px;
 }
-.pg-bar {
+.fr-bar {
   display: flex;
   min-width: 0;
   max-width: 100%;
   align-items: center;
   font-size: 14px;
 }
-.pg-live {
+.fr-pill {
   position: relative;
   z-index: 1;
   display: flex;
@@ -302,7 +302,7 @@ html[data-font-full] {
   border-radius: 15px;
   pointer-events: auto;
 }
-.pg-live > span {
+.fr-pill > span {
   display: flex;
   height: 30px;
   align-items: center;
@@ -314,20 +314,20 @@ html[data-font-full] {
   font-variant-numeric: tabular-nums;
   color: var(--color-friends-text);
 }
-.pg-bar[data-note] .pg-live > span {
+.fr-bar[data-note] .fr-pill > span {
   border-radius: 15px 0 0 15px;
   padding-right: 20px;
   clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%);
 }
-.pg-live:focus-visible {
+.fr-pill:focus-visible {
   outline: 2px solid var(--color-fg);
 }
-.pg-status {
+.fr-status {
   min-width: 0;
   margin-left: -12px;
   overflow: hidden;
 }
-.pg-note {
+.fr-note {
   display: flex;
   height: 30px;
   align-items: center;
@@ -336,20 +336,20 @@ html[data-font-full] {
   padding: 0 14px 0 20px;
   white-space: nowrap;
 }
-.pg-note b {
+.fr-note b {
   font-weight: 600;
 }
 /* Phones in landscape: beside the session name, there is no line to spare. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .pg-over {
+  .fr-over {
     inset: 7px 130px auto max(38%, 250px);
   }
-  .timer-root[data-playground] .timer-scramble-area {
+  .timer-root[data-friends] .timer-scramble-area {
     top: 0;
   }
 }
-/* Wide screens: the overview stands beside the timer. It rests with the tab bar during an attempt. */
-.pg-panel {
+/* Wide screens: the menu stands beside the timer. It rests with the tab bar during an attempt. */
+.fr-panel {
   position: fixed;
   inset: 0 0 0 auto;
   z-index: 25;
@@ -360,17 +360,17 @@ html[data-font-full] {
   background: var(--color-surface);
   padding: 16px;
 }
-html[data-playground-panel] .timer-root {
+html[data-friends-panel] .timer-root {
   right: 360px;
   --time-room: calc(100vw - 460px);
 }
-html[data-playground-panel] .pg-slot {
+html[data-friends-panel] .fr-slot {
   display: none;
 }
-html[data-playground-panel] .timer-root[data-playground] .timer-scramble-area {
+html[data-friends-panel] .timer-root[data-friends] .timer-scramble-area {
   top: 0;
 }
-html:is([data-solving], [data-zen]) .pg-panel {
+html:is([data-solving], [data-zen]) .fr-panel {
   visibility: hidden;
 }
 /* A race covers the page: what is behind it takes no focus. */
@@ -640,8 +640,8 @@ html:not([data-bg-on]) .timer-root[data-keyboard] [data-testid="typing-area"] > 
   .rise-in {
     animation: rise-in 180ms ease-out;
   }
-  .pg-note {
-    animation: pg-note 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  .fr-note {
+    animation: fr-note 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   .press-give {
     transition: transform 120ms ease-out;
@@ -655,7 +655,7 @@ html:not([data-bg-on]) .timer-root[data-keyboard] [data-testid="typing-area"] > 
     opacity: 0;
   }
 }
-@keyframes pg-note {
+@keyframes fr-note {
   from {
     transform: translateX(-100%);
   }

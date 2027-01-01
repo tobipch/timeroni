@@ -5,6 +5,7 @@ import type { useSaveToSession } from "@/components/tools/SaveToSession";
 import { getDataStore } from "@/lib/data/client";
 import type { SaveTool } from "@/lib/data/saveTimes";
 import type { Solve } from "@/lib/db/schema";
+import { tellPbs } from "@/lib/friends/timerLink";
 import { newPlayId } from "@/lib/play/client";
 import type { PbClaim } from "@/lib/play/history";
 import { claimsOf, isMisstart, withOwnSolve, type OwnHistory } from "@/lib/play/ownSolves";
@@ -31,7 +32,7 @@ interface OwnSolve {
 export const roundKey = (game: Pick<PgGame, "nId" | "nRound">): string => `${game.nId}-${game.nRound}`;
 
 /**
- * The player's own solves in a race or a royale: each one goes to the own session and to the room at once, with the PBs it sets
+ * The player's own solves in a race or a royale: each one goes to the own session, to the room and its PBs to the friends
  * (compared with every solve of the event on this device). The penalty of the newest one can still be changed.
  */
 export function usePlaySolves(event: EventId | null, tool: SaveTool, save: ReturnType<typeof useSaveToSession>["save"], send: (action: PlayAction) => void) {
@@ -57,6 +58,7 @@ export function usePlaySolves(event: EventId | null, tool: SaveTool, save: Retur
     const id = newPlayId();
     savedRef.current = { id, pSaved: save(solveEvent, { timeMs: nTimeMs, penalty, scramble: sScramble }) };
     setLast({ id, event: solveEvent, nTimeMs, penalty, sRound: roundKey(where.game), pbs, bMisstart, before });
+    if (pbs.length > 0) tellPbs(id, solveEvent, pbs);
     send({
       action: "solve",
       id,
@@ -75,12 +77,13 @@ export function usePlaySolves(event: EventId | null, tool: SaveTool, save: Retur
     remember(last.before, last.nTimeMs, penalty, last.bMisstart);
     setLast({ ...last, penalty, pbs });
     send({ action: "penalty", id: last.id, pen: penalty, pbs });
+    if (pbs.length > 0 || last.pbs.length > 0) tellPbs(last.id, last.event, pbs);
     const saved = savedRef.current;
     if (saved?.id !== last.id) return;
     // After the solve itself is written.
     void saved.pSaved
       .then((solve) => (solve ? getDataStore().setPenalty(solve.id, penalty, solve) : false))
-      .catch((cause: unknown) => getDataStore().logError("Playground penalty", String(cause)));
+      .catch((cause: unknown) => getDataStore().logError("Race penalty", String(cause)));
   };
 
   return { last, add, fix };

@@ -5,7 +5,7 @@ import type { Db } from "@/lib/server/sync";
 import { S_CODE_ALPHABET, type MpErrorCode } from "@/lib/prestige/protocol";
 
 /**
- * The server side shared by the rooms tools (Manchester Prestige, Cube Battle, Playground; own API + MariaDB, clients
+ * The server side shared by the rooms tools (Manchester Prestige, Cube Battle, races and Battle royale; own API + MariaDB, clients
  * poll). The server is authoritative: it closes a round once every required player (active, joined at or
  * before the round) has a result, drops players who stopped polling, and bumps the room version on every
  * change. Both tools have the same members / results tables; the rooms and rounds differ.
@@ -75,15 +75,15 @@ export async function authed(tx: Tx, t: PeopleTables, caller: Caller, bActive: b
 }
 
 /** Rooms without an active player for N_ROOM_IDLE_MS. */
-export const isIdle = (t: PeopleTables, nNow: number): SQL =>
+const isIdle = (t: PeopleTables, nNow: number): SQL =>
   sql`not exists (select 1 from ${t.members} where ${t.members.room} = ${t.rooms.code} and ${t.members.active} and ${t.members.lastSeen} >= ${nNow - N_ROOM_IDLE_MS})`;
 
 /**
- * A new room: first empty rooms go (see N_ROOM_IDLE_MS; the Playground keeps its rooms longer), then `insert` tries random codes until one is free
+ * A new room: first empty rooms go (see N_ROOM_IDLE_MS), then `insert` tries random codes until one is free
  * (it returns false on a taken code) and the creator joins.
  */
-export async function createRoom(tx: Tx, t: PeopleTables, caller: Omit<Caller, "code"> & { name: string }, nNow: number, random: () => number, insert: (sCode: string) => Promise<boolean>, isEmpty: SQL = isIdle(t, nNow)): Promise<string> {
-  await tx.delete(t.rooms).where(isEmpty);
+export async function createRoom(tx: Tx, t: PeopleTables, caller: Omit<Caller, "code"> & { name: string }, nNow: number, random: () => number, insert: (sCode: string) => Promise<boolean>): Promise<string> {
+  await tx.delete(t.rooms).where(isIdle(t, nNow));
   for (let i = 0; i < 20; i++) {
     const sCode = newCode(random);
     if (!(await insert(sCode))) continue;

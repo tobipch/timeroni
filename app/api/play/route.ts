@@ -4,6 +4,6 @@ import { postRoom } from "@/lib/server/roomRoute";
 
 export const dynamic = "force-dynamic";
 
-/** Playground and Battle royale rooms (Tools). */
+/** Rooms of the races between friends and of Battle royale. */
 export const POST = (request: Request): Promise<Response> =>
   postRoom(request, { sTool: "pg", schema: pgRequestSchema, nBodyMaxBytes: N_PG_BODY_MAX_BYTES, nRateMax: N_PG_RATE_MAX, handle: (db, req, nNow) => handlePlay(db, req, nNow) });

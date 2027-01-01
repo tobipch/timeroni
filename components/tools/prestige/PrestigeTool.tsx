@@ -3,9 +3,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CamelIcon } from "@/components/Icons";
 import { RoomPage } from "@/components/tools/RoomParts";
 import { ToolHeader } from "@/components/tools/ToolHeader";
+import { useReportRoom } from "@/components/tools/useReportRoom";
 import { callPrestige, loadIdentity, type MpCallResult, saveIdentity, type MpIdentity } from "@/lib/prestige/client";
 import { M_MP_TEXTS, type MpLang, type MpTexts } from "@/lib/prestige/i18n";
-import { N_NAME_MAX, type MpRoomState } from "@/lib/prestige/protocol";
+import { codeSchema, N_NAME_MAX, type MpRoomState } from "@/lib/prestige/protocol";
 import { PrestigeRoom } from "./PrestigeRoom";
 import { LangToggle, Rules } from "./parts";
 import type { RoomProblem } from "@/lib/rooms/client";
@@ -22,14 +23,21 @@ function problemText(t: MpTexts, problem: RoomProblem): string {
  * Manchester Prestige (Tools, user request, approved prototype v3): a multiplayer game over rooms on the
  * server. Lobby (name, create / join with a code, language), then the room.
  */
-export function PrestigeTool({ onClose }: { onClose: () => void }) {
+export function PrestigeTool({ sInvite = null, onClose }: { sInvite?: string | null; onClose: () => void }) {
   const [identity, setIdentity] = useState<MpIdentity>(() => loadIdentity());
+  // An invitation (/tools?tool=prestige&room=ABCD) wins over the last room of this device.
+  const [sStartRoom] = useState(() => {
+    const sCodeOfInvite = sInvite?.trim().toUpperCase() ?? "";
+    return codeSchema.safeParse(sCodeOfInvite).success ? sCodeOfInvite : identity.room;
+  });
   const [joined, setJoined] = useState<MpRoomState | null>(null);
   const [problem, setProblem] = useState<RoomProblem | null>(null);
   // Busy at once when the last room is joined again on open.
-  const [bBusy, setBusy] = useState(() => Boolean(identity.room && identity.name));
-  const [sCode, setCode] = useState(identity.room ?? "");
+  const [bBusy, setBusy] = useState(() => Boolean(sStartRoom && identity.name));
+  const [sCode, setCode] = useState(sStartRoom ?? "");
   const t = M_MP_TEXTS[identity.lang];
+
+  useReportRoom("prestige", joined?.code ?? null);
 
   const update = (patch: Partial<MpIdentity>) => {
     setIdentity((current) => {
@@ -58,9 +66,9 @@ export function PrestigeTool({ onClose }: { onClose: () => void }) {
     finish(bCreate ? await callPrestige({ action: "create", ...auth, name: sName }) : await callPrestige({ action: "join", ...auth, code: sRoom, name: sName }), sName);
   };
 
-  // Back into the last room after a reload (as long as it exists and this device still has its place).
+  // Into the invited room, or back into the last room after a reload (as long as it exists and this device still has its place).
   useEffect(() => {
-    const sRoom = identity.room;
+    const sRoom = sStartRoom;
     const sName = identity.name;
     if (!sRoom || !sName) return;
     let bCancelled = false;

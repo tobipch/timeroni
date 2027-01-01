@@ -1,36 +1,30 @@
-import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lt, sql } from "drizzle-orm";
 import * as schema from "@/lib/server/db/schema";
 import type { Db } from "@/lib/server/sync";
-import { canStop, isIn, N_MAX_PLAYERS, N_MIN_PLAYERS, newPlayer, newRound, type Base, type Fair, type Game, type GameType } from "@/lib/play/game";
+import { A_HEARTS, A_RACE_POINTS, canStop, isIn, isLobby, N_MAX_PLAYERS, N_MIN_PLAYERS, newPlayer, newRound, type Base, type Fair, type Game, type GameType } from "@/lib/play/game";
 import type { PbClaim } from "@/lib/play/history";
-import { N_LOG_MAX, type FeedEntry, type MyRoom, type PersonSolve, type PgMember, type PgParsedRequest, type PgResponse, type PgRooms, type PgState, type RoomKind } from "@/lib/play/protocol";
-import { getEvent, type EventId } from "@/lib/scramble/events";
-import { authed, createRoom, hashToken, isIdle, joinRoom, leaveRoom, N_INACTIVE_MS, N_SEEN_WRITE_MS, RoomError, type PeopleTables, type Tx } from "@/lib/server/rooms";
+import { N_LOG_MAX, type FeedEntry, type PersonSolve, type PgMember, type PgParsedRequest, type PgResponse, type PgState, type RoomKind } from "@/lib/play/protocol";
+import type { EventId } from "@/lib/scramble/events";
+import { authed, createRoom, joinRoom, leaveRoom, N_INACTIVE_MS, N_SEEN_WRITE_MS, RoomError, type PeopleTables, type Tx } from "@/lib/server/rooms";
 import { begin, dropPlayer, finish, mustSolve, N_AFTER_PENALTY_MS, N_JOIN_MS, N_RUNNING_MAX_MS, resume, settle, winId, type Note, type People } from "@/lib/server/playGame";
-import { formatResult } from "@/lib/timer/time";
 
 /**
- * Playground and Battle royale rooms (people, tokens and codes as in lib/server/rooms.ts). In a Playground everyone
- * solves what they like; it stays open for a day after the last person has left, with its messages. A Battle royale
- * room has one game after the other and goes with the last player. The row lock on the room keeps its changes in order.
+ * Rooms for races between friends and for the Battle royale (people, tokens and codes as in lib/server/rooms.ts): one
+ * game after the other; the room goes with the last player. The row lock on the room keeps its changes in order.
  */
 
 /** Requests per minute and device: polling (30 to 60), and two or three requests per solve. */
 export const N_PG_RATE_MAX = 200;
-/** A Playground without anybody closes after a day (user decision 2026-12-31). */
-export const N_PLAYGROUND_KEEP_MS = 24 * 3_600_000;
 /** Feed entries a device gets when it comes in, and how many a room keeps. */
 const N_FEED_FIRST = 100;
 export const N_FEED_KEEP = 300;
-/** Back within this time is not news ("Mia joined"). */
-const N_QUIET_RETURN_MS = 10 * 60_000;
 const N_FEED_MAX = 500;
 
 const T: PeopleTables = { rooms: schema.pgRooms, members: schema.pgMembers };
 const { pgRooms, pgMembers, pgFeed } = schema;
 type Room = typeof pgRooms.$inferSelect;
 type Member = typeof pgMembers.$inferSelect;
-type InRoomRequest = Exclude<PgParsedRequest, { action: "create" | "rooms" }>;
+type InRoomRequest = Exclude<PgParsedRequest, { action: "create" }>;
 type NewEntry = FeedEntry extends infer E ? (E extends FeedEntry ? Omit<E, "n"> : never) : never;
 
 const logOf = (m: Member): PersonSolve[] => (m.log as PersonSolve[] | null) ?? [];
@@ -114,13 +108,12 @@ function newGame(visit: Visit, options: { type: GameType; event: EventId; n: num
     nRound: 0,
     cur: newRound(),
     sNext: null,
-    nUntil: type === "race" ? visit.nNow + N_JOIN_MS : null,
+    nUntil: type === "race" && aAsked.length > 0 ? visit.nNow + N_JOIN_MS : null,
     bLast: false,
     bStopped: false,
   };
 }
 
-const isFree = (game: Game | null): boolean => game === null || game.st === "end";
 /** Without a number of one's own a fair game is not possible. */
 const isBaseMissing = (fair: Fair, base: Base | null): boolean => fair !== "real" && base === null;
 
@@ -132,7 +125,7 @@ function addPbs(visit: Visit, sId: string, sEvent: string, pbs: readonly PbClaim
 
 function onSolve(visit: Visit, request: Extract<InRoomRequest, { action: "solve" }>): void {
   const { game, me } = visit;
-  const { id, ms, pen, event, scramble, dare } = request;
+  const { id, ms, pen, event, scramble } = request;
   const aLog = logOf(me);
   // Sent again after a lost answer.
   if (aLog.some((s) => s.id === id) || game?.cur.res[me.pid]?.id === id) return;
@@ -146,9 +139,6 @@ function onSolve(visit: Visit, request: Extract<InRoomRequest, { action: "solve"
   const bOwnEvent = me.event === event;
   visit.change(me.pid, { startedAt: null, ...(bOwnEvent ? { log: [...aLog, { id, ms, pen, bPb: pbs.length > 0 }].slice(-N_LOG_MAX), scramble, best: bestWith(me.best, pbs) } : {}) });
   addPbs(visit, id, event, pbs, false);
-  const other = dare && visit.mMembers.get(dare.pid);
-  const theirs = other && logOf(other).find((s) => s.id === dare.id);
-  if (other && theirs) visit.note({ pid: me.pid, name: me.name, text: `tried the scramble of ${other.name}: ${formatResult(ms, pen, 2)}, ${other.name} did ${formatResult(theirs.ms, theirs.pen, 2)}` });
 }
 
 const bestWith = (nBest: number | null, pbs: readonly PbClaim[]): number | null => pbs.find((p) => p.kind === "single")?.ms ?? nBest;
@@ -171,26 +161,6 @@ function onPenalty(visit: Visit, request: Extract<InRoomRequest, { action: "pena
   addPbs(visit, id, me.event ?? "", pbs, told.bPb);
 }
 
-/** Deleted on the device: gone for the others, too. The scramble shown is the newest solve's, so it goes with it. */
-function onUnsolve(visit: Visit, id: string): void {
-  const { me } = visit;
-  const aLog = logOf(me);
-  const told = aLog.find((s) => s.id === id);
-  if (!told) return;
-  visit.change(me.pid, { log: aLog.filter((s) => s !== told), ...(aLog.at(-1) === told ? { scramble: null } : {}) });
-  addPbs(visit, id, "", [], told.bPb);
-}
-
-function onEvent(visit: Visit, event: EventId | null, nBest: number | null): void {
-  const { me } = visit;
-  if (me.event === event) {
-    if (me.best !== nBest) visit.change(me.pid, { best: nBest });
-    return;
-  }
-  visit.change(me.pid, { event, best: nBest, log: [], scramble: null, startedAt: null });
-  if (visit.room.kind === "playground") visit.note({ pid: me.pid, name: me.name, text: event ? `switched to ${getEvent(event).name}` : "took a break from solving" });
-}
-
 function onAnswer(visit: Visit, game: Game, bYes: boolean, base: Base | null): void {
   const { me } = visit;
   if (game.st !== "join" || game.players.some((p) => p.pid === me.pid)) return;
@@ -198,7 +168,7 @@ function onAnswer(visit: Visit, game: Game, bYes: boolean, base: Base | null): v
     if (game.aNo.includes(me.pid)) return;
     game.aNo.push(me.pid);
   } else {
-    if (isBaseMissing(game.fair, base) || game.players.length >= N_MAX_PLAYERS || (game.type === "race" && !game.aAsked.includes(me.pid))) return;
+    if (isBaseMissing(game.fair, base) || game.players.length >= N_MAX_PLAYERS || (!isLobby(game) && !game.aAsked.includes(me.pid) && game.type === "race")) return;
     game.aNo = game.aNo.filter((s) => s !== me.pid);
     game.players.push(newPlayer(game, me.pid, me.name, base));
   }
@@ -224,7 +194,7 @@ function onQuit(visit: Visit, game: Game): void {
   const { me } = visit;
   if (game.st === "end" || !game.players.some((p) => p.pid === me.pid)) return;
   if (game.st !== "join") dropPlayer(game, me.pid);
-  else if (game.type === "race" && game.by === me.pid) {
+  else if (game.type === "race" && game.by === me.pid && !isLobby(game)) {
     visit.note({ pid: me.pid, name: me.name, text: "called the race off" });
     visit.setGame(null);
     return;
@@ -238,12 +208,6 @@ function onQuit(visit: Visit, game: Game): void {
 /** Everything about races and the royale; `request.nId` keeps late requests away from a newer game. */
 function onGame(visit: Visit, request: InRoomRequest): void {
   const { me } = visit;
-  if (request.action === "race") {
-    const aAsked = [...new Set(request.asked)].filter((s) => s !== me.pid && visit.people.isHere(s));
-    if (visit.room.kind !== "playground" || !isFree(visit.game) || aAsked.length === 0 || isBaseMissing(request.fair, request.base)) return;
-    visit.setGame(newGame(visit, { type: "race", event: request.event, n: request.n, fair: request.fair, aAsked }, request.base));
-    return;
-  }
   const { game } = visit;
   if (!game || !("nId" in request) || request.nId !== game.nId) return;
   switch (request.action) {
@@ -353,35 +317,10 @@ async function roomState(tx: Tx, sCode: string, sPid: string, nSince: number, nN
   };
 }
 
-/** The Playgrounds this device has been in and that are still open: who is there, or when they close. */
-async function myRooms(db: Db, request: Extract<PgParsedRequest, { action: "rooms" }>, nNow: number): Promise<PgRooms> {
-  if (request.codes.length === 0) return { rooms: [], nNow };
-  const aMembers = await db
-    .select({ member: pgMembers })
-    .from(pgMembers)
-    .innerJoin(pgRooms, eq(pgRooms.code, pgMembers.room))
-    .where(and(inArray(pgMembers.room, request.codes), eq(pgRooms.kind, request.kind)))
-    .orderBy(asc(pgMembers.joinedAt));
-  const sHash = hashToken(request.token);
-  const rooms = [...new Set(request.codes)].flatMap((code): MyRoom[] => {
-    const aHere = aMembers.map((r) => r.member).filter((m) => m.room === code);
-    // The codes are guesses for whoever has not been in the room.
-    if (!aHere.some((m) => m.pid === request.pid && m.tokenHash === sHash)) return [];
-    const nLastSeen = Math.max(...aHere.map((m) => m.lastSeen));
-    if (nLastSeen < nNow - N_PLAYGROUND_KEEP_MS) return [];
-    const names = aHere.filter((m) => isHere(m, nNow) && m.pid !== request.pid).map((m) => m.name);
-    return [{ code, names, nClosesAt: names.length > 0 ? null : nLastSeen + N_PLAYGROUND_KEEP_MS }];
-  });
-  return { rooms, nNow };
-}
-
-/** Rooms that go when a new one is made: a Playground a day after the last person, a royale like the other rooms tools. */
-const isOver = (nNow: number) =>
-  sql`(${pgRooms.kind} <> 'playground' and ${isIdle(T, nNow)}) or not exists (select 1 from ${pgMembers} where ${pgMembers.room} = ${pgRooms.code} and ${pgMembers.lastSeen} >= ${nNow - N_PLAYGROUND_KEEP_MS})`;
-
 async function create(tx: Tx, request: Extract<PgParsedRequest, { action: "create" }>, nNow: number, random: () => number): Promise<PgState> {
-  const { kind, royale } = request;
-  if (kind === "royale" && (!royale || isBaseMissing(royale.fair, royale.base))) throw new RoomError("invalid", 400);
+  const { kind, game } = request;
+  const bFits = kind === "race" ? A_RACE_POINTS.some((n) => n === game.n) : A_HEARTS.some((n) => n === game.n);
+  if (!bFits || isBaseMissing(game.fair, game.base)) throw new RoomError("invalid", 400);
   const sCode = await createRoom(
     tx,
     T,
@@ -392,12 +331,10 @@ async function create(tx: Tx, request: Extract<PgParsedRequest, { action: "creat
       const [inserted] = await tx.insert(pgRooms).ignore().values({ code, createdAt: nNow, updatedAt: nNow, version: 1, kind, feedN: 0, gameN: 0, game: null });
       return inserted.affectedRows > 0;
     },
-    isOver(nNow),
   );
   const visit = await enter(tx, sCode, request.pid, nNow);
-  visit.change(request.pid, { event: royale?.event ?? request.event });
-  if (kind === "royale" && royale) visit.setGame(newGame(visit, { type: "royale", event: royale.event, n: royale.n, fair: royale.fair, aAsked: [] }, royale.base));
-  else visit.note({ pid: request.pid, name: request.name, text: "opened the Playground" });
+  visit.change(request.pid, { event: game.event });
+  visit.setGame(newGame(visit, { type: kind, event: game.event, n: game.n, fair: game.fair, aAsked: [] }, game.base));
   await save(tx, visit);
   return roomState(tx, sCode, request.pid, 0, nNow);
 }
@@ -410,16 +347,12 @@ async function enter(tx: Tx, sCode: string, sPid: string, nNow: number): Promise
 
 async function join(tx: Tx, request: Extract<InRoomRequest, { action: "join" }>, nNow: number): Promise<Visit> {
   const before = await enter(tx, request.code, request.pid, nNow);
-  // Over, but not deleted yet.
-  const nLastSeen = Math.max(...[...before.mMembers.values()].map((m) => m.lastSeen));
-  if (nLastSeen < nNow - N_PLAYGROUND_KEEP_MS) throw new RoomError("room", 404);
   const old = before.mMembers.get(request.pid);
   await joinRoom(tx, T, request, 1, nNow);
   const visit = await enter(tx, request.code, request.pid, nNow);
   visit.bChanged = true;
-  if (!old) visit.change(request.pid, { event: visit.room.kind === "royale" ? (visit.game?.event ?? null) : (request.event ?? null) });
-  else visit.change(request.pid, { since: 1 });
-  if (visit.room.kind === "playground" && (!old || (!old.active && (old.since === 0 || old.lastSeen < nNow - N_QUIET_RETURN_MS)))) visit.note({ pid: request.pid, name: request.name, text: "joined" });
+  visit.change(request.pid, old ? { since: 1 } : { event: visit.game?.event ?? null });
+  if (visit.room.kind === "race" && !old) visit.note({ pid: request.pid, name: request.name, text: "joined" });
   return visit;
 }
 
@@ -433,12 +366,9 @@ async function act(tx: Tx, visit: Visit, request: Exclude<InRoomRequest, { actio
       const target = visit.mMembers.get(request.target ?? me.pid);
       if (!(await leaveRoom(tx, T, request)) || !target) break;
       visit.change(target.pid, { active: false, since: 0, startedAt: null, ...(target.pid === me.pid ? { lastSeen: nNow } : {}) });
-      if (room.kind === "playground") visit.note(target.pid === me.pid ? { pid: me.pid, name: me.name, text: "left" } : { pid: me.pid, name: me.name, text: `removed ${target.name}` });
+      if (room.kind === "race") visit.note(target.pid === me.pid ? { pid: me.pid, name: me.name, text: "left" } : { pid: me.pid, name: me.name, text: `removed ${target.name}` });
       break;
     }
-    case "event":
-      if (room.kind === "playground") onEvent(visit, request.event, request.best);
-      break;
     case "live":
       if ((me.startedAt !== null) !== request.bOn) visit.change(me.pid, { startedAt: request.bOn ? nNow : null });
       break;
@@ -448,11 +378,8 @@ async function act(tx: Tx, visit: Visit, request: Exclude<InRoomRequest, { actio
     case "penalty":
       onPenalty(visit, request);
       break;
-    case "unsolve":
-      onUnsolve(visit, request.id);
-      break;
     case "say":
-      if (room.kind === "playground") visit.add({ k: "msg", pid: me.pid, name: me.name, id: request.id, text: request.text });
+      if (room.kind === "race") visit.add({ k: "msg", pid: me.pid, name: me.name, id: request.id, text: request.text });
       break;
     case "react":
       visit.add({ k: "re", pid: me.pid, name: me.name, id: request.id, word: request.word });
@@ -463,8 +390,7 @@ async function act(tx: Tx, visit: Visit, request: Exclude<InRoomRequest, { actio
 }
 
 /** Handles one request; a poll whose version is current gets only { bUnchanged: true }. */
-export async function handlePlay(db: Db, request: PgParsedRequest, nNow: number, random: () => number = Math.random): Promise<PgResponse | PgRooms> {
-  if (request.action === "rooms") return myRooms(db, request, nNow);
+export async function handlePlay(db: Db, request: PgParsedRequest, nNow: number, random: () => number = Math.random): Promise<PgResponse> {
   if (request.action === "create") return { bUnchanged: false, state: await db.transaction((tx) => create(tx, request, nNow, random)) };
   return db.transaction(async (tx): Promise<PgResponse> => {
     let visit: Visit;
@@ -487,7 +413,7 @@ export async function handlePlay(db: Db, request: PgParsedRequest, nNow: number,
     for (const m of visit.mMembers.values()) if (m.active && !isHere(m, nNow)) visit.change(m.pid, { active: false, startedAt: null });
     moveOn(visit);
     const bEmpty = ![...visit.mMembers.values()].some((m) => m.active);
-    if (bEmpty && request.action === "leave" && visit.room.kind === "royale") {
+    if (bEmpty && request.action === "leave") {
       await tx.delete(pgRooms).where(eq(pgRooms.code, visit.room.code));
       return { bUnchanged: true, nVersion: visit.room.version };
     }

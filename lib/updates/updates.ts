@@ -34,7 +34,7 @@ export type UpdateIcon =
   | "merge"
   | "keyboard"
   | "stackmat"
-  | "playground"
+  | "people"
   | "heart";
 
 /** Part of the app; decides the colour of the icon. */
@@ -58,10 +58,16 @@ export const N_RECENT_DAYS = 10;
 
 export const A_UPDATES: readonly UpdateDay[] = [
   {
+    sDate: "2027-01-01",
+    aItems: [
+      { icon: "people", area: "timer", sName: "Friends", sText: "See who is online, what they solve and their PBs. Sign in with WCA, then tap the two people on the timer." },
+      { icon: "battle", area: "timer", sName: "Race a friend", sText: "Challenge one friend or all, fair with times against your own mean. In the friends' menu, under Start a race." },
+      { icon: "chart", area: "timer", sName: "Compare with friends", sText: "Single, ao5, last month and official, per event or side by side. In the friends' menu, under Ranking." },
+    ],
+  },
+  {
     sDate: "2026-12-31",
     aItems: [
-      { icon: "playground", area: "timer", sName: "Playground", sText: "Cube with friends in your own sessions and see their times and PBs. Sign in with WCA, then tap the two people on the timer." },
-      { icon: "battle", area: "timer", sName: "Races in the Playground", sText: "Challenge one person or everyone, fair for all with times against your own mean. Tap the number of people, then Start a race." },
       { icon: "heart", area: "tools", sName: "Battle royale", sText: "For 3 people or more: the slowest loses a heart, and the last one standing wins. In Tools, under Battle royale." },
       { icon: "card", area: "app", sName: "Your early days", sText: "Your first weeks with Timeroni as a short story, with a ticket to share. Tap the top row in Settings." },
     ],

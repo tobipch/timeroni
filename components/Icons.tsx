@@ -428,20 +428,6 @@ export function BattleIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-/** Playground (Tools): people around a table. */
-export function PlaygroundIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon width="20" height="20" {...props}>
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="12" cy="3.6" r="1.6" fill="currentColor" />
-      <circle cx="20" cy="9.6" r="1.6" fill="currentColor" />
-      <circle cx="17" cy="19" r="1.6" fill="currentColor" />
-      <circle cx="7" cy="19" r="1.6" fill="currentColor" />
-      <circle cx="4" cy="9.6" r="1.6" fill="currentColor" />
-    </Icon>
-  );
-}
-
 /** Battle royale (Tools): a heart; the hearts of the players are the same. */
 export function HeartIcon(props: SVGProps<SVGSVGElement>) {
   return (
@@ -647,7 +633,7 @@ export function ExternalIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-/** Two people (the Playground on the timer). */
+/** Two people (the friends on the timer). */
 export function PeopleIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon width="20" height="20" strokeWidth="2" {...props}>

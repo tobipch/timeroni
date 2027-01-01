@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Segmented } from "@/components/tools/RoomParts";
 import { foldFeed, type FeedItem } from "@/lib/play/feed";
 import { A_REACTIONS, N_MESSAGE_MAX, type FeedEntry } from "@/lib/play/protocol";
@@ -56,8 +56,20 @@ function Reactions({ item, sMe, onReact }: { item: FeedItem & { id: string }; sM
   );
 }
 
+interface FeedProps {
+  aLog: readonly FeedEntry[];
+  sMe: string;
+  nDp: TimePrecision;
+  /** When it was (the friends' feed goes back for weeks). */
+  ago?: (item: FeedItem) => string;
+  /** Below an own PB. */
+  ownNote?: (item: FeedItem & { id: string }) => ReactNode;
+  onSay: (sText: string) => void;
+  onReact: React;
+}
+
 /** Messages, PBs, who came and went. */
-export function Feed({ aLog, sMe, nDp, onSay, onReact }: { aLog: readonly FeedEntry[]; sMe: string; nDp: TimePrecision; onSay: (sText: string) => void; onReact: React }) {
+export function Feed({ aLog, sMe, nDp, ago, ownNote, onSay, onReact }: FeedProps) {
   const [show, setShow] = useState<"all" | "pb">("all");
   const [sText, setText] = useState("");
   const elList = useRef<HTMLUListElement>(null);
@@ -104,19 +116,23 @@ export function Feed({ aLog, sMe, nDp, onSay, onReact }: { aLog: readonly FeedEn
           sClassName="bg-surface-2 [&_button]:h-10"
         />
       </div>
-      <ul ref={elList} className="flex min-h-28 flex-1 flex-col overflow-y-auto overscroll-contain leading-snug break-words" tabIndex={0} aria-label="What happens here">
-        {aShown.length === 0 && <li className="mt-auto py-1.5 text-sm text-muted">No PBs yet.</li>}
+      <ul ref={elList} className="flex min-h-28 flex-1 flex-col overflow-y-auto overscroll-contain leading-snug break-words" tabIndex={0} aria-label="What happens">
+        {aShown.length === 0 && <li className="mt-auto py-1.5 text-sm text-muted">{show === "pb" || !ago ? "No PBs yet." : "Nothing happened yet."}</li>}
         {aShown.map((item) => (
           <li key={item.k === "sys" ? `sys${item.n}` : item.id} className={`first:mt-auto ${item.k === "pb" ? "border-y border-muted/20 py-2 [&+.pb-entry]:border-t-0 pb-entry" : item.k === "sys" ? "py-1 text-sm" : "py-1.5"}`}>
             {item.k === "pb" ? (
               <>
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0">
-                    <b className="font-semibold">{nameOf(item, sMe)}</b> <span className="text-muted">PB {pbText(item.event, item.pbs)}</span>
+                    <b className="font-semibold">{nameOf(item, sMe)}</b> <span className="text-muted">
+                      PB {pbText(item.event, item.pbs)}
+                      {ago && `, ${ago(item)}`}
+                    </span>
                   </span>
                   <span className="font-mono text-[22px] font-bold text-pb-text">{pbValue(item, nDp)}</span>
                 </span>
                 {item.aReactions.length > 0 && <small className="text-sm text-muted">{reactionsText(item, sMe)}</small>}
+                {item.pid === sMe && ownNote?.(item)}
                 {item.id === sReactTo && <Reactions item={item} sMe={sMe} onReact={onReact} />}
               </>
             ) : (

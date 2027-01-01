@@ -1,4 +1,4 @@
-import { isIn, missing, N_MIN_PLAYERS, newRound, standing, type Game, type Player } from "@/lib/play/game";
+import { isIn, isLobby, missing, N_MIN_PLAYERS, newRound, standing, type Game, type Player } from "@/lib/play/game";
 import { getEvent } from "@/lib/scramble/events";
 
 /*
@@ -13,7 +13,7 @@ const N_ANSWERED_MS = 1500;
 /** The result of a round stays this long; a penalty can still be changed. */
 export const N_RESULT_MS = 6000;
 export const N_AFTER_PENALTY_MS = 3000;
-/** A finished game of the Playground can be looked at for this long. */
+/** A finished race can be looked at for this long. */
 const N_END_MS = 10 * 60_000;
 /** The last one missing gets this long (scramble, inspection, solve), several missing ones the longer time. */
 const N_WAIT_LAST_MS = 60_000;
@@ -93,7 +93,7 @@ function step(game: Game, people: People, nNow: number, aNotes: Note[]): boolean
     const aHere = game.players.filter((p) => people.isHere(p.pid));
     const bGone = aHere.length < game.players.length;
     game.players = aHere;
-    if (game.type === "royale") {
+    if (isLobby(game)) {
       // The next one in line opens the game when the host is gone.
       const sHost = aHere.some((p) => p.pid === game.by) ? game.by : (aHere[0]?.pid ?? game.by);
       const bNewHost = sHost !== game.by;

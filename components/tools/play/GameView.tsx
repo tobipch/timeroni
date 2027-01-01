@@ -1,13 +1,12 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { HeartIcon } from "@/components/Icons";
-import { canStop, deviation, isIn, missing, N_MIN_PLAYERS, ordered, standing, type Base, type Player, type Result, type Standing } from "@/lib/play/game";
+import { canStop, deviation, isIn, isLobby, missing, N_MIN_PLAYERS, ordered, standing, type Base, type Player, type Result, type Standing } from "@/lib/play/game";
 import type { PgGame, PgMember } from "@/lib/play/protocol";
 import { eventName, fairText, formatDeviation, goalText, listNames, M_BASE_SOURCE, M_FAIR_SHORT } from "@/lib/play/texts";
 import { formatMs, formatResult, type TimePrecision } from "@/lib/timer/time";
 import { BaseField, useOwnBase } from "./GameOptions";
-import { Clock, Middle, S_LINK } from "./parts";
-import { RunningTime } from "./People";
+import { Clock, Middle, RunningTime, S_LINK } from "./parts";
 
 export interface GameProps {
   game: PgGame;
@@ -16,6 +15,13 @@ export interface GameProps {
   nDp: TimePrecision;
   nClockMs: number;
   isBusy: () => boolean;
+  /** Friends who were asked for this race and are not in it yet. */
+  aInvited: readonly Invited[];
+}
+export interface Invited {
+  id: string;
+  name: string;
+  answer: "" | "yes" | "no";
 }
 
 const S_WORD = "text-sm text-muted";
@@ -49,7 +55,7 @@ function Score({ game, player, bHit }: { game: PgGame; player: Player; bHit: boo
 }
 
 /** Everyone in the game: hearts or points, and the open round's times against the own number. */
-export function GameRows({ game, members, sMe, nDp, nClockMs, isBusy, own }: GameProps & { own: Pick<Result, "ms" | "pen"> | undefined }) {
+export function GameRows({ game, members, sMe, nDp, nClockMs, isBusy, own, aInvited }: GameProps & { own: Pick<Result, "ms" | "pen"> | undefined }) {
   const elList = useRef<HTMLUListElement>(null);
   const now = standing(game);
   const bJoin = game.st === "join";
@@ -81,6 +87,7 @@ export function GameRows({ game, members, sMe, nDp, nClockMs, isBusy, own }: Gam
         ? [
             ...game.players.map((p) => row(p.pid, p.name, baseText(p.base), null, <span className={game.type === "race" ? "text-sm text-accent-text" : S_WORD}>{game.type === "race" ? "joined" : p.pid === game.by ? "host" : ""}</span>)),
             ...aWaiting.map((s) => row(s, members.find((m) => m.pid === s)?.name ?? "Gone", "", null, <span className={S_WORD}>{game.aNo.includes(s) ? "not now" : "asked"}</span>, game.aNo.includes(s) ? "text-muted" : "")),
+            ...aInvited.map((i) => row(i.id, i.name, "", null, <span className={S_WORD}>{i.answer === "no" ? "not now" : i.answer === "yes" ? "coming" : "asked"}</span>, i.answer === "no" ? "text-muted" : "")),
           ]
         : ordered(game, now).map((p, i) => {
             const result = game.cur.res[p.pid] ?? (p.pid === sMe ? own : undefined);
@@ -148,8 +155,8 @@ export function GameBar({ game, sMe, nClockMs, isBusy, onStop }: Pick<ActionProp
 
 const S_PILL_BUTTON = "mt-2 min-h-[50px] rounded-[13px] bg-accent px-7 text-[17px] font-semibold text-white disabled:opacity-50";
 
-/** Before the first round: who starts it, the countdown of a race, the code of a royale. */
-function JoinMiddle({ game, sMe, nClockMs, isBusy, sCode, onJoin, onStart }: ActionProps) {
+/** Before the first round: who starts it, the answers to a race, the code of a royale. */
+function JoinMiddle({ game, sMe, nClockMs, isBusy, sCode, aInvited, onJoin, onStart, onBack }: ActionProps) {
   const own = useOwnBase(game.event, game.fair);
   const bIn = game.players.some((p) => p.pid === sMe);
   const nMissing = N_MIN_PLAYERS[game.type] - game.players.length;
@@ -159,7 +166,7 @@ function JoinMiddle({ game, sMe, nClockMs, isBusy, sCode, onJoin, onStart }: Act
       {nMissing > 0 ? (game.type === "royale" ? "3 people needed" : "Waiting for an answer") : game.type === "royale" ? `Start with ${game.players.length}` : "Start now"}
     </button>
   );
-  if (!bIn && game.type === "royale") {
+  if (!bIn && isLobby(game)) {
     // Usually this device joins by itself; without solves of the event it has to ask.
     return (
       <Middle sTitle={own.base === undefined ? "Joining..." : "One thing first"}>
@@ -185,11 +192,33 @@ function JoinMiddle({ game, sMe, nClockMs, isBusy, sCode, onJoin, onStart }: Act
       </Middle>
     );
   }
+  if (isLobby(game)) {
+    const aOpen = aInvited.filter((i) => i.answer !== "no").map((i) => i.name);
+    const bNobody = nMissing > 0 && aInvited.length > 0 && aOpen.length === 0;
+    const sTitle = game.by !== sMe ? `${by?.name ?? "Somebody"} starts the race` : bNobody ? "Nobody can race right now" : aOpen.length > 0 ? `Waiting for ${listNames(aOpen)}` : "Ready";
+    return (
+      <Middle sTitle={sTitle}>
+        <p className="max-w-[34ch] text-[15px] text-balance text-muted">{`${goalText(game)}. ${fairText(game.fair)}`}</p>
+        {bNobody ? (
+          <button type="button" className={S_LINK} onClick={onBack}>
+            Back to the timer
+          </button>
+        ) : (
+          nMissing <= 0 && start
+        )}
+      </Middle>
+    );
+  }
   const nUntil = (game.nUntil ?? 0) + nClockMs;
   return (
     <Middle big={<Clock sClassName="font-mono text-[62px] leading-none font-bold" isBusy={isBusy} nEveryMs={250} text={(nNow) => String(Math.max(0, Math.ceil((nUntil - nNow) / 1000)))} />}>
-      <p className="max-w-[34ch] text-[15px] text-balance text-muted">{fairText(game.fair)}</p>
+      <p className="max-w-[34ch] text-[15px] text-balance text-muted">{bIn ? fairText(game.fair) : `${by?.name ?? "Somebody"} wants to play again`}</p>
       {start}
+      {!bIn && game.aAsked.includes(sMe) && (
+        <button type="button" className={S_PILL_BUTTON} disabled={!own.bReady} onClick={() => onJoin(game.fair === "real" ? null : (own.base ?? null))}>
+          Join
+        </button>
+      )}
     </Middle>
   );
 }
@@ -257,7 +286,7 @@ export function GameMiddle(props: ActionProps) {
   if (isIn(game, sMe)) return <Middle sTitle={mine ? formatResult(mine.ms, mine.pen, nDp) : undefined} />;
   return (
     <Middle sTitle={me ? "You are out" : "You are watching"}>
-      {line(`${now.players.filter((p) => !p.nOut && !p.bLeft).length} still in. ${game.type === "royale" ? "Stay and see who wins." : "You can go back to the room and cube on."}`)}
+      {line(`${now.players.filter((p) => !p.nOut && !p.bLeft).length} still in. ${game.type === "royale" ? "Stay and see who wins." : "You can go back to the timer and cube on."}`)}
       {back}
     </Middle>
   );

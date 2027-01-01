@@ -6,7 +6,7 @@ import { startSignals } from "@/lib/signals/collect";
 import { startVitals } from "@/lib/vitals/collect";
 import { ChristmasGate } from "@/components/christmas/ChristmasGate";
 import { OfficialPrGate } from "@/components/official/OfficialPrGate";
-import { PlaygroundGate } from "@/components/playground/PlaygroundGate";
+import { FriendsGate } from "@/components/friends/FriendsGate";
 import { RecapGate } from "@/components/recap/RecapGate";
 import { FeedbackHint } from "@/components/feedback/FeedbackHint";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -48,8 +48,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <PageTransition>{children}</PageTransition>
       <AppNav />
       <StatusBarRefresh />
-      <ErrorBoundary name="Playground">
-        <PlaygroundGate />
+      <ErrorBoundary name="Friends">
+        <FriendsGate />
       </ErrorBoundary>
       <ErrorBoundary name="Christmas">
         <ChristmasGate />

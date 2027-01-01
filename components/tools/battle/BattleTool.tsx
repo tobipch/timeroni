@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { BattleIcon } from "@/components/Icons";
+import { useReportRoom } from "@/components/tools/useReportRoom";
 import { RoomPage } from "@/components/tools/RoomParts";
 import { ToolHeader } from "@/components/tools/ToolHeader";
 import { callBattle, loadBattleIdentity, saveBattleIdentity, type CbCallResult, type CbIdentity } from "@/lib/battle/client";
@@ -37,6 +38,8 @@ export function BattleTool({ sInvite = null, onClose }: { sInvite?: string | nul
   const [problem, setProblem] = useState<RoomProblem | null>(null);
   const [bBusy, setBusy] = useState(() => Boolean(sStartRoom && identity.name));
   const [sCode, setCode] = useState(sStartRoom ?? "");
+
+  useReportRoom("battle", joined?.code ?? null);
 
   const update = (patch: Partial<CbIdentity>) => {
     setIdentity((current) => {

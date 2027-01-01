@@ -3,8 +3,8 @@ import type { Session, Solve } from "@/lib/db/schema";
 import { averageOfValues, DNF, effectiveMs, meanOfValues } from "@/lib/stats/average";
 
 /**
- * Times of a tool (Cube Battle, Weekly Competition, Playground) into a normal session (user request): off by
- * default (on in Battle royale, stored as "playground", and in the races of a Playground), a
+ * Times of a tool (Cube Battle, Weekly Competition, Battle royale, a race) into a normal session (user request): off by
+ * default (on in Battle royale, stored as "playground", and in the races between friends), a
  * per-device choice of its own for each tool. The target session is remembered per event.
  */
 export type SaveTool = "battle" | "weekly" | "playground" | "race";

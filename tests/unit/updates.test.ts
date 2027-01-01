@@ -62,7 +62,7 @@ describe("new updates", () => {
     expect(getSeenUpdate()).toBe(S_LATEST_UPDATE);
     vi.setSystemTime(nDay);
     markUpdatesSeen();
-    expect(getSeenUpdate()).toBe("2026-12-31");
+    expect(getSeenUpdate()).toBe(latestUpdate(nDay));
   });
 
   it("after a visit every later day is new", () => {

@@ -21,7 +21,7 @@ interface RoomApi<Req extends { action: string; pid: string }> {
 }
 
 /**
- * POST of a rooms API (Tools: Manchester Prestige, Cube Battle, Playground and Battle royale): no sign-in, a device id + token per player,
+ * POST of a rooms API (Tools: Manchester Prestige, Cube Battle, races and Battle royale): no sign-in, a device id + token per player,
  * body size checked, rate limited per IP address and device. Rooms need only the database.
  */
 export async function postRoom<Req extends { action: string; pid: string }>(request: Request, api: RoomApi<Req>): Promise<Response> {

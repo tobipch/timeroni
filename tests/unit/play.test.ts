@@ -3,7 +3,7 @@ import type { Solve } from "@/lib/db/schema";
 import { canStop, deviation, missing, newPlayer, newRound, ordered, standing, type Game, type GameType, type Result } from "@/lib/play/game";
 import { baseFor, eventHistory, pbClaims, withSolve } from "@/lib/play/history";
 import { foldFeed } from "@/lib/play/feed";
-import { closesText, formatDeviation, goalText, listNames, pbText } from "@/lib/play/texts";
+import { formatDeviation, goalText, listNames, pbText } from "@/lib/play/texts";
 import type { FeedEntry } from "@/lib/play/protocol";
 
 const DNF = Number.POSITIVE_INFINITY;
@@ -149,7 +149,6 @@ describe("texts", () => {
     expect(pbText("333", [{ kind: "single", ms: 1, before: 2 }, { kind: "ao5", ms: 1, before: 2 }, { kind: "ao12", ms: 1, before: 2 }])).toBe("3x3 single, ao5 and ao12");
     expect(listNames(["Mia", "Tim"])).toBe("Mia and Tim");
     expect([formatDeviation(-0.0349), formatDeviation(0.05)]).toEqual(["\u22123.49%", "+5.00%"]);
-    expect([closesText(24 * 3_600_000, 0), closesText(3_600_000, 0), closesText(90_000, 0)]).toEqual(["closes in 24 hours", "closes in 1 hour", "closes in 2 min"]);
   });
 });
 

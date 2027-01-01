@@ -5,11 +5,12 @@ import { RoomPage, RoomSwitch } from "@/components/tools/RoomParts";
 import { useSaveToSession } from "@/components/tools/SaveToSession";
 import { ToolHeader } from "@/components/tools/ToolHeader";
 import { useData } from "@/lib/data/client";
-import { callPlay, loadPlayIdentity, savePlayIdentity, withRoom, type PlayCallResult, type PlayIdentity, type PlayState } from "@/lib/play/client";
+import { callPlay, loadPlayIdentity, savePlayIdentity, type PlayCallResult, type PlayIdentity, type PlayState } from "@/lib/play/client";
 import { playProblem } from "@/lib/play/texts";
 import { codeSchema, N_NAME_MAX } from "@/lib/prestige/protocol";
 import type { RoomProblem } from "@/lib/rooms/client";
 import { A_TIMED_EVENTS, type EventId } from "@/lib/scramble/events";
+import { useReportRoom } from "@/components/tools/useReportRoom";
 import { GameScreen } from "./GameScreen";
 import { RoyaleOptions, useOwnBase, type Options } from "./GameOptions";
 import { Middle, S_BIG_BUTTON, S_FIELD, S_LINK } from "./parts";
@@ -22,6 +23,7 @@ const isTimed = (event: EventId | undefined): event is EventId => A_TIMED_EVENTS
 function RoyaleRoom({ identity, initial, onExit }: { identity: PlayIdentity; initial: PlayState; onExit: (problem: RoomProblem | null) => void }) {
   const room = usePlayRoom(identity, initial, onExit);
   const { state } = room;
+  useReportRoom("royale", state.code);
   const close = () => {
     void room.leave();
     onExit(null);
@@ -44,8 +46,8 @@ function RoyaleRoom({ identity, initial, onExit }: { identity: PlayIdentity; ini
 }
 
 /**
- * Battle royale (Tools, user request, approved prototype 2026-12-31); it shares rooms, people and races' screen with the
- * Playground (components/playground). Lobby (name, code, the game's options), then the room.
+ * Battle royale (Tools, user request, approved prototype 2026-12-31); it shares its rooms and
+ * screen with the races between friends (components/friends). Lobby (name, code, the game's options), then the room.
  */
 export function RoyaleTool({ sInvite = null, onClose }: { sInvite?: string | null; onClose: () => void }) {
   const [identity, setIdentity] = useState<PlayIdentity>(() => loadPlayIdentity("royale"));
@@ -83,13 +85,13 @@ export function RoyaleTool({ sInvite = null, onClose }: { sInvite?: string | nul
     }
     if (result.response.bUnchanged) return;
     const { state } = result.response;
-    update({ room: state.code, name: sName, aRooms: withRoom(loadPlayIdentity("royale").aRooms, state.code) });
+    update({ room: state.code, name: sName });
     setJoined(state);
   };
   const join = async (sRoom: string, sName: string) => {
     setBusy(true);
     setProblem(null);
-    finish(await callPlay({ action: "join", pid: identity.pid, token: identity.token, code: sRoom, name: sName, event: sessionEvent }), sName);
+    finish(await callPlay({ action: "join", pid: identity.pid, token: identity.token, code: sRoom, name: sName }), sName);
   };
 
   // Into the invited room, or back into the last room after a reload (as long as it exists).
@@ -99,7 +101,7 @@ export function RoyaleTool({ sInvite = null, onClose }: { sInvite?: string | nul
     if (sStartRoom && !sName) document.getElementById("play-name")?.focus();
     if (!sStartRoom || !sName) return;
     let bCancelled = false;
-    void callPlay({ action: "join", pid: identity.pid, token: identity.token, code: sStartRoom, name: sName, event: sessionEvent }).then((result) => {
+    void callPlay({ action: "join", pid: identity.pid, token: identity.token, code: sStartRoom, name: sName }).then((result) => {
       if (!bCancelled) finish(result, sName);
     });
     return () => {
@@ -131,7 +133,7 @@ export function RoyaleTool({ sInvite = null, onClose }: { sInvite?: string | nul
     const auth = { pid: identity.pid, token: identity.token, name: sName };
     const base = options.fair === "real" ? null : (own.base ?? null);
     finish(
-      await callPlay({ action: "create", ...auth, kind: "royale", event: options.event, royale: { event: options.event, fair: options.fair, base, n: options.n === 1 ? 1 : options.n === 2 ? 2 : 3 } }),
+      await callPlay({ action: "create", ...auth, kind: "royale", game: { event: options.event, fair: options.fair, base, n: options.n === 1 ? 1 : options.n === 2 ? 2 : 3 } }),
       sName,
     );
   };

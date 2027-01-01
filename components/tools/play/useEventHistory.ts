@@ -47,7 +47,7 @@ export function useEventHistory(event: EventId | null, { sSessionId, tool }: Tar
         if (!bCancelled) setOwn(next);
       },
       (cause: unknown) => {
-        getDataStore().logError("Playground history", String(cause));
+        getDataStore().logError("Event history", String(cause));
         // Unknown: no PBs are sent, and a fair race asks for the usual time.
         if (!bCancelled) setOwn({ event, history: eventHistory([], 0), aTail: [] });
       },

@@ -320,38 +320,43 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   loses the open match. Who joins later watches. The battle's open round waits meanwhile and goes on afterwards;
   while a tournament runs the mode switch is hidden (room menu: "End the tournament for everyone"). Both
   semi-final losers are third. "Add to my session" works as in a battle.
-- **Playground** (part of the timer) and **Battle royale** (Tools; user requests, approved prototype 2026-12-31). They
-  share rooms, people and the screen of a game: `components/tools/play/` (`RoyaleTool` lobby, `GameScreen`, `People`,
-  `Feed`, `Notices`, `GameOptions`, `GameView`; hooks `usePlayRoom`, `usePlaySolves` (games), `useEventHistory`),
-  `lib/play/`, `lib/server/play.ts` (rooms) and `playGame.ts` (referee), `/api/play`, tables `pg_rooms`, `pg_members`,
-  `pg_feed` (migration 0006).
-  - **Playground on the timer** (user request 2026-12-31: as a tool of its own it doubled the timer; `components/playground/`):
-    signed in with WCA (checked on the device only, the server does not ask), the two people in the timer's header open the
-    start sheet: create a room, type a code, or an earlier room. Solves stay in the own sessions, which can be switched
-    freely; the room gets each solve, its penalty, a resumed time and a delete (`useTimerSolves` compares with the data
-    store, so changes in the Times tab count as well). Only times go out: no FMC, MultiBLD or Timer Only.
-  - **Friends' line** (`FriendsBar`, user decision 2026-12-31, "soft point"): a quiet pill under the header, in a turquoise
-    used nowhere else. The number of people live opens the overview; a lighter part slides out from behind its point for PBs (8 s),
-    messages and race results (6 s), and for a challenge until it is answered. The notice takes no touches (they go to
-    the timer), nothing appears during an attempt and the time never moves. A swipe up opens the overview, too.
-    Pictures of all states: `docs/images/playground/`.
-  - **Overview**: people (last ten times as bars, tall = slow; running timer or last time), messages, races. A tap on a person
-    shows PB, ao5, ao12, the scramble ("Try this scramble": it comes to the timer, both times go to the feed), Challenge and
-    Remove. A challenge is only answered here, never on the timer. From 1024 px width it stands beside the timer instead.
-  - `lib/play/timerLink.ts` is all the timer loads: it says what it does (`tellPhase`, `tellSolve`), the room listens. The
-    room lives in the shell (`PlaygroundGate`), so it goes on in the other tabs; after a reload within 2 hours it is entered
-    again. A race covers the timer (`setTimerTaken`), its solves go to a session of the event.
+- **Friends** (on the timer) and **Battle royale** (Tools). Friends (user requests 2026-12-31 and 2027-01-01, approved
+  prototype) took the place of the Playground, a room to hang out in that was there for a day: who is online, PBs, messages
+  and races need no room. Code: `components/friends/`, `lib/friends/`, `lib/server/friends.ts`, `/api/friends`, tables
+  `friends`, `friend_status`, `friend_feed`, `friend_asks` (migration 0007).
+  - **Who**: signed in with WCA only. Two people are friends when both said yes: asked by WCA ID, or at once through the
+    personal link (`/?friend=CODE`, the other confirms it). Whether a WCA ID uses Timeroni is never told. At most 100.
+  - **Friends' line** (`FriendsBar`): a quiet pill under the header, in a turquoise used nowhere else, with the number of
+    friends online. A lighter part slides out from behind its point for PBs (8 s), messages and race results (6 s), and for
+    a challenge or invitation until it is answered. The notice takes no touches (they go to the timer), nothing appears
+    during an attempt and the time never moves. The pill or a swipe up opens the menu, from 1024 px width as a column
+    beside the timer that stays until it is closed (remembered on the device).
+  - **Menu** (`Menu`, `Pages`): challenges and invitations (only answered here), who is online (last ten times as bars, tall =
+    slow; running timer or last time; "Join" when they wait in a room), PBs and messages of the last 30 days. Behind it: a person (values,
+    "Try this scramble", comparison, solves of the week), all friends, ranking, invite, race. Pictures: `docs/images/friends/`.
+  - **Your activity**: nothing is shared before the first choice. Visible, hidden today or hidden; single switches (online, what is
+    solved, PBs, averages), private sessions, and hidden from one friend. The device does not send what is hidden, the server
+    does not keep it and checks again for everyone who asks. Messages are always seen by friends; in a race the others see its times.
+  - **One poll for everything** (`useFriends`): 4 s while the menu is open or an answer is awaited, 15 s with friends online,
+    60 s otherwise, 5 min without friends; not in a hidden page. Each request carries what the own timer does when it changed.
+    No push notifications: who has Timeroni closed sees an invitation only if it is opened within 10 minutes.
+  - `lib/friends/timerLink.ts` is all the timer loads: it says what it does (`tellPhase`, `tellSolve`, `tellPbs`), the friends
+    listen. They live in the shell (`FriendsGate`), so they go on in the other tabs.
   - **PBs** (single, ao5, ao12) are found on the device from every solve of the event with a competition scramble; an
-    ao5 / ao12 counts only within a session. The others see it in the friends' line (a yellow one during a game), never during
-    an own attempt; "Nice", "Wow" and "How?" are in the overview. A changed penalty takes the PB back for everyone, a false start is not told. No PBs before five solves.
-  - **Rooms stay** for 24 hours after the last person was seen, with their messages (user decision). The device remembers
-    up to 12 rooms ("Your rooms"). Expired ones refuse to be joined and are deleted when the next room is made. The feed is
-    a log that only grows (`lib/play/feed.ts` folds in reactions and PBs that were taken back); the newest 300 entries stay.
-    A phone that was locked is back with its next poll; who left or was removed needs to join again (`since` 0). Joining
+    ao5 / ao12 counts only within a session. A changed penalty or a delete takes the PB back for everyone, "Hide" too; a false start is not told. No PBs before five solves.
+  - **Ranking and comparison**: bests per event, mean of the last 30 days and official average, worked out on the device and
+    sent about once an hour and after a PB.
+  - **Invite**: one tap per person into a Battle royale, Cube Battle or Manchester Prestige; the first one opens the room with
+    the identity of that tool. Nobody types a code.
+  - **Races** (`RaceHost`): who, event, points 1 / 3 / 5 or "No limit" (user request: past five points, stop
+    whenever you want). The room is a `/api/play` room of kind "race"; it starts by itself when everybody asked is in, or with "Start" from two people.
+    With two players either can stop, else who started; an unfinished round does not count; "Keep going"
+    goes on with the points. "Play again" gives 60 s to answer. A race covers the timer (`setTimerTaken`), its solves go to a session of the event.
+  - **Battle royale** and races share rooms and the screen of a game: `components/tools/play/` (`RoyaleTool` lobby, `GameScreen`,
+    `Feed`, `Notices`, `GameOptions`, `GameView`; hooks `usePlayRoom`, `usePlaySolves`, `useEventHistory`),
+    `lib/play/`, `lib/server/play.ts` (rooms) and `playGame.ts` (referee), `/api/play`, tables `pg_rooms`, `pg_members`,
+    `pg_feed` (migration 0006). A room goes with the last person who leaves. Joining
     is limited to 300 per hour and IP, so nobody finds rooms with messages by trying codes.
-  - **Races** (inside the Playground): who, event, points 1 / 3 / 5 or "No limit" (user request: past five points, stop
-    whenever you want). With two players either can stop, else who started; an unfinished round does not count; "Keep going"
-    goes on with the points. Asked people have 60 s (they may be in a solve); the race starts at once when everybody has answered.
   - **Battle royale**: 3 to 16 people, 1 to 3 hearts, the slowest loses one; all level or all DNF: nobody. The host starts;
     whoever opens the room is in, late ones watch. "Play again" keeps the room. Hearts stay the same to the end (the user
     did not want it faster near the end). Rooms go like those of Cube Battle.

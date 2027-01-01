@@ -1,0 +1,210 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { consoleProblems, expectPhase, openTimer, pointer, setSetting, swipe } from "./helpers";
+import { sessionCookie } from "./syncAuth";
+
+/* Friends on the timer. With E2E_DATABASE_URL several signed-in devices meet on the real server; how it looks: playLayout.spec.ts. */
+
+const bDb = Boolean(process.env.E2E_DATABASE_URL);
+const S_NEEDS_DB = "needs E2E_DATABASE_URL (MariaDB) for the friends";
+const N_LONG = 30_000;
+
+const shot = async (page: Page, sName: string): Promise<void> => {
+  if (process.env.PLAY_SHOTS) await page.screenshot({ path: `${process.env.PLAY_SHOTS}/${test.info().project.name}-${sName}.png` });
+};
+
+/** A signed-in device on its timer. */
+async function device(browser: Browser, sName: string): Promise<Page> {
+  const context = await browser.newContext();
+  await context.addCookies([await sessionCookie(`friend-${sName}-${Date.now()}`, `${sName} Muster`)]);
+  const page = await context.newPage();
+  await openTimer(page);
+  await expect(page.getByTestId("friends-bar")).toBeVisible();
+  return page;
+}
+
+const isWide = (page: Page): boolean => (page.viewportSize()?.width ?? 0) >= 1024;
+async function openMenu(page: Page): Promise<void> {
+  const bOpen = (await page.locator("dialog[open]").count()) > 0 || (await page.getByRole("complementary", { name: "Friends" }).count()) > 0;
+  if (!bOpen) await page.getByTestId("friends-bar").getByRole("button").click();
+}
+/** Closes the sheets of the menu and the menu itself. */
+async function closeMenu(page: Page): Promise<void> {
+  const elOpen = page.locator("dialog[open]");
+  for (let n = await elOpen.count(); n > 0; n--) {
+    await elOpen.last().getByRole("button", { name: "Close" }).click();
+    await expect(elOpen).toHaveCount(n - 1);
+  }
+  if (isWide(page) && (await page.getByRole("complementary", { name: "Friends" }).isVisible())) await page.getByRole("complementary", { name: "Friends" }).getByRole("button", { name: "Close" }).click();
+}
+async function share(page: Page): Promise<void> {
+  await openMenu(page);
+  await page.getByRole("button", { name: /^Share my activity/ }).click();
+  await expect(page.getByTestId("friends-menu")).toBeVisible();
+}
+
+/** Anna and Ben, friends over Anna's link; both share what they do. */
+async function twoFriends(browser: Browser): Promise<[Page, Page]> {
+  const [a, b] = await Promise.all([device(browser, "Anna"), device(browser, "Ben")]);
+  await share(a);
+  await a.getByRole("button", { name: "Add a friend" }).click();
+  await a.context().grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
+  await a.evaluate(() => {
+    Object.assign(navigator, { share: undefined });
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: (s: string) => Promise.resolve(Object.assign(window, { sCopied: s })) }, configurable: true });
+  });
+  await a.getByRole("button", { name: /my friend link/ }).click();
+  await expect(a.getByText("Link copied.")).toBeVisible();
+  const sUrl = await a.evaluate(() => (window as unknown as { sCopied: string }).sCopied);
+  await closeMenu(a);
+  await b.goto(sUrl);
+  await expect(b.getByTestId("friends-link")).toContainText("Anna Muster wants to be friends");
+  await shot(b, "friends-link");
+  await b.getByRole("button", { name: "Add as a friend" }).click();
+  await share(b);
+  await expect(b.getByTestId("friends-online")).toContainText("Anna");
+  await openMenu(a);
+  await expect(a.getByTestId("friends-online")).toContainText("Ben");
+  return [a, b];
+}
+
+/** Types a time on the timer screen. */
+async function typeOwn(page: Page, sTime: string): Promise<void> {
+  await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: N_LONG });
+  const elField = page.getByRole("textbox", { name: "Enter time" });
+  if (!(await elField.isVisible())) await setSetting(page, "Timer Mode", "Typing");
+  await elField.fill(sTime);
+  await elField.press("Enter");
+  await expect(elField).toHaveValue("");
+}
+
+/** Types a time into the timer of a race. */
+async function type(page: Page, sTime: string): Promise<void> {
+  await expect(page.getByTestId("play-scramble")).not.toHaveText(/Generating/, { timeout: N_LONG });
+  const elField = page.getByRole("textbox", { name: "Enter time" });
+  if (!(await elField.isVisible())) await page.getByRole("button", { name: "Enter time" }).click();
+  await elField.fill(sTime);
+  await page.getByRole("button", { name: "Send", exact: true }).first().click();
+}
+
+test("signed out there is no line, a friend link asks for the sign-in", async ({ page }) => {
+  await openTimer(page);
+  await expect(page.getByTestId("friends-bar")).toHaveCount(0);
+  // No fade-in: its half-way colours are no finding.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?friend=abcdefghijkl");
+  await expect(page.getByTestId("friends-sign-in").getByRole("button", { name: "Sign in with WCA" })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(results.violations).toEqual([]);
+});
+
+test("friends see solves and PBs, write, hide, and race each other", async ({ browser }) => {
+  test.skip(!bDb, S_NEEDS_DB);
+  test.setTimeout(150_000);
+  const [a, b] = await twoFriends(browser);
+
+  // Anna solves with her timer: Ben sees it running, then the time.
+  await closeMenu(a);
+  await expect(a.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: N_LONG });
+  await pointer(a, "pointerdown");
+  await expectPhase(a, "ready");
+  await pointer(a, "pointerup");
+  await expect(b.getByTestId("friends-online")).toContainText(/Anna 3x3\s*\d+\.\d$/);
+  await pointer(a, "pointerdown");
+  await pointer(a, "pointerup");
+  await expect(b.getByTestId("friends-online")).toContainText(/\d\.\d\d\d$/);
+  await a.keyboard.press("Backspace");
+
+  // Five solves to have a best, then a PB: Ben reacts to it and writes, Anna sees the message on her timer.
+  for (const s of ["15.00", "14.50", "15.20", "14.80", "15.10"]) await typeOwn(a, s);
+  await typeOwn(a, "12.34");
+  await expect(b.getByTestId("friends-online")).toContainText("12.34");
+  await b.getByTestId("play-feed").getByRole("button", { name: "Wow" }).click();
+  await expect(b.getByTestId("play-feed")).toContainText("Wow: You");
+  await b.getByRole("textbox", { name: "Message" }).fill("how did you do that");
+  await b.getByRole("textbox", { name: "Message" }).press("Enter");
+  await expect(a.getByTestId("friends-note")).toContainText("Ben how did you do that", { timeout: N_LONG });
+  await shot(a, "friends-message");
+
+  // Ben tries Anna's scramble.
+  await b.getByTestId("friends-online").getByRole("button", { name: /Anna/ }).click();
+  await expect(b.getByTestId("friends-person")).toContainText("12.34");
+  await shot(b, "friends-person");
+  const sScramble = (await b.getByTestId("friends-person").locator("section p").nth(1).textContent()) ?? "";
+  await b.getByRole("button", { name: "Try this scramble" }).click();
+  await expect(b.getByTestId("scramble")).toHaveText(sScramble);
+
+  // Anna hides: Ben only sees her name, and she still sees him.
+  await openMenu(a);
+  await a.getByRole("button", { name: "Your activity: Visible" }).click();
+  await a.getByRole("button", { name: "Hidden", exact: true }).click();
+  await expect(a.getByTestId("friends-activity")).toContainText("They see only your name");
+  await shot(a, "friends-hidden");
+  await openMenu(b);
+  await expect(b.getByTestId("friends-menu")).toContainText("Nobody is online right now");
+  await expect(b.getByTestId("play-feed")).not.toContainText("12.34");
+  await a.getByRole("button", { name: "Visible", exact: true }).click();
+  await a.getByRole("dialog", { name: "Your activity" }).getByRole("button", { name: "Close" }).click();
+  await expect(b.getByTestId("friends-online")).toContainText("Anna");
+
+  // A race without a limit, fair by the own mean. Ben has too few solves, so he types his usual time.
+  await closeMenu(b);
+  await openMenu(a);
+  await a.getByRole("button", { name: "Start a race" }).click();
+  await a.getByRole("button", { name: "No limit" }).click();
+  await a.getByRole("button", { name: "Ask them" }).click();
+  await expect(a.getByRole("heading", { name: "Waiting for Ben" })).toBeVisible();
+  await shot(a, "friends-race-wait");
+  await expect(b.getByTestId("friends-note")).toContainText("Anna challenges you: 3x3, no limit", { timeout: N_LONG });
+  await shot(b, "friends-challenge");
+  await openMenu(b);
+  await shot(b, "friends-offer");
+  await b.getByRole("button", { name: "Accept" }).click();
+  await b.getByLabel(/Your usual 3x3 time/).fill("20.00");
+  await b.getByRole("button", { name: "Join", exact: true }).click();
+  // Everybody asked is in: it starts by itself.
+  await type(b, "18.00");
+  await expect(b.getByTestId("play-sent")).toContainText("Waiting for Anna");
+  await type(a, "14.00");
+  await expect(a.getByRole("heading", { name: "Ben wins the round" })).toBeVisible();
+  await expect(b.getByRole("heading", { name: "You win the round" })).toBeVisible();
+  await a.getByRole("button", { name: "Stop race" }).click();
+  await expect(b.getByRole("heading", { name: "You win" })).toBeVisible();
+  await a.getByRole("button", { name: "Back to the timer" }).click();
+  await b.getByRole("button", { name: "Back to the timer" }).click();
+  await openMenu(a);
+  await expect(a.getByTestId("play-feed")).toContainText("Ben won a race in 3x3, 2 people");
+
+  // The race went into the own session, too.
+  await a.goto("/times");
+  await expect(a.getByText("14.00").first()).toBeVisible();
+  expect([...consoleProblems(a), ...consoleProblems(b)]).toEqual([]);
+});
+
+test("one tap invites into a Battle royale, the friend walks in without a code", async ({ browser }) => {
+  test.skip(!bDb, S_NEEDS_DB);
+  test.setTimeout(90_000);
+  const [a, b] = await twoFriends(browser);
+  await closeMenu(b);
+  await a.getByRole("button", { name: "Invite", exact: true }).click();
+  await a.getByRole("button", { name: "Invite Ben" }).click();
+  await expect(a.getByRole("dialog", { name: "Invite friends" }).getByTestId("friends-asked")).toContainText("Ben asked");
+  await shot(a, "friends-invited");
+  await expect(b.getByTestId("friends-note")).toContainText("Anna invites you: Battle royale", { timeout: N_LONG });
+  // Touches on the notice go to the timer.
+  const sHit = await b.getByTestId("friends-note").evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.getAttribute("data-testid");
+  });
+  expect(sHit).toBe("timer-surface");
+  // A swipe up opens the menu, too.
+  await swipe(b, "up");
+  await b.getByTestId("friends-ask").getByRole("button", { name: "Join" }).click();
+  await expect(b.getByTestId("play-room")).toBeVisible();
+  await expect(a.getByRole("dialog", { name: "Invite friends" }).getByTestId("friends-asked")).toContainText("Ben is in");
+  await a.getByRole("dialog", { name: "Invite friends" }).getByRole("button", { name: "Go in" }).click();
+  await expect(a.getByTestId("play-room")).toContainText("Ben");
+  await shot(a, "friends-royale");
+  expect([...consoleProblems(a), ...consoleProblems(b)]).toEqual([]);
+});

@@ -2,7 +2,7 @@ import type { EventId } from "@/lib/scramble/events";
 import type { Penalty } from "@/lib/timer/time";
 
 /*
- * Races in the Playground and the Battle royale (Tools, user request, approved prototype 2026-12-31): everyone solves
+ * Races between friends and the Battle royale (Tools, user request, approved prototype 2026-12-31): everyone solves
  * the same scramble. Race: the fastest gets the point. Royale: the slowest loses a heart, without hearts you are out.
  * To be fair, a time can be measured against the player's own number (mean of the last month, official average).
  * Pure rules, shared by the server (which owns the state) and the client.
@@ -151,6 +151,12 @@ function outcome(game: Game, players: readonly Player[]): Pick<Standing, "winner
   // Level at the last point: one more round.
   return nMost >= game.n && aBest.length === 1 ? { bOver: true, winner: aBest[0]?.pid ?? null } : { bOver: false, winner: null };
 }
+
+/**
+ * Open for whoever comes until the host starts it: a Battle royale, and the first race of a room (its friends were
+ * asked elsewhere). "Play again" asks the people who are there instead, with a countdown.
+ */
+export const isLobby = (game: Pick<Game, "st" | "nUntil">): boolean => game.st === "join" && game.nUntil === null;
 
 export const isIn = (game: Game, sPid: string): boolean => game.players.some((p) => p.pid === sPid && !p.nOut && !p.bLeft);
 /** Still in once the open round counts. */

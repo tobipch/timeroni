@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { BluetoothIcon, CloseIcon, CubeIcon, KeyboardIcon, LockIcon, MoonStarsIcon, SpinnerIcon, StackmatIcon, CrownIcon, PeopleIcon } from "@/components/Icons";
+import { BluetoothIcon, CloseIcon, CubeIcon, KeyboardIcon, LockIcon, MoonStarsIcon, SpinnerIcon, StackmatIcon, CrownIcon } from "@/components/Icons";
 import { SessionPill } from "@/components/session/SessionPill";
 import { ManualEntry } from "@/components/timer/ManualEntry";
 import { PenaltyBar } from "@/components/timer/PenaltyBar";
@@ -29,8 +29,9 @@ import { setShownScramble } from "@/lib/scramble/shownScramble";
 import { historyLabel, scrambleHistory } from "@/lib/scramble/history";
 import { GoalToast } from "./GoalToast";
 import { SyncNudge } from "./SyncNudge";
-import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
-import { getPlayground, getServerPlayground, isTimerTaken, setPlayground, setPlaygroundSlot, subscribePlayground, tellPhase, tellSolve } from "@/lib/play/timerLink";
+import { getAccount } from "@/lib/sync/client";
+import { isTimerTaken, openFriends, setFriendsSlot, tellPhase, tellSolve } from "@/lib/friends/timerLink";
+import { useFriendsOn } from "@/components/friends/useFriendsOn";
 import { setFeedbackHint } from "@/lib/feedback/hint";
 import { isSyncNudgeDue, markNudgeDismissed, markNudgeShown, N_NUDGE_DELAY_MS, N_NUDGE_MIN_SOLVES, readNudgeState } from "@/lib/sync/syncNudge";
 import { FmcEntry, MultiEntry } from "./CountEntry";
@@ -235,9 +236,11 @@ export function TimerScreen() {
   const btTimer = useBtTimer();
   const stackmat = useStackmat();
   const smartCube = useSmartCube();
-  const bInPlayground = useSyncExternalStore(subscribePlayground, () => getPlayground().bOn, () => getServerPlayground().bOn);
-  const account = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
-  const bSignedIn = account.status === "ready" && account.user !== null;
+  const bFriends = useFriendsOn();
+  const friendsRef = useRef(bFriends);
+  useEffect(() => {
+    friendsRef.current = bFriends;
+  });
   /** Where the stopping finger was (confetti origin); null for keyboard stops. */
   const stopPointRef = useRef<{ nX: number; nY: number } | null>(null);
   // CubeTime's scramble lock: solves keep the scramble; a swipe right asks to unlock first.
@@ -1067,8 +1070,8 @@ export function TimerScreen() {
           // where "+" is offered, without any solve.
           if (lastSolveIdRef.current || bAwaitingSaveRef.current || bCanAddTime) setActionsVisible(true);
         } else if (!hidActionsRef.current) {
-          // Up closes the penalty bar (its press did already); without one it opens the Playground's overview.
-          if (getPlayground().bOn) setPlayground({ bOpen: true });
+          // Up closes the penalty bar (its press did already); without one it opens the friends' menu.
+          if (friendsRef.current) openFriends();
         }
       },
       penalty: (penalty) => setPenalty(penalty),
@@ -1302,7 +1305,7 @@ export function TimerScreen() {
         data-phase="idle"
         data-loading={scrambleSlot.status === "loading" && !bNoQueue ? "" : undefined}
         data-zen={bZen ? "" : undefined}
-        data-playground={bInPlayground ? "" : undefined}
+        data-friends={bFriends ? "" : undefined}
         data-testid="timer-root"
       >
         {/* The full-screen touch surface sits below the controls (and below the hidden nav during a solve). */}
@@ -1381,11 +1384,6 @@ export function TimerScreen() {
                   <KeyboardIcon />
                 </button>
               )}
-              {bSignedIn && !bInPlayground && (
-                <button type="button" aria-label="Playground: cube with friends" className="flex h-[35px] w-[35px] items-center justify-center text-muted" onClick={() => setPlayground({ bOpen: true })} data-testid="pg-start">
-                  <PeopleIcon />
-                </button>
-              )}
               {settings.bShowZenMode && (
                 <button type="button" aria-label="Zen Mode" className="flex h-[35px] w-[35px] items-center justify-center text-accent-text" onClick={() => setZen(true)}>
                   <MoonStarsIcon />
@@ -1405,8 +1403,8 @@ export function TimerScreen() {
             </div>
           </header>
 
-          {/* The friends' line of the Playground; on the timer it lies over the stage, so the time does not move. */}
-          {bInPlayground && <div ref={setPlaygroundSlot} className={`pg-slot hide-when-active ${bManual ? "" : "pg-over"}`} />}
+          {/* The friends' line; on the timer it lies over the stage, so the time does not move. */}
+          {bFriends && <div ref={setFriendsSlot} className={`fr-slot hide-when-active ${bManual ? "" : "fr-over"}`} />}
           {countKind && session ? (
             // FMC / MultiBLD: entry fields instead of the timer, in plain flow (scrolls on small screens).
             <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-3 overflow-y-auto px-4 py-2" data-testid="count-area">

@@ -190,16 +190,15 @@ export const cbRounds = mysqlTable(
 );
 
 /**
- * Playground and Battle royale rooms (Tools, user request 2026-12-31): the game (a race or the royale, lib/play/game.ts)
- * as JSON, the people with their newest solves, and the feed (messages, PBs, who came and went). A Playground stays for
- * a day after the last person has left (lib/server/play.ts).
+ * Rooms of races between friends and of Battle royale (user request 2026-12-31): the game (lib/play/game.ts) as JSON,
+ * the people, and the feed (messages, PBs, who came and went).
  */
 export const pgRooms = mysqlTable("pg_rooms", {
   code: varchar("code", { length: 8 }).primaryKey(),
   createdAt: bigint("created_at", { mode: "number" }).notNull(),
   updatedAt: bigint("updated_at", { mode: "number" }).notNull(),
   version: int("version").notNull(),
-  /** "playground" or "royale". */
+  /** "race" or "royale". */
   kind: varchar("kind", { length: 16 }).notNull(),
   /** Number of the newest feed entry and of the last game. */
   feedN: int("feed_n").notNull(),
@@ -241,6 +240,79 @@ export const pgFeed = mysqlTable(
     data: json("data").notNull(),
   },
   (t) => [primaryKey({ columns: [t.room, t.n] })],
+);
+
+/**
+ * Friends (user request 2027-01-01; signed in with WCA). One row per direction: `user_id` asked `friend_id`; friends
+ * are two rows that are both on. `blind`: this person's activity stays hidden from the friend.
+ */
+export const friends = mysqlTable(
+  "friends",
+  {
+    userId: varchar("user_id", { length: 64 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    friendId: varchar("friend_id", { length: 64 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    at: bigint("at", { mode: "number" }).notNull(),
+    on: boolean("is_on").notNull(),
+    blind: boolean("blind").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.friendId] }), index("friends_friend").on(t.friendId)],
+);
+
+/** What a person's friends may see (lib/server/friends.ts): only what the person shares gets here. */
+export const friendStatus = mysqlTable("friend_status", {
+  userId: varchar("user_id", { length: 64 })
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** Random, in the person's own friend link. */
+  code: varchar("code", { length: 16 }).notNull().unique(),
+  /** null = not asked yet: nothing is shared. */
+  prefs: json("prefs"),
+  lastSeen: bigint("last_seen", { mode: "number" }).notNull(),
+  /** Event, newest times, scramble, room. */
+  now: json("now"),
+  startedAt: bigint("started_at", { mode: "number" }),
+  /** Bests per event and solves per day. */
+  numbers: json("numbers"),
+});
+
+/** PBs, messages, reactions and race results; the newest 30 days stay. */
+export const friendFeed = mysqlTable(
+  "friend_feed",
+  {
+    n: bigint("n", { mode: "number" }).autoincrement().primaryKey(),
+    userId: varchar("user_id", { length: 64 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    at: bigint("at", { mode: "number" }).notNull(),
+    kind: varchar("kind", { length: 8 }).notNull(),
+    /** Of the PB, message or race; a reaction has the one it belongs to. */
+    id: varchar("id", { length: 40 }).notNull(),
+    data: json("data").notNull(),
+  },
+  (t) => [index("friend_feed_user").on(t.userId, t.n), index("friend_feed_at").on(t.at)],
+);
+
+/** Challenges and invitations into a room; gone after N_ASK_KEEP_MS. */
+export const friendAsks = mysqlTable(
+  "friend_asks",
+  {
+    fromId: varchar("from_id", { length: 64 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    toId: varchar("to_id", { length: 64 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    at: bigint("at", { mode: "number" }).notNull(),
+    kind: varchar("kind", { length: 16 }).notNull(),
+    code: varchar("code", { length: 8 }).notNull(),
+    race: json("race"),
+    answer: varchar("answer", { length: 8 }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.fromId, t.toId] }), index("friend_asks_to").on(t.toId)],
 );
 
 /**

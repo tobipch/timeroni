@@ -1,8 +1,8 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { pgRequestSchema, type PgRequest, type PgRooms, type PgState } from "@/lib/play/protocol";
+import { pgRequestSchema, type PgRequest, type PgState } from "@/lib/play/protocol";
 import * as schema from "@/lib/server/db/schema";
-import { handlePlay, N_FEED_KEEP, N_PLAYGROUND_KEEP_MS } from "@/lib/server/play";
+import { handlePlay, N_FEED_KEEP } from "@/lib/server/play";
 import { N_JOIN_MS, N_RESULT_MS } from "@/lib/server/playGame";
 import { N_INACTIVE_MS, N_ROOM_IDLE_MS, RoomError } from "@/lib/server/rooms";
 import { N_HOUR_MS, N_ROOM_JOIN_IP_MAX, takeRoomLimits } from "@/lib/server/roomLimits";
@@ -34,32 +34,33 @@ const texts = (s: PgState) => s.rounds.map((r) => ("text" in r ? `${r.name} ${r.
 const base = (ms: number) => ({ ms, src: "month" as const });
 const solve = (p: P, code: string, ms: number, patch: Partial<Extract<PgRequest, { action: "solve" }>> = {}): PgRequest => ({ action: "solve", ...p, code, id: newId(), event: "333", scramble: "R U", ms, pen: "none", pbs: [], ...patch });
 
-/** A Playground with Anna, Ben and Cleo, all on 3x3. */
-async function playground(nNow = 1000): Promise<string> {
-  const { code } = await send({ action: "create", ...A, name: "Anna", kind: "playground", event: "333" }, nNow);
-  await send({ action: "join", ...B, code, name: "Ben", event: "333" }, nNow);
-  await send({ action: "join", ...C, code, name: "Cleo", event: "444" }, nNow);
+type Points = 0 | 1 | 3 | 5;
+const options = (n: Points, fair: "month" | "real" = "month") => ({ event: "333" as const, fair, base: fair === "real" ? null : base(10_000), n });
+
+/** Anna's room for a race; Ben and Cleo are in the room, but not yet in the race. */
+async function room(nNow = 1000, n: Points = 3): Promise<string> {
+  const { code } = await send({ action: "create", ...A, name: "Anna", kind: "race", game: options(n) }, nNow);
+  await send({ action: "join", ...B, code, name: "Ben" }, nNow);
+  await send({ action: "join", ...C, code, name: "Cleo" }, nNow);
   return code;
 }
 
-describe("Playground", () => {
-  it("everyone solves what they like; the others see event, times, scramble and a running timer", async () => {
-    const code = await playground();
+describe("A room for a race", () => {
+  it("shows who is there, a running timer, and only what is new", async () => {
+    const code = await room();
     await send({ action: "live", ...B, code, bOn: true }, 2000);
     let s = await send({ action: "poll", ...A, code }, 2500);
-    expect(s.members.map((m) => [m.name, m.event])).toEqual([["Anna", "333"], ["Ben", "333"], ["Cleo", "444"]]);
+    expect(s.members.map((m) => [m.name, m.event])).toEqual([["Anna", "333"], ["Ben", "333"], ["Cleo", "333"]]);
+    expect(s.game).toMatchObject({ type: "race", st: "join", n: 3, nUntil: null, players: [{ name: "Anna" }] });
     expect(s.members[1]?.nStartedAt).toBe(2000);
     s = await send(solve(B, code, 9870), 3000);
     expect(s.members[1]).toMatchObject({ nStartedAt: null, sScramble: "R U", log: [{ ms: 9870, pen: "none" }] });
-    // Nothing new: only the version.
     expect(await raw({ action: "poll", ...B, code, nVersion: s.nVersion, nSinceRound: 99 }, 3100)).toEqual({ bUnchanged: true, nVersion: s.nVersion });
-    s = await send({ action: "event", ...B, code, event: "222", best: 3000 }, 4000);
-    expect(s.members[1]).toMatchObject({ event: "222", best: 3000, log: [] });
-    expect(texts(s)).toEqual(["Anna opened the Playground", "Ben joined", "Cleo joined", "Ben switched to 2x2"]);
+    expect(texts(s)).toEqual(["Ben joined", "Cleo joined"]);
   });
 
   it("a PB, messages and reactions reach everybody; a later penalty takes the PB back", async () => {
-    const code = await playground();
+    const code = await room();
     const id = newId();
     const pbs = [{ kind: "single" as const, ms: 8000, before: 8500 }];
     const request = solve(A, code, 8000, { id, pbs });
@@ -69,46 +70,24 @@ describe("Playground", () => {
     await send({ action: "react", ...B, code, id, word: "Wow" });
     await send({ action: "say", ...B, code, id: newId(), text: "  so   fast\n" });
     let s = await send({ action: "poll", ...C, code });
-    expect(s.rounds.slice(3)).toMatchObject([{ k: "pb", name: "Anna", id, pbs }, { k: "re", name: "Ben", id, word: "Wow" }, { k: "msg", name: "Ben", text: "so fast" }]);
+    expect(s.rounds.slice(2)).toMatchObject([{ k: "pb", name: "Anna", id, pbs }, { k: "re", name: "Ben", id, word: "Wow" }, { k: "msg", name: "Ben", text: "so fast" }]);
     expect(s.members[0]?.log).toHaveLength(1);
     s = await send({ action: "penalty", ...A, code, id, pen: "dnf", pbs: [] });
     expect(s.rounds.at(-1)).toMatchObject({ k: "gone", id });
     expect(s.members[0]?.log[0]).toMatchObject({ pen: "dnf", bPb: false });
   });
 
-  it("somebody else's scramble: both times are told", async () => {
-    const code = await playground();
-    const id = newId();
-    await send(solve(B, code, 11_200, { id }));
-    const s = await send(solve(A, code, 12_345, { dare: { pid: B.pid, id } }));
-    expect(texts(s).at(-1)).toBe("Anna tried the scramble of Ben: 12.34, Ben did 11.20");
-  });
-
-  it("stays open for a day after the last person, with its messages, and then closes", async () => {
-    const N0 = 50_000_000;
-    const code = await playground(N0);
-    await send({ action: "say", ...A, code, id: newId(), text: "see you" }, N0);
-    for (const p of [A, B, C]) await raw({ action: "leave", ...p, code }, N0 + 1000);
-    // A late poll does not bring anybody back.
-    expect((await send({ action: "poll", ...A, code }, N0 + 1100)).members[0]?.bActive).toBe(false);
-    const rooms = (await raw({ action: "rooms", ...A, kind: "playground", codes: [code, "ZZZZ"] }, N0 + 2000)) as PgRooms;
-    expect(rooms.rooms).toEqual([{ code, names: [], nClosesAt: N0 + 1000 + N_PLAYGROUND_KEEP_MS }]);
-    // Somebody who was never in there learns nothing.
-    expect(((await raw({ action: "rooms", ...D, kind: "playground", codes: [code] }, N0 + 2000)) as PgRooms).rooms).toEqual([]);
-    // Other new rooms do not delete it before its time.
-    await send({ action: "create", ...D, name: "Dan", kind: "playground", event: null }, N0 + N_PLAYGROUND_KEEP_MS);
-    const s = await send({ action: "join", ...A, code, name: "Anna" }, N0 + N_PLAYGROUND_KEEP_MS);
-    expect(texts(s)).toContain("Anna see you");
-    await raw({ action: "leave", ...A, code }, N0 + N_PLAYGROUND_KEEP_MS);
-    const nOver = N0 + 2 * N_PLAYGROUND_KEEP_MS + 1;
-    await rejects(send({ action: "join", ...B, code, name: "Ben" }, nOver), "room");
-    await send({ action: "create", ...D, name: "Dan", kind: "playground", event: null }, nOver);
-    expect(await db.select().from(schema.pgRooms).where(eq(schema.pgRooms.code, code))).toEqual([]);
+  it("goes with the last person", async () => {
+    const code = await room();
+    for (const p of [A, B]) await raw({ action: "leave", ...p, code }, 2000);
+    expect((await send({ action: "poll", ...A, code }, 2100)).members.find((m) => m.pid === A.pid)?.bActive).toBe(false);
+    await raw({ action: "leave", ...C, code }, 2200);
+    await rejects(send({ action: "join", ...B, code, name: "Ben" }, 2300), "room");
     expect(await db.select().from(schema.pgFeed).where(eq(schema.pgFeed.room, code))).toEqual([]);
   });
 
   it("a locked phone is back with its next poll; who was removed is not", async () => {
-    const code = await playground(0);
+    const code = await room(0);
     const nLater = N_INACTIVE_MS + 5000;
     let s = await send({ action: "poll", ...A, code }, nLater);
     expect(s.members.map((m) => m.name)).toEqual(["Anna"]);
@@ -124,26 +103,18 @@ describe("Playground", () => {
     await rejects(send({ action: "poll", ...D, code }, nLater), "auth");
   });
 
-  it("a penalty or delete of any known solve is told, and takes its PB back", async () => {
-    const code = await playground();
-    const pbs = [{ kind: "single" as const, ms: 9000, before: 9500 }];
-    const first = solve(A, code, 9000, { pbs });
-    const second = solve(A, code, 10_000);
-    if (first.action !== "solve" || second.action !== "solve") throw new Error("solves");
-    await send(first);
-    await send(second);
-    let s = await send({ action: "penalty", ...A, code, id: first.id, pen: "plus2", pbs: [] });
-    expect(s.members[0]?.log).toMatchObject([{ id: first.id, pen: "plus2", bPb: false }, { id: second.id, pen: "none" }]);
-    expect(s.rounds.at(-1)).toMatchObject({ k: "gone", id: first.id });
-    s = await send({ action: "unsolve", ...A, code, id: second.id });
-    expect(s.members[0]).toMatchObject({ sScramble: null, log: [{ id: first.id }] });
-    // Somebody else's solve is not touched.
-    s = await send({ action: "unsolve", ...B, code, id: first.id });
-    expect(s.members[0]?.log).toHaveLength(1);
+  it("a penalty of any known solve is told, and takes its PB back", async () => {
+    const code = await room();
+    const [id, second] = [newId(), newId()];
+    await send(solve(A, code, 9000, { id, pbs: [{ kind: "single", ms: 9000, before: 9500 }] }));
+    await send(solve(A, code, 10_000, { id: second }));
+    const s = await send({ action: "penalty", ...A, code, id, pen: "plus2", pbs: [] });
+    expect(s.members[0]?.log).toMatchObject([{ id, pen: "plus2", bPb: false }, { id: second, pen: "none" }]);
+    expect(s.rounds.at(-1)).toMatchObject({ k: "gone", id });
   });
 
   it("keeps the newest feed entries only", async () => {
-    const code = await playground();
+    const code = await room();
     await db.update(schema.pgRooms).set({ feedN: 1000 }).where(eq(schema.pgRooms.code, code));
     await send({ action: "say", ...A, code, id: newId(), text: "new" });
     const aRows = await db.select().from(schema.pgFeed).where(eq(schema.pgFeed.room, code));
@@ -159,17 +130,17 @@ describe("Playground", () => {
   }, 30_000);
 });
 
-describe("Races in the Playground", () => {
-  const race = (code: string, n: 0 | 1 | 3 | 5, asked: string[]): PgRequest => ({ action: "race", ...A, code, event: "333", fair: "month", base: base(10_000), n, asked });
+describe("Races", () => {
   const inRound = (g: PgState["game"], next?: string) => ({ game: { nId: g?.nId ?? 0, nRound: g?.nRound ?? 0, next } });
 
   /** Anna against Ben (20 s), accepted and started, with a scramble. */
-  async function duel(n: 0 | 1 | 3 | 5) {
-    const code = await playground();
-    const { game } = await send(race(code, n, [B.pid]));
-    const nId = game?.nId ?? 0;
+  async function duel(n: Points) {
+    const code = await room(1000, n);
+    const nId = 1;
+    // Alone it does not start.
+    expect((await send({ action: "start", ...A, code, nId })).game?.st).toBe("join");
     await send({ action: "answer", ...B, code, nId, bYes: true, base: base(20_000) });
-    let s = await send({ action: "poll", ...A, code }, 1000 + 1500);
+    let s = await send({ action: "start", ...A, code, nId }, 2500);
     expect(s.game).toMatchObject({ st: "solve", nRound: 1 });
     s = await send({ action: "scramble", ...A, code, nId, nRound: 1, scramble: "F U" }, 2600);
     return { code, nId, s };
@@ -229,24 +200,34 @@ describe("Races in the Playground", () => {
     expect(s.game?.st).toBe("end");
   });
 
-  it("stopped before the first point, declined, called off, not answered", async () => {
+  it("stopped before the first point; the next one is asked with a countdown: declined, called off, not answered", async () => {
     const { code, nId } = await duel(0);
-    let s = await send({ action: "stop", ...A, code, nId }, 3000);
-    expect(s.game).toBeNull();
-    s = await send(race(code, 3, [B.pid]), 3000);
-    s = await send({ action: "answer", ...B, code, nId: s.game?.nId ?? 0, bYes: false, base: null }, 3000);
+    expect((await send({ action: "stop", ...A, code, nId }, 3000)).game).toBeNull();
+
+    /** A finished race of two, and Anna asks for another one. */
+    async function again() {
+      const { code, nId, s: s0 } = await duel(1);
+      await send(solve(A, code, 9800, { scramble: "F U", ...inRound(s0.game) }), 3000);
+      await send(solve(B, code, 21_000, { scramble: "F U", ...inRound(s0.game) }), 3000);
+      await send({ action: "poll", ...A, code }, 3000 + N_RESULT_MS);
+      // In a fair race not without an own number.
+      expect((await send({ action: "again", ...A, code, nId, base: null }, 9500)).game?.st).toBe("end");
+      const s = await send({ action: "again", ...A, code, nId, base: base(10_000) }, 10_000);
+      expect(s.game).toMatchObject({ nId: nId + 1, st: "join", aAsked: [B.pid], nUntil: 10_000 + N_JOIN_MS });
+      return { code, nId: nId + 1 };
+    }
+    const first = await again();
+    let s = await send({ action: "answer", ...B, ...first, bYes: false, base: null }, 10_000);
     expect(s.game).toBeNull();
     expect(texts(s).at(-1)).toBe("Anna asked for a race, but it did not start");
-    s = await send(race(code, 3, [B.pid, C.pid]), 3000);
-    // Only one race at a time.
-    const nOpen = s.game?.nId ?? 0;
-    expect((await send({ action: "race", ...B, code, event: "333", fair: "real", base: null, n: 1, asked: [C.pid] }, 3000)).game?.nId).toBe(nOpen);
-    expect((await send({ action: "quit", ...A, code, nId: nOpen }, 3000)).game).toBeNull();
-    await send(race(code, 3, [B.pid]), 3000);
-    expect((await send({ action: "poll", ...B, code }, 3000 + N_JOIN_MS)).game).toBeNull();
-    // Nobody to ask, or no own number in a fair race.
-    expect((await send(race(code, 3, [D.pid]), 40_000)).game).toBeNull();
-    expect((await send({ action: "race", ...A, code, event: "333", fair: "month", base: null, n: 1, asked: [B.pid] }, 40_000)).game).toBeNull();
+    const second = await again();
+    s = await send({ action: "quit", ...A, ...second }, 10_000);
+    expect(s.game).toBeNull();
+    expect(texts(s).at(-1)).toBe("Anna called the race off");
+    const third = await again();
+    // Cleo was not in the race before.
+    expect((await send({ action: "answer", ...C, ...third, bYes: true, base: base(9000) }, 10_000)).game?.players).toHaveLength(1);
+    expect((await send({ action: "poll", ...B, code: third.code }, 10_000 + N_JOIN_MS)).game).toBeNull();
   });
 
   it("ignores what does not fit: a second answer, a late scramble, a stranger to the race, an old game", async () => {
@@ -261,7 +242,6 @@ describe("Races in the Playground", () => {
     await same({ action: "again", ...A, code, nId, base: base(9000) });
     await same({ action: "quit", ...C, code, nId });
     await same({ action: "quit", ...A, code, nId: nId + 1 });
-    await same({ action: "race", ...C, code, event: "333", fair: "real", base: null, n: 1, asked: [A.pid] });
     // Not in the race: a normal solve.
     await same(solve(C, code, 5000, { scramble: "F U", ...inRound(s0.game) }));
     // The result phase takes one scramble for the next round.
@@ -272,11 +252,10 @@ describe("Races in the Playground", () => {
   });
 
   it("three people: who quits while it is asked or while it runs, the others go on", async () => {
-    const code = await playground();
-    let s = await send(race(code, 0, [B.pid, C.pid]));
-    const nId = s.game?.nId ?? 0;
+    const code = await room(1000, 0);
+    const nId = 1;
     await send({ action: "answer", ...B, code, nId, bYes: true, base: base(20_000) });
-    s = await send({ action: "quit", ...B, code, nId });
+    let s = await send({ action: "quit", ...B, code, nId });
     expect(s.game).toMatchObject({ aNo: [B.pid], players: [{ name: "Anna" }] });
     // Changed the mind again.
     await send({ action: "answer", ...B, code, nId, bYes: true, base: base(20_000) });
@@ -307,19 +286,15 @@ describe("Races in the Playground", () => {
     expect(s.game).toBeNull();
   });
 
-  it("the best follows the device, a penalty can also make a PB", async () => {
-    const code = await playground();
-    let s = await send({ action: "event", ...A, code, event: "333", best: 9000 });
-    expect(s.members[0]?.best).toBe(9000);
+  it("a penalty taken back can also make a PB", async () => {
+    const code = await room();
     const id = newId();
     await send(solve(A, code, 8000, { id, pen: "plus2" }));
-    s = await send({ action: "penalty", ...A, code, id, pen: "none", pbs: [{ kind: "single", ms: 8000, before: 9000 }] });
+    const s = await send({ action: "penalty", ...A, code, id, pen: "none", pbs: [{ kind: "single", ms: 8000, before: 9000 }] });
     expect(s.members[0]).toMatchObject({ best: 8000, log: [{ pen: "none", bPb: true }] });
     expect(s.rounds.at(-1)).toMatchObject({ k: "pb", id });
     // Not the newest solve, or nothing new.
     expect((await send({ action: "penalty", ...A, code, id, pen: "none", pbs: [] })).nVersion).toBe(s.nVersion);
-    s = await send({ action: "event", ...A, code, event: null, best: null });
-    expect(texts(s).at(-1)).toBe("Anna took a break from solving");
   });
 
   it("the last one missing gets a DNF after a while, but never while the timer runs; who leaves is out", async () => {
@@ -342,8 +317,8 @@ describe("Races in the Playground", () => {
 
 describe("Battle royale", () => {
   it("own rooms: three people, the host starts, hearts, the last one wins; the room goes with them", async () => {
-    const options = { event: "333" as const, fair: "real" as const, base: null, n: 1 as const };
-    let s = await send({ action: "create", ...A, name: "Anna", kind: "royale", event: "333", royale: options });
+    const royale = { event: "333" as const, fair: "real" as const, base: null, n: 1 as const };
+    let s = await send({ action: "create", ...A, name: "Anna", kind: "royale", game: royale });
     const { code } = s;
     const nId = s.game?.nId ?? 0;
     expect(s).toMatchObject({ kind: "royale", game: { type: "royale", st: "join", nUntil: null } });
@@ -388,13 +363,14 @@ describe("Battle royale", () => {
   });
 
   it("an abandoned royale room is deleted like the other rooms, and options are checked", async () => {
-    const options = { event: "333" as const, fair: "month" as const, base: base(9000), n: 3 as const };
-    const { code } = await send({ action: "create", ...A, name: "Anna", kind: "royale", event: "333", royale: options }, 0);
-    await send({ action: "create", ...B, name: "Ben", kind: "playground", event: null }, N_ROOM_IDLE_MS + 1);
+    const royale = { event: "333" as const, fair: "month" as const, base: base(9000), n: 3 as const };
+    const { code } = await send({ action: "create", ...A, name: "Anna", kind: "royale", game: royale }, 0);
+    await send({ action: "create", ...B, name: "Ben", kind: "race", game: options(0, "real") }, N_ROOM_IDLE_MS + 1);
     await rejects(send({ action: "poll", ...A, code }, N_ROOM_IDLE_MS + 1), "room");
-    await rejects(send({ action: "create", ...A, name: "Anna", kind: "royale", event: "333", royale: { ...options, base: null } }), "invalid");
-    await rejects(send({ action: "create", ...A, name: "Anna", kind: "royale", event: "333" }), "invalid");
-    expect(pgRequestSchema.safeParse({ action: "create", ...A, name: "A", kind: "playground", event: "333fm" }).success).toBe(false);
+    await rejects(send({ action: "create", ...A, name: "Anna", kind: "royale", game: { ...royale, base: null } }), "invalid");
+    await rejects(send({ action: "create", ...A, name: "Anna", kind: "royale", game: { ...royale, n: 5 } }), "invalid");
+    await rejects(send({ action: "create", ...A, name: "Anna", kind: "race", game: { ...royale, n: 2 } }), "invalid");
+    expect(pgRequestSchema.safeParse({ action: "create", ...A, name: "A", kind: "race", game: { ...royale, event: "333fm" } }).success).toBe(false);
     expect(pgRequestSchema.safeParse({ action: "say", ...A, code, id: newId(), text: " \n " }).success).toBe(false);
   });
 });

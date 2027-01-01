@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, type ReactNode } from "react";
 
-/* Small pieces of the Playground and the Battle royale. */
+/* Small pieces of the races, the Battle royale and the friends. */
 
 export const S_FIELD = "h-12 w-full min-w-0 rounded-xl border border-muted/25 bg-surface px-3.5 text-[17px]";
 export const S_LINK = "min-h-11 shrink-0 px-1 text-[15px] font-medium text-accent-text";
@@ -25,6 +25,10 @@ export function Clock({ text, isBusy, nEveryMs = 100, sClassName }: { text: (nNo
     return () => window.clearInterval(nInterval);
   }, [nEveryMs]);
   return <span ref={el} className={sClassName} />;
+}
+
+export function RunningTime({ nSince, isBusy, sClassName = "" }: { nSince: number; isBusy: () => boolean; sClassName?: string }) {
+  return <Clock sClassName={`font-mono tabular-nums text-accent-text ${sClassName}`} isBusy={isBusy} text={(nNow) => (Math.max(0, nNow - nSince) / 1000).toFixed(1)} />;
 }
 
 /** The middle of the screen when there is nothing to solve: a headline, a line and what to do. */

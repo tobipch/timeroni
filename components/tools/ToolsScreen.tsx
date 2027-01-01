@@ -172,11 +172,6 @@ export function ToolsScreen() {
     const params = new URLSearchParams(window.location.search);
     const sTool = params.get("tool");
     if (!sTool) return;
-    if (sTool === "playground") {
-      // Links from its first day as a tool: it is part of the timer now.
-      window.location.replace(`/?playground=${encodeURIComponent(params.get("room") ?? "")}`);
-      return;
-    }
     window.history.replaceState(window.history.state, "", "/tools");
     const found = A_TOOL_IDS.find((id) => id === sTool);
     if (!found) return;
@@ -211,7 +206,7 @@ export function ToolsScreen() {
   if (tool === "versus") return <VersusTool onClose={close} />;
   if (tool === "royale") return <RoyaleTool sInvite={sInvite} onClose={close} />;
   if (tool === "battle") return <BattleTool sInvite={sInvite} onClose={close} />;
-  if (tool === "prestige") return <PrestigeTool onClose={close} />;
+  if (tool === "prestige") return <PrestigeTool sInvite={sInvite} onClose={close} />;
 
   return (
     <PageMain>

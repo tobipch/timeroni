@@ -98,10 +98,12 @@ Last updated: Phase 4 (plus gestures and the new timer layout).
       stays after lifting the finger; tapping the head opens the solve, closing it returns to the chart.
 - [ ] Changing the period and tapping a list row zoom smoothly; only the list scrolls.
 
-## Playground and Battle royale
+## Friends and Battle royale
 
-- [ ] Two phones in a Playground: the other timer counts live, a PB shows on both, a locked phone is back in the
-      room a few seconds after unlocking.
+- [ ] Two phones that are friends: the other timer counts live, a PB and a message show on the line, a locked phone is
+      online again a few seconds after unlocking.
+- [ ] Hidden: the other phone shows only the name, at once.
+- [ ] Challenge and accept: both are in the race without a code, it starts by itself.
 - [ ] Three phones in a Battle royale: every phone gets the same scramble, the next round starts by itself.
 
 ## Accessibility

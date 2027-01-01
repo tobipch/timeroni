@@ -1,0 +1,261 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { useData } from "@/lib/data/client";
+import type { Solve } from "@/lib/db/schema";
+import type { AskKind, FriendRoom } from "@/lib/friends/protocol";
+import { closeFriends, connectFriends, getFriendsView, getServerFriendsView, openFriends, restorePanel, setFriendsView, S_WIDE, subscribeFriendsView } from "@/lib/friends/timerLink";
+import { shortNames, shownFeed } from "@/lib/friends/view";
+import type { PlayIdentity, PlayState } from "@/lib/play/client";
+import { foldFeed } from "@/lib/play/feed";
+import type { PbClaim } from "@/lib/play/history";
+import type { PgGame } from "@/lib/play/protocol";
+import { playProblem } from "@/lib/play/texts";
+import { N_NAME_MAX } from "@/lib/prestige/protocol";
+import type { RoomProblem } from "@/lib/rooms/client";
+import type { EventId } from "@/lib/scramble/events";
+import { requestRedo } from "@/lib/scramble/redo";
+import { usePrecision } from "@/lib/settings/settings";
+import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
+import type { TimerPhase } from "@/lib/timer/machine";
+import type { FriendsApi, Page, RaceOptions } from "./api";
+import { FriendsBar } from "./FriendsBar";
+import { friendsNote } from "./friendsNote";
+import { MenuFrame } from "./MenuFrame";
+import { Pages } from "./Pages";
+import { RaceHost } from "./RaceHost";
+import { enterRace, nameFor, openRoom } from "./rooms";
+import { useFriends } from "./useFriends";
+import { useNotice } from "./useNotice";
+import { useNumbersUpload } from "./useNumbersUpload";
+import { timedEvent, useTimerSolves } from "./useTimerSolves";
+
+const A_AT_REST: readonly TimerPhase[] = ["idle", "stopped", "result"];
+/** A new time is in the session a moment after the stop. */
+const N_AFTER_SOLVE_MS = 400;
+const N_SAID_MS = 6000;
+type ToolKind = Exclude<AskKind, "race">;
+
+const subscribeWide = (listener: () => void) => {
+  const query = matchMedia(S_WIDE);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+};
+const isWide = () => matchMedia(S_WIDE).matches;
+
+/** The friends of a signed-in person: their line on the timer, the menu, and races on top of everything. */
+export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLinkDone: () => void }) {
+  const router = useRouter();
+  const { bOpen, bPanel: bPanelOn, elSlot, room } = useSyncExternalStore(subscribeFriendsView, getFriendsView, getServerFriendsView);
+  const account = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
+  const session = useData().activeSession;
+  const nDp = usePrecision();
+  const bWide = useSyncExternalStore(subscribeWide, isWide, () => false);
+  const event = timedEvent(session);
+  const [race, setRace] = useState<{ identity: PlayIdentity; state: PlayState } | null>(null);
+
+  // The own timer: while it is in use nothing changes on the screen.
+  const phaseRef = useRef<TimerPhase>("idle");
+  const raceBusyRef = useRef(false);
+  const isBusy = useCallback(() => raceBusyRef.current || !A_AT_REST.includes(phaseRef.current), []);
+
+  const sendRef = useRef<(sId: string, event: EventId, pbs: PbClaim[]) => void>(() => undefined);
+  const [aPrivate, setPrivate] = useState<string[]>([]);
+  const [nVersion, setVersion] = useState(0);
+  const timer = useTimerSolves((...args) => sendRef.current(...args), aPrivate, nVersion);
+  const ownRoom: FriendRoom | null = race ? { kind: "race", code: race.state.code } : room;
+  const friends = useFriends(
+    () => ({ ...timer.doing(), room: ownRoom }),
+    () => phaseRef.current === "running" && timer.doing().event !== null,
+  );
+  const { now, request, send, setPaused, setWatching, tellNow } = friends;
+  const [nPbs, setPbs] = useState(0);
+  useNumbersUpload(now, send, isBusy, nPbs);
+
+  // The sessions that stay private, as the server has them.
+  const sPrivate = now?.prefs?.aPrivate.join() ?? "";
+  if (aPrivate.join() !== sPrivate) setPrivate(sPrivate ? sPrivate.split(",") : []);
+
+  const ownIds = useRef(new Set<string>());
+  useEffect(() => {
+    for (const e of now?.feed ?? []) if (e.k === "pb" && e.pid === now?.sMe) ownIds.current.add(e.id);
+    sendRef.current = (sId, pbEvent, pbs) => {
+      // Nobody needs to hear that a solve nobody heard of is no PB.
+      if (pbs.length === 0 && !ownIds.current.has(sId)) return;
+      if (pbs.length > 0) ownIds.current.add(sId);
+      setPbs((n) => n + 1);
+      send({ action: "pb", id: sId, event: pbEvent as "333", pbs });
+    };
+  });
+  const onSolve = useEffectEvent((solve: Solve) => {
+    timer.onSolve(solve);
+    tellNow(N_AFTER_SOLVE_MS);
+  });
+  const onPhase = useEffectEvent((phase: TimerPhase) => {
+    const before = phaseRef.current;
+    phaseRef.current = phase;
+    setPaused(isBusy());
+    if (event && phase === "running") tellNow(0);
+    // Ended without a solve (left the timer, a Stackmat set back).
+    else if (before === "running" && phase === "idle") tellNow(0);
+  });
+  useEffect(() => connectFriends({ onPhase: (phase) => onPhase(phase), onSolve: (solve) => onSolve(solve), onPbs: (...args) => sendRef.current(...args) }), []);
+  useEffect(() => restorePanel(), []);
+  // Back on the timer: times may have been added elsewhere.
+  const bTimer = elSlot !== null;
+  const [bWasTimer, setWasTimer] = useState(bTimer);
+  if (bWasTimer !== bTimer) {
+    setWasTimer(bTimer);
+    if (bTimer) setVersion((n) => n + 1);
+  }
+
+  const bPanel = bWide && bTimer && bPanelOn && !race;
+  const bMenu = (bOpen || bPanel) && !race;
+  useEffect(() => setWatching(bMenu), [bMenu, setWatching]);
+  useEffect(() => {
+    if (!bPanel) return;
+    document.documentElement.dataset.friendsPanel = "";
+    return () => {
+      delete document.documentElement.dataset.friendsPanel;
+    };
+  }, [bPanel]);
+
+  const [aPages, setPages] = useState<Page[]>([]);
+  const aOpenPages: Page[] = sLink ? [{ id: "link", sCode: sLink }] : aPages;
+  const [said, setSaid] = useState<{ sText: string; bLineOnly?: boolean } | null>(null);
+  useEffect(() => {
+    if (!said) return;
+    const nTimeout = window.setTimeout(() => setSaid(null), N_SAID_MS);
+    return () => window.clearTimeout(nTimeout);
+  }, [said]);
+  const say = (sText: string) => setSaid({ sText });
+  /** The room this person went into: its invitation card is done. */
+  const [sEntered, setEntered] = useState<string | null>(null);
+
+  const sOwnName = (account.status === "ready" ? account.user?.name : undefined) ?? "You";
+  const sShort = (sOwnName.trim().split(/\s+/)[0] ?? sOwnName).slice(0, N_NAME_MAX);
+  const names = useMemo(() => shortNames(now ? [...now.friends, ...now.aRequests, ...now.asked] : []), [now]);
+  const name = (sId: string) => (sId === now?.sMe ? "You" : (names.get(sId) ?? "Somebody"));
+  const aFeed = useMemo(() => (now ? shownFeed(now.feed, now.sMe, now.friends, (sId) => (sId === now.sMe ? "You" : (names.get(sId) ?? "Somebody"))) : []), [now, names]);
+
+  // Somebody new wants to be friends: told once per visit.
+  const [aKnownRequests, setKnownRequests] = useState<string[]>([]);
+  const aNewRequests = (now?.aRequests ?? []).filter((r) => !aKnownRequests.includes(r.id));
+  if (aNewRequests.length > 0) {
+    setKnownRequests([...aKnownRequests, ...aNewRequests.map((r) => r.id)]);
+    setSaid({ sText: `${aNewRequests[0]?.name} wants to be friends`, bLineOnly: true });
+  }
+  const ask = now?.asksIn[0];
+  const notice = useNotice(now ? aFeed : null, now?.sMe ?? "", !bTimer || race !== null || ask !== undefined, bMenu, isBusy);
+
+  const closeAll = () => {
+    setPages([]);
+    setFriendsView({ bOpen: false });
+  };
+  const goTo = (kind: ToolKind, sCode: string) => {
+    nameFor(kind, sShort);
+    setEntered(sCode);
+    closeAll();
+    router.push(`/tools?tool=${kind}&room=${sCode}`);
+  };
+  const busyRef = useRef(false);
+  const startRace = async (how: { options: RaceOptions } | { sCode: string }) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    const result = await enterRace(sShort, how);
+    busyRef.current = false;
+    if (!result.bOk) return say("sCode" in how && result.code === "room" ? "This race is over." : playProblem(result.code, "A race"));
+    if ("options" in how) {
+      const { asked, event: raceEvent, fair, n } = how.options;
+      void request({ action: "ask", to: asked, kind: "race", code: result.state.code, race: { event: raceEvent as "333", fair, n } });
+    }
+    closeAll();
+    setRace({ identity: result.identity, state: result.state });
+  };
+  const exitRace = (problem: RoomProblem | null) => {
+    raceBusyRef.current = false;
+    setPaused(isBusy());
+    setRace(null);
+    // Its solves are in the sessions now.
+    setVersion((n) => n + 1);
+    if (now?.asksOut.some((a) => a.kind === "race")) send({ action: "unask" });
+    if (problem) say(playProblem(problem, "The race"));
+  };
+
+  const api: FriendsApi | null = now && {
+    now: { ...now, feed: aFeed },
+    request,
+    send,
+    name,
+    aFeed: foldFeed(aFeed),
+    session,
+    event,
+    nDp,
+    isBusy,
+    open: (page) => setPages((a) => [...a, page]),
+    back: () => (sLink ? onLinkDone() : setPages((a) => a.slice(0, -1))),
+    openMenu: openFriends,
+    setPrefs: friends.setPrefs,
+    tryScramble: (sScramble) => {
+      if (!session) return;
+      requestRedo(session.id, sScramble);
+      closeAll();
+    },
+    race: (options) => void startRace({ options }),
+    invite: async (kind, sId, base) => {
+      const first = now.asksOut.find((a) => a.kind === kind && a.code !== sEntered);
+      let sCode = first?.code;
+      if (!sCode) {
+        const opened = await openRoom(kind, sShort, event ?? "333", base);
+        if (!opened.bOk) return say(playProblem(opened.code, "This"));
+        sCode = opened.sCode;
+      }
+      const result = await request({ action: "ask", to: [sId], kind, code: sCode as "ABCD" });
+      if (!result.bOk) say("The invitation was not sent. Try again.");
+    },
+    goTo,
+    answer: (sId, bYes) => {
+      const from = now.asksIn.find((a) => a.id === sId);
+      send({ action: "answer", id: sId, bYes });
+      if (!from || !bYes) return;
+      if (from.kind === "race") void startRace({ sCode: from.code });
+      else goTo(from.kind, from.code);
+    },
+    say,
+  };
+
+  if (race && now) {
+    const aInvited = now.asksOut.filter((a) => a.kind === "race" && a.code === race.state.code).map((a) => ({ id: a.id, name: name(a.id), answer: a.answer }));
+    return (
+      <RaceHost
+        key={race.state.code}
+        identity={race.identity}
+        initial={race.state}
+        aInvited={aInvited}
+        onActive={(bActive) => {
+          raceBusyRef.current = bActive;
+          setPaused(isBusy());
+        }}
+        onWon={(game: PgGame, sCode) => send({ action: "win", id: `win-${sCode}-${game.nId}`, event: game.event, nPeople: game.players.length })}
+        onExit={exitRace}
+      />
+    );
+  }
+  const sAnswer = said && !said.bLineOnly ? said.sText : null;
+  const note = friendsNote({ ask, notice, sAnswer, sNews: said?.sText ?? null, name, nDp });
+  return (
+    <>
+      {elSlot &&
+        !bPanel &&
+        createPortal(
+          <FriendsBar nOnline={now ? now.friends.filter((f) => f.bOnline).length : null} sKey={note.sKey} onOpen={openFriends}>
+            {note.content}
+          </FriendsBar>,
+          elSlot,
+        )}
+      <MenuFrame api={api} problem={friends.problem} bPanel={bPanel} bOpen={bOpen} sEntered={sEntered} sSaid={sAnswer} onClose={closeFriends} />
+      <Pages api={api} aPages={aOpenPages} sEntered={sEntered} sOwnName={sOwnName} sSaid={sAnswer} />
+    </>
+  );
+}

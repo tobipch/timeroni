@@ -1,0 +1,188 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Session, Solve } from "@/lib/db/schema";
+import { friendNumbers } from "@/lib/friends/numbers";
+import { cleanDoing, OPEN_PREFS, type Ask, type Doing, type Friend, type FriendsState } from "@/lib/friends/protocol";
+import { closeFriends, connectFriends, getFriendsView, getServerFriendsView, isTimerTaken, openFriends, rememberSignedIn, restorePanel, setFriendsSlot, setFriendsView, setTimerTaken, subscribeFriendsView, tellPbs, tellPhase, tellSolve, wasSignedIn } from "@/lib/friends/timerLink";
+import { agoText, askText, asksText, isHidden, lastEntry, mergeFriends, onlineFriends, pollMs, shortNames, shownFeed, stateText } from "@/lib/friends/view";
+import type { FeedEntry } from "@/lib/play/protocol";
+
+const N_NOW = Date.UTC(2027, 0, 10, 12);
+const N_DAY = 86_400_000;
+const solve = (i: number, timeMs: number, patch: Partial<Solve> = {}): Solve => ({ id: `solve-${i}`, sessionId: "a", timeMs, penalty: "none", scramble: "R U", event: "333", createdAt: N_NOW - 3_600_000 + i * 1000, updatedAt: 1, deleted: false, ...patch });
+const session = (id: string, patch: Partial<Session> = {}): Session => ({ id, name: id, event: "333", type: "standard", sortOrder: 0, createdAt: 1, updatedAt: 1, deleted: false, ...patch }) as Session;
+const friend = (id: string, patch: Partial<Friend> = {}): Friend => ({ id, name: `${id} Muster`, bHidden: false, bAsks: true, bBlind: false, bOnline: false, nSeenAt: null, doing: null, nStartedAt: null, ...patch });
+const doing = (patch: Partial<Doing> = {}): Doing => ({ event: "333", best: 9000, log: [], scramble: "R U", room: null, ...patch });
+const ask = (id: string, patch: Partial<Ask> = {}): Ask => ({ id, name: id, kind: "royale", code: "ABCD", race: null, answer: "", at: 1, ...patch });
+
+describe("numbers for the ranking", () => {
+  const aMs = [15_000, 14_000, 16_000, 15_500, 14_500, 13_000];
+  const aSolves = aMs.map((n, i) => solve(i, n));
+  const options = { aPrivate: [], official: undefined, nDayStartHour: 0, nNow: N_NOW };
+
+  it("takes the bests per event, the mean of the month and the solves per day", () => {
+    const numbers = friendNumbers([...aSolves, solve(20, 9000, { createdAt: N_NOW - 2 * N_DAY, scrambleType: "pll" })], [session("a")], options);
+    expect(numbers.events["333"]).toEqual({ single: 13_000, ao5: 14_667, month: 14_667, official: null });
+    expect(numbers.aWeek).toEqual([0, 0, 0, 0, 1, 0, 6]);
+  });
+
+  it("leaves out private sessions, deleted solves and Timer Only, and never averages over two sessions", () => {
+    const aMore = [solve(7, 5000, { sessionId: "secret" }), solve(8, 4000, { deleted: true }), solve(9, 3000, { sessionId: "only" }), solve(10, 12_000, { sessionId: "b" })];
+    const numbers = friendNumbers([...aSolves.slice(0, 4), ...aMore], [session("a"), session("b"), session("secret"), session("only", { type: "timeronly" })], { ...options, aPrivate: ["secret"] });
+    expect(numbers.events["333"]).toMatchObject({ single: 12_000, ao5: null });
+    expect(numbers.aWeek.at(-1)).toBe(5);
+  });
+
+  it("shows official averages also without solves", () => {
+    expect(friendNumbers([], [], { ...options, official: { "222": { average: 312 }, "444": {} } }).events).toEqual({ "222": { single: null, ao5: null, month: null, official: 3120 } });
+  });
+});
+
+describe("what is sent", () => {
+  it("drops what the server would refuse and keeps the rest", () => {
+    const bad = doing({ best: -1, scramble: "<b>", log: [{ id: "solve-0001", ms: 9000, pen: "none", bPb: false }, { id: "x", ms: 1, pen: "none", bPb: false }], event: "333fm" as "333" });
+    expect(cleanDoing(bad)).toEqual({ event: null, best: null, scramble: null, room: null, log: [{ id: "solve-0001", ms: 9000, pen: "none", bPb: false }] });
+    expect(cleanDoing(doing())).toEqual(doing());
+  });
+});
+
+describe("how friends look", () => {
+  it("uses first names unless two have the same", () => {
+    expect([...shortNames([{ id: "1", name: "Mia Muster" }, { id: "2", name: "Jan Meier" }, { id: "3", name: "Jan Koch" }, { id: "4", name: "" }]).values()]).toEqual(["Mia", "Jan Meier", "Jan Koch", "Somebody"]);
+  });
+
+  it("is hidden until somebody chooses, for a day or for good", () => {
+    expect(isHidden(null, 0)).toBe(true);
+    expect(isHidden(OPEN_PREFS, 0)).toBe(false);
+    expect(isHidden({ ...OPEN_PREFS, hide: "on" }, 0)).toBe(true);
+    const today = { ...OPEN_PREFS, hide: "day" as const, nUntil: 100 };
+    expect([isHidden(today, 99), isHidden(today, 100), isHidden({ ...today, nUntil: null }, 1)]).toEqual([true, false, false]);
+  });
+
+  it("puts people who wait in a room first", () => {
+    const aAll = [friend("a", { bOnline: true }), friend("b"), friend("c", { bOnline: true, doing: doing({ room: { kind: "royale", code: "ABCD" } }) }), friend("d", { bOnline: true, doing: doing({ room: { kind: "race", code: "ABCD" } }) })];
+    expect(onlineFriends(aAll).map((f) => f.id)).toEqual(["c", "a", "d"]);
+  });
+
+  it("says when somebody was here", () => {
+    const ago = (nMin: number) => agoText(N_NOW - nMin * 60_000, N_NOW);
+    expect([0, 25, 180, 20 * 60, 4 * 1440, 60 * 1440].map(ago)).toEqual(["now", "25 min ago", "3 h ago", "yesterday", "4 days ago", "a while ago"]);
+    expect(stateText(friend("a", { bHidden: true }), N_NOW)).toBe("Activity hidden");
+    expect(stateText(friend("a"), N_NOW)).toBe("Not online");
+    expect(stateText(friend("a", { nSeenAt: N_NOW }), N_NOW)).toBe("Here 1 min ago");
+    expect(stateText(friend("a", { bOnline: true }), N_NOW)).toBe("Online");
+    expect(stateText(friend("a", { bOnline: true, doing: doing() }), N_NOW)).toBe("Online, 3x3");
+    expect(stateText(friend("a", { bOnline: true, doing: doing({ room: { kind: "race", code: "ABCD" } }) }), N_NOW)).toBe("In a race");
+    expect(stateText(friend("a", { bOnline: true, doing: doing({ room: { kind: "battle", code: "ABCD" } }) }), N_NOW)).toBe("In a Cube Battle");
+  });
+
+  it("says who was asked and what somebody asks", () => {
+    expect(asksText([ask("Mia", { answer: "yes" }), ask("Tim"), ask("Jan", { answer: "no" })], (s) => s)).toBe("Mia is in, Tim asked, Jan not now");
+    expect(asksText([ask("Mia", { answer: "yes" }), ask("Tim", { answer: "yes" })], (s) => s)).toBe("Mia and Tim are in");
+    expect(askText(ask("Mia"))).toBe("invites you: Battle royale");
+    expect(askText(ask("Mia", { kind: "race", race: { event: "222", n: 0, fair: "real" } }))).toBe("challenges you: 2x2, no limit");
+  });
+});
+
+describe("the answers, one on top of the other", () => {
+  const entry = (n: number, pid: string, patch: Partial<FeedEntry> = {}): { at: number; entry: FeedEntry } => ({ at: n * 1000, entry: { k: "msg", n, pid, name: pid, id: `message-${n}`, text: "hi", ...patch } as FeedEntry });
+  const state = (patch: Partial<FriendsState> = {}): FriendsState => ({ nNow: 1000, sMe: "me", sCode: "abcdefghijkl", prefs: OPEN_PREFS, friends: [], aRequests: [], asked: [], asksIn: [], asksOut: [], feed: [], ...patch });
+
+  it("goes on with the feed, takes nothing twice and tells who came online", () => {
+    const first = mergeFriends(null, state({ friends: [friend("a")], feed: [entry(3, "a")], numbers: {} }), 1500);
+    expect([lastEntry(first), first.nClockMs, first.feed.length]).toEqual([3, 500, 1]);
+    const next = mergeFriends(first, state({ friends: [friend("a", { bOnline: true }), friend("new", { bOnline: true })], feed: [entry(3, "a"), entry(5, "me")] }), 1500);
+    expect(next.feed.map((e) => e.k)).toEqual(["msg", "msg", "sys"]);
+    expect(lastEntry(next)).toBe(5);
+    expect(next.mAt.get(5)).toBe(5000);
+    expect(next.numbers).toEqual({});
+  });
+
+  it("shows nothing of people who left, and only messages of those who hide", () => {
+    const aFeed = [entry(1, "me"), entry(2, "a"), entry(3, "gone"), entry(4, "b"), entry(5, "b", { k: "win" } as Partial<FeedEntry>)].map((e) => e.entry);
+    expect(shownFeed(aFeed, "me", [friend("a"), friend("b", { bHidden: true })], (s) => s.toUpperCase()).map((e) => `${e.name}${e.n}`)).toEqual(["ME1", "A2", "B4"]);
+  });
+
+  it("asks quickly only when it matters", () => {
+    const now = (patch: Partial<FriendsState>) => mergeFriends(null, state(patch), 0);
+    expect(pollMs(null, false)).toBe(15_000);
+    expect(pollMs(now({}), false)).toBe(300_000);
+    expect(pollMs(now({ friends: [friend("a")] }), false)).toBe(60_000);
+    expect(pollMs(now({ friends: [friend("a", { bOnline: true })] }), false)).toBe(15_000);
+    expect(pollMs(now({ friends: [friend("a")] }), true)).toBe(4000);
+    expect(pollMs(now({ asksOut: [ask("a")] }), false)).toBe(4000);
+    expect(pollMs(now({ asksOut: [ask("a", { answer: "no" })], asksIn: [ask("b")] }), false)).toBe(4000);
+  });
+});
+
+describe("the timer and the friends", () => {
+  const mStore = new Map<string, string>();
+  const storage = () => vi.stubGlobal("localStorage", { getItem: (s: string) => mStore.get(s) ?? null, setItem: (s: string, v: string) => mStore.set(s, v), removeItem: (s: string) => mStore.delete(s) });
+  const width = (bWide: boolean) => vi.stubGlobal("matchMedia", () => ({ matches: bWide }));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    mStore.clear();
+  });
+
+  it("the friends hear the timer until they are gone", () => {
+    const side = { onPhase: vi.fn(), onSolve: vi.fn(), onPbs: vi.fn() };
+    tellPhase("running");
+    const off = connectFriends(side);
+    const offLate = connectFriends({ ...side });
+    off();
+    tellPhase("holding");
+    tellSolve(solve(1, 9000));
+    tellPbs("solve-0001", "333", []);
+    offLate();
+    offLate();
+    tellPhase("idle");
+    tellSolve(solve(2, 9000));
+    tellPbs("solve-0001", "333", []);
+    for (const fn of Object.values(side)) expect(fn).toHaveBeenCalledOnce();
+  });
+
+  it("says what changed, and only then", () => {
+    const listener = vi.fn();
+    const off = subscribeFriendsView(listener);
+    expect(getFriendsView()).toBe(getServerFriendsView());
+    setFriendsView({ room: { kind: "battle", code: "ABCD" } });
+    setFriendsSlot(null);
+    expect(listener).toHaveBeenCalledOnce();
+    off();
+    setFriendsView({ room: null });
+    expect(listener).toHaveBeenCalledOnce();
+    setTimerTaken(true);
+    expect(isTimerTaken()).toBe(true);
+    setTimerTaken(false);
+  });
+
+  it("opens a sheet, on wide screens a column that stays until it is closed", () => {
+    storage();
+    width(false);
+    openFriends();
+    expect(getFriendsView()).toMatchObject({ bOpen: true, bPanel: false });
+    closeFriends();
+    width(true);
+    openFriends();
+    expect(getFriendsView()).toMatchObject({ bOpen: false, bPanel: true });
+    setFriendsView({ bPanel: false });
+    restorePanel();
+    expect(getFriendsView().bPanel).toBe(true);
+    closeFriends();
+    restorePanel();
+    expect(getFriendsView().bPanel).toBe(false);
+  });
+
+  it("remembers who was signed in, if the storage works", () => {
+    storage();
+    rememberSignedIn(true);
+    expect(wasSignedIn()).toBe(true);
+    rememberSignedIn(false);
+    expect(wasSignedIn()).toBe(false);
+    vi.stubGlobal("localStorage", undefined);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    rememberSignedIn(true);
+    expect(wasSignedIn()).toBe(false);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+});

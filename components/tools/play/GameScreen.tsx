@@ -9,7 +9,7 @@ import { useSaveToSession } from "@/components/tools/SaveToSession";
 import { useScrambleForRoom } from "@/components/tools/useScrambleForRoom";
 import { foldFeed } from "@/lib/play/feed";
 import type { PlayIdentity } from "@/lib/play/client";
-import { canStop, isIn, missing, resultMs, standing } from "@/lib/play/game";
+import { canStop, isIn, isLobby, missing, resultMs, standing } from "@/lib/play/game";
 import type { A_REACTIONS, PgGame } from "@/lib/play/protocol";
 import { M_GAME_NAME } from "@/lib/play/texts";
 import { N_MP_DNF } from "@/lib/prestige/rules";
@@ -18,7 +18,7 @@ import { DNF } from "@/lib/stats/average";
 import { formatMs, formatResult } from "@/lib/timer/time";
 import { Feed, FeedTicker } from "./Feed";
 import { useOwnBase } from "./GameOptions";
-import { GameBar, GameMiddle, GameRows } from "./GameView";
+import { GameBar, GameMiddle, GameRows, type Invited } from "./GameView";
 import { PbNotice } from "./Notices";
 import { S_BIG_BUTTON, S_LINK } from "./parts";
 import { roundKey, usePlaySolves } from "./usePlaySolves";
@@ -52,11 +52,13 @@ interface Props {
   identity: PlayIdentity;
   /** The room, joined by the parent. */
   room: ReturnType<typeof usePlayRoom>;
-  /** The game to show: always the room's royale, or the race this player is in. */
+  /** The room's game. */
   view: PgGame;
+  /** Friends who were asked for this race. */
+  aInvited?: readonly Invited[];
   /** An attempt runs: nothing else may change on the screen. */
   onActive: (bActive: boolean) => void;
-  /** Out of the race, back to the timer; out of the room for a royale. */
+  /** Out of the room. */
   onBack: () => void;
 }
 
@@ -73,10 +75,10 @@ function LeaveSheet({ sText, onLeave }: { sText: string; onLeave: () => void }) 
 }
 
 /**
- * A race of the Playground or a Battle royale on the whole screen (approved prototype 2026-12-31). Nothing changes on
+ * A race between friends or a Battle royale on the whole screen (approved prototype 2026-12-31). Nothing changes on
  * it during an own solve (useRoom keeps the answers).
  */
-export function GameScreen({ identity, room, view, onActive, onBack }: Props) {
+export function GameScreen({ identity, room, view, aInvited = [], onActive, onBack }: Props) {
   const { state, send, sendOnce } = room;
   const { game, members, nClockMs } = state;
   const sMe = identity.pid;
@@ -113,9 +115,9 @@ export function GameScreen({ identity, room, view, onActive, onBack }: Props) {
     send: (scramble) => (game ? sendOnce({ action: "scramble", nId: game.nId, nRound: game.nRound, scramble }) : Promise.resolve(false)),
   });
 
-  // Battle royale: whoever opens the room wants to play. Only without an own number they have to say it.
+  // Whoever opens the room wants to play. Only without an own number they have to say it.
   const ownBase = useOwnBase(game?.event ?? "333", game?.fair ?? "real");
-  const bAutoJoin = bRoyale && me?.bActive === true && game?.st === "join" && !game.players.some((p) => p.pid === sMe) && !game.aNo.includes(sMe) && ownBase.bReady;
+  const bAutoJoin = me?.bActive === true && game !== null && isLobby(game) && !game.players.some((p) => p.pid === sMe) && !game.aNo.includes(sMe) && ownBase.bReady;
   const answeredRef = useRef(0);
   const nGameId = game?.nId ?? 0;
   const sendJoin = (base = ownBase.base ?? null) => send({ action: "answer", nId: nGameId, bYes: true, base: game?.fair === "real" ? null : base });
@@ -163,7 +165,7 @@ export function GameScreen({ identity, room, view, onActive, onBack }: Props) {
   };
   const onCloseButton = () => {
     if (canStop(view, sMe) && view.players.filter((p) => !p.nOut && !p.bLeft).length === 2) return send({ action: "stop", nId: view.nId });
-    if (view.st === "end" || !isIn(view, sMe) || (bRoyale && view.st === "join")) return onBack();
+    if (view.st === "end" || !isIn(view, sMe) || isLobby(view)) return onBack();
     setSheet("leave");
   };
   const sProblem = room.problem === "offline" ? "No connection. Retrying..." : room.problem === "rate" ? "Too many requests. Wait a moment." : room.problem ? "Something went wrong. Retrying..." : null;
@@ -212,7 +214,7 @@ export function GameScreen({ identity, room, view, onActive, onBack }: Props) {
   );
 
   const icon = view.type === "royale" ? <HeartIcon width="18" height="18" /> : <VersusIcon width="20" height="20" />;
-  const gameProps = { sMe, nDp, nClockMs, isBusy, members, own: ownResult };
+  const gameProps = { sMe, nDp, nClockMs, isBusy, members, own: ownResult, aInvited };
   const feedProps = { aLog: state.rounds, sMe, nDp, onSay: room.say, onReact: (id: string, word: (typeof A_REACTIONS)[number] | null) => send({ action: "react", id, word }) };
   return (
     <div className={S_ROOM} data-testid="play-room">

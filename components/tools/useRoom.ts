@@ -23,7 +23,7 @@ type RoomPoll = { action: "poll" } & RoomRequestBase;
 type RoomJoin = { action: "join"; pid: string; token: string; code: string; name: string };
 
 /**
- * A joined room of a rooms tool (Manchester Prestige, Cube Battle, Playground): polls every 1-5 s while the page is
+ * A joined room of a rooms tool (Manchester Prestige, Cube Battle, races, Battle royale): polls every 1-5 s while the page is
  * visible (at once when it becomes visible again, backing off on errors) and applies every answer. While
  * an attempt runs (`setPaused(true)`) answers are kept and shown only after the stop: no React work during
  * a solve. `act` sends an action built from the request base and the current state.
