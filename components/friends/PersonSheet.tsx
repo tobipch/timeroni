@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Segmented } from "@/components/tools/RoomParts";
 import { S_BIG_BUTTON, S_LINK } from "@/components/tools/play/parts";
-import { A_NUMBERS, type NumberKind, type Numbers } from "@/lib/friends/protocol";
+import { A_NUMBERS, OPEN_PREFS, type NumberKind, type Numbers } from "@/lib/friends/protocol";
 import { agoText, M_KIND_NAME, stateText } from "@/lib/friends/view";
 import { resultMs } from "@/lib/play/game";
 import { eventName, pbText } from "@/lib/play/texts";
@@ -29,7 +29,7 @@ export function numberText(numbers: Numbers | null | undefined, sEvent: string, 
 /** Event by event, the faster one of the two stands out. */
 function Compare({ sName, theirs, api }: { sName: string; theirs: Numbers; api: FriendsApi }) {
   const [kind, setKind] = useState<NumberKind>("ao5");
-  const mine = useOwnNumbers(api.now.prefs?.aPrivate ?? []);
+  const mine = useOwnNumbers(api.now.prefs ?? OPEN_PREFS);
   const aEvents = A_TIMED_EVENTS.filter((e) => theirs.events[e.id as "333"]);
   if (aEvents.length === 0) return null;
   return (

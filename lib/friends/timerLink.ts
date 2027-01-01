@@ -12,6 +12,8 @@ import type { FriendRoom } from "./protocol";
 interface FriendsView {
   /** The menu is open as a sheet. */
   bOpen: boolean;
+  /** Only their settings are open (the Friends row in Settings); before the first choice the menu asks for it. */
+  bSettings: boolean;
   /** On wide screens the menu stands beside the timer until it is closed (remembered on the device). */
   bPanel: boolean;
   /** Where the timer screen has room for the friends' line; null = another screen. */
@@ -49,7 +51,7 @@ function write(sKey: string, b: boolean): void {
   }
 }
 
-const START: FriendsView = { bOpen: false, bPanel: false, elSlot: null, room: null };
+const START: FriendsView = { bOpen: false, bSettings: false, bPanel: false, elSlot: null, room: null };
 let view = START;
 const M_LISTENERS = new Set<() => void>();
 let side: FriendsSide | null = null;
@@ -76,6 +78,7 @@ export function openFriends(): void {
   setFriendsView({ bPanel: true });
   write(S_PANEL_KEY, true);
 }
+export const openFriendsSettings = (): void => setFriendsView({ bSettings: true });
 export function closeFriends(): void {
   if (view.bPanel) write(S_PANEL_KEY, false);
   setFriendsView({ bOpen: false, bPanel: false });

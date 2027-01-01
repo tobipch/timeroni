@@ -4,14 +4,15 @@ import { isOfficialScramble } from "@/lib/records/records";
 import { A_TIMED_EVENTS, type EventId } from "@/lib/scramble/events";
 import { dayKey, shiftKey } from "@/lib/stats/daily";
 import type { Numbers } from "./protocol";
+import { isShared, type Sharing } from "./sharing";
 
 /** More than ten hours is no time to compare (and the server takes none). */
 const N_MAX_MS = 36_000_000;
 const N_WEEK = 7;
 
 interface Options {
-  /** Sessions that stay private. */
-  aPrivate: readonly string[];
+  /** Which sessions count; the others stay private. */
+  sharing: Sharing;
   /** Official averages in hundredths, by event. */
   official: Partial<Record<string, { average?: number | undefined }>> | undefined;
   nDayStartHour: number;
@@ -19,8 +20,8 @@ interface Options {
 }
 
 /** What the ranking and the comparison show: the bests per event over all sessions, and the solves of the last days. */
-export function friendNumbers(aSolves: readonly Solve[], aSessions: readonly Session[], { aPrivate, official, nDayStartHour, nNow }: Options): Numbers {
-  const mSessions = new Map(aSessions.filter((s) => !s.deleted && s.type !== "timeronly" && !aPrivate.includes(s.id)).map((s) => [s.id, s]));
+export function friendNumbers(aSolves: readonly Solve[], aSessions: readonly Session[], { sharing, official, nDayStartHour, nNow }: Options): Numbers {
+  const mSessions = new Map(aSessions.filter((s) => !s.deleted && s.type !== "timeronly" && isShared(sharing, s.id)).map((s) => [s.id, s]));
   /** Event -> session -> its solves, oldest first (averages never mix sessions). */
   const mEvents = new Map<string, Map<string, Solve[]>>();
   const mDays = new Map<string, number>();

@@ -35,9 +35,11 @@ const prefsSchema = z.object({
   bAsks: z.boolean(),
   /** Sessions that stay private (ids). */
   aPrivate: z.array(z.string().check(z.maxLength(64))).check(z.maxLength(200)),
+  /** Not null: only these sessions are shared, whatever aPrivate says (lib/friends/sharing.ts). */
+  aShared: z._default(z.nullable(z.array(z.string().check(z.maxLength(64))).check(z.maxLength(200))), null),
 });
 export type FriendPrefs = z.infer<typeof prefsSchema>;
-export const OPEN_PREFS: FriendPrefs = { hide: "", nUntil: null, bOnline: true, bSolving: true, bPbs: true, bNumbers: true, bAsks: true, aPrivate: [] };
+export const OPEN_PREFS: FriendPrefs = { hide: "", nUntil: null, bOnline: true, bSolving: true, bPbs: true, bNumbers: true, bAsks: true, aPrivate: [], aShared: null };
 
 const roomSchema = z.object({ kind: kindSchema, code: codeSchema });
 export type FriendRoom = z.infer<typeof roomSchema>;
@@ -105,7 +107,9 @@ export const friendsRequestSchema = z.discriminatedUnion("action", [
   /** Whose link is this? */
   z.object({ action: z.literal("who"), ...known, code: friendCodeSchema }),
 ]);
-export type FriendsRequest = z.input<typeof friendsRequestSchema>;
+type RequestInput = z.input<typeof friendsRequestSchema>;
+/** This version always sends whole preferences; only older ones leave aShared out. */
+export type FriendsRequest = Exclude<RequestInput, { action: "prefs" }> | (Extract<RequestInput, { action: "prefs" }> & { prefs: FriendPrefs });
 export type FriendsParsed = z.output<typeof friendsRequestSchema>;
 
 const personSchema = z.object({

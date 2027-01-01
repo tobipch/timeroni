@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Session, Solve } from "@/lib/db/schema";
 import { friendNumbers } from "@/lib/friends/numbers";
 import { cleanDoing, OPEN_PREFS, type Ask, type Doing, type Friend, type FriendsState } from "@/lib/friends/protocol";
+import { isShared, N_SESSION_IDS_MAX, shareAll, shareNew, shareSessions, type Sharing } from "@/lib/friends/sharing";
 import { closeFriends, connectFriends, getFriendsView, getServerFriendsView, isTimerTaken, openFriends, rememberSignedIn, restorePanel, setFriendsSlot, setFriendsView, setTimerTaken, subscribeFriendsView, tellPbs, tellPhase, tellSolve, wasSignedIn } from "@/lib/friends/timerLink";
 import { agoText, askText, asksText, isHidden, lastEntry, mergeFriends, onlineFriends, pollMs, shortNames, shownFeed, stateText } from "@/lib/friends/view";
 import type { FeedEntry } from "@/lib/play/protocol";
@@ -17,7 +18,7 @@ const ask = (id: string, patch: Partial<Ask> = {}): Ask => ({ id, name: id, kind
 describe("numbers for the ranking", () => {
   const aMs = [15_000, 14_000, 16_000, 15_500, 14_500, 13_000];
   const aSolves = aMs.map((n, i) => solve(i, n));
-  const options = { aPrivate: [], official: undefined, nDayStartHour: 0, nNow: N_NOW };
+  const options = { sharing: OPEN_PREFS, official: undefined, nDayStartHour: 0, nNow: N_NOW };
 
   it("takes the bests per event, the mean of the month and the solves per day", () => {
     const numbers = friendNumbers([...aSolves, solve(20, 9000, { createdAt: N_NOW - 2 * N_DAY, scrambleType: "pll" })], [session("a")], options);
@@ -27,13 +28,44 @@ describe("numbers for the ranking", () => {
 
   it("leaves out private sessions, deleted solves and Timer Only, and never averages over two sessions", () => {
     const aMore = [solve(7, 5000, { sessionId: "secret" }), solve(8, 4000, { deleted: true }), solve(9, 3000, { sessionId: "only" }), solve(10, 12_000, { sessionId: "b" })];
-    const numbers = friendNumbers([...aSolves.slice(0, 4), ...aMore], [session("a"), session("b"), session("secret"), session("only", { type: "timeronly" })], { ...options, aPrivate: ["secret"] });
+    const numbers = friendNumbers([...aSolves.slice(0, 4), ...aMore], [session("a"), session("b"), session("secret"), session("only", { type: "timeronly" })], { ...options, sharing: { aPrivate: ["secret"], aShared: null } });
     expect(numbers.events["333"]).toMatchObject({ single: 12_000, ao5: null });
     expect(numbers.aWeek.at(-1)).toBe(5);
   });
 
   it("shows official averages also without solves", () => {
     expect(friendNumbers([], [], { ...options, official: { "222": { average: 312 }, "444": {} } }).events).toEqual({ "222": { single: null, ao5: null, month: null, official: 3120 } });
+  });
+});
+
+describe("shared sessions", () => {
+  const aAll = ["a", "b", "c"];
+  const shown = (sharing: Sharing, aOf = aAll) => aOf.filter((s) => isShared(sharing, s));
+
+  it("switches one, an event or all, and says what happens with new ones", () => {
+    const off = shareSessions(OPEN_PREFS, aAll, ["a", "b"], false);
+    expect(shown(off, [...aAll, "new"])).toEqual(["c", "new"]);
+    expect(shown(shareSessions(off, aAll, ["a"], true))).toEqual(["a", "c"]);
+    const none = shareAll(aAll, false);
+    expect(shown(none, [...aAll, "new"])).toEqual([]);
+    const one = shareSessions(none, aAll, ["b"], true);
+    expect(shown(one, [...aAll, "new"])).toEqual(["b"]);
+    expect(shown(shareSessions(one, aAll, ["b"], false))).toEqual([]);
+    expect(shown(shareAll(aAll, true), [...aAll, "new"])).toEqual([...aAll, "new"]);
+  });
+
+  it("changes only the new ones, and keeps the old list for older versions of the app", () => {
+    const off = shareSessions(OPEN_PREFS, aAll, ["a"], false);
+    const closed = shareNew(off, aAll, false);
+    expect(closed).toEqual({ aPrivate: ["a"], aShared: ["b", "c"] });
+    expect(shareNew(closed, [...aAll, "new"], true)).toEqual({ aPrivate: ["a", "new"], aShared: null });
+  });
+
+  it("never shares by accident when there are more sessions than the list takes", () => {
+    const aMany = Array.from({ length: N_SESSION_IDS_MAX + 20 }, (_, i) => `s${i}`);
+    const off = shareSessions(OPEN_PREFS, aMany, aMany.slice(1), false);
+    expect(shown(off, aMany)).toEqual(["s0"]);
+    expect(off.aPrivate).toHaveLength(N_SESSION_IDS_MAX);
   });
 });
 

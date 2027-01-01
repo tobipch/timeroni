@@ -63,6 +63,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
       { icon: "people", area: "timer", sName: "Friends", sText: "See who is online, what they solve and their PBs. Sign in with WCA, then tap the two people on the timer." },
       { icon: "battle", area: "timer", sName: "Race a friend", sText: "Challenge one friend or all, fair with times against your own mean. In the friends' menu, under Start a race." },
       { icon: "chart", area: "timer", sName: "Compare with friends", sText: "Single, ao5, last month and official, per event or side by side. In the friends' menu, under Ranking." },
+      { icon: "sliders", area: "timer", sName: "Choose what friends see", sText: "Share all sessions, one event or single ones. In the friends' menu, or in Settings under Friends." },
     ],
   },
   {

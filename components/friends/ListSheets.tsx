@@ -4,7 +4,7 @@ import { ChevronRightIcon, CloseIcon } from "@/components/Icons";
 import { Segmented } from "@/components/tools/RoomParts";
 import { S_FIELD, S_LINK } from "@/components/tools/play/parts";
 import { useBase } from "@/components/tools/play/useEventHistory";
-import type { AskKind, NumberKind } from "@/lib/friends/protocol";
+import { OPEN_PREFS, type AskKind, type NumberKind } from "@/lib/friends/protocol";
 import { M_KIND_NAME, stateText } from "@/lib/friends/view";
 import { listNames } from "@/lib/play/texts";
 import { A_TIMED_EVENTS } from "@/lib/scramble/events";
@@ -131,7 +131,7 @@ export function RankingSheet({ api }: { api: FriendsApi }) {
   const { now, name, nDp, request } = api;
   const [event, setEvent] = useState<string>(api.event ?? "333");
   const [kind, setKind] = useState<NumberKind>("ao5");
-  const mine = useOwnNumbers(now.prefs?.aPrivate ?? []);
+  const mine = useOwnNumbers(now.prefs ?? OPEN_PREFS);
   useEffect(() => {
     void request({ action: "ranking" });
   }, [request]);

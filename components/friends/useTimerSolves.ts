@@ -35,12 +35,11 @@ export function timedEvent(session: Session | null): EventId | null {
 
 /**
  * The solves of the timer screen: what the friends see of them (`doing`), and the PBs, also when a solve is changed or
- * deleted afterwards, wherever that happens. Nothing of a private session. `nVersion`: other solves were added (a race).
+ * deleted afterwards, wherever that happens. Nothing of a private session (`bPrivate`: the open one is). `nVersion`: other solves were added (a race).
  */
-export function useTimerSolves(onPbs: (sId: string, event: EventId, pbs: PbClaim[]) => void, aPrivate: readonly string[], nVersion: number): { onSolve: (solve: Solve) => void; doing: () => Omit<Doing, "room"> } {
+export function useTimerSolves(onPbs: (sId: string, event: EventId, pbs: PbClaim[]) => void, bPrivate: boolean, nVersion: number): { onSolve: (solve: Solve) => void; doing: () => Omit<Doing, "room"> } {
   const data = useData();
   const session = data.activeSession;
-  const bPrivate = session !== null && aPrivate.includes(session.id);
   const event = bPrivate ? null : timedEvent(session);
   const sSessionId = session?.id;
   const loaded = useEventHistory(event, { sSessionId }, nVersion);

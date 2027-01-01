@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { OPEN_PREFS, type FriendsState } from "@/lib/friends/protocol";
 import type { PgGame, PgMember, PgState } from "@/lib/play/protocol";
-import { consoleProblems, openTimer } from "./helpers";
+import { consoleProblems, createSession, openTimer } from "./helpers";
 
 /* The friends, a race and a full Battle royale with a faked server: they fit on small and wide screens and pass WCAG A/AA. */
 
@@ -258,9 +258,10 @@ for (const colorScheme of ["dark", "light"] as const) {
     await expect(page.getByTestId("friends-ranking").getByRole("listitem")).not.toHaveCount(1);
     await check("ranking");
     await back("Ranking");
-    await page.getByRole("button", { name: /^Your activity/ }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await expect(page.getByTestId("friends-sessions")).toBeVisible();
     await check("activity");
-    await back("Your activity");
+    await back("Friends settings");
     await page.getByTestId("friends-online").getByRole("button", { name: /^Christoph/ }).click();
     await expect(page.getByTestId("friends-person").getByRole("table")).toBeVisible();
     await check("person");
@@ -273,10 +274,10 @@ for (const colorScheme of ["dark", "light"] as const) {
     await expect(page.getByTestId("friends-ask")).toBeVisible({ timeout: 15_000 });
     await check("offer");
     show(() => ({ ...friends(), prefs: { ...OPEN_PREFS, hide: "on" } }));
-    await expect(page.getByRole("button", { name: "Your activity: Hidden" })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("button", { name: "Your activity: Hidden" }).click();
+    await expect(page.getByRole("button", { name: /^You are hidden/ })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /^You are hidden/ }).click();
     await check("hidden");
-    await back("Your activity");
+    await back("Friends settings");
     show(() => friends({ friends: [], prefs: null, feed: [] }));
     await expect(page.getByTestId("friends-first")).toBeVisible({ timeout: 15_000 });
     await check("first");
@@ -303,3 +304,55 @@ for (const colorScheme of ["dark", "light"] as const) {
     expect(aReport).toEqual([]);
   });
 }
+
+test("sessions are shared all at once, per event or one by one, also from the Settings tab", async ({ page }) => {
+  let prefs: unknown = OPEN_PREFS;
+  await openFriends(page, () => friends());
+  await page.unroute("**/api/friends");
+  await page.route("**/api/friends", (route) => {
+    const body = route.request().postDataJSON() as { action: string; prefs?: unknown };
+    if (body.action === "prefs") prefs = body.prefs;
+    return route.fulfill({ json: { ...friends({ feed: [] }), prefs } });
+  });
+  for (const [sName, sEvent] of [["Slow solves", "3x3"], ["Big cubes at home", "5x5"], ["One-handed", "OH"]] as const) await createSession(page, sName, "Standard", sEvent);
+  await page.goto("/settings");
+  await page.getByTestId("friends-row").scrollIntoViewIfNeeded();
+  await shot(page, "sessions-row");
+  await page.getByTestId("friends-row").click();
+  const elSheet = page.getByRole("dialog", { name: "Friends settings" });
+  const elPart = elSheet.getByTestId("friends-sessions");
+  const all = elPart.getByRole("checkbox", { name: "All sessions", exact: true });
+  const cubes = elPart.getByRole("checkbox", { name: "All 3x3 sessions" });
+  const fresh = elPart.getByRole("switch", { name: /^New sessions/ });
+  await expect(all).toBeChecked();
+
+  // One event.
+  await cubes.click();
+  await expect(cubes).not.toBeChecked();
+  await expect(all).toBeChecked({ indeterminate: true });
+  await elPart.getByRole("button", { name: /^3x3/ }).click();
+  await elPart.getByRole("switch", { name: "Slow solves" }).click();
+  await expect(cubes).toBeChecked({ indeterminate: true });
+  await fresh.scrollIntoViewIfNeeded();
+  await shot(page, "sessions-some");
+
+  // Everything: on, then off, the new ones too.
+  await all.click();
+  await expect(all).toBeChecked();
+  await all.click();
+  await expect(fresh).not.toBeChecked();
+  await expect(elPart.getByRole("switch", { name: "One-handed" })).not.toBeChecked();
+  await elPart.getByRole("switch", { name: "Slow solves" }).click();
+  await expect.poll(() => (prefs as { aShared: string[] }).aShared.length).toBe(1);
+  await elSheet.getByRole("button", { name: "Close" }).click();
+  await expect(elSheet).toHaveCount(0);
+  await expect(page.getByTestId("friends-menu")).toHaveCount(0);
+
+  // As the server has it after a reload.
+  await page.reload();
+  await page.getByTestId("friends-row").click();
+  await expect(cubes).toBeChecked({ indeterminate: true });
+  await expect(fresh).not.toBeChecked();
+  // The faked sync server always refuses.
+  expect(consoleProblems(page).filter((p) => !/sync/.test(p))).toEqual([]);
+});

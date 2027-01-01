@@ -334,8 +334,15 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   - **Menu** (`Menu`, `Pages`): challenges and invitations (only answered here), who is online (last ten times as bars, tall =
     slow; running timer or last time; "Join" when they wait in a room), PBs and messages of the last 30 days. Behind it: a person (values,
     "Try this scramble", comparison, solves of the week), all friends, ranking, invite, race. Pictures: `docs/images/friends/`.
-  - **Your activity**: nothing is shared before the first choice. Visible, hidden today or hidden; single switches (online, what is
-    solved, PBs, averages), private sessions, and hidden from one friend. The device does not send what is hidden, the server
+  - **Friends settings** (`ActivitySheet`): "Settings" at the top of the menu, or the Friends row in the Settings tab (user request
+    2027-01-01: the eye with "Visible" was not recognised as the way in). Hidden people see a line in the menu that says so.
+    Nothing is shared before the first choice. Visible, hidden today or hidden; single switches (online, what is
+    solved, PBs, averages), and hidden from one friend.
+  - **Shared sessions** (`lib/friends/sharing.ts`): one switch for all, one per event, and behind the event's name one per
+    session; the knob stands in the middle when only some are on. "New sessions" off keeps later ones private (`aShared`, the only
+    sessions shared; `aPrivate` is filled as well for older versions of the app); "All sessions" off turns it off, too. Until the
+    server has answered, nothing of a session is told.
+  - **What is kept where**: The device does not send what is hidden, the server
     does not keep it and checks again for everyone who asks. Messages are always seen by friends; in a race the others see its times.
   - **One poll for everything** (`useFriends`): 4 s while the menu is open or an answer is awaited, 15 s with friends online,
     60 s otherwise, 5 min without friends; not in a hidden page. Each request carries what the own timer does when it changed.

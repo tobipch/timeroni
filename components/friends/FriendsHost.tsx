@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useData } from "@/lib/data/client";
 import type { Solve } from "@/lib/db/schema";
 import type { AskKind, FriendRoom } from "@/lib/friends/protocol";
+import { isShared, type Sharing } from "@/lib/friends/sharing";
 import { closeFriends, connectFriends, getFriendsView, getServerFriendsView, openFriends, restorePanel, setFriendsView, S_WIDE, subscribeFriendsView } from "@/lib/friends/timerLink";
 import { shortNames, shownFeed } from "@/lib/friends/view";
 import type { PlayIdentity, PlayState } from "@/lib/play/client";
@@ -47,7 +48,7 @@ const isWide = () => matchMedia(S_WIDE).matches;
 /** The friends of a signed-in person: their line on the timer, the menu, and races on top of everything. */
 export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLinkDone: () => void }) {
   const router = useRouter();
-  const { bOpen, bPanel: bPanelOn, elSlot, room } = useSyncExternalStore(subscribeFriendsView, getFriendsView, getServerFriendsView);
+  const { bOpen, bSettings, bPanel: bPanelOn, elSlot, room } = useSyncExternalStore(subscribeFriendsView, getFriendsView, getServerFriendsView);
   const account = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
   const session = useData().activeSession;
   const nDp = usePrecision();
@@ -61,9 +62,11 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
   const isBusy = useCallback(() => raceBusyRef.current || !A_AT_REST.includes(phaseRef.current), []);
 
   const sendRef = useRef<(sId: string, event: EventId, pbs: PbClaim[]) => void>(() => undefined);
-  const [aPrivate, setPrivate] = useState<string[]>([]);
+  /** null = not known yet: nothing of a session is told before. */
+  const [sharing, setSharing] = useState<Sharing | null>(null);
+  const bPrivate = session !== null && !(sharing && isShared(sharing, session.id));
   const [nVersion, setVersion] = useState(0);
-  const timer = useTimerSolves((...args) => sendRef.current(...args), aPrivate, nVersion);
+  const timer = useTimerSolves((...args) => sendRef.current(...args), bPrivate, nVersion);
   const ownRoom: FriendRoom | null = race ? { kind: "race", code: race.state.code } : room;
   const friends = useFriends(
     () => ({ ...timer.doing(), room: ownRoom }),
@@ -73,9 +76,9 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
   const [nPbs, setPbs] = useState(0);
   useNumbersUpload(now, send, isBusy, nPbs);
 
-  // The sessions that stay private, as the server has them.
-  const sPrivate = now?.prefs?.aPrivate.join() ?? "";
-  if (aPrivate.join() !== sPrivate) setPrivate(sPrivate ? sPrivate.split(",") : []);
+  // The shared sessions, as the server has them.
+  const next = now?.prefs ? { aPrivate: now.prefs.aPrivate, aShared: now.prefs.aShared } : null;
+  if (JSON.stringify(sharing) !== JSON.stringify(next)) setSharing(next);
 
   const ownIds = useRef(new Set<string>());
   useEffect(() => {
@@ -122,7 +125,7 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
   }, [bPanel]);
 
   const [aPages, setPages] = useState<Page[]>([]);
-  const aOpenPages: Page[] = sLink ? [{ id: "link", sCode: sLink }] : aPages;
+  const aOpenPages: Page[] = sLink ? [{ id: "link", sCode: sLink }] : bSettings && now?.prefs ? [{ id: "activity" }] : aPages;
   const [said, setSaid] = useState<{ sText: string; bLineOnly?: boolean } | null>(null);
   useEffect(() => {
     if (!said) return;
@@ -149,6 +152,12 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
   const ask = now?.asksIn[0];
   const notice = useNotice(now ? aFeed : null, now?.sMe ?? "", !bTimer || race !== null || ask !== undefined, bMenu, isBusy);
 
+  const closeSettings = () => setFriendsView({ bSettings: false });
+  const closeMenu = () => {
+    if (!bSettings) return closeFriends();
+    // The menu gives way to the settings once they are known: its own close event must not close them.
+    if (!now?.prefs) closeSettings();
+  };
   const closeAll = () => {
     setPages([]);
     setFriendsView({ bOpen: false });
@@ -194,7 +203,7 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
     nDp,
     isBusy,
     open: (page) => setPages((a) => [...a, page]),
-    back: () => (sLink ? onLinkDone() : setPages((a) => a.slice(0, -1))),
+    back: () => (sLink ? onLinkDone() : bSettings ? closeSettings() : setPages((a) => a.slice(0, -1))),
     openMenu: openFriends,
     setPrefs: friends.setPrefs,
     tryScramble: (sScramble) => {
@@ -254,7 +263,7 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
           </FriendsBar>,
           elSlot,
         )}
-      <MenuFrame api={api} problem={friends.problem} bPanel={bPanel} bOpen={bOpen} sEntered={sEntered} sSaid={sAnswer} onClose={closeFriends} />
+      <MenuFrame api={api} problem={friends.problem} bPanel={bPanel} bOpen={bOpen || (bSettings && !now?.prefs)} sEntered={sEntered} sSaid={sAnswer} onClose={closeMenu} />
       <Pages api={api} aPages={aOpenPages} sEntered={sEntered} sOwnName={sOwnName} sSaid={sAnswer} />
     </>
   );

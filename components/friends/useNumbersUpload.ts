@@ -1,6 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import { getDataStore } from "@/lib/data/client";
+import type { Sharing } from "@/lib/friends/sharing";
 import { isHidden, type FriendsNow } from "@/lib/friends/view";
 import { useRecords } from "@/lib/records/client";
 import { readNumbers } from "./ownNumbers";
@@ -38,7 +39,8 @@ export function useNumbersUpload(now: FriendsNow | null, send: FriendsHook["send
   const records = useRecords();
   const prefs = now?.prefs ?? null;
   const bWanted = now !== null && now.friends.length > 0 && prefs !== null && prefs.bNumbers && !isHidden(prefs, now.nNow);
-  const sFor = bWanted ? `${now.sMe},${prefs.aPrivate.join()}` : "";
+  const sSharing = bWanted ? JSON.stringify({ aPrivate: prefs.aPrivate, aShared: prefs.aShared }) : "";
+  const sFor = bWanted ? `${now.sMe},${sSharing}` : "";
   useEffect(() => {
     if (!bWanted) {
       // Turned on again: sent again at once (the server forgot them).
@@ -58,7 +60,7 @@ export function useNumbersUpload(now: FriendsNow | null, send: FriendsHook["send
       if (Date.now() - nAt < N_EVERY_MS) return plan(N_EVERY_MS - (Date.now() - nAt));
       nSent = Date.now();
       try {
-        send({ action: "numbers", numbers: await readNumbers(sFor.split(",").slice(1), records) });
+        send({ action: "numbers", numbers: await readNumbers(JSON.parse(sSharing) as Sharing, records) });
         localStorage.setItem(S_KEY, `${nSent}|${sFor}`);
       } catch (cause: unknown) {
         getDataStore().logError("Friends numbers", String(cause));
@@ -67,5 +69,5 @@ export function useNumbersUpload(now: FriendsNow | null, send: FriendsHook["send
     };
     plan(N_DELAY_MS);
     return () => window.clearTimeout(nTimeout);
-  }, [bWanted, sFor, send, isBusy, records, nPbs]);
+  }, [bWanted, sFor, sSharing, send, isBusy, records, nPbs]);
 }

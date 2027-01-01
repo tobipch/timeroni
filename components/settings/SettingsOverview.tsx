@@ -1,10 +1,12 @@
 "use client";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { BluetoothIcon, BubbleIcon, ChevronRightIcon, CloudUpIcon, ContrastIcon, DownloadIcon, InfoCircleIcon, MegaphoneIcon, PlayCardIcon, SlidersIcon, StackmatIcon } from "@/components/Icons";
+import { BluetoothIcon, BubbleIcon, ChevronRightIcon, CloudUpIcon, ContrastIcon, DownloadIcon, InfoCircleIcon, MegaphoneIcon, PeopleIcon, PlayCardIcon, SlidersIcon, StackmatIcon } from "@/components/Icons";
 import { FeedbackSheet } from "@/components/feedback/FeedbackSheet";
+import { useFriendsOn } from "@/components/friends/useFriendsOn";
 import { InstallGuide } from "@/components/shell/InstallGuide";
 import { useUnseenUpdate } from "@/components/updates/useUnseenUpdate";
 import { useInstallState, useInstallTarget } from "@/components/shell/InstallHint";
+import { openFriendsSettings } from "@/lib/friends/timerLink";
 import { promptInstall } from "@/lib/platform/install";
 import { getAccount, getServerAccount, getServerSyncStatus, getSyncStatus, subscribeAccount, subscribeSyncStatus } from "@/lib/sync/client";
 import type { SyncStatus } from "@/lib/sync/engine";
@@ -117,9 +119,10 @@ function FeedbackRow() {
 const S_LIST = "overflow-hidden rounded-[14px] bg-surface";
 const S_ROW = "min-h-[54px] py-2.5 text-[17px]";
 
-/** Top level of Settings (CubeTime's groups as a list): account row, General / Appearance / Bluetooth, Updates / Tutorials, Send Feedback, About. */
+/** Top level of Settings (CubeTime's groups as a list): account row, General / Appearance / Bluetooth / Stackmat / Friends (signed in), Updates / Tutorials, Send Feedback, About. */
 export function SettingsOverview() {
   const bUnseen = useUnseenUpdate();
+  const bFriends = useFriendsOn();
   return (
     <nav aria-label="Settings groups" className="flex flex-col gap-6" data-testid="settings-groups">
       <InstallRow />
@@ -139,6 +142,15 @@ export function SettingsOverview() {
         <Row group="stackmat" sClassName={S_ROW} icon={<Square sBg="bg-[#1f7a5c]"><StackmatIcon /></Square>}>
           Stackmat
         </Row>
+        {bFriends && (
+          <button type="button" className={`flex w-full items-center gap-3.5 px-4 text-left ${S_ROW}`} data-testid="friends-row" onClick={openFriendsSettings}>
+            <Square sBg="bg-[#17788a]">
+              <PeopleIcon />
+            </Square>
+            <span className="min-w-0 flex-1">Friends</span>
+            <ChevronRightIcon className="shrink-0 text-muted" />
+          </button>
+        )}
       </div>
       <div className={`${S_LIST} divide-y divide-surface-2`}>
         <Row group="updates" sClassName={S_ROW} icon={<Square sBg="bg-[#b8345a]"><MegaphoneIcon /></Square>} sTestId="updates-row">

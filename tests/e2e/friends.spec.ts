@@ -137,7 +137,7 @@ test("friends see solves and PBs, write, hide, and race each other", async ({ br
 
   // Anna hides: Ben only sees her name, and she still sees him.
   await openMenu(a);
-  await a.getByRole("button", { name: "Your activity: Visible" }).click();
+  await a.getByRole("button", { name: "Settings", exact: true }).click();
   await a.getByRole("button", { name: "Hidden", exact: true }).click();
   await expect(a.getByTestId("friends-activity")).toContainText("They see only your name");
   await shot(a, "friends-hidden");
@@ -145,7 +145,7 @@ test("friends see solves and PBs, write, hide, and race each other", async ({ br
   await expect(b.getByTestId("friends-menu")).toContainText("Nobody is online right now");
   await expect(b.getByTestId("play-feed")).not.toContainText("12.34");
   await a.getByRole("button", { name: "Visible", exact: true }).click();
-  await a.getByRole("dialog", { name: "Your activity" }).getByRole("button", { name: "Close" }).click();
+  await a.getByRole("dialog", { name: "Friends settings" }).getByRole("button", { name: "Close" }).click();
   await expect(b.getByTestId("friends-online")).toContainText("Anna");
 
   // A race without a limit, fair by the own mean. Ben has too few solves, so he types his usual time.

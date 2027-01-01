@@ -1,5 +1,5 @@
 "use client";
-import { CloseIcon } from "@/components/Icons";
+import { ChevronRightIcon, CloseIcon } from "@/components/Icons";
 import { Feed } from "@/components/tools/play/Feed";
 import { RunningTime, S_LINK } from "@/components/tools/play/parts";
 import type { Ask, Friend } from "@/lib/friends/protocol";
@@ -117,6 +117,14 @@ export function Menu({ api, sEntered }: { api: FriendsApi; sEntered: string | nu
           Start a race
         </button>
       </div>
+      {isHidden(now.prefs, now.nNow) && (
+        <button type="button" className="flex min-h-11 w-full shrink-0 items-center justify-between gap-2 rounded-xl border border-muted/30 px-3.5 py-2 text-left text-[15px]" onClick={() => open({ id: "activity" })}>
+          <span>
+            <b className="font-semibold">You are hidden.</b> <span className="text-muted">Friends see only your name.</span>
+          </span>
+          <ChevronRightIcon className="shrink-0 text-muted" />
+        </button>
+      )}
       {ask && <AskCard ask={ask} api={api} />}
       <AskedCard api={api} sEntered={sEntered} />
       {bFriends ? (

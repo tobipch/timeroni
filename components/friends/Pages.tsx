@@ -9,7 +9,7 @@ import { LinkSheet } from "./LinkSheet";
 import { AddSheet, AllSheet, InviteSheet, RankingSheet } from "./ListSheets";
 import { PersonSheet } from "./PersonSheet";
 
-const M_TITLE: Record<Exclude<Page["id"], "person">, string> = { race: "Start a race", all: "All friends", add: "Add a friend", ranking: "Ranking", activity: "Your activity", invite: "Invite friends", link: "Friends" };
+const M_TITLE: Record<Exclude<Page["id"], "person">, string> = { race: "Start a race", all: "All friends", add: "Add a friend", ranking: "Ranking", activity: "Friends settings", invite: "Invite friends", link: "Friends" };
 
 interface Props {
   /** null = nothing known yet. */
