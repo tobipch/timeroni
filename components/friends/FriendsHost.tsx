@@ -119,6 +119,7 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
 
   const bPanel = bWide && bTimer && bPanelOn && !race;
   const bMenu = (bOpen || bPanel) && !race;
+  useEffect(() => setWatching(bMenu), [bMenu, setWatching]);
   useEffect(() => {
     if (!bPanel) return;
     document.documentElement.dataset.friendsPanel = "";
@@ -129,8 +130,6 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
 
   const [aPages, setPages] = useState<Page[]>([]);
   const aOpenPages: Page[] = sLink ? [{ id: "link", sCode: sLink }] : bSettings && now?.prefs ? [{ id: "activity" }] : aPages;
-  const watch = !bMenu ? "" : bPanel && aOpenPages.length === 0 ? "panel" : "menu";
-  useEffect(() => setWatching(watch), [watch, setWatching]);
   const [said, setSaid] = useState<{ sText: string; bLineOnly?: boolean } | null>(null);
   useEffect(() => {
     if (!said) return;

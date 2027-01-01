@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { callFriends, type FriendsProblem } from "@/lib/friends/client";
 import { cleanDoing, type Doing, type FriendPrefs, type FriendsRequest, type FriendsState } from "@/lib/friends/protocol";
-import { isHidden, lastEntry, mergeFriends, N_QUIET_MS, pollMs, type FriendsNow, type Watch } from "@/lib/friends/view";
+import { isHidden, lastEntry, mergeFriends, N_QUIET_MS, pollMs, type FriendsNow } from "@/lib/friends/view";
 import { noteInput, quietMs, watchInput } from "@/lib/platform/lastInput";
 
 type Distribute<T, K extends string> = T extends unknown ? Omit<T, K> : never;
@@ -25,7 +25,7 @@ export function useFriends(getDoing: () => Doing, bRunning: () => boolean) {
   const [now, setNow] = useState<FriendsNow | null>(null);
   const [problem, setProblem] = useState<FriendsProblem | null>(null);
   const pausedRef = useRef(false);
-  const watchRef = useRef<Watch>("");
+  const watchingRef = useRef(false);
   const goneRef = useRef(false);
   /** What the server knows of the own timer. */
   const toldRef = useRef("");
@@ -56,7 +56,7 @@ export function useFriends(getDoing: () => Doing, bRunning: () => boolean) {
         nSince: nowRef.current && !bFresh ? lastEntry(nowRef.current) : 0,
         ...(!bHidden && sDoing !== toldRef.current ? { doing } : {}),
         bRunning: !bHidden && runningRef.current(),
-        bWatch: watchRef.current !== "" && quietMs() < N_QUIET_MS,
+        bWatch: watchingRef.current && quietMs() < N_QUIET_MS,
       } as FriendsRequest);
       if (goneRef.current) return { bOk: false, code: "offline" };
       if (result.bOk) {
@@ -85,7 +85,7 @@ export function useFriends(getDoing: () => Doing, bRunning: () => boolean) {
       window.clearTimeout(nTimeout);
       nTimeout = window.setTimeout(() => void tick(), nMs);
     };
-    const normal = () => pollMs(nowRef.current, { watch: watchRef.current, bRunning: runningRef.current(), nQuietMs: quietMs() });
+    const normal = () => pollMs(nowRef.current, { bWatching: watchingRef.current, bRunning: runningRef.current(), nQuietMs: quietMs() });
     async function tick() {
       if (bBusy || goneRef.current || document.visibilityState === "hidden") return;
       bBusy = true;
@@ -163,10 +163,10 @@ export function useFriends(getDoing: () => Doing, bRunning: () => boolean) {
     [show],
   );
   /** The menu is open: quicker, and the newest right away. */
-  const setWatching = useCallback((watch: Watch) => {
-    if (watchRef.current === watch) return;
-    watchRef.current = watch;
-    replanRef.current(watch ? 0 : undefined);
+  const setWatching = useCallback((bWatching: boolean) => {
+    if (watchingRef.current === bWatching) return;
+    watchingRef.current = bWatching;
+    replanRef.current(bWatching ? 0 : undefined);
   }, []);
   /**
    * The own timer started or ended, or there is a new time (after nMs). Told at once when a friend looks at their menu

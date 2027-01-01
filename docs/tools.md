@@ -362,8 +362,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   - **What is kept where**: The device does not send what is hidden, the server
     does not keep it and checks again for everyone who asks. In a race the others see its times.
   - **One poll for everything** (`useFriends`, `pollMs` in `lib/friends/view.ts`). As few requests as possible, so the hosting's
-    free plan lasts (user request 2027-01-01, docs/sync.md "Requests and the free plan"): 4 s with the menu open (8 s for the panel that
-    stands beside the timer) while something moved in the last minute, else 10 s, 20 s with nobody online. An answer awaited: 4 s in the first
+    free plan lasts (user request 2027-01-01, docs/sync.md "Requests and the free plan"): 4 s with the menu open while something moved in the last minute, else 10 s, 20 s with nobody online. An answer awaited: 4 s in the first
     minute, then 10 s. Menu closed: 20 s with friends online, 60 s otherwise, 5 min without friends. During an own attempt 60 s (answers
     are not shown then). Nobody touched the page for 10 min: 60 s, for 30 min: 5 min (offline for the others); the first touch asks at once.
     Nothing in a hidden page. Start and stop of the own timer are told at once only while a friend has the menu open (`bWatched`, column

@@ -123,10 +123,9 @@ const whatMoves = ({ friends, asksIn, asksOut, chats, aRequests }: Omit<FriendsS
 /** Number of the newest entry the server knows. */
 export const lastEntry = (now: Pick<FriendsNow, "feed">): number => Math.floor(now.feed.at(-1)?.n ?? 0);
 
-export type Watch = "" | "panel" | "menu";
 export interface PollNeeds {
-  /** The menu is open; "panel" = it only stands beside the timer on a wide screen, often for hours. */
-  watch: Watch;
+  /** The menu is open. */
+  bWatching: boolean;
   /** The own timer runs: answers are not shown before its end. */
   bRunning: boolean;
   /** Since somebody last touched this page. */
@@ -142,7 +141,7 @@ const N_LIVELY_MS = 60_000;
  * Time between two requests. Every request counts for the hosting's free plan (docs/tools.md), so quick only while
  * somebody looks at something that moves.
  */
-export function pollMs(now: FriendsNow | null, { watch, bRunning, nQuietMs }: PollNeeds): number {
+export function pollMs(now: FriendsNow | null, { bWatching, bRunning, nQuietMs }: PollNeeds): number {
   // Away for long: this person goes offline for the others, as with the app closed.
   if (nQuietMs >= N_AWAY_MS) return 300_000;
   if (!now) return 15_000;
@@ -152,6 +151,6 @@ export function pollMs(now: FriendsNow | null, { watch, bRunning, nQuietMs }: Po
   const aOut = now.asksOut.filter((a) => a.answer === "");
   if (aOut.length > 0 || now.asksIn.length > 0) return aOut.some((a) => now.nNow - a.at < N_LIVELY_MS) ? 4000 : 10_000;
   const bOnline = now.friends.some((f) => f.bOnline);
-  if (watch) return now.nAnsweredAt - now.nChangedAt < N_LIVELY_MS ? (watch === "menu" ? 4000 : 8000) : bOnline ? 10_000 : 20_000;
+  if (bWatching) return now.nAnsweredAt - now.nChangedAt < N_LIVELY_MS ? 4000 : bOnline ? 10_000 : 20_000;
   return bOnline ? 20_000 : nRest;
 }
