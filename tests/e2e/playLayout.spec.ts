@@ -353,6 +353,6 @@ test("sessions are shared all at once, per event or one by one, also from the Se
   await page.getByTestId("friends-row").click();
   await expect(cubes).toBeChecked({ indeterminate: true });
   await expect(fresh).not.toBeChecked();
-  // The faked sync server always refuses.
-  expect(consoleProblems(page).filter((p) => !/sync/.test(p))).toEqual([]);
+  // The faked sync server always refuses, and this file blocks the service worker (WebKit logs that).
+  expect(consoleProblems(page).filter((p) => !/sync|service worker/i.test(p))).toEqual([]);
 });
