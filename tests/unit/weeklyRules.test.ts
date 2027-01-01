@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { A_EVENTS } from "@/lib/scramble/events";
-import { A_WEEKLY_EVENTS, attemptText, entryValue, isoWeekNumber, isUnrealistic, isWeek, N_FIRST_WEEK, rankEntries, shiftWeek, timeLeftText, valueText, weekDatesText, weekEndMs, weeklyFormat, weekOf, weekStartMs, type WeeklyResult } from "@/lib/weekly/rules";
+import { A_WEEKLY_EVENTS, attemptText, attemptTexts, entryValue, isoWeekNumber, isUnrealistic, isWeek, N_FIRST_WEEK, rankEntries, shiftWeek, timeLeftText, valueText, weekDatesText, weekEndMs, weeklyFormat, weekOf, weekStartMs, type WeeklyResult } from "@/lib/weekly/rules";
 
 const t = (nTimeMs: number, penalty: WeeklyResult["penalty"] = "none"): WeeklyResult => ({ nTimeMs, penalty });
 const multi = (nSolved: number, nCubes: number, nTimeMs = 600_000): WeeklyResult => ({ nTimeMs, penalty: "none", nSolved, nCubes });
@@ -35,7 +35,7 @@ describe("results", () => {
   it("covers all WCA events and FTO, with the WCA's formats", () => {
     expect([...A_WEEKLY_EVENTS].sort()).toEqual(A_EVENTS.map((e) => e.id).filter((id) => id !== "relay").sort());
     const M_names = Object.fromEntries(A_WEEKLY_EVENTS.map((e) => [e, weeklyFormat(e).sName]));
-    expect(M_names).toMatchObject({ "333": "Average of 5", "333bf": "Average of 5", "666": "Mean of 3", "333fm": "Mean of 3", "444bf": "Best of 3", "333mbf": "One attempt", fto: "Average of 5" });
+    expect(M_names).toMatchObject({ "333": "Average of 5", "333bf": "Best of 5", "666": "Mean of 3", "333fm": "Mean of 3", "444bf": "Best of 3", "333mbf": "One attempt", fto: "Average of 5" });
   });
 
   it("computes averages from hundredths, with penalties and DNFs", () => {
@@ -47,6 +47,9 @@ describe("results", () => {
     expect(entryValue("333", [t(10_000), t(11_000), t(12_000)]).nValue).toBeNull();
     expect(entryValue("666", [t(100_000), t(110_000), t(120_000)]).nValue).toBe(11_000);
     expect(entryValue("444bf", [t(0, "dnf"), t(300_000), t(0, "dnf")])).toEqual({ nValue: 30_000, nBest: 30_000 });
+    // One success is enough in the blind events.
+    expect(entryValue("333bf", [t(0, "dnf"), t(40_000), t(0, "dnf"), t(30_000), t(0, "dnf")])).toEqual({ nValue: 3000, nBest: 3000 });
+    expect(attemptTexts("333bf", [t(50_000), t(40_000), t(0, "dnf"), t(30_000), t(35_000)])).toEqual(["50.00", "40.00", "DNF", "30.00", "35.00"]);
     expect(entryValue("333fm", [t(28_000), t(29_000), t(30_000)])).toEqual({ nValue: 2900, nBest: 28 });
   });
 

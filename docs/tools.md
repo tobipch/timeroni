@@ -504,7 +504,8 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   `lib/weekly/`, `lib/server/weekly.ts`): the same scrambles for everyone from Monday 00:00 to Sunday 24:00 UTC, all 17
   WCA events and FTO, only for people signed in with WCA. Wide accent tile above the groups of the Tools list ("4 days
   left, 1 of 18 done"; no request from the list itself, the count is kept on the device).
-  - Formats: average of 5, mean of 3 (6x6, 7x7, FMC), best of 3 (4BLD, 5BLD), one attempt (MultiBLD, 2-60 cubes chosen
+  - Formats: average of 5, mean of 3 (6x6, 7x7, FMC), best of 3 (4BLD, 5BLD), best of 5 (3BLD; user request 2027-01-01, as in the
+    WCA regulations of January 2027; before, an average of 5), one attempt (MultiBLD, 2-60 cubes chosen
     first). Values in the WCA's units (`lib/records`); ranked by result, then best single; equal ones share a place.
   - Event page (user decision 2026-12-23: no separate solve page, no "ranking is hidden" card): own solves on top, the
     timer below, after the last solve the ranking in its place. A tap on a person shows their single solves (best and
