@@ -10,8 +10,8 @@ test.afterEach(async ({ page }) => {
 
 const STATS = {
   nGeneratedAt: Date.UTC(2026, 11, 6, 12),
-  accounts: { nTotal: 1234, nWithData: 1000, nNew7: 12, nNew30: 40, nActive1: 55, nActive7: 210, nActive30: 480 },
-  data: { nSolves: 2_500_000, nDeletedSolves: 3000, nSessions: 4200, nSolves1: 9_400, nSolves7: 81_000 },
+  accounts: { nTotal: 1234, nWithData: 1000, nNew1: 3, nNew7: 12, nNew30: 40, nActive1: 55, nActive7: 210, nActive30: 480 },
+  data: { nSolves: 2_500_000, nDeletedSolves: 3000, nSessions: 4200, nSolves1: 9_400, nSolves7: 81_000, nSolves30: 310_000 },
   trend: { nStart: Date.UTC(2026, 10, 29), aAccounts: [1, 5, 9, 9, 14, 15, 16, 16], aSolves: [120, 900, 2400, 4100, 7300, 9000, 12_500, 14_200], nSolvesBefore: 40_000 },
   storage: { nDatabaseBytes: 850_000_000, nSyncBytes: 830_000_000, nLimitBytes: 1e9 },
   rooms: { nPrestigeRooms: 2, nPrestigePlayers: 7, nBattleRooms: 1, nBattlePlayers: 2 },
@@ -28,25 +28,42 @@ const STATS = {
       { sCounter: "save_failed", n7: 2, nBefore: 0 },
       { sCounter: "deleted_fast", n7: 11, nBefore: 10 },
     ],
-    aErrors: [{ sArea: "sync", nCode: 42, n7: 12, nBefore: 3, sFirstVersion: "2026-12-20 abc1234", aWhere: ["Safari, iOS"] }],
+    aErrors: [
+      { sArea: "sync", nCode: 42, n7: 12, nBefore: 3, sFirstVersion: "2026-12-20 abc1234", aWhere: ["Safari, iOS"] },
+      { sArea: "pwa", nCode: 7, n7: 4, nBefore: 5, sFirstVersion: "2026-12-10 abc1234", aWhere: ["Firefox, Android"] },
+    ],
   },
   limit: { nRecordLimit: 500_000, aAccounts: [{ sWcaId: "2016ABCD01", sName: "Heavy User", nRecords: 500_000 }, { sWcaId: null, sName: "Near", nRecords: 460_000 }] },
 };
 
-test("admin page: link in the account card for admins, basic numbers, storage meter", async ({ page }) => {
+const RESULT = { nWeek: 20261228, event: "333", sUserId: "a", sName: "Fast One", sWcaId: null, status: "review", sValue: "5.91", aAttempts: ["5.62"], sOfficial: null, sUsual: "10.02" };
+
+test("admin page: link in the account card for admins, four tabs with their numbers", async ({ page }) => {
   await page.route("**/api/account", (route) => route.fulfill({ json: { bConfigured: true, user: { id: "1", name: "Admin", image: null, wcaId: "2016ABCD01", bAdmin: true } } }));
   await page.route("**/api/sync", (route) => route.fulfill({ json: { v: 2, rejected: [], records: [], nRev: 0, bMore: false, nInvalid: 0 } }));
   await page.route("**/api/admin", (route) => route.fulfill({ json: STATS }));
-  await page.route("**/api/admin/weekly", (route) => route.fulfill({ json: { aItems: [] } }));
+  await page.route("**/api/admin/weekly", (route) => route.fulfill({ json: { aItems: [RESULT, { ...RESULT, sUserId: "b", sName: "Gone One", status: "removed" }] } }));
   await page.route("**/api/admin/feedback", (route) => route.fulfill({ json: { nOpen: 0, nArchived: 0, aItems: [] } }));
   await page.goto("/settings#sync");
   await page.getByRole("link", { name: "Admin" }).click();
   await expect(page.getByRole("heading", { name: "Admin" })).toBeVisible();
+  const tabs = page.getByRole("group", { name: "Section" });
+  // Inbox: what waits for a decision (1 result, 2 accounts at the limit); removed results are folded.
+  await expect(tabs.getByRole("button", { name: "Inbox 3" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("admin-limit")).toContainText("Heavy User (2016ABCD01): 500,000 of 500,000 records, limit reached");
+  await expect(page.getByTestId("admin-limit")).toContainText("Near: 460,000 of 500,000 records");
+  const weekly = page.getByTestId("admin-weekly");
+  await expect(weekly.getByText("Fast One")).toBeVisible();
+  await expect(weekly.getByText("Gone One")).toBeHidden();
+  await weekly.getByText("Removed results (1)").click();
+  await expect(weekly.getByRole("button", { name: "Put back" })).toBeVisible();
+  await tabs.getByRole("button", { name: "Usage" }).click();
+  await expect(weekly).toBeHidden();
   await expect(page.getByTestId("admin-accounts")).toContainText("1,234");
-  await expect(page.getByTestId("admin-active-7")).toContainText("210");
+  await expect(page.getByTestId("admin-active").getByRole("cell")).toHaveText(["55", "210", "480"]);
+  await expect(page.getByTestId("admin-new").getByRole("cell")).toHaveText(["3", "12", "40"]);
+  await expect(page.getByTestId("admin-solves-done").getByRole("cell")).toHaveText(["9,400", "81,000", "310,000"]);
   await expect(page.getByTestId("admin-solves")).toContainText("2,500,000");
-  await expect(page.getByTestId("admin-solves-1")).toContainText("9,400");
-  await expect(page.getByTestId("admin-solves-7")).toContainText("81,000");
   // Trends: the total today; a tap or the mouse on the line shows that day.
   await expect(page.getByTestId("admin-trend-accounts").getByRole("status")).toHaveText("16");
   const solveTrend = page.getByTestId("admin-trend-solves");
@@ -55,24 +72,28 @@ test("admin page: link in the account card for admins, basic numbers, storage me
   await chart.scrollIntoViewIfNeeded();
   await chart.hover({ position: { x: 1, y: 40 } });
   await expect(solveTrend.getByRole("status")).toHaveText("120 (+120)");
+  await expect(page.getByTestId("admin-signal-visit")).toContainText("400");
+  // Problems: rising ones are marked, normal changes are not and are folded.
+  await tabs.getByRole("button", { name: "Problems 2" }).click();
+  await expect(page.getByTestId("admin-error").first()).toContainText("sync #0042");
+  await expect(page.getByTestId("admin-error").first()).toContainText("since 2026-12-20 abc1234; Safari, iOS");
+  await expect(page.getByTestId("admin-error").first().locator("[data-rising]")).toContainText("12");
+  await expect(page.getByText("pwa #0007")).toBeHidden();
+  await page.getByText("Other errors (1)").click();
+  await expect(page.getByText("pwa #0007")).toBeVisible();
+  await expect(page.getByTestId("admin-signal-save_failed").locator("[data-rising]")).toHaveCount(1);
+  await expect(page.getByTestId("admin-signal-deleted_fast").locator("[data-rising]")).toHaveCount(0);
+  await tabs.getByRole("button", { name: "System" }).click();
   await expect(page.getByTestId("admin-db-size")).toContainText("850.0 MB");
   await expect(page.getByTestId("admin-db-size")).toContainText("85.0 % of 1.00 GB");
   await expect(page.getByRole("meter", { name: "Database storage used" })).toHaveAttribute("aria-valuenow", "85");
-  await expect(page.getByTestId("admin-limit")).toContainText("Heavy User (2016ABCD01): 500,000 of 500,000 records, limit reached");
-  await expect(page.getByTestId("admin-limit")).toContainText("Near: 460,000 of 500,000 records");
-  // Problems: rising ones are marked, normal changes are not.
-  await expect(page.getByTestId("admin-error")).toContainText("sync #0042");
-  await expect(page.getByTestId("admin-error")).toContainText("since 2026-12-20 abc1234; Safari, iOS");
-  await expect(page.getByTestId("admin-error").locator("[data-rising]")).toContainText("12");
-  await expect(page.getByTestId("admin-signal-save_failed").locator("[data-rising]")).toHaveCount(1);
-  await expect(page.getByTestId("admin-signal-deleted_fast").locator("[data-rising]")).toHaveCount(0);
-  await expect(page.getByTestId("admin-signal-visit")).toContainText("400");
   // Speed of real visits: p75 with a rating per value.
   await expect(page.getByTestId("admin-vitals-lcp")).toContainText("1.20 s");
   await expect(page.getByTestId("admin-vitals-inp").getByLabel("240 ms, needs improvement")).toBeVisible();
   await expect(page.getByTestId("admin-vitals-scramble").getByLabel("3.10 s, poor")).toBeVisible();
   await expect(page.getByTestId("admin-vitals-cls")).toContainText("0.020");
-  await expect(page.getByTestId("admin-vitals")).toContainText("10k-49k");
+  await page.getByText("By device, page and session size").click();
+  await expect(page.getByText("10k-49k")).toBeVisible();
 });
 
 test("problems of a visit are sent as counts when the page is hidden", async ({ page }) => {

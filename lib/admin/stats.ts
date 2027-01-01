@@ -8,6 +8,7 @@ export const adminStatsSchema = z.object({
   accounts: z.object({
     nTotal: z.number(),
     nWithData: z.number(),
+    nNew1: z.number(),
     nNew7: z.number(),
     nNew30: z.number(),
     nActive1: z.number(),
@@ -21,6 +22,7 @@ export const adminStatsSchema = z.object({
     /** By the time of the solve, not of its upload (imports of old solves do not count). */
     nSolves1: z.number(),
     nSolves7: z.number(),
+    nSolves30: z.number(),
   }),
   /** Running totals at the end of each UTC day since the release; the last entry is today. */
   trend: z.object({
@@ -41,11 +43,11 @@ export const adminStatsSchema = z.object({
     nBattleRooms: z.number(),
     nBattlePlayers: z.number(),
   }),
-  /** Accounts at or near the sync record limit (from 90 %), most records first: shown by name to judge them one by one. */
   /** Speed of real visits (speed proposal V7). */
   vitals: vitalsStatsSchema,
   /** Errors and friction of real visits. */
   signals: signalsStatsSchema,
+  /** Accounts at or near the sync record limit (from 90 %), most records first: shown by name to judge them one by one. */
   limit: z.object({
     nRecordLimit: z.number(),
     aAccounts: z.array(z.object({ sWcaId: z.nullable(z.string()), sName: z.string(), nRecords: z.number() })),

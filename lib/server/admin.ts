@@ -46,10 +46,10 @@ function runningTotals(aRows: readonly { nDay: number; nCount: number }[], nDays
 }
 
 /**
- * Accounts and solves over time since the release, and the solves of the last 24 hours and 7 days. A solve counts
+ * Accounts and solves over time since the release, and the solves of the last 24 hours, 7 and 30 days. A solve counts
  * at the time it was done: updated_at minus the compact format's `d` (or createdAt in old full-object rows).
  */
-async function activity(db: Db, nNow: number): Promise<{ trend: AdminStats["trend"]; nSolves1: number; nSolves7: number }> {
+async function activity(db: Db, nNow: number): Promise<{ trend: AdminStats["trend"]; nSolves1: number; nSolves7: number; nSolves30: number }> {
   const u = schema.users;
   const r = schema.syncRecords;
   const nDays = Math.max(1, Math.floor((nNow - N_RELEASE_MS) / N_DAY_MS) + 1);
@@ -70,10 +70,11 @@ async function activity(db: Db, nNow: number): Promise<{ trend: AdminStats["tren
         nCount: sql<number>`count(*)`,
         nLast1: sql<number>`count(case when ${solves.at} between ${nNow - N_DAY_MS} and ${nNow} then 1 end)`,
         nLast7: sql<number>`count(case when ${solves.at} between ${nNow - 7 * N_DAY_MS} and ${nNow} then 1 end)`,
+        nLast30: sql<number>`count(case when ${solves.at} between ${nNow - 30 * N_DAY_MS} and ${nNow} then 1 end)`,
       })
       .from(solves)
       .groupBy(solveDay)
-  ).map((row) => ({ nDay: num(row.nDay), nCount: num(row.nCount), nLast1: num(row.nLast1), nLast7: num(row.nLast7) }));
+  ).map((row) => ({ nDay: num(row.nDay), nCount: num(row.nCount), nLast1: num(row.nLast1), nLast7: num(row.nLast7), nLast30: num(row.nLast30) }));
   return {
     trend: {
       nStart: N_RELEASE_MS,
@@ -83,6 +84,7 @@ async function activity(db: Db, nNow: number): Promise<{ trend: AdminStats["tren
     },
     nSolves1: aSolveDays.reduce((n, row) => n + row.nLast1, 0),
     nSolves7: aSolveDays.reduce((n, row) => n + row.nLast7, 0),
+    nSolves30: aSolveDays.reduce((n, row) => n + row.nLast30, 0),
   };
 }
 
@@ -99,6 +101,7 @@ export async function adminStats(db: Db, nNow: number, nRecordLimit: number = N_
   const [accounts] = await db
     .select({
       nTotal: sql<number>`count(*)`,
+      nNew1: sql<number>`count(case when ${u.createdAt} >= ${nNow - N_DAY_MS} then 1 end)`,
       nNew7: sql<number>`count(case when ${u.createdAt} >= ${nNow - 7 * N_DAY_MS} then 1 end)`,
       nNew30: sql<number>`count(case when ${u.createdAt} >= ${nNow - 30 * N_DAY_MS} then 1 end)`,
       nActive1: sql<number>`count(case when ${u.lastSyncAt} >= ${nNow - N_DAY_MS} then 1 end)`,
@@ -129,7 +132,7 @@ export async function adminStats(db: Db, nNow: number, nRecordLimit: number = N_
     .select({ nRooms: sql<number>`count(distinct ${schema.cbMembers.room})`, nPlayers: sql<number>`count(*)` })
     .from(schema.cbMembers)
     .where(eq(schema.cbMembers.active, true));
-  const { trend, nSolves1, nSolves7 } = await activity(db, nNow);
+  const { trend, nSolves1, nSolves7, nSolves30 } = await activity(db, nNow);
   const nRecords = sql<number>`count(*)`;
   const aNearLimit = await db
     .select({ sWcaId: u.wcaId, sName: u.name, nRecords })
@@ -143,13 +146,14 @@ export async function adminStats(db: Db, nNow: number, nRecordLimit: number = N_
     accounts: {
       nTotal: num(accounts?.nTotal),
       nWithData: num(data?.nWithData),
+      nNew1: num(accounts?.nNew1),
       nNew7: num(accounts?.nNew7),
       nNew30: num(accounts?.nNew30),
       nActive1: num(accounts?.nActive1),
       nActive7: num(accounts?.nActive7),
       nActive30: num(accounts?.nActive30),
     },
-    data: { nSolves: num(data?.nSolves), nDeletedSolves: num(data?.nDeletedSolves), nSessions: num(data?.nSessions), nSolves1, nSolves7 },
+    data: { nSolves: num(data?.nSolves), nDeletedSolves: num(data?.nDeletedSolves), nSessions: num(data?.nSessions), nSolves1, nSolves7, nSolves30 },
     trend,
     storage: { nDatabaseBytes: num(storage?.nDatabaseBytes), nSyncBytes: num(storage?.nSyncBytes), nLimitBytes: N_DB_LIMIT_BYTES },
     rooms: { nPrestigeRooms: num(prestige?.nRooms), nPrestigePlayers: num(prestige?.nPlayers), nBattleRooms: num(battle?.nRooms), nBattlePlayers: num(battle?.nPlayers) },

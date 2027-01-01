@@ -1,4 +1,5 @@
 import type { VitalsP75, VitalsStats } from "@/lib/vitals/protocol";
+import { Fold, Panel } from "./parts";
 
 /*
  * Speed of real visits (speed proposal V7): 75th percentiles as Google rates them (good / needs
@@ -34,7 +35,7 @@ function GroupTable({ sTitle, aRows, aKeys }: { sTitle: string; aRows: (VitalsP7
   if (aRows.length === 0) return null;
   return (
     <table className="w-full text-sm">
-      <caption className="pb-1 text-left text-xs font-semibold tracking-wide text-muted uppercase">{sTitle}</caption>
+      <caption className="pb-1 text-left font-semibold">{sTitle}</caption>
       <thead>
         <tr className="text-left text-xs text-muted">
           <th className="py-1 font-normal" />
@@ -65,8 +66,8 @@ function GroupTable({ sTitle, aRows, aKeys }: { sTitle: string; aRows: (VitalsP7
 
 export function VitalsCard({ vitals }: { vitals: VitalsStats }) {
   return (
-    <section className="flex flex-col gap-4 rounded-2xl bg-surface p-4" aria-label="Speed of real visits" data-testid="admin-vitals">
-      <h2 className="text-sm font-semibold tracking-wide text-muted uppercase">Speed of real visits (p75)</h2>
+    <Panel sTitle="Speed" sTestId="admin-vitals">
+      <p className="mb-2 text-xs text-muted">3 of 4 visits are at least this fast. In brackets: number of visits.</p>
       {vitals.last28.nVisits === 0 ? (
         <p className="text-sm text-muted">No visits measured yet.</p>
       ) : (
@@ -93,12 +94,16 @@ export function VitalsCard({ vitals }: { vitals: VitalsStats }) {
               ))}
             </tbody>
           </table>
-          <GroupTable sTitle="28 days by device" aRows={vitals.aDevices.map((r) => ({ ...r, sName: r.sDevice }))} aKeys={["lcp", "inp", "scramble"]} />
-          <GroupTable sTitle="28 days by start page" aRows={vitals.aRoutes.map((r) => ({ ...r, sName: r.sRoute }))} aKeys={["lcp", "inp", "cls"]} />
-          <GroupTable sTitle="28 days by solves in the session" aRows={vitals.aSolves.map((r) => ({ ...r, sName: r.sSolves }))} aKeys={["scramble", "inp"]} />
-          <p className="text-xs text-muted">Dots: green good, orange needs improvement, red poor (Google&apos;s limits; start to scramble: 1 s / 2.5 s). Anonymous, one report per visit.</p>
+          <Fold sTitle="By device, page and session size" sTestId="admin-vitals-groups">
+            <div className="flex flex-col gap-4">
+              <GroupTable sTitle="Device, 28 days" aRows={vitals.aDevices.map((r) => ({ ...r, sName: r.sDevice }))} aKeys={["lcp", "inp", "scramble"]} />
+              <GroupTable sTitle="Start page, 28 days" aRows={vitals.aRoutes.map((r) => ({ ...r, sName: r.sRoute }))} aKeys={["lcp", "inp", "cls"]} />
+              <GroupTable sTitle="Solves in the session, 28 days" aRows={vitals.aSolves.map((r) => ({ ...r, sName: r.sSolves }))} aKeys={["scramble", "inp"]} />
+            </div>
+          </Fold>
+          <p className="mt-2 text-xs text-muted">Dots: green good, orange needs improvement, red poor (Google&apos;s limits; start to scramble: 1 s / 2.5 s).</p>
         </>
       )}
-    </section>
+    </Panel>
   );
 }

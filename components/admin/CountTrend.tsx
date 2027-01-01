@@ -39,9 +39,9 @@ export function CountTrend({ sTitle, sTestId, nStart, aTotals, sNote }: Props) {
   };
 
   return (
-    <section className="rounded-2xl bg-surface p-4" aria-label={sTitle} data-testid={sTestId}>
+    <section className="min-w-0 rounded-2xl bg-surface p-4" aria-label={sTitle} data-testid={sTestId}>
       <div className="mb-4 flex items-baseline justify-between gap-x-3">
-        <h2 className="text-sm font-semibold tracking-wide text-muted uppercase">{sTitle}</h2>
+        <h2 className="text-lg font-semibold">{sTitle}</h2>
         <p role="status" className="text-sm font-semibold tabular-nums">
           {nSelected === null ? nf.format(nTotal) : `${nf.format(nMarkTotal)} (+${nf.format(nMarkTotal - (aTotals[nMark - 1] ?? 0))})`}
         </p>

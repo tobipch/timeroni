@@ -70,8 +70,8 @@ describe("admin stats", () => {
     ]);
 
     const stats = adminStatsSchema.parse(await adminStats(db, N_NOW));
-    expect(stats.accounts).toEqual({ nTotal: 3, nWithData: 1, nNew7: 1, nNew30: 2, nActive1: 1, nActive7: 1, nActive30: 2 });
-    expect(stats.data).toEqual({ nSolves: 5, nDeletedSolves: 1, nSessions: 1, nSolves1: 1, nSolves7: 2 });
+    expect(stats.accounts).toEqual({ nTotal: 3, nWithData: 1, nNew1: 0, nNew7: 1, nNew30: 2, nActive1: 1, nActive7: 1, nActive30: 2 });
+    expect(stats.data).toEqual({ nSolves: 5, nDeletedSolves: 1, nSessions: 1, nSolves1: 1, nSolves7: 2, nSolves30: 4 });
     // Day 0 is the release, day 30 today; account C signed up earlier (test data) and counts from day 0.
     const { trend } = stats;
     expect(trend.nStart).toBe(N_RELEASE_MS);

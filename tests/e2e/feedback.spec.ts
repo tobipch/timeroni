@@ -176,8 +176,8 @@ test("admin page: archiving empties the inbox; the archive opens in place, read 
     route.fulfill({
       json: {
         nGeneratedAt: Date.now(),
-        accounts: { nTotal: 1, nWithData: 1, nNew7: 0, nNew30: 0, nActive1: 0, nActive7: 0, nActive30: 0 },
-        data: { nSolves: 0, nDeletedSolves: 0, nSessions: 0, nSolves1: 0, nSolves7: 0 },
+        accounts: { nTotal: 1, nWithData: 1, nNew1: 0, nNew7: 0, nNew30: 0, nActive1: 0, nActive7: 0, nActive30: 0 },
+        data: { nSolves: 0, nDeletedSolves: 0, nSessions: 0, nSolves1: 0, nSolves7: 0, nSolves30: 0 },
         trend: { nStart: Date.UTC(2026, 10, 29), aAccounts: [1], aSolves: [0], nSolvesBefore: 0 },
         storage: { nDatabaseBytes: 1, nSyncBytes: 1, nLimitBytes: 1e9 },
         rooms: { nPrestigeRooms: 0, nPrestigePlayers: 0, nBattleRooms: 0, nBattlePlayers: 0 },
@@ -190,7 +190,9 @@ test("admin page: archiving empties the inbox; the archive opens in place, read 
   await page.goto("/admin");
   const card = page.getByTestId("admin-feedback");
   const item = card.getByRole("listitem");
+  const tabs = page.getByRole("group", { name: "Section" });
   await expect(item).toHaveCount(2);
+  await expect(tabs.getByRole("button", { name: "Inbox 2" })).toBeVisible();
   await expect(item.first()).toContainText("iPhone, installed");
   await expect(item.first().getByRole("link", { name: "2016ABCD01" })).toHaveAttribute("href", "https://www.worldcubeassociation.org/persons/2016ABCD01");
   await expect(item.last().getByRole("link")).toHaveCount(0);
@@ -203,6 +205,7 @@ test("admin page: archiving empties the inbox; the archive opens in place, read 
   await expect(item).toHaveCount(1);
   await item.first().getByRole("button", { name: "Archive" }).click();
   await expect(card).toContainText("No new feedback.");
+  await expect(tabs.getByRole("button", { name: "Inbox", exact: true })).toBeVisible();
   await card.getByRole("button", { name: "Archive (2)" }).click();
   await expect(card.getByRole("heading", { name: "Feedback archive" })).toBeVisible();
   await expect(item).toHaveCount(2);

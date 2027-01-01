@@ -82,14 +82,19 @@ conventions apply here too.
 - **Admin page** (user request): `/admin` (not precached, online only; Settings tab selected) shows a few
   counts from the server database for the WCA IDs in the Vercel variable `ADMIN_WCA_IDS` (commas or spaces;
   `isAdmin`, also `bAdmin` in /api/account, which shows an "Admin" link in the Account card). `GET /api/admin`
-  (401 / 403 / 503 otherwise): accounts total / with data / new 7 + 30 days / active 1, 7, 30 days (by
+  (401 / 403 / 503 otherwise): accounts total / with data / new 1, 7, 30 days / active 1, 7, 30 days (by
   `users.last_sync_at`, migration 0004, written by /api/sync at most every 10 minutes per user), solves,
-  sessions, deleted solves (tombstones), solves of the last 24 hours and 7 days, trends of accounts and solves
+  sessions, deleted solves (tombstones), solves of the last 24 hours, 7 and 30 days, trends of accounts and solves
   since the release (user request 2026-12-22; `CountTrend`, running totals per UTC day from `N_RELEASE_MS`
   = 2026-11-29; solves count at the time they were done, so edits and imports of old solves do not distort them;
   imported solves from before the release are left out and named below the chart; deleted ones never count), database and
   sync_records size (InnoDB data + index length from information_schema) against 100 GB (`N_DB_LIMIT_BYTES`, user decision 2026-12-22), active Prestige / Battle rooms and players,
-  and the accounts near the sync record limit ("Sync limit" card).
+  and the accounts near the sync record limit.
+  Four tabs (user request 2027-01-01, the single long page was a mess; `AdminScreen`): **Inbox** = what waits for a decision (feedback, held back
+  Weekly results, accounts near the sync limit only when there are some; removed results folded), **Usage** (`UsageTab`: active / new accounts and
+  solves in one table for 24 hours, 7 and 30 days, the two trends, visits, totals), **Problems** (errors that are new or rising, the others
+  folded; friction), **System** (`SystemTab`: speed, its breakdowns folded; storage). The number on Inbox = open items, on Problems = red rows.
+  Two columns from `md` on. New numbers go into the tab they belong to, not below everything.
   Only signed-in accounts are counted: devices without sign-in send nothing (no page-view analytics).
   Dropped by the user (2026-12-06): solves stored in blocks on the server, cleaning up old tombstones,
   not syncing scrambles (never), Vercel Web Analytics (not for now).
@@ -109,7 +114,7 @@ conventions apply here too.
     the first use (oldest session) and 100 solves in all sessions, online, no zen mode; gone with the next solve, so it
     never follows a solve. X or sent feedback pauses it for 90 days, the second X ends it for good. Never together with
     another banner (`.app-banners ~ .feedback-hint`). State in localStorage `timeroni.feedback.v1` (device only).
-  - Read: card at the top of the admin page (`FeedbackCard`, `GET / POST /api/admin/feedback`, admins only), newest first, at
+  - Read: card in the Inbox tab of the admin page (`FeedbackCard`, `GET / POST /api/admin/feedback`, admins only), newest first, at
     most 200. "Archive" is the only action (user request 2026-12-29, instead of done / delete): the card is an inbox that
     is empty when everything is handled; the "Archive (n)" button (always shown) opens the archived ones, read only (`?archive=1`).
     Archived = the column `done`, so what was marked as done before is in the archive.

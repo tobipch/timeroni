@@ -1,11 +1,12 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { feedbackListSchema, type FeedbackList } from "@/lib/feedback/protocol";
+import { Panel } from "./parts";
 
 const df = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** Feedback of all users as an inbox, newest first: archiving is the only action, the archive opens in place. */
-export function FeedbackCard() {
+export function FeedbackCard({ onCount }: { onCount: (nOpen: number) => void }) {
   const [list, setList] = useState<FeedbackList | null>(null);
   const [bArchive, setArchive] = useState(false);
   const [bBusy, setBusy] = useState(true);
@@ -19,7 +20,9 @@ export function FeedbackCard() {
           ? await fetch(`/api/admin/feedback${bShowArchive ? "?archive=1" : ""}`, { cache: "no-store" })
           : await fetch("/api/admin/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: nArchiveId }) });
       if (!response.ok) return setError(`The feedback could not be loaded or archived (error ${response.status}).`);
-      setList(feedbackListSchema.parse(await response.json()));
+      const next = feedbackListSchema.parse(await response.json());
+      setList(next);
+      onCount(next.nOpen);
       setArchive(bShowArchive);
       setError(null);
     } catch (error: unknown) {
@@ -27,7 +30,7 @@ export function FeedbackCard() {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [onCount]);
   useEffect(() => {
     // Loading on mount is the point of the card.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -35,13 +38,15 @@ export function FeedbackCard() {
   }, [request]);
 
   return (
-    <section className="rounded-2xl bg-surface p-4" aria-label="Feedback" data-testid="admin-feedback">
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold tracking-wide text-muted uppercase">{bArchive ? "Feedback archive" : "Feedback"}</h2>
+    <Panel
+      sTitle={bArchive ? "Feedback archive" : "Feedback"}
+      sTestId="admin-feedback"
+      aside={
         <button type="button" disabled={bBusy} className="rounded-lg bg-surface-2 px-3 py-1.5 text-sm font-semibold text-accent-text" onClick={() => void request(!bArchive)}>
           {bArchive ? "Back" : `Archive (${list?.nArchived ?? 0})`}
         </button>
-      </div>
+      }
+    >
       {sError && (
         <p role="alert" className="mt-2 text-sm text-holding">
           {sError}
@@ -50,7 +55,7 @@ export function FeedbackCard() {
       {!list && !sError && <p className="mt-2 text-sm text-muted">Loading...</p>}
       {list?.aItems.length === 0 && <p className="mt-1 text-sm text-muted">{bArchive ? "The archive is empty." : "No new feedback."}</p>}
       {list && list.aItems.length > 0 && (
-        <ul className="mt-1 max-h-[32rem] divide-y divide-surface-2 overflow-y-auto">
+        <ul className="divide-y divide-surface-2">
           {list.aItems.map((item) => (
             <li key={item.id} className="py-3">
               <p className="text-[13px] text-muted">
@@ -80,6 +85,6 @@ export function FeedbackCard() {
           ))}
         </ul>
       )}
-    </section>
+    </Panel>
   );
 }
