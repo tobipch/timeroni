@@ -387,8 +387,19 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
     friends' menu, on the device only (`timeroni.races.v1`, at most 100 races or 300 KB; not synced), from the first finished round on, so a
     race that was left is there, too. **Last solve** (user request
     2027-01-01): after the deciding round, or "Stop race" right after a round, +2 and DNF can be set for 10 s ("Final in 8 s",
-    `N_LAST_RESULT_MS`); if that changes who has won, the race goes on or ends differently. "Play again" gives 60 s to answer. A race covers the timer (`setTimerTaken`), its solves go to a session of the event.
-  - **Battle royale** and races share rooms and the screen of a game: `components/tools/play/` (`RoyaleTool` lobby, `GameScreen`,
+    `N_LAST_RESULT_MS`); if that changes who has won, the race goes on or ends differently. "Play again" gives 60 s to answer.
+    **In the normal timer** (user request and decision 2027-01-01, variant C "scoreboard on top"; before, a race was a screen of its own):
+    - `RaceHost` lives in the shell and says through `lib/play/timerRace.ts` what the timer shows; `TimerScreen` gives back time and solve. The
+      scoreboard (`RaceBoard`) takes the place of the friends' line; from five people on: you, the best, one who is still solving, "+N".
+      A tap on it or a swipe up opens everybody, all rounds, "Stop race" and "Leave race" (`RaceEnd.tsx`).
+    - Until everybody has answered the own solves go on. Then 5 s countdown and the race's scramble. The own scramble waits
+      and comes back. After the own time the timer stays blocked until the next round. No new scramble, no lock, no resume in a race;
+      a deleted solve counts as DNF. Another tab may be opened: a red dot on Timer says that it is your turn.
+    - **Session** (`lib/play/raceSession.ts`, `useRaceSession`): "Solve in" when asking and accepting; suggested is the open session if it fits
+      (same event, standard, WCA scrambles), else the fitting one used last, else a temporary "Race 3x3". The session before comes back at the end. A temporary
+      one is a normal session from the first solve on; the results sheet asks "Move to", "Keep as session" or "Trash", without an answer
+      it stays. Opening a session that does not fit during a race asks whether to go back or leave.
+  - **Battle royale** and races share rooms and parts: `components/tools/play/` (`RoyaleTool` lobby, `GameScreen` (Battle royale only),
     `Feed`, `Notices`, `GameOptions`, `GameView`; hooks `usePlayRoom`, `usePlaySolves`, `useEventHistory`),
     `lib/play/`, `lib/server/play.ts` (rooms) and `playGame.ts` (referee), `/api/play`, tables `pg_rooms`, `pg_members`,
     `pg_feed` (migration 0006). A room goes with the last person who leaves. Joining

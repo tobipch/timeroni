@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import type { RoomResult } from "@/components/tools/RoomTimer";
 import type { useSaveToSession } from "@/components/tools/SaveToSession";
 import { getDataStore } from "@/lib/data/client";
-import type { SaveTool } from "@/lib/data/saveTimes";
 import type { Solve } from "@/lib/db/schema";
 import { tellPbs } from "@/lib/friends/timerLink";
 import { newPlayId } from "@/lib/play/client";
@@ -32,11 +31,11 @@ interface OwnSolve {
 export const roundKey = (game: Pick<PgGame, "nId" | "nRound">): string => `${game.nId}-${game.nRound}`;
 
 /**
- * The player's own solves in a race or a royale: each one goes to the own session, to the room and its PBs to the friends
+ * The player's own solves in a Battle royale: each one goes to the own session, to the room and its PBs to the friends
  * (compared with every solve of the event on this device). The penalty of the newest one can still be changed.
  */
-export function usePlaySolves(event: EventId | null, tool: SaveTool, save: ReturnType<typeof useSaveToSession>["save"], send: (action: PlayAction) => void) {
-  const loaded = useEventHistory(event, { tool });
+export function usePlaySolves(event: EventId | null, save: ReturnType<typeof useSaveToSession>["save"], send: (action: PlayAction) => void) {
+  const loaded = useEventHistory(event, { tool: "playground" });
   /** The loaded history with the solves of this visit. */
   const ownRef = useRef<OwnHistory | null>(null);
   useEffect(() => {
@@ -82,7 +81,7 @@ export function usePlaySolves(event: EventId | null, tool: SaveTool, save: Retur
     // After the solve itself is written.
     void saved.pSaved
       .then((solve) => (solve ? getDataStore().setPenalty(solve.id, penalty, solve) : false))
-      .catch((cause: unknown) => getDataStore().logError("Race penalty", String(cause)));
+      .catch((cause: unknown) => getDataStore().logError("Battle royale penalty", String(cause)));
   };
 
   return { last, add, fix };

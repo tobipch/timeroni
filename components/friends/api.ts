@@ -16,6 +16,8 @@ export interface RaceOptions {
   fair: Fair;
   n: 0 | 1 | 3 | 5;
   base: Base | null;
+  /** Where the own solves go: a session or S_TEMPORARY. */
+  sSession: string;
   asked: string[];
 }
 
@@ -42,7 +44,8 @@ export interface FriendsApi {
   invite: (kind: Exclude<AskKind, "race">, sId: string, base: Base | null) => Promise<void>;
   /** Into a room of a tool. */
   goTo: (kind: Exclude<AskKind, "race">, sCode: string) => void;
-  answer: (sId: string, bYes: boolean) => void;
+  /** `sSession`: where the solves of a race go. */
+  answer: (sId: string, bYes: boolean, sSession?: string) => void;
   /** Something did not work, or an answer that is not on the screen. */
   say: (sText: string) => void;
 }

@@ -19,12 +19,12 @@ interface Target {
 }
 
 /** Every solve of the event with a competition scramble, session by session. */
-async function readHistory(event: EventId, { sSessionId, tool = "race" }: Target): Promise<OwnHistory> {
+async function readHistory(event: EventId, { sSessionId, tool }: Target): Promise<OwnHistory> {
   const store = getDataStore();
   await sessionsRead(store);
   const { sessions, activeSession } = store.getSnapshot();
-  const { bOn, mSessions } = loadSaveChoice(tool);
-  const sTarget = sSessionId ?? (bOn ? targetSession(sessions, activeSession, event, mSessions[event])?.id : undefined);
+  const choice = tool && loadSaveChoice(tool);
+  const sTarget = sSessionId ?? (choice?.bOn ? targetSession(sessions, activeSession, event, choice.mSessions[event])?.id : undefined);
   const aSessions = [];
   let aTail: Solve[] = [];
   for (const session of sessions) {

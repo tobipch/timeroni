@@ -30,7 +30,8 @@ import { historyLabel, scrambleHistory } from "@/lib/scramble/history";
 import { GoalToast } from "./GoalToast";
 import { SyncNudge } from "./SyncNudge";
 import { getAccount } from "@/lib/sync/client";
-import { isTimerTaken, openFriends, setFriendsSlot, tellPhase, tellSolve } from "@/lib/friends/timerLink";
+import { openFriends, setFriendsSlot, tellPhase, tellSolve } from "@/lib/friends/timerLink";
+import { getServerTimerRace, getTimerRace, giveResult, subscribeTimerRace } from "@/lib/play/timerRace";
 import { useFriendsOn } from "@/components/friends/useFriendsOn";
 import { setFeedbackHint } from "@/lib/feedback/hint";
 import { isSyncNudgeDue, markNudgeDismissed, markNudgeShown, N_NUDGE_DELAY_MS, N_NUDGE_MIN_SOLVES, readNudgeState } from "@/lib/sync/syncNudge";
@@ -237,6 +238,9 @@ export function TimerScreen() {
   const stackmat = useStackmat();
   const smartCube = useSmartCube();
   const bFriends = useFriendsOn();
+  // A race among friends: its scramble takes the place of the own one, which waits (the queue stays as it is).
+  const timerRace = useSyncExternalStore(subscribeTimerRace, getTimerRace, getServerTimerRace);
+  const race = timerRace?.bOn ? timerRace : null;
   const friendsRef = useRef(bFriends);
   useEffect(() => {
     friendsRef.current = bFriends;
@@ -319,13 +323,13 @@ export function TimerScreen() {
   const bManual = (settings.timerMode === "typing" && session?.type !== "multiphase") || countKind !== null;
   useAboveKeyboard(elRoot, bManual && countKind === null);
   /** CubeTime's "+" in the penalty bar: typing a time in timer mode (not in multiphase sessions). */
-  const bCanAddTime = session !== null && !bManual && session.type !== "multiphase";
+  const bCanAddTime = session !== null && !bManual && session.type !== "multiphase" && (!race || race.bTurn);
   const sEvent = session?.event ?? null;
   // Smart cube: the scramble it follows (3x3, OH, 3BLD; user request). Set again after every solve, so a
   // locked scramble is followed again too.
   const cubeMode = smartCubeMode(session);
   const bCubeTracking = smartCube.status === "connected" && cubeMode !== null && !bManual;
-  const sCubeScramble = bCubeTracking && scrambleSlot.status === "ready" ? scrambleSlot.scramble : null;
+  const sCubeScramble = !bCubeTracking ? null : race ? (race.bTurn ? race.sScramble : null) : scrambleSlot.status === "ready" ? scrambleSlot.scramble : null;
   useEffect(() => {
     if (smartCube.status === "connected") setSmartCubeScramble(sCubeScramble);
   }, [smartCube.status, sCubeScramble, sLastSolveId]);
@@ -420,8 +424,12 @@ export function TimerScreen() {
   }, [queue, sSessionId, sEvent, bNoQueue]);
 
   const saveSolve = useCallback(
-    async (result: { nTimeMs: number; penalty: Penalty; phasesMs: number[] | null; multi?: { solved: number; attempted: number }; sScramble?: string; sComment?: string }) => {
+    async (given: { nTimeMs: number; penalty: Penalty; phasesMs: number[] | null; multi?: { solved: number; attempted: number }; sScramble?: string; sComment?: string }) => {
       const slot = queue.getSnapshot();
+      const now = getTimerRace();
+      const race = now?.bTurn && now.sScramble !== null ? now : null;
+      if (race) giveResult(given.nTimeMs, given.penalty);
+      const result = race?.sScramble ? { ...given, sScramble: race.sScramble } : given;
       const bOwnScramble = result.sScramble !== undefined;
       bAwaitingSaveRef.current = true;
       let resolveSaved = () => undefined as void;
@@ -474,6 +482,7 @@ export function TimerScreen() {
         if (saved) {
           noteSolve(performance.now());
           tellSolve(saved.solve);
+          race?.onSaved(saved.solve);
         }
         // Only now: a delete waiting for this save must see the new solve id (WebKit ran it earlier).
         resolveSaved();
@@ -754,7 +763,8 @@ export function TimerScreen() {
     const canStart = () => {
       const phase = machineRef.current.phase;
       if (phase !== "idle" && phase !== "result") return true;
-      if (isTimerTaken()) return false;
+      const race = getTimerRace();
+      if (race?.bOn) return race.bTurn;
       const session = sessionRef.current;
       return session !== null && (session.type === "timeronly" || queue.getSnapshot().status !== "loading");
     };
@@ -872,7 +882,7 @@ export function TimerScreen() {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableTarget(e.target) || isModalOpen() || isTimerTaken()) return;
+      if (isEditableTarget(e.target) || isModalOpen()) return;
       const state = machineRef.current;
       if (e.code === "Escape") {
         dispatch({ type: "reset" });
@@ -1052,6 +1062,8 @@ export function TimerScreen() {
       swipe: (direction) => {
         // Same mapping as CubeTime: left deletes, right gives a new scramble.
         if (direction === "right") {
+          // Everybody in a race solves the same one.
+          if (race) return;
           // New scramble (only when one is ready, so a swipe never waits on the generator).
           if (queue.getSnapshot().status !== "ready") return;
           if (bLockedRef.current) {
@@ -1072,8 +1084,9 @@ export function TimerScreen() {
           // where "+" is offered, without any solve.
           if (lastSolveIdRef.current || bAwaitingSaveRef.current || bCanAddTime) setActionsVisible(true);
         } else if (!hidActionsRef.current) {
-          // Up closes the penalty bar (its press did already); without one it opens the friends' menu.
-          if (friendsRef.current) openFriends();
+          // Up closes the penalty bar (its press did already); without one it opens the race or the friends' menu.
+          if (timerRace) timerRace.onOpen();
+          else if (friendsRef.current) openFriends();
         }
       },
       penalty: (penalty) => setPenalty(penalty),
@@ -1097,7 +1110,7 @@ export function TimerScreen() {
 
   // Resume (user request): the newest solve of a single-phase timer session that has a time (not an inspection DNF).
   const bCanResume =
-    savedSolve !== null && !bManual && session?.type !== "multiphase" && savedSolve.id === data.solves[0]?.id && savedSolve.timeMs > 0 && !savedSolve.phasesMs && !savedSolve.multi;
+    savedSolve !== null && !race && !bManual && session?.type !== "multiphase" && savedSolve.id === data.solves[0]?.id && savedSolve.timeMs > 0 && !savedSolve.phasesMs && !savedSolve.multi;
   const bCompsim = session?.type === "compsim";
   const currentRound = useMemo(() => (bCompsim ? (buildRounds(data.solves)[0] ?? null) : null), [bCompsim, data.solves]);
   // Without the scramble image the stats take the full width in one low row (user request).
@@ -1116,7 +1129,7 @@ export function TimerScreen() {
   const aPhaseMs = lastSolve?.phasesMs && lastSolve.phasesMs.length > 1 ? phaseDurations(lastSolve.phasesMs) : null;
   const event = getEvent(session?.event ?? "333");
   const aScrambleHistory = useMemo(() => scrambleHistory(data.solves), [data.solves]);
-  const nHistoryBack = Math.min(nHistoryBackState, aScrambleHistory.length);
+  const nHistoryBack = race ? 0 : Math.min(nHistoryBackState, aScrambleHistory.length);
   const historySolve = nHistoryBack > 0 ? (aScrambleHistory[nHistoryBack - 1] ?? null) : null;
   const scrambleHistoryView = historySolve
     ? {
@@ -1128,7 +1141,7 @@ export function TimerScreen() {
       }
     : null;
   // The scramble on screen (and in the image): the current one or the one swiped back to.
-  const sShownScramble = historySolve ? historySolve.scramble : scrambleSlot.status === "ready" ? scrambleSlot.scramble : null;
+  const sShownScramble = historySolve ? historySolve.scramble : race ? race.sScramble : scrambleSlot.status === "ready" ? scrambleSlot.scramble : null;
   const sShownPuzzle = historySolve ? getEvent(historySolve.event).puzzle : event.puzzle;
 
   // The shown solve is the newest one: what it changed can be announced.
@@ -1205,17 +1218,22 @@ export function TimerScreen() {
     if (!bManual && matchMedia("(pointer: fine)").matches) elRoot.current?.querySelector<HTMLInputElement>('input[aria-label="Enter time"]')?.focus();
   };
 
-  const scrambleElement = (
+  const scrambleElement = race?.wait ? (
+    <p className="px-4 text-center text-lg text-muted" data-testid="race-wait">
+      {race.wait}
+    </p>
+  ) : (
     <div className="pointer-events-auto max-h-full">
       <ScrambleBar
-        slot={scrambleSlot}
+        slot={race?.sScramble ? { status: "ready", eventId: event.id, scramble: race.sScramble } : scrambleSlot}
         puzzle={sShownPuzzle}
         nFontSize={settings.nScrambleFontSize}
         bLocked={bLocked}
-        onLockChange={setLocked}
+        onLockChange={race ? null : setLocked}
         onRetry={() => queue.retry()}
         history={scrambleHistoryView}
         onHistoryStep={(nDelta) => {
+          if (race) return;
           // At the current scramble a swipe right gives a new one, as on the timer field (user request).
           if (nDelta < 0 && nHistoryBack === 0) commandsRef.current.swipe("right");
           else setHistoryBack(Math.max(0, Math.min(aScrambleHistory.length, nHistoryBack + nDelta)));
@@ -1265,7 +1283,12 @@ export function TimerScreen() {
         </p>
       )}
       {oldScramble && !bOldCard && <OldScrambleLine old={oldScramble} nDp={settings.nTimesDp} />}
-      {nextForPb && !bMisstart && !oldScramble && nextForPb.kind !== "impossible" && (
+      {race?.note && (
+        <p className="hide-when-active max-w-[34ch] text-center text-[15px] text-balance text-muted" role="status" data-testid="race-note">
+          {race.note}
+        </p>
+      )}
+      {nextForPb && !race && !bMisstart && !oldScramble && nextForPb.kind !== "impossible" && (
         // Low screens have no room for it above the streak badge.
         <p className="hide-when-active font-mono text-sm text-muted [@media(max-height:620px)]:hidden" data-testid="pb-target">
           {nextForPb.kind === "any" ? "Any time" : <span className="font-bold text-fg">{formatMs(nextForPb.nMaxMs, settings.nTimesDp)}</span>}
@@ -1273,7 +1296,7 @@ export function TimerScreen() {
         </p>
       )}
       {bCompsim && session && <RoundProgress round={currentRound} sEvent={session.event} nDp={precisionFor(session.event, settings.nTimesDp)} />}
-      {bManual && !countKind && session && (
+      {bManual && !countKind && session && (!race || race.bTurn) && (
         <ManualEntry
           onSubmit={(parsed) => {
             setTimeText(formatResult(parsed.nTimeMs, parsed.penalty, settings.nTimesDp));
@@ -1283,7 +1306,7 @@ export function TimerScreen() {
         />
       )}
       <div className="pointer-events-auto">
-        {bActionsVisible && (savedSolve || bCanAddTime) && (
+        {(bActionsVisible || race?.bPenalty) && (savedSolve || bCanAddTime) && (
           <PenaltyBar
             penalty={savedSolve?.penalty ?? null}
             bShowAdd={bCanAddTime}
@@ -1305,7 +1328,7 @@ export function TimerScreen() {
         ref={elRoot}
         className="timer-root page-pad fixed inset-0 overflow-hidden"
         data-phase="idle"
-        data-loading={scrambleSlot.status === "loading" && !bNoQueue ? "" : undefined}
+        data-loading={scrambleSlot.status === "loading" && !bNoQueue && !race ? "" : undefined}
         data-zen={bZen ? "" : undefined}
         data-friends={bFriends ? "" : undefined}
         data-testid="timer-root"
@@ -1391,7 +1414,7 @@ export function TimerScreen() {
                   <MoonStarsIcon />
                 </button>
               )}
-              {bLocked ? (
+              {race ? null : bLocked ? (
                 <button type="button" aria-label="Unlock scramble" className="flex h-[35px] w-[35px] items-center justify-center text-accent-text" onClick={() => setConfirmUnlock(true)}>
                   <LockIcon />
                 </button>
@@ -1406,7 +1429,7 @@ export function TimerScreen() {
           </header>
 
           {/* The friends' line; on the timer it lies over the stage, so the time does not move. */}
-          {bFriends && <div ref={setFriendsSlot} className={`fr-slot hide-when-active ${bManual ? "" : "fr-over"}`} />}
+          {bFriends && <div ref={setFriendsSlot} className={`fr-slot hide-when-active ${bManual ? "" : "fr-over"}`} data-race={timerRace ? "" : undefined} />}
           {countKind && session ? (
             // FMC / MultiBLD: entry fields instead of the timer, in plain flow (scrolls on small screens).
             <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-3 overflow-y-auto px-4 py-2" data-testid="count-area">

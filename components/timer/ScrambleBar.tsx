@@ -30,7 +30,8 @@ interface Props {
   puzzle: string;
   nFontSize: number;
   bLocked: boolean;
-  onLockChange: (bLocked: boolean) => void;
+  /** null = it cannot be locked now (a race). */
+  onLockChange: ((bLocked: boolean) => void) | null;
   onRetry: () => void;
   history: ScrambleHistoryView | null;
   /** +1 = one scramble further back (swipe left), -1 = towards the current one, then a new one (swipe right). */
@@ -264,7 +265,7 @@ export function ScrambleBar({ slot, puzzle, nFontSize, bLocked, onLockChange, on
           <button type="button" className="py-3 text-left" onClick={() => void copy()}>
             Copy Scramble
           </button>
-          {!history && (
+          {!history && onLockChange && (
             <button
               type="button"
               className="py-3 text-left"

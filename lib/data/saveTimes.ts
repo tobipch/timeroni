@@ -3,11 +3,11 @@ import type { Session, Solve } from "@/lib/db/schema";
 import { averageOfValues, DNF, effectiveMs, meanOfValues } from "@/lib/stats/average";
 
 /**
- * Times of a tool (Cube Battle, Weekly Competition, Battle royale, a race) into a normal session (user request): off by
- * default (on in Battle royale, stored as "playground", and in the races between friends), a
+ * Times of a tool (Cube Battle, Weekly Competition, Battle royale) into a normal session (user request): off by
+ * default (on in Battle royale, stored as "playground"), a
  * per-device choice of its own for each tool. The target session is remembered per event.
  */
-export type SaveTool = "battle" | "weekly" | "playground" | "race";
+export type SaveTool = "battle" | "weekly" | "playground";
 const storageKey = (tool: SaveTool): string => `timeroni.${tool}.save.v1`;
 /** Chosen instead of a session: the next save makes a new one. */
 export const S_NEW_SESSION = "new";
@@ -20,8 +20,6 @@ const saveChoiceSchema = z.object({
 export type SaveChoice = z.infer<typeof saveChoiceSchema>;
 
 export function loadSaveChoice(tool: SaveTool): SaveChoice {
-  // A race goes where the timer's solves go: nothing to choose, nothing stored.
-  if (tool === "race") return { bOn: true, mSessions: {} };
   try {
     const sRaw = localStorage.getItem(storageKey(tool));
     const parsed = sRaw ? saveChoiceSchema.safeParse(JSON.parse(sRaw)) : null;

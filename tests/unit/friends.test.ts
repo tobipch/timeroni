@@ -3,7 +3,7 @@ import type { Session, Solve } from "@/lib/db/schema";
 import { friendNumbers } from "@/lib/friends/numbers";
 import { cleanDoing, OPEN_PREFS, type Ask, type Doing, type Friend, type FriendsState } from "@/lib/friends/protocol";
 import { isShared, N_SESSION_IDS_MAX, shareAll, shareNew, shareSessions, type Sharing } from "@/lib/friends/sharing";
-import { closeFriends, connectFriends, getFriendsView, getServerFriendsView, isTimerTaken, openFriends, rememberSignedIn, restorePanel, setFriendsSlot, setFriendsView, setTimerTaken, subscribeFriendsView, tellPbs, tellPhase, tellSolve, wasSignedIn } from "@/lib/friends/timerLink";
+import { closeFriends, connectFriends, getFriendsView, getServerFriendsView, openFriends, rememberSignedIn, restorePanel, setFriendsSlot, setFriendsView, subscribeFriendsView, tellPbs, tellPhase, tellSolve, wasSignedIn } from "@/lib/friends/timerLink";
 import { agoText, askText, asksText, isHidden, lastEntry, mergeFriends, messageTime, onlineFriends, pollMs, shortNames, shownFeed, stateText, unreadCount } from "@/lib/friends/view";
 import { averagesAt, chosenAverages } from "@/lib/friends/times";
 import type { FeedEntry } from "@/lib/play/protocol";
@@ -209,9 +209,6 @@ describe("the timer and the friends", () => {
     off();
     setFriendsView({ room: null });
     expect(listener).toHaveBeenCalledOnce();
-    setTimerTaken(true);
-    expect(isTimerTaken()).toBe(true);
-    setTimerTaken(false);
   });
 
   it("opens a sheet, on wide screens a column that stays until it is closed", () => {

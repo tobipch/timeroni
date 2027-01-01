@@ -9,6 +9,7 @@ import { parseManualTime } from "@/lib/timer/manualEntry";
 import { formatMs } from "@/lib/timer/time";
 import { eventName } from "@/lib/play/texts";
 import { S_BIG_BUTTON, S_FIELD } from "./parts";
+import { SolveIn, useSolveIn } from "./SolveIn";
 import { useBase } from "./useEventHistory";
 
 const S_LABEL = "mb-1.5 ml-0.5 text-sm text-muted";
@@ -123,7 +124,7 @@ interface RaceProps {
   /** Already picked: a challenge. */
   sChallenge: string | null;
   event: EventId;
-  onAsk: (options: { event: EventId; fair: Fair; n: (typeof A_RACE_POINTS)[number]; base: Base | null; asked: string[] }) => void;
+  onAsk: (options: { event: EventId; fair: Fair; n: (typeof A_RACE_POINTS)[number]; base: Base | null; sSession: string; asked: string[] }) => void;
 }
 
 /** The sheet where a race is set up. */
@@ -132,6 +133,7 @@ export function RaceSetup({ aOthers, sChallenge, event, onAsk }: RaceProps) {
   /** Empty = everyone. */
   const [aWho, setWho] = useState<string[]>(sChallenge ? [sChallenge] : []);
   const own = useOwnBase(options.event, options.fair);
+  const { sSession, pick } = useSolveIn(options.event);
   const aAsked = aWho.length > 0 ? aOthers.filter((m) => aWho.includes(m.pid)) : aOthers;
   const chip = (bOn: boolean) => `min-h-11 max-w-full truncate rounded-xl px-3.5 text-[15px] font-semibold ${bOn ? "bg-fg text-bg" : "bg-surface-2"}`;
   return (
@@ -161,13 +163,17 @@ export function RaceSetup({ aOthers, sChallenge, event, onAsk }: RaceProps) {
         </div>
         {options.n === 0 && <p className="mx-0.5 mt-2 text-sm text-muted">Race as long as you like and stop whenever you want. Most points wins.</p>}
       </div>
+      <label className="block">
+        <span className={`block ${S_LABEL}`}>Solve in</span>
+        <SolveIn event={options.event} sSession={sSession} onPick={pick} sClassName={`${S_FIELD} font-semibold`} />
+      </label>
       <FairPicker options={options} onChange={setOptions} own={own} />
       <div className="sticky bottom-0 -mx-4 -mb-1 bg-surface px-4 pt-2 pb-1">
         <button
           type="button"
           className={S_BIG_BUTTON}
           disabled={!own.bReady || aAsked.length === 0}
-          onClick={() => onAsk({ event: options.event, fair: options.fair, n: options.n as (typeof A_RACE_POINTS)[number], base: options.fair === "real" ? null : (own.base ?? null), asked: aAsked.map((m) => m.pid) })}
+          onClick={() => onAsk({ event: options.event, fair: options.fair, n: options.n as (typeof A_RACE_POINTS)[number], base: options.fair === "real" ? null : (own.base ?? null), sSession, asked: aAsked.map((m) => m.pid) })}
         >
           {aAsked.length === 0 ? "Nobody is online" : aWho.length === 0 ? "Ask them" : aAsked.length === 1 ? `Challenge ${aAsked[0]?.name}` : `Ask ${aAsked.length} people`}
         </button>

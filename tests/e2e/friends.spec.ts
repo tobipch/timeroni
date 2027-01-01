@@ -78,13 +78,13 @@ async function typeOwn(page: Page, sTime: string): Promise<void> {
   await expect(elField).toHaveValue("");
 }
 
-/** Types a time into the timer of a race. */
-async function type(page: Page, sTime: string): Promise<void> {
-  await expect(page.getByTestId("play-scramble")).not.toHaveText(/Generating/, { timeout: N_LONG });
+/** Types a time for the open round of a race, in the normal timer (typing mode is on). */
+async function typeRace(page: Page, sTime: string): Promise<void> {
+  await expect(page.getByTestId("race-board")).toContainText("your turn", { timeout: N_LONG });
   const elField = page.getByRole("textbox", { name: "Enter time" });
-  if (!(await elField.isVisible())) await page.getByRole("button", { name: "Enter time" }).click();
   await elField.fill(sTime);
-  await page.getByRole("button", { name: "Send", exact: true }).first().click();
+  await elField.press("Enter");
+  await expect(page.getByTestId("race-board")).not.toContainText("your turn");
 }
 
 test("signed out there is no line, a friend link asks for the sign-in", async ({ page }) => {
@@ -165,46 +165,83 @@ test("friends see solves and PBs, react, hide, and race each other", async ({ br
   await expect(b.getByTestId("friends-online")).toContainText("Anna");
 
   // A race without a limit, fair by the own mean. Ben has too few solves, so he types his usual time.
+  await closeMenu(a);
   await closeMenu(b);
+  for (const page of [a, b]) await setSetting(page, "Timer Mode", "Typing");
+  const sOwnA = (await a.getByTestId("scramble").textContent()) ?? "";
   await openMenu(a);
   await a.getByRole("button", { name: "Start a race" }).click();
   await a.getByRole("button", { name: "No limit" }).click();
+  await expect(a.getByLabel("Solve in")).toHaveText(/Session 1/);
   await a.getByRole("button", { name: "Ask them" }).click();
-  await expect(a.getByRole("heading", { name: "Waiting for Ben" })).toBeVisible();
+  // Until Ben answers the own solves go on.
+  await expect(a.getByTestId("race-board")).toContainText(/Ben\s*asked/);
+  await expect(a.getByTestId("scramble")).toHaveText(sOwnA);
   await shot(a, "friends-race-wait");
   await expect(b.getByTestId("friends-note")).toContainText("Anna challenges you: 3x3, no limit", { timeout: N_LONG });
   await shot(b, "friends-challenge");
   await openMenu(b);
+  await b.getByLabel("Solve in").selectOption({ label: "Temporary session" });
   await shot(b, "friends-offer");
   await b.getByRole("button", { name: "Accept" }).click();
   await b.getByLabel(/Your usual 3x3 time/).fill("20.00");
   await b.getByRole("button", { name: "Join", exact: true }).click();
-  // Everybody asked is in: it starts by itself.
-  await type(b, "18.00");
-  await expect(b.getByTestId("play-sent")).toContainText("Waiting for Anna");
-  await type(a, "14.00");
-  await expect(a.getByRole("heading", { name: "Ben wins the round" })).toBeVisible();
-  await expect(b.getByRole("heading", { name: "You win the round" })).toBeVisible();
+  // Everybody asked is in: it starts by itself, after a countdown.
+  await expect(b.getByTestId("race-wait")).toHaveText(/^Race starts in \d s$/);
+  await expect(a.getByTestId("race-board")).toContainText("your turn", { timeout: N_LONG });
+  await expect(b.getByTestId("race-board")).toContainText("your turn", { timeout: N_LONG });
+  await expect(b.getByTestId("session-pill")).toContainText("Race 3x3");
+  const sRace = (await a.getByTestId("scramble").textContent()) ?? "";
+  expect(sRace).not.toBe(sOwnA);
+  await expect(b.getByTestId("scramble")).toHaveText(sRace);
+  await shot(a, "friends-race-turn");
+  await typeRace(b, "18.00");
+  await expect(b.getByTestId("race-note")).toHaveText("Waiting for Anna");
+  await expect(b.getByTestId("race-wait")).toBeVisible();
+  // Another tab: the race goes on, a dot says whose turn it is.
+  await a.getByRole("link", { name: "Stats" }).click();
+  await expect(a.getByTestId("nav-race-dot")).toBeVisible();
+  await a.getByRole("link", { name: /^Timer/ }).click();
+  await typeRace(a, "14.00");
+  await expect(a.getByTestId("race-note")).toContainText("Ben wins the round");
+  await expect(b.getByTestId("race-note")).toContainText("You win the round");
+  await shot(b, "friends-race-round");
+  await a.getByTestId("race-board").click();
+  await expect(a.getByTestId("race-people").getByTestId("race-results")).toContainText("18.00");
   await a.getByRole("button", { name: "Stop race" }).click();
-  await expect(b.getByRole("heading", { name: "You win" })).toBeVisible();
+  // The last solve can still get a penalty: with a DNF for Ben the round is Anna's.
+  await expect(b.getByTestId("race-wait")).toHaveText(/^Final in \d+ s$/);
+  await expect(b.getByTestId("race-note")).toContainText("You win");
+  await shot(b, "friends-race-final");
+  await b.getByRole("button", { name: "DNF", exact: true }).click();
+  await expect(b.getByTestId("race-note")).toContainText("Anna wins");
+  await b.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(b.getByTestId("race-note")).toContainText("You win");
   // All times of the round, the own one first.
+  await expect(a.getByRole("dialog", { name: "Ben wins" })).toBeVisible({ timeout: 20_000 });
+  await expect(b.getByRole("dialog", { name: "You win" })).toBeVisible({ timeout: 20_000 });
   await expect(a.getByTestId("race-results").getByRole("row").nth(1)).toContainText(/14\.00.*18\.00/);
   await expect(b.getByTestId("race-results").getByRole("row").nth(1)).toContainText(/18\.00.*14\.00/);
-  // The last solve can still get a penalty: with a DNF for Ben the round is Anna's.
-  await expect(b.getByText(/^Final in \d+ s$/)).toBeVisible();
+  // Ben raced in a temporary session: his solve moves to the normal one.
   await shot(b, "friends-race-results");
-  await b.getByTestId("play-penalty").getByRole("button", { name: "DNF" }).click();
-  await expect(b.getByRole("heading", { name: "Anna wins" })).toBeVisible();
-  await b.getByTestId("play-penalty").getByRole("button", { name: "OK" }).click();
-  await expect(a.getByRole("heading", { name: "Ben wins" })).toBeVisible();
-  await a.getByRole("button", { name: "Back to the timer" }).click();
-  await b.getByRole("button", { name: "Back to the timer" }).click();
+  await expect(a.getByTestId("race-temporary")).toHaveCount(0);
+  await b.getByRole("button", { name: "Move to Session 1" }).click();
+  await expect(b.getByText("Moved to Session 1.")).toBeVisible();
+  for (const page of [a, b]) {
+    await page.locator("dialog[open]").getByRole("button", { name: "Close" }).click();
+    await expect(page.getByTestId("race-board")).toHaveCount(0);
+  }
+  // The own scramble is back, and the own session.
+  await expect(a.getByTestId("scramble")).toHaveText(sOwnA);
+  await expect(b.getByTestId("session-pill")).toContainText("Session 1");
   await openMenu(a);
   await expect(a.getByTestId("play-feed")).toContainText("Ben won a race in 3x3, 2 people");
 
-  // The race went into the own session, too.
+  // The race went into the own sessions.
   await a.goto("/times");
   await expect(a.getByText("14.00").first()).toBeVisible();
+  await b.goto("/times");
+  await expect(b.getByText("18.00").first()).toBeVisible();
   expect([...consoleProblems(a), ...consoleProblems(b)]).toEqual([]);
 });
 

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 import { HeartIcon } from "@/components/Icons";
-import { canStop, deviation, isIn, isLobby, missing, N_MIN_PLAYERS, ordered, standing, type Base, type Player, type Result, type Standing } from "@/lib/play/game";
+import { deviation, isIn, isLobby, missing, N_MIN_PLAYERS, ordered, standing, type Base, type Player, type Result, type Standing } from "@/lib/play/game";
 import type { PgGame, PgMember } from "@/lib/play/protocol";
 import { eventName, fairText, formatDeviation, goalText, listNames, M_BASE_SOURCE, M_FAIR_SHORT } from "@/lib/play/texts";
 import { formatMs, formatResult, type TimePrecision } from "@/lib/timer/time";
@@ -23,6 +23,12 @@ export interface Invited {
   name: string;
   answer: "" | "yes" | "no";
 }
+
+/** "Final in 8 s" */
+export const countdown =
+  (sWhat: string, nUntil: number) =>
+  (nNow: number): string =>
+    `${sWhat} in ${Math.max(0, Math.ceil((nUntil - nNow) / 1000))} s`;
 
 const S_WORD = "text-sm text-muted";
 const S_VALUE = "font-mono text-[19px]";
@@ -126,46 +132,37 @@ interface ActionProps extends GameProps {
   sCode: string;
   onJoin: (base: Base | null) => void;
   onStart: () => void;
-  onStop: () => void;
-  onMore: () => void;
   onAgain: (base: Base | null) => void;
   onBack: () => void;
 }
 
-/** One line above the timer: the round and what it is about, "Stop race", or how long the others still wait. */
-export function GameBar({ game, sMe, nClockMs, isBusy, onStop }: Pick<ActionProps, "game" | "sMe" | "nClockMs" | "isBusy" | "onStop">) {
+/** Only this player is missing: how long the others still wait. null = there is no hurry. */
+export function othersWait(game: PgGame, sMe: string, nClockMs: number): ((nNow: number) => string) | null {
   const aMissing = game.st === "solve" ? missing(game).filter((p) => !game.aDone.includes(p.pid)) : [];
-  const bWaited = aMissing.length === 1 && aMissing[0]?.pid === sMe && game.nUntil !== null;
-  const nUntil = (game.nUntil ?? 0) + nClockMs;
-  const bStop = canStop(game, sMe);
+  if (aMissing.length !== 1 || aMissing[0]?.pid !== sMe || game.nUntil === null) return null;
+  const nUntil = game.nUntil + nClockMs;
+  return (nNow) => `Others wait, ${Math.max(0, Math.ceil((nUntil - nNow) / 1000))} s`;
+}
+
+/** One line above the timer: the round and what it is about, or how long the others still wait. */
+export function GameBar({ game, sMe, nClockMs, isBusy }: Pick<ActionProps, "game" | "sMe" | "nClockMs" | "isBusy">) {
+  const wait = othersWait(game, sMe, nClockMs);
   return (
     <div className="flex min-h-11 items-center justify-between gap-2.5">
       <b className="font-semibold">{game.st === "join" ? eventName(game.event) : `Round ${game.nRound}, ${eventName(game.event)}`}</b>
-      <span className="flex items-center gap-2.5 text-sm text-muted">
-        {bWaited ? <Clock isBusy={isBusy} nEveryMs={500} text={(nNow) => `Others wait, ${Math.max(0, Math.ceil((nUntil - nNow) / 1000))} s`} /> : bStop ? null : goalText(game)}
-        {bStop && (
-          <button type="button" className={S_LINK} onClick={onStop}>
-            Stop race
-          </button>
-        )}
-      </span>
+      <span className="text-sm text-muted">{wait ? <Clock isBusy={isBusy} nEveryMs={500} text={wait} /> : goalText(game)}</span>
     </div>
   );
 }
 
 const S_PILL_BUTTON = "mt-2 min-h-[50px] rounded-[13px] bg-accent px-7 text-[17px] font-semibold text-white disabled:opacity-50";
 
-/** Before the first round: who starts it, the answers to a race, the code of a royale. */
-function JoinMiddle({ game, sMe, nClockMs, isBusy, sCode, aInvited, onJoin, onStart, onBack }: ActionProps) {
+/** Before the first round: who starts it, and the code. */
+function JoinMiddle({ game, sMe, sCode, onJoin, onStart }: ActionProps) {
   const own = useOwnBase(game.event, game.fair);
   const bIn = game.players.some((p) => p.pid === sMe);
   const nMissing = N_MIN_PLAYERS[game.type] - game.players.length;
   const by = game.players.find((p) => p.pid === game.by);
-  const start = game.by === sMe && (
-    <button type="button" className={S_PILL_BUTTON} disabled={nMissing > 0} onClick={onStart}>
-      {nMissing > 0 ? (game.type === "royale" ? "3 people needed" : "Waiting for an answer") : game.type === "royale" ? `Start with ${game.players.length}` : "Start now"}
-    </button>
-  );
   if (!bIn && isLobby(game)) {
     // Usually this device joins by itself; without solves of the event it has to ask.
     return (
@@ -177,53 +174,25 @@ function JoinMiddle({ game, sMe, nClockMs, isBusy, sCode, aInvited, onJoin, onSt
       </Middle>
     );
   }
-  if (game.type === "royale") {
-    return game.by === sMe ? (
-      <Middle>
-        <p className="text-[15px] text-muted">Friends open Battle royale and type</p>
-        <p className="font-mono text-[62px] leading-none font-bold tracking-wider" data-testid="play-big-code">
-          {sCode}
-        </p>
-        {start}
-      </Middle>
-    ) : (
-      <Middle sTitle={`${by?.name ?? "Somebody"} starts the game`}>
-        <p className="max-w-[34ch] text-[15px] text-balance text-muted">{`${eventName(game.event)}, ${goalText(game).toLowerCase()}. ${fairText(game.fair)}`}</p>
-      </Middle>
-    );
-  }
-  if (isLobby(game)) {
-    const aOpen = aInvited.filter((i) => i.answer !== "no").map((i) => i.name);
-    const bNobody = nMissing > 0 && aInvited.length > 0 && aOpen.length === 0;
-    const sTitle = game.by !== sMe ? `${by?.name ?? "Somebody"} starts the race` : bNobody ? "Nobody can race right now" : aOpen.length > 0 ? `Waiting for ${listNames(aOpen)}` : "Ready";
-    return (
-      <Middle sTitle={sTitle}>
-        <p className="max-w-[34ch] text-[15px] text-balance text-muted">{`${goalText(game)}. ${fairText(game.fair)}`}</p>
-        {bNobody ? (
-          <button type="button" className={S_LINK} onClick={onBack}>
-            Back to the timer
-          </button>
-        ) : (
-          nMissing <= 0 && start
-        )}
-      </Middle>
-    );
-  }
-  const nUntil = (game.nUntil ?? 0) + nClockMs;
-  return (
-    <Middle big={<Clock sClassName="font-mono text-[62px] leading-none font-bold" isBusy={isBusy} nEveryMs={250} text={(nNow) => String(Math.max(0, Math.ceil((nUntil - nNow) / 1000)))} />}>
-      <p className="max-w-[34ch] text-[15px] text-balance text-muted">{bIn ? fairText(game.fair) : `${by?.name ?? "Somebody"} wants to play again`}</p>
-      {start}
-      {!bIn && game.aAsked.includes(sMe) && (
-        <button type="button" className={S_PILL_BUTTON} disabled={!own.bReady} onClick={() => onJoin(game.fair === "real" ? null : (own.base ?? null))}>
-          Join
-        </button>
-      )}
+  return game.by === sMe ? (
+    <Middle>
+      <p className="text-[15px] text-muted">Friends open Battle royale and type</p>
+      <p className="font-mono text-[62px] leading-none font-bold tracking-wider" data-testid="play-big-code">
+        {sCode}
+      </p>
+      <button type="button" className={S_PILL_BUTTON} disabled={nMissing > 0} onClick={onStart}>
+        {nMissing > 0 ? "3 people needed" : `Start with ${game.players.length}`}
+      </button>
+    </Middle>
+  ) : (
+    <Middle sTitle={`${by?.name ?? "Somebody"} starts the game`}>
+      <p className="max-w-[34ch] text-[15px] text-balance text-muted">{`${eventName(game.event)}, ${goalText(game).toLowerCase()}. ${fairText(game.fair)}`}</p>
     </Middle>
   );
 }
 
-function resultTitle(game: PgGame, now: Standing, sMe: string): string {
+/** "You win the round", "Ben loses a heart" */
+export function resultTitle(game: PgGame, now: Standing, sMe: string): string {
   const aHit = now.aHit.map((s) => (s === sMe ? "You" : (game.players.find((p) => p.pid === s)?.name ?? "")));
   const sNames = listNames(aHit);
   const bPlural = aHit.length > 1 || now.aHit[0] === sMe;
@@ -233,56 +202,58 @@ function resultTitle(game: PgGame, now: Standing, sMe: string): string {
   return `${sNames} ${bPlural ? "lose" : "loses"} a heart`;
 }
 
+/** "0.60% faster than your mean", "" without an own number. */
+export function ownDeviation(game: PgGame, me: Player | undefined, mine: Pick<Result, "ms" | "pen"> | undefined): string {
+  const nDeviation = me && mine && game.fair !== "real" ? deviation(me, mine) : null;
+  return nDeviation === null ? "" : `${Math.abs(nDeviation * 100).toFixed(2)}% ${nDeviation < 0 ? "faster" : "slower"} than your ${M_FAIR_SHORT[game.fair]}`;
+}
+
+/** "You win", "Ben wins", "It is a draw" */
+export function outcomeTitle(now: Standing, sMe: string): string {
+  const winner = now.players.find((p) => p.pid === now.winner);
+  return !winner ? "It is a draw" : winner.pid === sMe ? "You win" : `${winner.name} wins`;
+}
+
 /** The middle of the screen whenever this player has nothing to solve. */
 export function GameMiddle(props: ActionProps) {
-  const { game, sMe, own, nDp, onAgain, onMore, onBack } = props;
+  const { game, sMe, own, nDp, onAgain, onBack } = props;
   const ownBase = useOwnBase(game.event, game.fair);
   if (game.st === "join") return <JoinMiddle {...props} />;
   const now = standing(game);
   const me = now.players.find((p) => p.pid === sMe);
   const mine = game.cur.res[sMe] ?? own;
-  const nDeviation = me && mine && game.fair !== "real" ? deviation(me, mine) : null;
-  const sMine = nDeviation === null ? "" : `You were ${Math.abs(nDeviation * 100).toFixed(2)}% ${nDeviation < 0 ? "faster" : "slower"} than your ${M_FAIR_SHORT[game.fair]}.`;
   const back = (
     <button type="button" className={S_LINK} onClick={onBack}>
-      {game.type === "royale" ? "Leave" : "Back to the timer"}
+      Leave
     </button>
   );
   const line = (s: string) => <p className="max-w-[34ch] text-[15px] text-balance text-muted">{s}</p>;
   if (isOver(game, now)) {
-    const winner = now.players.find((p) => p.pid === now.winner);
     const nRounds = game.cur.bDone ? game.nRound : game.nRound - 1;
-    const sPoints = game.type === "race" && game.n === 0 && me ? ` You got ${me.nPoints} ${me.nPoints === 1 ? "point" : "points"}.` : "";
     // The own number of the last game is good for the next one, too.
     const base = game.fair === "real" ? null : (ownBase.base ?? me?.base ?? null);
     return (
-      <Middle sTitle={!winner ? "It is a draw" : winner.pid === sMe ? "You win" : `${winner.name} wins`}>
-        {line(`${nRounds} ${nRounds === 1 ? "round" : "rounds"}, ${game.players.length} people.${sPoints}`)}
+      <Middle sTitle={outcomeTitle(now, sMe)}>
+        {line(`${nRounds} ${nRounds === 1 ? "round" : "rounds"}, ${game.players.length} people.`)}
         {game.st === "result" && game.nUntil !== null && (
           <p className="text-[15px] text-muted">
-            <Clock isBusy={props.isBusy} nEveryMs={250} text={(nNow) => `Final in ${Math.max(0, Math.ceil(((game.nUntil ?? 0) + props.nClockMs - nNow) / 1000))} s`} />
+            <Clock isBusy={props.isBusy} nEveryMs={250} text={countdown("Final", game.nUntil + props.nClockMs)} />
           </p>
         )}
-        {game.st === "end" &&
-          (game.bStopped && isIn(game, sMe) ? (
-            <button type="button" className={S_PILL_BUTTON} onClick={onMore}>
-              Keep going
-            </button>
-          ) : (
-            me && (
-              <button type="button" className={S_PILL_BUTTON} disabled={game.fair !== "real" && base === null} onClick={() => onAgain(base)}>
-                Play again
-              </button>
-            )
-          ))}
+        {game.st === "end" && me && (
+          <button type="button" className={S_PILL_BUTTON} disabled={game.fair !== "real" && base === null} onClick={() => onAgain(base)}>
+            Play again
+          </button>
+        )}
         {game.st === "end" && back}
       </Middle>
     );
   }
   if (game.st === "result") {
+    const sMine = ownDeviation(game, me, mine);
     return (
       <Middle sTitle={resultTitle(game, now, sMe)}>
-        {line(`${sMine} Next round in a moment.`.trim())}
+        {line(`${sMine ? `You were ${sMine}. ` : ""}Next round in a moment.`)}
         {!isIn(game, sMe) && back}
       </Middle>
     );
@@ -291,7 +262,7 @@ export function GameMiddle(props: ActionProps) {
   if (isIn(game, sMe)) return <Middle sTitle={mine ? formatResult(mine.ms, mine.pen, nDp) : undefined} />;
   return (
     <Middle sTitle={me ? "You are out" : "You are watching"}>
-      {line(`${now.players.filter((p) => !p.nOut && !p.bLeft).length} still in. ${game.type === "royale" ? "Stay and see who wins." : "You can go back to the timer and cube on."}`)}
+      {line(`${now.players.filter((p) => !p.nOut && !p.bLeft).length} still in. Stay and see who wins.`)}
       {back}
     </Middle>
   );

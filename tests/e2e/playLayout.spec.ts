@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { OPEN_PREFS, type ChatMessage, type FriendsState } from "@/lib/friends/protocol";
 import type { PgGame, PgMember, PgState } from "@/lib/play/protocol";
-import { consoleProblems, createSession, openTimer } from "./helpers";
+import { consoleProblems, createSession, expectPhase, openTimer, pointer, swipe } from "./helpers";
 
 /* The friends, a race and a full Battle royale with a faked server: they fit on small and wide screens and pass WCAG A/AA. */
 
@@ -201,7 +201,7 @@ async function startRace(page: Page, first: () => PgState): Promise<(next: () =>
   await page.getByRole("button", { name: "Start a race" }).click();
   await page.getByRole("button", { name: "Real times" }).click();
   await page.getByRole("button", { name: "Ask them" }).click();
-  await expect(page.getByTestId("friends-race")).toBeVisible();
+  await expect(page.getByTestId("race-board")).toBeVisible();
   return show;
 }
 
@@ -213,22 +213,45 @@ const A_LONG = [
   ["7x7", times(100, "3Rw2"), 390, 844],
   ["7x7", times(100, "3Rw2"), 1280, 800],
 ] as const;
-test("long scrambles take their space from the list, the time stays in view", async ({ page }) => {
+test("a race stands in the normal timer: the board above the scramble, the time in its place", async ({ page }) => {
+  test.setTimeout(60_000);
   let sLong: string = S_SCRAMBLE;
-  const next = (): PgState => state({ game: game({ type: "race", n: 0, st: "solve", cur: { scramble: sLong, res: {}, bDone: false }, aDone: [], nUntil: null }) });
+  const next = (): PgState => state({ game: game({ type: "race", n: 0, nRound: 2, st: "solve", cur: { scramble: sLong, res: {}, bDone: false }, aDone: [], nUntil: null }) });
   await openFriends(page, () => friends());
+  const nTimeY = (await page.getByTestId("time").boundingBox())?.y;
   await startRace(page, next);
+  await expect(page.getByTestId("race-board")).toContainText(/You0your turn.*\+5/, { timeout: 15_000 });
+  expect((await page.getByTestId("time").boundingBox())?.y).toBe(nTimeY);
   for (const [sName, sScramble, nWidth, nHeight] of A_LONG) {
     await page.setViewportSize({ width: nWidth, height: nHeight });
     sLong = sScramble;
-    await expect(page.getByTestId("play-scramble")).toContainText(sScramble.slice(-11));
+    await expect(page.getByTestId("scramble")).toContainText(sScramble.slice(-11));
     await shot(page, `long-${sName.split(" ")[0]}-${nWidth}`);
-    expect({ sName, nWidth, ...(await overflow(page, "friends-race")) }).toEqual({ sName, nWidth, nOver: 0, nWide: 0 });
-    await expect(page.getByTestId("play-time")).toBeInViewport({ ratio: 1 });
-    // Nothing runs into the row below the timer.
-    const [timer, scramble] = await Promise.all([page.getByTestId("play-timer").boundingBox(), page.getByTestId("play-scramble").boundingBox()]);
-    expect((scramble?.y ?? 0) + (scramble?.height ?? 0), sName).toBeLessThan((timer?.y ?? 0) + (timer?.height ?? 0) - 50);
+    await expect(page.getByTestId("time")).toBeInViewport({ ratio: 1 });
+    const [board, scramble] = await Promise.all([page.getByTestId("race-board").boundingBox(), page.getByTestId("scramble").boundingBox()]);
+    expect((board?.x ?? 0) + (board?.width ?? 0), sName).toBeLessThanOrEqual(nWidth - 16);
+    expect((board?.y ?? 0) + (board?.height ?? 0), sName).toBeLessThanOrEqual(scramble?.y ?? 0);
   }
+  // No other scramble than the race's, and the way out is behind the board.
+  await swipe(page, "right");
+  await expect(page.getByTestId("scramble")).toContainText(sLong.slice(-11));
+  // One attempt with the normal timer, then it waits for the others.
+  await pointer(page, "pointerdown");
+  await expectPhase(page, "ready");
+  await pointer(page, "pointerup");
+  await expectPhase(page, "running");
+  await pointer(page, "pointerdown");
+  await pointer(page, "pointerup");
+  await expect(page.getByTestId("race-wait")).toHaveText("Next scramble when everyone is done");
+  await pointer(page, "pointerdown");
+  await page.waitForTimeout(700);
+  await expectPhase(page, "result");
+  await pointer(page, "pointerup");
+  await page.getByTestId("race-board").click();
+  await page.getByRole("button", { name: "Leave race" }).click();
+  await page.getByRole("button", { name: "Leave now" }).click();
+  await expect(page.getByTestId("race-board")).toHaveCount(0);
+  await expect(page.getByTestId("scramble")).not.toContainText(sLong.slice(-11));
 });
 
 for (const colorScheme of ["dark", "light"] as const) {
@@ -323,21 +346,25 @@ for (const colorScheme of ["dark", "light"] as const) {
     const race = (patch: Partial<PgGame>) => game({ type: "race", n: 0, ...patch });
     show(() => ({ ...friends(), asksOut: [{ ...asks, id: pid(1), name: "Anna Muster", kind: "race", code: "KXRT", answer: "yes" }, { ...asks, id: pid(3), name: "Mia Muster", kind: "race", code: "KXRT" }, { ...asks, id: pid(7), name: "Jan Muster", kind: "race", code: "KXRT", answer: "no" }] }));
     const showRoom = await startRace(page, () => state({ game: race({ st: "join", by: S_ME, nUntil: null, players: game().players.slice(0, 2) }) }));
-    await expect(page.getByRole("heading", { name: "Waiting for Mia" })).toBeVisible();
+    await expect(page.getByTestId("race-board")).toContainText(/Anna.*Mia\s*asked/);
     await check("race-join");
     showRoom(() => state({ game: race({}) }));
-    await expect(page.getByRole("heading", { name: /win/ })).toBeVisible();
+    await expect(page.getByTestId("race-note")).toContainText(/win/, { timeout: 15_000 });
     await check("race-result");
+    await page.getByTestId("race-board").click();
+    await expect(page.getByTestId("race-people")).toContainText("Christoph");
+    await check("race-people");
     const aRounds = Array.from({ length: 12 }, (_, k) => ({ nRound: k + 1, res: Object.fromEntries(game().players.map((p, i) => [p.pid, { ms: 9500 + i * 1300 + ((k * 731) % 2600), pen: k === 3 && i === 1 ? ("dnf" as const) : ("none" as const) }])), aHit: [pid(k % 3)] }));
     showRoom(() => state({ game: race({ st: "end", bStopped: true, by: S_ME, nRound: 13, aRounds }) }));
-    await expect(page.getByRole("button", { name: "Keep going" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Keep going" })).toBeVisible({ timeout: 15_000 });
     // Every round of everybody, right there; many people scroll inside the table.
     await expect(page.getByTestId("race-results").getByRole("row")).toHaveCount(16);
     await expect(page.getByTestId("race-results")).toContainText("DNF");
-    expect(await overflow(page, "friends-race")).toEqual({ nOver: 0, nWide: 0 });
+    await expect(page.getByRole("button", { name: "Keep going" })).toBeInViewport({ ratio: 1 });
+    expect((await overflow(page, "race-end")).nWide).toBe(0);
     await check("race-end");
-    await page.getByRole("button", { name: "Back to the timer" }).click();
-    await expect(page.getByTestId("friends-race")).toHaveCount(0);
+    await page.locator("dialog[open]").getByRole("button", { name: "Close" }).click();
+    await expect(page.getByTestId("race-board")).toHaveCount(0);
     // And later, from the friends' menu (wide screens: the column is still there).
     if ((await page.getByRole("complementary", { name: "Friends" }).count()) === 0) await openMenu(page);
     await page.getByRole("button", { name: "Races", exact: true }).click();

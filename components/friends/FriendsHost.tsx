@@ -13,9 +13,9 @@ import type { PlayIdentity, PlayState } from "@/lib/play/client";
 import { foldFeed } from "@/lib/play/feed";
 import type { PbClaim } from "@/lib/play/history";
 import type { PgGame } from "@/lib/play/protocol";
+import { S_TEMPORARY } from "@/lib/play/raceSession";
 import { listNames, playProblem } from "@/lib/play/texts";
 import { N_NAME_MAX } from "@/lib/prestige/protocol";
-import type { RoomProblem } from "@/lib/rooms/client";
 import type { EventId } from "@/lib/scramble/events";
 import { usePrecision } from "@/lib/settings/settings";
 import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
@@ -55,12 +55,18 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
   const nDp = usePrecision();
   const bWide = useSyncExternalStore(subscribeWide, isWide, () => false);
   const event = timedEvent(session);
-  const [race, setRace] = useState<{ identity: PlayIdentity; state: PlayState } | null>(null);
+  const [race, setRace] = useState<{ identity: PlayIdentity; state: PlayState; sSession: string } | null>(null);
 
   // The own timer: while it is in use nothing changes on the screen.
   const phaseRef = useRef<TimerPhase>("idle");
-  const raceBusyRef = useRef(false);
-  const isBusy = useCallback(() => raceBusyRef.current || !A_AT_REST.includes(phaseRef.current), []);
+  const isBusy = useCallback(() => !A_AT_REST.includes(phaseRef.current), []);
+  const racePhaseRef = useRef<((phase: TimerPhase) => void) | null>(null);
+  const subscribePhase = useCallback((listener: (phase: TimerPhase) => void) => {
+    racePhaseRef.current = listener;
+    return () => {
+      racePhaseRef.current = null;
+    };
+  }, []);
 
   const sendRef = useRef<(sId: string, event: EventId, pbs: PbClaim[], solve: HeldPb["solve"]) => void>(() => undefined);
   const isHeldRef = useRef<(sId: string) => boolean>(() => false);
@@ -103,6 +109,7 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
     const before = phaseRef.current;
     phaseRef.current = phase;
     setPaused(isBusy());
+    racePhaseRef.current?.(phase);
     if (event && phase === "running") tellNow(0);
     // Ended without a solve (left the timer, a Stackmat set back).
     else if (before === "running" && phase === "idle") tellNow(0);
@@ -117,8 +124,8 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
     if (bTimer) setVersion((n) => n + 1);
   }
 
-  const bPanel = bWide && bTimer && bPanelOn && !race;
-  const bMenu = (bOpen || bPanel) && !race;
+  const bPanel = bWide && bTimer && bPanelOn;
+  const bMenu = bOpen || bPanel;
   useEffect(() => setWatching(bMenu), [bMenu, setWatching]);
   useEffect(() => {
     if (!bPanel) return;
@@ -176,14 +183,17 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
     setPages([]);
     setFriendsView({ bOpen: false });
   };
+  const S_IN_RACE = "You are in a race. Leave it first.";
   const goTo = (kind: ToolKind, sCode: string) => {
+    if (race) return say(S_IN_RACE);
     nameFor(kind, sShort);
     setEntered(sCode);
     closeAll();
     router.push(`/tools?tool=${kind}&room=${sCode}`);
   };
   const busyRef = useRef(false);
-  const startRace = async (how: { options: RaceOptions } | { sCode: string }) => {
+  const startRace = async (how: { options: RaceOptions } | { sCode: string }, sSession: string) => {
+    if (race) return say(S_IN_RACE);
     if (busyRef.current) return;
     busyRef.current = true;
     const result = await enterRace(sShort, how);
@@ -194,16 +204,16 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
       void request({ action: "ask", to: asked, kind: "race", code: result.state.code, race: { event: raceEvent as "333", fair, n } });
     }
     closeAll();
-    setRace({ identity: result.identity, state: result.state });
+    setRace({ identity: result.identity, state: result.state, sSession });
+    // The race runs on the timer.
+    if (!bTimer) router.push("/");
   };
-  const exitRace = (problem: RoomProblem | null) => {
-    raceBusyRef.current = false;
-    setPaused(isBusy());
+  const exitRace = (sSay: string | null) => {
     setRace(null);
     // Its solves are in the sessions now.
     setVersion((n) => n + 1);
     if (now?.asksOut.some((a) => a.kind === "race")) send({ action: "unask" });
-    if (problem) say(playProblem(problem, "The race"));
+    if (sSay) say(sSay);
   };
 
   const api: FriendsApi | null = now && {
@@ -220,7 +230,7 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
     back: () => (sLink ? onLinkDone() : bSettings ? closeSettings() : setPages((a) => a.slice(0, -1))),
     openMenu: openFriends,
     setPrefs: friends.setPrefs,
-    race: (options) => void startRace({ options }),
+    race: (options) => void startRace({ options }, options.sSession),
     invite: async (kind, sId, base) => {
       const first = now.asksOut.find((a) => a.kind === kind && a.code !== sEntered);
       let sCode = first?.code;
@@ -233,38 +243,39 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
       if (!result.bOk) say("The invitation was not sent. Try again.");
     },
     goTo,
-    answer: (sId, bYes) => {
+    answer: (sId, bYes, sSession) => {
       const from = now.asksIn.find((a) => a.id === sId);
+      if (bYes && race) return say(S_IN_RACE);
       send({ action: "answer", id: sId, bYes });
       if (!from || !bYes) return;
-      if (from.kind === "race") void startRace({ sCode: from.code });
+      if (from.kind === "race") void startRace({ sCode: from.code }, sSession ?? S_TEMPORARY);
       else goTo(from.kind, from.code);
     },
     say,
   };
 
-  if (race && now) {
-    const aInvited = now.asksOut.filter((a) => a.kind === "race" && a.code === race.state.code).map((a) => ({ id: a.id, name: name(a.id), answer: a.answer }));
-    return (
-      <RaceHost
-        key={race.state.code}
-        identity={race.identity}
-        initial={race.state}
-        aInvited={aInvited}
-        onActive={(bActive) => {
-          raceBusyRef.current = bActive;
-          setPaused(isBusy());
-        }}
-        onWon={(game: PgGame, sCode) => send({ action: "win", id: `win-${sCode}-${game.nId}`, event: game.event, nPeople: game.players.length })}
-        onExit={exitRace}
-      />
-    );
-  }
+  const aInvited = race ? (now?.asksOut ?? []).filter((a) => a.kind === "race" && a.code === race.state.code).map((a) => ({ id: a.id, name: name(a.id), answer: a.answer })) : [];
   const sAnswer = said && !said.bLineOnly ? said.sText : null;
   const note = friendsNote({ ask, notice, sAnswer, sNews: said?.sText ?? null, name, nDp });
   return (
     <>
+      {race && (
+        <RaceHost
+          key={race.state.code}
+          identity={race.identity}
+          initial={race.state}
+          aInvited={aInvited}
+          sSession={race.sSession}
+          elSlot={elSlot}
+          isBusy={isBusy}
+          subscribePhase={subscribePhase}
+          onFriends={openFriends}
+          onWon={(game: PgGame, sCode) => send({ action: "win", id: `win-${sCode}-${game.nId}`, event: game.event, nPeople: game.players.length })}
+          onExit={exitRace}
+        />
+      )}
       {elSlot &&
+        !race &&
         !bPanel &&
         createPortal(
           <FriendsBar nOnline={now ? now.friends.filter((f) => f.bOnline).length : null} nUnread={unreadCount(now?.chats ?? [])} sKey={note.sKey} onOpen={openFriends}>

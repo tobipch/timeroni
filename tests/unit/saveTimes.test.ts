@@ -34,8 +34,7 @@ describe("times of a tool into a session", () => {
     expect(loadSaveChoice("battle")).toEqual({ bOn: true, mSessions: { "333": "a" } });
     // Every tool has its own choice.
     expect(loadSaveChoice("weekly")).toEqual({ bOn: false, mSessions: {} });
-    // Solves in a Battle royale or a race are normal practice: on by default.
-    expect(loadSaveChoice("race").bOn).toBe(true);
+    // Solves in a Battle royale are normal practice: on by default.
     expect(loadSaveChoice("playground")).toEqual({ bOn: true, mSessions: {} });
     mStore.set("timeroni.battle.save.v1", "{broken");
     expect(loadSaveChoice("battle")).toEqual({ bOn: false, mSessions: {} });
