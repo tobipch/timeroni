@@ -187,7 +187,13 @@ test("friends see solves and PBs, react, hide, and race each other", async ({ br
   // All times of the round, the own one first.
   await expect(a.getByTestId("race-results").getByRole("row").nth(1)).toContainText(/14\.00.*18\.00/);
   await expect(b.getByTestId("race-results").getByRole("row").nth(1)).toContainText(/18\.00.*14\.00/);
-  await shot(a, "friends-race-results");
+  // The last solve can still get a penalty: with a DNF for Ben the round is Anna's.
+  await expect(b.getByText(/^Final in \d+ s$/)).toBeVisible();
+  await shot(b, "friends-race-results");
+  await b.getByTestId("play-penalty").getByRole("button", { name: "DNF" }).click();
+  await expect(b.getByRole("heading", { name: "Anna wins" })).toBeVisible();
+  await b.getByTestId("play-penalty").getByRole("button", { name: "OK" }).click();
+  await expect(a.getByRole("heading", { name: "Ben wins" })).toBeVisible();
   await a.getByRole("button", { name: "Back to the timer" }).click();
   await b.getByRole("button", { name: "Back to the timer" }).click();
   await openMenu(a);

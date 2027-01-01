@@ -12,6 +12,8 @@ export const N_JOIN_MS = 60_000;
 const N_ANSWERED_MS = 1500;
 /** The result of a round stays this long; a penalty can still be changed. */
 export const N_RESULT_MS = 6000;
+/** After the deciding round a little longer: a +2 or DNF on the last solve can still turn the game (user request). */
+export const N_LAST_RESULT_MS = 10_000;
 export const N_AFTER_PENALTY_MS = 3000;
 /** A finished race can be looked at for this long. */
 const N_END_MS = 10 * 60_000;
@@ -118,6 +120,11 @@ function step(game: Game, people: People, nNow: number, aNotes: Note[]): boolean
   if (game.st === "end") return game.type === "race" && bTimeUp ? "cancel" : false;
 
   const aGone = game.players.filter((p) => !p.nOut && !p.bLeft && !people.isHere(p.pid));
+  // Decided: who goes now takes the result along, it does not turn it.
+  if (aGone.length > 0 && game.st === "result" && standing(game).bOver) {
+    finish(game, nNow, aNotes);
+    return true;
+  }
   for (const p of aGone) dropPlayer(game, p.pid);
   if (game.st === "result") {
     if (!bTimeUp) return aGone.length > 0;
@@ -136,7 +143,7 @@ function step(game: Game, people: People, nNow: number, aNotes: Note[]): boolean
   if (aMissing.length === 0) {
     game.cur.bDone = true;
     game.st = "result";
-    game.nUntil = nNow + N_RESULT_MS;
+    game.nUntil = nNow + (standing(game).bOver ? N_LAST_RESULT_MS : N_RESULT_MS);
     return true;
   }
   if (Object.keys(game.cur.res).length === 0) return aGone.length > 0;

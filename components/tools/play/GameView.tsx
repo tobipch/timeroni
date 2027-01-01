@@ -258,6 +258,11 @@ export function GameMiddle(props: ActionProps) {
     return (
       <Middle sTitle={!winner ? "It is a draw" : winner.pid === sMe ? "You win" : `${winner.name} wins`}>
         {line(`${nRounds} ${nRounds === 1 ? "round" : "rounds"}, ${game.players.length} people.${sPoints}`)}
+        {game.st === "result" && game.nUntil !== null && (
+          <p className="text-[15px] text-muted">
+            <Clock isBusy={props.isBusy} nEveryMs={250} text={(nNow) => `Final in ${Math.max(0, Math.ceil(((game.nUntil ?? 0) + props.nClockMs - nNow) / 1000))} s`} />
+          </p>
+        )}
         {game.st === "end" &&
           (game.bStopped && isIn(game, sMe) ? (
             <button type="button" className={S_PILL_BUTTON} onClick={onMore}>

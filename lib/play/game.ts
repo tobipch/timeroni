@@ -186,7 +186,7 @@ export const missing = (game: Game): Player[] => game.players.filter((p) => !p.n
 
 /** Whether this player may stop a race without a limit: with two either of them, else who started it. */
 export function canStop(game: Game, sPid: string): boolean {
-  if (game.type !== "race" || game.n !== 0 || (game.st !== "solve" && game.st !== "result") || !isAlive(game, sPid)) return false;
+  if (game.type !== "race" || game.n !== 0 || game.bStopped || (game.st !== "solve" && game.st !== "result") || !isAlive(game, sPid)) return false;
   return game.by === sPid || game.players.filter((p) => !p.nOut && !p.bLeft).length === 2;
 }
 

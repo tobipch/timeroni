@@ -167,7 +167,7 @@ export function GameScreen({ identity, room, view, aInvited = [], onActive, onBa
   };
   const onCloseButton = () => {
     if (canStop(view, sMe) && view.players.filter((p) => !p.nOut && !p.bLeft).length === 2) return send({ action: "stop", nId: view.nId });
-    if (view.st === "end" || !isIn(view, sMe) || isLobby(view)) return onBack();
+    if (view.st === "end" || standing(view).bOver || !isIn(view, sMe) || isLobby(view)) return onBack();
     setSheet("leave");
   };
   const sProblem = room.problem === "offline" ? "No connection. Retrying..." : room.problem === "rate" ? "Too many requests. Wait a moment." : room.problem ? "Something went wrong. Retrying..." : null;
@@ -217,7 +217,7 @@ export function GameScreen({ identity, room, view, aInvited = [], onActive, onBa
 
   const icon = view.type === "royale" ? <HeartIcon width="18" height="18" /> : <VersusIcon width="20" height="20" />;
   // Over: every round instead of the list (user request 2027-01-01).
-  const result = view.st === "end" ? raceResult(view, state.code, sMe, 0) : null;
+  const result = view.st === "end" || (view.st === "result" && standing(view).bOver) ? raceResult(view, state.code, sMe, 0) : null;
   const gameProps = { sMe, nDp, nClockMs, isBusy, members, own: ownResult, aInvited };
   const feedProps = { aLog: state.rounds, sMe, nDp, onReact: (id: string, word: (typeof A_REACTIONS)[number] | null) => send({ action: "react", id, word }) };
   return (
@@ -278,7 +278,7 @@ export function GameScreen({ identity, room, view, aInvited = [], onActive, onBa
               onAgain={(base) => send({ action: "again", nId: view.nId, base })}
               onBack={onBack}
             />
-            {view.st === "result" && !standing(view).bOver && penaltyRow && <div className="flex">{penaltyRow}</div>}
+            {view.st === "result" && penaltyRow && <div className="flex">{penaltyRow}</div>}
           </>
         )}
         {!bRoyale && (

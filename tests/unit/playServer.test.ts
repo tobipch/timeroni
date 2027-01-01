@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { pgRequestSchema, type PgRequest, type PgState } from "@/lib/play/protocol";
 import * as schema from "@/lib/server/db/schema";
 import { handlePlay, N_FEED_KEEP } from "@/lib/server/play";
-import { N_JOIN_MS, N_RESULT_MS } from "@/lib/server/playGame";
+import { N_JOIN_MS, N_LAST_RESULT_MS, N_RESULT_MS } from "@/lib/server/playGame";
 import { N_INACTIVE_MS, N_ROOM_IDLE_MS, RoomError } from "@/lib/server/rooms";
 import { N_HOUR_MS, N_ROOM_JOIN_IP_MAX, takeRoomLimits } from "@/lib/server/roomLimits";
 import type { Db } from "@/lib/server/sync";
@@ -154,11 +154,11 @@ describe("Races", () => {
     expect(s.game?.aDone).toEqual([B.pid]);
     expect((await send({ action: "poll", ...A, code }, 3000)).game?.cur.res).toEqual({});
     s = await send(solve(A, code, 9800, { scramble: "F U", ...inRound(s0.game) }), 4000);
-    expect(s.game).toMatchObject({ st: "result", nUntil: 4000 + N_RESULT_MS });
+    expect(s.game).toMatchObject({ st: "result", nUntil: 4000 + N_LAST_RESULT_MS });
     expect(Object.keys(s.game?.cur.res ?? {})).toHaveLength(2);
     // A solve of a race is a normal solve too.
     expect(s.members[0]?.log).toHaveLength(1);
-    s = await send({ action: "poll", ...A, code }, 4000 + N_RESULT_MS);
+    s = await send({ action: "poll", ...A, code }, 4000 + N_LAST_RESULT_MS);
     // Ben: 5 % under his mean, Anna 2 %.
     expect(s.game?.st).toBe("end");
     expect(texts(s).at(-1)).toBe("Ben won the race in 3x3, 2 people");
@@ -178,6 +178,54 @@ describe("Races", () => {
     expect(s.game).toMatchObject({ st: "solve", nRound: 2, cur: { scramble: "D2 F" }, players: [{ nPoints: 1 }, { nPoints: 0 }] });
     // The finished round stays in the results, with the penalty.
     expect(s.game?.aRounds).toEqual([{ nRound: 1, res: { [A.pid]: { ms: 9800, pen: "none" }, [B.pid]: { ms: 19_000, pen: "plus2" } }, aHit: [A.pid] }]);
+  });
+
+  it("the last solve: a penalty in time turns the race, later it does not; who leaves keeps the result", async () => {
+    const { code, nId, s: s0 } = await duel(1);
+    const id = newId();
+    await send(solve(A, code, 9000, { id, scramble: "F U", ...inRound(s0.game, "D2 F") }), 3000);
+    await send(solve(B, code, 19_900, { scramble: "F U", ...inRound(s0.game) }), 4000);
+    // Anna has won, but it was a +2: Ben is ahead, with the time to look at his own solve.
+    let s = await send({ action: "penalty", ...A, code, id, pen: "plus2", pbs: [] }, 13_000);
+    expect(s.game).toMatchObject({ st: "result", nUntil: 16_000 });
+    s = await send({ action: "poll", ...B, code }, 16_000);
+    expect(texts(s).at(-1)).toBe("Ben won the race in 3x3, 2 people");
+    s = await send({ action: "penalty", ...A, code, id, pen: "none", pbs: [] }, 16_100);
+    expect(s.game?.cur.res[A.pid]?.pen).toBe("plus2");
+
+    // Both DNF: no point, the race goes on.
+    const d = await duel(1);
+    const [a, b] = [newId(), newId()];
+    await send(solve(A, d.code, 9000, { id: a, scramble: "F U", ...inRound(d.s.game, "D2 F") }), 3000);
+    await send(solve(B, d.code, 19_900, { id: b, scramble: "F U", ...inRound(d.s.game) }), 4000);
+    await send({ action: "penalty", ...A, code: d.code, id: a, pen: "dnf", pbs: [] }, 5000);
+    await send({ action: "penalty", ...B, code: d.code, id: b, pen: "dnf", pbs: [] }, 6000);
+    expect((await send({ action: "poll", ...A, code: d.code }, 14_000)).game).toMatchObject({ st: "solve", nRound: 2 });
+
+    // The winner leaves before the time is up.
+    const e = await duel(1);
+    await send(solve(A, e.code, 9000, { scramble: "F U", ...inRound(e.s.game) }), 3000);
+    await send(solve(B, e.code, 19_900, { scramble: "F U", ...inRound(e.s.game) }), 4000);
+    await send({ action: "quit", ...A, code: e.code, nId }, 5000);
+    await send({ action: "leave", ...A, code: e.code }, 5000);
+    s = await send({ action: "poll", ...B, code: e.code }, 5100);
+    expect(s.game?.st).toBe("end");
+    expect(texts(s)).toContain("Anna won the race in 3x3, 2 people");
+  });
+
+  it("without a limit, stopped right after a round: its penalties can still change", async () => {
+    const { code, nId, s: s0 } = await duel(0);
+    const id = newId();
+    await send(solve(A, code, 9000, { id, scramble: "F U", ...inRound(s0.game) }), 3000);
+    await send(solve(B, code, 19_900, { scramble: "F U", ...inRound(s0.game) }), 4000);
+    let s = await send({ action: "stop", ...B, code, nId }, 5000);
+    expect(s.game).toMatchObject({ st: "result", bStopped: true, nUntil: 5000 + N_LAST_RESULT_MS });
+    // A second tap does not make it longer.
+    expect((await send({ action: "stop", ...A, code, nId }, 7000)).game?.nUntil).toBe(5000 + N_LAST_RESULT_MS);
+    await send({ action: "penalty", ...A, code, id, pen: "dnf", pbs: [] }, 8000);
+    s = await send({ action: "poll", ...A, code }, 5000 + N_LAST_RESULT_MS);
+    expect(s.game?.st).toBe("end");
+    expect(texts(s).at(-1)).toBe("Ben won the race in 3x3, 2 people");
   });
 
   it("without a limit: past five points, stop, keep going, stop", async () => {
@@ -214,7 +262,7 @@ describe("Races", () => {
       const { code, nId, s: s0 } = await duel(1);
       await send(solve(A, code, 9800, { scramble: "F U", ...inRound(s0.game) }), 3000);
       await send(solve(B, code, 21_000, { scramble: "F U", ...inRound(s0.game) }), 3000);
-      await send({ action: "poll", ...A, code }, 3000 + N_RESULT_MS);
+      await send({ action: "poll", ...A, code }, 3000 + N_LAST_RESULT_MS);
       // In a fair race not without an own number.
       expect((await send({ action: "again", ...A, code, nId, base: null }, 9500)).game?.st).toBe("end");
       const s = await send({ action: "again", ...A, code, nId, base: base(10_000) }, 10_000);
@@ -274,7 +322,8 @@ describe("Races", () => {
     s = await send({ action: "quit", ...A, code, nId }, 2100);
     expect(s.game).toMatchObject({ st: "result", players: [{ bLeft: true, nOut: 1 }, { bLeft: false }, { bLeft: false }] });
     // Two are left: now either of them.
-    s = await send({ action: "stop", ...C, code, nId }, 2200);
+    await send({ action: "stop", ...C, code, nId }, 2200);
+    s = await send({ action: "poll", ...C, code }, 2200 + N_LAST_RESULT_MS);
     expect(s.game).toMatchObject({ st: "end", bStopped: true });
     expect(texts(s).at(-1)).toBe("Ben won the race in 3x3, 3 people");
     // Whoever left cannot go on with it.
@@ -352,7 +401,7 @@ describe("Battle royale", () => {
     s = await play(A, 9000, 2, 9000);
     expect(Object.keys((await send({ action: "poll", ...B, code }, 9000)).game?.cur.res ?? {})).toEqual([A.pid]);
     await play(C, 8000, 2, 9000);
-    s = await send({ action: "poll", ...A, code }, 9000 + N_RESULT_MS);
+    s = await send({ action: "poll", ...A, code }, 9000 + N_LAST_RESULT_MS);
     expect(s.game?.st).toBe("end");
     expect(texts(s).at(-1)).toBe("Cleo won the Battle royale in 3x3, 3 people");
     // The same room for the next game.

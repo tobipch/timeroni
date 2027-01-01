@@ -46,8 +46,17 @@ export function RaceHost({ identity, initial, aInvited, onActive, onWon, onExit 
   }, []);
 
   const close = () => {
+    // Gone before the last penalties were in: it counts as it stands.
+    if (game) tellOwnWin(game);
     void room.leave();
     onExit(null);
+  };
+
+  const toldRef = useRef(0);
+  const tellOwnWin = (over: PgGame) => {
+    if (toldRef.current === over.nId || standing(over).winner !== sMe) return;
+    toldRef.current = over.nId;
+    onWon(over, state.code);
   };
 
   // Everyone who was asked is here or said no: nobody has to press Start.
@@ -60,13 +69,10 @@ export function RaceHost({ identity, initial, aInvited, onActive, onWon, onExit 
     return () => window.clearTimeout(nTimeout);
   }, [bAll, nId, send]);
 
-  const tellWin = useEffectEvent(onWon);
-  const toldRef = useRef(0);
+  const tellWin = useEffectEvent(tellOwnWin);
   useEffect(() => {
-    if (game?.st !== "end" || toldRef.current === game.nId || standing(game).winner !== sMe) return;
-    toldRef.current = game.nId;
-    tellWin(game, state.code);
-  }, [game, sMe, state.code]);
+    if (game?.st === "end") tellWin(game);
+  }, [game]);
 
   // Kept from the first round on: a race that is left or interrupted can be looked at, too.
   const sMyCode = state.code;

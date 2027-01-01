@@ -385,7 +385,9 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
     won): at the end a table takes the place of the list, a column per person (the own one first) and a row per round, with mean and best; in a fair race the
     small number is the distance to the own mean. The server keeps the last 100 rounds in the game (`aRounds`). Past races are under "Races" in the
     friends' menu, on the device only (`timeroni.races.v1`, at most 100 races or 300 KB; not synced), from the first finished round on, so a
-    race that was left is there, too. "Play again" gives 60 s to answer. A race covers the timer (`setTimerTaken`), its solves go to a session of the event.
+    race that was left is there, too. **Last solve** (user request
+    2027-01-01): after the deciding round, or "Stop race" right after a round, +2 and DNF can be set for 10 s ("Final in 8 s",
+    `N_LAST_RESULT_MS`); if that changes who has won, the race goes on or ends differently. "Play again" gives 60 s to answer. A race covers the timer (`setTimerTaken`), its solves go to a session of the event.
   - **Battle royale** and races share rooms and the screen of a game: `components/tools/play/` (`RoyaleTool` lobby, `GameScreen`,
     `Feed`, `Notices`, `GameOptions`, `GameView`; hooks `usePlayRoom`, `usePlaySolves`, `useEventHistory`),
     `lib/play/`, `lib/server/play.ts` (rooms) and `playGame.ts` (referee), `/api/play`, tables `pg_rooms`, `pg_members`,

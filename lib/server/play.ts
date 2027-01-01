@@ -1,12 +1,12 @@
 import { and, asc, desc, eq, gt, lt, sql } from "drizzle-orm";
 import * as schema from "@/lib/server/db/schema";
 import type { Db } from "@/lib/server/sync";
-import { A_HEARTS, A_RACE_POINTS, canStop, isIn, isLobby, N_MAX_PLAYERS, N_MIN_PLAYERS, newPlayer, newRound, type Base, type Fair, type Game, type GameType } from "@/lib/play/game";
+import { A_HEARTS, A_RACE_POINTS, canStop, isIn, isLobby, N_MAX_PLAYERS, N_MIN_PLAYERS, newPlayer, newRound, standing, type Base, type Fair, type Game, type GameType } from "@/lib/play/game";
 import type { PbClaim } from "@/lib/play/history";
 import { N_LOG_MAX, type FeedEntry, type PersonSolve, type PgMember, type PgParsedRequest, type PgResponse, type PgState, type RoomKind } from "@/lib/play/protocol";
 import type { EventId } from "@/lib/scramble/events";
 import { authed, createRoom, joinRoom, leaveRoom, N_INACTIVE_MS, N_SEEN_WRITE_MS, RoomError, type PeopleTables, type Tx } from "@/lib/server/rooms";
-import { begin, dropPlayer, finish, mustSolve, N_AFTER_PENALTY_MS, N_JOIN_MS, N_RUNNING_MAX_MS, resume, settle, winId, type Note, type People } from "@/lib/server/playGame";
+import { begin, dropPlayer, finish, mustSolve, N_AFTER_PENALTY_MS, N_JOIN_MS, N_LAST_RESULT_MS, N_RUNNING_MAX_MS, resume, settle, winId, type Note, type People } from "@/lib/server/playGame";
 
 /**
  * Rooms for races between friends and for the Battle royale (people, tokens and codes as in lib/server/rooms.ts): one
@@ -158,9 +158,10 @@ function onPenalty(visit: Visit, request: Extract<InRoomRequest, { action: "pena
   const pbs = pen === "dnf" ? [] : request.pbs;
   const mine = game?.cur.res[me.pid];
   if (game && mine?.id === id && mine.pen !== pen && (game.st === "solve" || game.st === "result")) {
+    const bWasOver = standing(game).bOver;
     mine.pen = pen;
-    // Time to see what it changed.
-    if (game.st === "result") game.nUntil = Math.max(game.nUntil ?? 0, visit.nNow + N_AFTER_PENALTY_MS);
+    // Time to see what it changed; if it decided the game, the others get the longer time for theirs, too.
+    if (game.st === "result") game.nUntil = Math.max(game.nUntil ?? 0, visit.nNow + (standing(game).bOver && !bWasOver ? N_LAST_RESULT_MS : N_AFTER_PENALTY_MS));
     visit.setGame(game);
   }
   if (!told || told.pen === pen) return;
@@ -189,9 +190,16 @@ function onStop(visit: Visit, game: Game): void {
     visit.setGame(null);
     return;
   }
-  // An unfinished round does not count.
-  if (!game.cur.bDone) game.cur = newRound();
+  if (game.bStopped) return;
   game.bStopped = true;
+  // Right after a round its penalties can still change; the referee ends it then.
+  if (game.cur.bDone) {
+    game.nUntil = Math.max(game.nUntil ?? 0, visit.nNow + N_LAST_RESULT_MS);
+    visit.setGame(game);
+    return;
+  }
+  // An unfinished round does not count.
+  game.cur = newRound();
   const aNotes: Note[] = [];
   finish(game, visit.nNow, aNotes);
   aNotes.forEach((n) => visit.note(n));
@@ -199,7 +207,8 @@ function onStop(visit: Visit, game: Game): void {
 
 function onQuit(visit: Visit, game: Game): void {
   const { me } = visit;
-  if (game.st === "end" || !game.players.some((p) => p.pid === me.pid)) return;
+  // Decided: the result stays as it is (the referee ends it once the person has left).
+  if (game.st === "end" || (game.st === "result" && standing(game).bOver) || !game.players.some((p) => p.pid === me.pid)) return;
   if (game.st !== "join") dropPlayer(game, me.pid);
   else if (game.type === "race" && game.by === me.pid && !isLobby(game)) {
     visit.note({ pid: me.pid, name: me.name, text: "called the race off" });
