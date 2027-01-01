@@ -8,11 +8,12 @@ import { useData } from "@/lib/data/client";
 import type { Session } from "@/lib/db/schema";
 import { OPEN_PREFS, type FriendPrefs } from "@/lib/friends/protocol";
 import { isShared, shareAll, shareNew, shareSessions, type Sharing } from "@/lib/friends/sharing";
-import { isHidden } from "@/lib/friends/view";
+import { isHidden, practiceText } from "@/lib/friends/view";
 import { eventName, listNames, pbText } from "@/lib/play/texts";
 import { formatMs } from "@/lib/timer/time";
 import type { FriendsApi } from "./api";
 import { S_LABEL } from "./parts";
+import { practiceType } from "./useTimerSolves";
 
 /** On, off, or some of them: then the knob stays in the middle. Follows the checkbox of the `group` around it. */
 function Knob() {
@@ -136,7 +137,7 @@ export function ActivitySheet({ api, sOwnName }: { api: FriendsApi; sOwnName: st
   const aBlind = now.friends.filter((f) => f.bBlind).map((f) => name(f.id));
   const pb = api.aFeed.filter((i) => i.k === "pb" && i.pid === now.sMe).at(-1);
   const bPrivate = api.session !== null && !isShared(prefs, api.session.id);
-  const sState = bHidden || !prefs.bOnline ? (bHidden ? "Activity hidden" : "Not online") : prefs.bSolving && api.event && !bPrivate ? `Online, ${eventName(api.event)}` : "Online";
+  const sState = bHidden || !prefs.bOnline ? (bHidden ? "Activity hidden" : "Not online") : prefs.bSolving && api.event && !bPrivate ? `Online, ${practiceText(api.event, { type: practiceType(api.session) })}` : "Online";
   return (
     <div data-testid="friends-activity">
       <div className="flex">

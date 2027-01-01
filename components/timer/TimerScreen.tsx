@@ -453,6 +453,8 @@ export function TimerScreen() {
       }
       queue.resume();
       getDataStore().resume();
+      // "Redo scramble" can bring a PLL scramble into a session that is on WCA again: it stays a PLL one, never a PB.
+      const sUsedType = bOwnScramble || slot.status !== "ready" ? undefined : (parseScrambleKey(slot.eventId).sType ?? getDataStore().getSnapshot().solves.find((s) => s.scramble === slot.scramble)?.scrambleType);
       let saved: Awaited<ReturnType<ReturnType<typeof getDataStore>["addSolve"]>> = null;
       try {
         saved = await getDataStore().addSolve({
@@ -463,7 +465,7 @@ export function TimerScreen() {
           ...(result.multi ? { multi: result.multi } : {}),
           ...(result.sComment ? { comment: result.sComment } : {}),
           // The type of the scramble that was actually used (the session may have changed it since).
-          ...(!bOwnScramble && slot.status === "ready" && parseScrambleKey(slot.eventId).sType ? { scrambleType: parseScrambleKey(slot.eventId).sType ?? undefined } : {}),
+          ...(sUsedType ? { scrambleType: sUsedType } : {}),
         });
       } finally {
         bAwaitingSaveRef.current = false;

@@ -235,6 +235,48 @@ test("two friends write to each other, only the line says who, not what", async 
   expect(consoleProblems(a)).toEqual([]);
 });
 
+test("another scramble type is named to friends and never gives them a PB", async ({ browser }) => {
+  test.skip(!bDb, S_NEEDS_DB);
+  test.setTimeout(150_000);
+  const [a, b] = await twoFriends(browser);
+  await closeMenu(a);
+  const pickType = async (sName: RegExp, sShown: string) => {
+    await a.getByRole("button", { name: /^Scramble type:/ }).click();
+    await a.getByTestId("scramble-type-sheet").getByRole("button", { name: sName }).click();
+    await a.getByRole("button", { name: "Switch this session" }).click();
+    // Saved, before the page is left.
+    await expect(a.getByRole("button", { name: /^Scramble type:/ })).toHaveAccessibleName(`Scramble type: ${sShown}. Change`);
+  };
+  for (const s of ["15.00", "14.50", "15.20", "14.80", "15.10"]) await typeOwn(a, s);
+  await pickType(/^PLL/, "PLL");
+  await typeOwn(a, "8.00");
+  const elOnline = b.getByTestId("friends-online");
+  await expect(elOnline).toContainText(/Anna 3x3\s*PLL\s*8\.000$/);
+  await shot(b, "friends-type");
+  await elOnline.getByRole("button", { name: /Anna/ }).click();
+  await expect(b.getByTestId("friends-person")).toContainText("Online, 3x3, PLL");
+  // Only the PLL time, and no PB of WCA scrambles beside it.
+  await expect(b.getByTestId("friends-times").getByRole("row")).toHaveCount(2);
+  await expect(b.getByTestId("friends-person")).not.toContainText("PB");
+  await shot(b, "friends-type-person");
+
+  // Back on WCA, a PLL scramble done again stays a PLL one.
+  await pickType(/^Random state/, "WCA");
+  await a.goto("/times");
+  await a.getByText("8.000").first().click();
+  await a.getByRole("button", { name: "Redo scramble" }).click();
+  await typeOwn(a, "8.10");
+  // The PB with a WCA scramble afterwards is told, the two before it were not.
+  await typeOwn(a, "12.34");
+  await expect(b.getByTestId("friends-times").getByRole("row").nth(1)).toContainText("12.340");
+  await expect(b.getByTestId("friends-person")).toContainText(/3x3 [\s\S]*12\.340/, { timeout: 60_000 });
+  await closeMenu(b);
+  await openMenu(b);
+  await expect(b.getByTestId("play-feed")).toContainText("12.34");
+  await expect(b.getByTestId("play-feed")).not.toContainText(/8\.[01]0/);
+  expect([...consoleProblems(a), ...consoleProblems(b)]).toEqual([]);
+});
+
 test("one tap invites into a Battle royale, the friend walks in without a code", async ({ browser }) => {
   test.skip(!bDb, S_NEEDS_DB);
   test.setTimeout(90_000);

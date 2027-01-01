@@ -10,6 +10,7 @@ import type { PbClaim } from "@/lib/play/history";
 import { claimsOf, withOwnSolve, type OwnHistory } from "@/lib/play/ownSolves";
 import { isOfficialScramble } from "@/lib/records/records";
 import { A_TIMED_EVENTS, type EventId } from "@/lib/scramble/events";
+import { effectiveScrambleType } from "@/lib/scramble/scrambleTypes";
 import type { Penalty } from "@/lib/timer/time";
 
 /** A solve the friends were told about. */
@@ -34,6 +35,9 @@ export function timedEvent(session: Session | null): EventId | null {
   if (!session || session.type === "timeronly") return null;
   return A_TIMED_EVENTS.find((e) => e.id === session.event)?.id ?? null;
 }
+
+/** Its scramble type when it is not WCA, else ""; comp sim always has WCA scrambles. */
+export const practiceType = (session: Session | null): string => (session && session.type !== "compsim" ? (effectiveScrambleType(session.event, session.scrambleType)?.id ?? "") : "");
 
 /**
  * The solves of the timer screen: what the friends see of them (`doing`), and the PBs, also when a solve is changed or
@@ -98,13 +102,17 @@ export function useTimerSolves(onPbs: (sId: string, event: EventId, pbs: PbClaim
       toldRef.current = [...toldRef.current, told].slice(-N_TOLD_MAX);
     },
     doing: () => {
-      const aNewest = event ? data.solves.filter((s) => s.event === event && !s.multi && s.createdAt > Date.now() - N_FRESH_MS).slice(0, N_TIMES_MAX) : [];
+      const type = event ? practiceType(session) : "";
+      // Only times with the scrambles that are told: PLL times must not look like 3x3 solves, or the other way round.
+      const aNewest = event ? data.solves.filter((s) => s.event === event && (s.scrambleType ?? "") === type && !s.multi && s.createdAt > Date.now() - N_FRESH_MS).slice(0, N_TIMES_MAX) : [];
       const aStats = event ? chosenAverages(session) : [];
       const mPbs = new Map(toldRef.current.map((t) => [t.id, t.sPbs !== "[]" && !isHeld(t.id)]));
       const own = toldRef.current.find((t) => t.sPbs !== "[]" && isHeld(t.id))?.before ?? ownRef.current;
       return {
         event,
-        best: own?.event === event ? own.history.bests.single : null,
+        type,
+        // The PB is one with WCA scrambles: beside other times it would mislead.
+        best: own?.event === event && isOfficialScramble(type ? { scrambleType: type } : {}) ? own.history.bests.single : null,
         log: aNewest.map((s) => ({ id: s.id, ms: s.timeMs, pen: s.penalty, bPb: mPbs.get(s.id) ?? false, aAvg: averagesAt(aStats, data.solves, data.solves.indexOf(s)) })).reverse(),
         aStats,
         scramble: null,

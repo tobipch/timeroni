@@ -1,6 +1,7 @@
 import type { FeedEntry } from "@/lib/play/protocol";
 import { eventName, goalText, listNames } from "@/lib/play/texts";
-import type { Ask, AskKind, Chat, Friend, FriendPrefs, FriendsState } from "./protocol";
+import { getScrambleType } from "@/lib/scramble/scrambleTypes";
+import type { Ask, AskKind, Chat, Doing, Friend, FriendPrefs, FriendsState } from "./protocol";
 
 /* What the friends look like on the screen: short names, the order of the list, texts. Pure. */
 
@@ -37,12 +38,17 @@ export function agoText(nAt: number, nNow: number): string {
   return n < 30 * N_DAY ? `${Math.round(n / N_DAY)} days ago` : "a while ago";
 }
 
+/** "PLL": what somebody practises with scrambles that are not WCA ones (user request 2027-01-01); null = WCA. */
+export const practiceName = (doing: Pick<Doing, "type"> | null): string | null => getScrambleType(doing?.type)?.name ?? null;
+/** "3x3" or "3x3, PLL" */
+export const practiceText = (sEvent: string, doing: Pick<Doing, "type">): string => [eventName(sEvent), practiceName(doing)].filter(Boolean).join(", ");
+
 export function stateText(f: Friend, nNow: number): string {
   if (f.bHidden) return "Activity hidden";
   if (!f.bOnline) return f.nSeenAt === null ? "Not online" : `Here ${agoText(Math.min(f.nSeenAt, nNow - N_MIN), nNow)}`;
   const room = f.doing?.room;
   if (room) return room.kind === "race" ? "In a race" : `In a ${M_KIND_NAME[room.kind]}`;
-  return f.doing?.event ? `Online, ${eventName(f.doing.event)}` : "Online";
+  return f.doing?.event ? `Online, ${practiceText(f.doing.event, f.doing)}` : "Online";
 }
 
 /** "14:05", "Yesterday 14:05", "3 Jan, 14:05" (local time) */

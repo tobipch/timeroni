@@ -340,7 +340,8 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
     during an attempt and the time never moves. The pill or a swipe up opens the menu, from 1024 px width as a column
     beside the timer that stays until it is closed (remembered on the device).
   - **Menu** (`Menu`, `Pages`): challenges and invitations (only answered here), who is online (last ten times as bars, tall =
-    slow; running timer or last time; "Join" when they wait in a room), PBs, reactions and won races of the last 30 days. Behind it: a person, all friends, ranking, invite, race. Pictures: `docs/images/friends/`.
+    slow; running timer or last time; "Join" when they wait in a room), PBs, reactions and won races of the last 30 days. A scramble type other than WCA always stands below the name ("PLL", user request 2027-01-01), also in the
+    sheet of that person and in the list of all friends; then only the times with that type are told, and no PB beside them. Behind it: a person, all friends, ranking, invite, race. Pictures: `docs/images/friends/`.
   - **A person** (`PersonSheet`, user request 2027-01-01): compact: PB and "Challenge" in one line, newest PBs, then the last
     12 times of the last 3 hours, newest first, each with the first two averages (ao / mo / wo) of that person's own session list as they
     were after that solve (`lib/friends/times.ts`, worked out on their device: an ao100 needs more than 12 times). The comparison is
@@ -366,7 +367,8 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   - `lib/friends/timerLink.ts` is all the timer loads: it says what it does (`tellPhase`, `tellSolve`, `tellPbs`), the friends
     listen. They live in the shell (`FriendsGate`), so they go on in the other tabs.
   - **PBs** (single, ao5, ao12) are found on the device from every solve of the event with a competition scramble; an
-    ao5 / ao12 counts only within a session. A changed penalty or a delete takes the PB back for everyone, "Hide" too. No PBs before five solves.
+    ao5 / ao12 counts only within a session. Any other scramble type is never a PB for friends (confirmed by the user 2027-01-01), also when
+    "Redo scramble" brings one into a session that is on WCA again. A changed penalty or a delete takes the PB back for everyone, "Hide" too. No PBs before five solves.
   - **Wrong stops** (user request 2027-01-01): friends hear of a PB 30 s after it (`lib/friends/heldPbs.ts`, `useHeldPbs`), or
     after the running attempt. Deleted, a DNF or moved meanwhile: nobody is told; a +2 counts as corrected. Waiting PBs are kept on the
     device and told at the next start. Never told (`lib/play/ownSolves.ts`): a time under half of the best before it, with a best

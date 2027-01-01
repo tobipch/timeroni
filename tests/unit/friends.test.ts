@@ -13,7 +13,7 @@ const N_DAY = 86_400_000;
 const solve = (i: number, timeMs: number, patch: Partial<Solve> = {}): Solve => ({ id: `solve-${i}`, sessionId: "a", timeMs, penalty: "none", scramble: "R U", event: "333", createdAt: N_NOW - 3_600_000 + i * 1000, updatedAt: 1, deleted: false, ...patch });
 const session = (id: string, patch: Partial<Session> = {}): Session => ({ id, name: id, event: "333", type: "standard", sortOrder: 0, createdAt: 1, updatedAt: 1, deleted: false, ...patch }) as Session;
 const friend = (id: string, patch: Partial<Friend> = {}): Friend => ({ id, name: `${id} Muster`, bHidden: false, bAsks: true, bBlind: false, bOnline: false, nSeenAt: null, doing: null, nStartedAt: null, ...patch });
-const doing = (patch: Partial<Doing> = {}): Doing => ({ event: "333", best: 9000, log: [], aStats: [], scramble: null, room: null, ...patch });
+const doing = (patch: Partial<Doing> = {}): Doing => ({ event: "333", type: "", best: 9000, log: [], aStats: [], scramble: null, room: null, ...patch });
 const ask = (id: string, patch: Partial<Ask> = {}): Ask => ({ id, name: id, kind: "royale", code: "ABCD", race: null, answer: "", at: 1, ...patch });
 
 describe("numbers for the ranking", () => {
@@ -89,7 +89,7 @@ describe("shared sessions", () => {
 describe("what is sent", () => {
   it("drops what the server would refuse and keeps the rest", () => {
     const bad = doing({ best: -1, scramble: "<b>", log: [{ id: "solve-0001", ms: 9000, pen: "none", bPb: false, aAvg: [9100.5, "dnf"] }, { id: "x", ms: 1, pen: "none", bPb: false, aAvg: [] }], event: "333fm" as "333" });
-    expect(cleanDoing(bad)).toEqual({ event: null, best: null, aStats: [], scramble: null, room: null, log: [{ id: "solve-0001", ms: 9000, pen: "none", bPb: false, aAvg: [9100.5, "dnf"] }] });
+    expect(cleanDoing(bad)).toEqual({ event: null, type: "", best: null, aStats: [], scramble: null, room: null, log: [{ id: "solve-0001", ms: 9000, pen: "none", bPb: false, aAvg: [9100.5, "dnf"] }] });
     expect(cleanDoing(doing())).toEqual(doing());
   });
 });
@@ -120,6 +120,9 @@ describe("how friends look", () => {
     expect(stateText(friend("a", { nSeenAt: N_NOW }), N_NOW)).toBe("Here 1 min ago");
     expect(stateText(friend("a", { bOnline: true }), N_NOW)).toBe("Online");
     expect(stateText(friend("a", { bOnline: true, doing: doing() }), N_NOW)).toBe("Online, 3x3");
+    expect(stateText(friend("a", { bOnline: true, doing: doing({ type: "pll" }) }), N_NOW)).toBe("Online, 3x3, PLL");
+    // A type of a newer version of the app.
+    expect(stateText(friend("a", { bOnline: true, doing: doing({ type: "new1" }) }), N_NOW)).toBe("Online, 3x3");
     expect(stateText(friend("a", { bOnline: true, doing: doing({ room: { kind: "race", code: "ABCD" } }) }), N_NOW)).toBe("In a race");
     expect(stateText(friend("a", { bOnline: true, doing: doing({ room: { kind: "battle", code: "ABCD" } }) }), N_NOW)).toBe("In a Cube Battle");
   });

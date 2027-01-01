@@ -28,7 +28,7 @@ const poll = (p: P, nNow = N0, patch: Partial<FriendsRequest> = {}) => send(p, {
 const share = (p: P, patch: Partial<FriendPrefs> = {}, nNow = N0) => send(p, { action: "prefs", prefs: { ...OPEN_PREFS, ...patch } }, nNow);
 const kinds = (s: FriendsState) => s.feed.map((f) => f.entry.k);
 
-const doing = (patch: Partial<Doing> = {}): Doing => ({ event: "333", best: 8000, log: [{ id: "solve-000001", ms: 9500, pen: "none", bPb: false, aAvg: [9700.5] }], aStats: ["ao5"], scramble: null, room: null, ...patch });
+const doing = (patch: Partial<Doing> = {}): Doing => ({ event: "333", type: "pll", best: 8000, log: [{ id: "solve-000001", ms: 9500, pen: "none", bPb: false, aAvg: [9700.5] }], aStats: ["ao5"], scramble: null, room: null, ...patch });
 const pb = (id: string, ms = 8000): FriendsRequest => ({ action: "pb", id, event: "333", pbs: [{ kind: "single", ms, before: 9000 }] });
 const numbers: Numbers = { events: { 333: { single: 8000, ao5: 9000, month: 10_000, official: null } }, aWeek: [0, 1, 2, 3, 4, 5, 6] };
 
@@ -102,7 +102,7 @@ describe("what friends see", () => {
     await poll(a, N0, { doing: doing({ room: { kind: "royale", code: "ABCD" } }), bRunning: true });
     // The start stays the one of the first word.
     await poll(a, N0 + 3000, { bRunning: true });
-    expect((await poll(b, N0 + 4000)).friends[0]).toMatchObject({ bOnline: true, nSeenAt: N0, nStartedAt: N0, doing: { best: 8000, room: { code: "ABCD" } } });
+    expect((await poll(b, N0 + 4000)).friends[0]).toMatchObject({ bOnline: true, nSeenAt: N0, nStartedAt: N0, doing: { type: "pll", best: 8000, room: { code: "ABCD" } } });
     // A forgotten timer is not shown for ever.
     await poll(a, N0 + N_RUNNING_MAX_MS, { bRunning: true });
     expect((await poll(b, N0 + N_RUNNING_MAX_MS)).friends[0]?.nStartedAt).toBeNull();
@@ -144,7 +144,7 @@ describe("what friends see", () => {
     const [a, b] = await pair();
     await share(a, { bSolving: false });
     await poll(a, N0, { doing: doing({ room: { kind: "battle", code: "ABCD" } }), bRunning: true });
-    expect((await poll(b)).friends[0]).toMatchObject({ bOnline: true, nStartedAt: null, doing: { event: null, best: null, log: [], aStats: [], scramble: null, room: { code: "ABCD" } } });
+    expect((await poll(b)).friends[0]).toMatchObject({ bOnline: true, nStartedAt: null, doing: { event: null, type: "", best: null, log: [], aStats: [], scramble: null, room: { code: "ABCD" } } });
     await share(a, { bOnline: false });
     await poll(a, N0, { doing: doing() });
     expect((await poll(b)).friends[0]).toMatchObject({ bHidden: false, bOnline: false, nSeenAt: null, doing: null });

@@ -56,6 +56,8 @@ const ownTimeSchema = z.object({
 const doingSchema = z.object({
   /** null = nothing with a time, or a private session. */
   event: z.nullable(eventSchema),
+  /** Scramble type id (lib/scramble/scrambleTypes.ts) when it is not WCA; "" = WCA. Older versions of the app tell none. */
+  type: z._default(z.string().check(z.regex(/^[a-z0-9_]{0,32}$/)), ""),
   best: z.nullable(timeSchema),
   /** Newest last. */
   log: z.array(ownTimeSchema).check(z.maxLength(N_TIMES_MAX)),
@@ -70,7 +72,7 @@ export type Doing = z.infer<typeof doingSchema>;
 /** Without what the server would refuse (a typed scramble, a time of hours): the rest still goes. */
 export function cleanDoing(doing: Doing): Doing {
   const clean = <T>(schema: z.ZodMiniType<T>, value: T | null): T | null => (schema.safeParse(value).success ? value : null);
-  return { event: clean(eventSchema, doing.event), best: clean(timeSchema, doing.best), aStats: doing.aStats, log: doing.log.filter((s) => ownTimeSchema.safeParse(s).success).slice(-N_TIMES_MAX), scramble: clean(scrambleSchema, doing.scramble), room: doing.room };
+  return { event: clean(eventSchema, doing.event), type: doing.type, best: clean(timeSchema, doing.best), aStats: doing.aStats, log: doing.log.filter((s) => ownTimeSchema.safeParse(s).success).slice(-N_TIMES_MAX), scramble: clean(scrambleSchema, doing.scramble), room: doing.room };
 }
 
 export const N_MESSAGE_MAX = 500;

@@ -3,7 +3,7 @@ import { ChevronRightIcon, CloseIcon } from "@/components/Icons";
 import { Feed } from "@/components/tools/play/Feed";
 import { RunningTime, S_LINK } from "@/components/tools/play/parts";
 import type { Ask, Friend } from "@/lib/friends/protocol";
-import { agoText, asksText, isHidden, M_KIND_NAME, onlineFriends, unreadCount } from "@/lib/friends/view";
+import { agoText, asksText, isHidden, M_KIND_NAME, onlineFriends, practiceName, unreadCount } from "@/lib/friends/view";
 import { eventName, fairText, goalText } from "@/lib/play/texts";
 import { formatResult } from "@/lib/timer/time";
 import type { FriendsApi } from "./api";
@@ -60,6 +60,7 @@ function OnlineRow({ friend, api }: { friend: Friend; api: FriendsApi }) {
   const { doing } = friend;
   const sName = api.name(friend.id);
   const room = doing?.room;
+  const sPractice = room ? null : practiceName(doing);
   const last = doing?.log.at(-1);
   if (room && room.kind !== "race") {
     const { kind, code } = room;
@@ -77,8 +78,12 @@ function OnlineRow({ friend, api }: { friend: Friend; api: FriendsApi }) {
   return (
     <li>
       <button type="button" className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_70px_86px] items-center gap-2.5 py-0.5 text-left" onClick={() => open({ id: "person", sId: friend.id })}>
-        <span className="truncate">
-          <b className="font-semibold">{sName}</b> <span className="ml-1 text-sm text-muted">{doing?.event ? eventName(doing.event) : ""}</span>
+        <span className="min-w-0">
+          <span className="block truncate">
+            <b className="font-semibold">{sName}</b> <span className="ml-1 text-sm text-muted">{doing?.event ? eventName(doing.event) : ""}</span>
+          </span>
+          {/* On a line of its own, so that a long name never hides it. */}
+          {sPractice && <span className="block text-sm leading-tight break-words text-muted">{sPractice}</span>}
         </span>
         <span>{!room && doing && doing.log.length > 0 && <Bars log={doing.log} />}</span>
         <span className="text-right text-sm whitespace-nowrap text-muted">
