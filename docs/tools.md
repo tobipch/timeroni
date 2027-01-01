@@ -153,15 +153,17 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   request) is laid out as the timer tab: "< Cases", the scramble and below it the last case with its
   algorithm, time and mean on top; the rest of the screen is the start / stop area (the surface lies under
   everything, so a tap anywhere stops; the top hides during an attempt). **One Handed** (user request
-  2026-12-20, "same algs as 3x3"): a puzzle after 3x3 with the 3x3 sets (same cases, same default and own
+  2026-12-20, "same algs as 3x3"): a puzzle after 3x3 with the 3x3 sets (same cases, same default
   algorithms, same smart cube goals), trained under the key "oh" + set ("ohpll", badge "OH PLL") so its chosen
-  cases and times stay apart from the two-handed ones; the hint starts with "One-handed.". **Algs**: every case with its algorithm, search over names and moves, chips All / Edited.
+  cases, times, Learn progress and own algorithms (user request 2027-01-01) stay apart from the two-handed ones; the hint starts with "One-handed.". **Algs**: every case with its algorithm, search over names and moves, chips All / Edited.
   A case opens a sheet with up to 4 alternatives (the default tagged "Most used", or "Sheet" for sets from the
   user's sheets) and "Your own": live check (`lib/algs/check.ts`: parse, then the algorithm must reach the
   set's goal from the case state up to AUF, with y / U pre-moves as the set allows), Save only when it solves,
-  "Reset to default"; picking the default removes the edit. Edits live in the setting `algEdits` ("set:case" ->
+  "Reset to default"; picking the default removes the edit. Edits live in the setting `algEdits` ("set:case", One Handed "ohpll:T" ->
   algorithm, max 8000, Zod drops bad entries one by one), sync like the other settings and go into the
-  Timeroni backup (optional `algEdits`; import merges, the device's own edits win). The reveal after an attempt
+  Timeroni backup (optional `algEdits`; import merges, the device's own edits win). Until 2027-01-01 3x3 and One Handed shared one entry:
+  `splitOhAlgs` copies the old ones to One Handed once (`bOhAlgsSplit`, synced and in the backup, so settings and
+  backups of an older version are split when they come in). The reveal after an attempt
   shows the edited algorithm with the tag "YOUR ALG"; TCP also shows the recognition note.
   Defaults of the old sets: the top-voted speedcubedb algorithm, deduplicated alternatives by votes (AUF / y
   variants of one algorithm count once), our own generated algorithm appended when there is room; every one is

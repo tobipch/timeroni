@@ -60,6 +60,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
   {
     sDate: "2027-01-01",
     aItems: [
+      { icon: "pencil", area: "tools", sName: "Own algorithms for One Handed", sText: "Pick other algorithms for one-handed than for 3x3. In Tools, in the Alg Trainer: One Handed, a set, then Algs." },
       { icon: "target", area: "tools", sName: "Solves to reach a goal", sText: "See how many solves a time goal took you, today and over the past months. In Tools, under Goals: tap History." },
       { icon: "people", area: "timer", sName: "Friends", sText: "See who is online, what they solve, also PLL or Last layer, and their PBs. Sign in with WCA, then tap the two people on the timer." },
       { icon: "battle", area: "timer", sName: "Race a friend", sText: "Challenge one friend or all, in your normal timer and your own session. In the friends' menu, under Start a race." },

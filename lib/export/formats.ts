@@ -295,7 +295,7 @@ export function backupJson(aExported: readonly ExportSession[], nNow: number, al
       exportedAt: nNow,
       sessions: aExported.map((e) => e.session),
       solves: aExported.flatMap((e) => e.solves),
-      ...(Object.keys(algEdits).length ? { algEdits } : {}),
+      ...(Object.keys(algEdits).length ? { algEdits, bOhAlgsSplit: true } : {}),
       ...(Object.keys(algLearn).length ? { algLearn } : {}),
     },
     null,

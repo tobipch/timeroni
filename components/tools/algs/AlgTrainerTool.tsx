@@ -74,7 +74,7 @@ export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
   const set = getAlgSet(state.sSet);
   const [puzzle, setPuzzle] = useState<PickerPuzzle>(() => pickerPuzzleOf(state.sSet));
   const aCases = useCases(set);
-  const edits = useEdits();
+  const edits = useEdits(state.sSet);
   const update = (next: TrainerState) => {
     setState(next);
     saveTrainer(next);
@@ -152,7 +152,7 @@ export function AlgTrainerTool({ onClose }: { onClose: () => void }) {
             ) : tab === "learn" ? (
               <LearnHome set={set} sSetKey={state.sSet} aCases={aCases} edits={edits} onStart={() => setLearning(true)} />
             ) : (
-              <AlgsView set={set} aCases={aCases} edits={edits} />
+              <AlgsView set={set} sSetKey={state.sSet} aCases={aCases} edits={edits} />
             ))}
         </>
       )}
@@ -384,12 +384,12 @@ function PickView({ set, aCases, edits, state, onState, onStart }: { set: AlgSet
   );
 }
 
-function AlgsView({ set, aCases, edits }: { set: AlgSet; aCases: AlgCase[] | null; edits: Edits }) {
+function AlgsView({ set, sSetKey, aCases, edits }: { set: AlgSet; sSetKey: string; aCases: AlgCase[] | null; edits: Edits }) {
   const [sQuery, setQuery] = useState("");
   const [bEdited, setEdited] = useState(false);
   const [open, setOpen] = useState<AlgCase | null>(null);
   const aAll = aCases ?? [];
-  const bIsEdited = (c: AlgCase) => editKey(set, c) in edits;
+  const bIsEdited = (c: AlgCase) => c.sName in edits;
   const sQ = sQuery.trim().toLowerCase();
   const aShown = aAll.filter((c) => (!bEdited || bIsEdited(c)) && (!sQ || (c.bld ? `${c.bld.sLabel} ${c.bld.sPieces}` : c.sName).toLowerCase().includes(sQ) || algOf(edits, set, c).toLowerCase().includes(sQ)));
   const nEdited = aAll.filter(bIsEdited).length;
@@ -442,21 +442,21 @@ function AlgsView({ set, aCases, edits }: { set: AlgSet; aCases: AlgCase[] | nul
         </section>
       ))}
       {aCases !== null && aShown.length === 0 && <p className="py-6 text-center text-sm text-muted">No case matches.</p>}
-      {open && <AlgSheet key={open.sName} set={set} c={open} edits={edits} onClose={() => setOpen(null)} />}
+      {open && <AlgSheet key={open.sName} set={set} sSetKey={sSetKey} c={open} edits={edits} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
 /** Pick one of the listed algorithms or type your own; saved in the synced settings. */
-function AlgSheet({ set, c, edits, onClose }: { set: AlgSet; c: AlgCase; edits: Edits; onClose: () => void }) {
-  const sKey = editKey(set, c);
-  const sEdit = edits[sKey];
+function AlgSheet({ set, sSetKey, c, edits, onClose }: { set: AlgSet; sSetKey: string; c: AlgCase; edits: Edits; onClose: () => void }) {
+  const sKey = editKey(sSetKey, c);
+  const sEdit = edits[c.sName];
   const nListed = c.aAlgs.indexOf(algOf(edits, set, c));
   const [pick, setPick] = useState<number | "own">(nListed >= 0 ? nListed : "own");
   const [sOwn, setOwn] = useState(nListed >= 0 ? "" : (sEdit ?? ""));
   const check = pick === "own" ? checkAlg(set, c, sOwn) : null;
   const write = (sAlg: string | null) => {
-    const next: Record<string, string> = { ...edits };
+    const next: Record<string, string> = { ...getSettings().algEdits };
     if (sAlg === null || sAlg === c.sAlg) delete next[sKey];
     else next[sKey] = sAlg;
     updateSettings({ algEdits: next });
@@ -474,7 +474,7 @@ function AlgSheet({ set, c, edits, onClose }: { set: AlgSet; c: AlgCase; edits: 
         <div className="flex items-center gap-3">
           <CaseDiagram set={set} c={c} nSize={76} sAlg={algOf(edits, set, c)} />
           <p className="text-sm text-muted">
-            {set.sName} &middot; {c.sGroup}
+            {trainSetName(sSetKey)} &middot; {c.sGroup}
             {c.sNote ? ` \u00b7 ${c.sNote}` : ""}
           </p>
         </div>
@@ -654,7 +654,7 @@ function TrainView({ set, aCases, state, edits, onState, onBack }: { set: AlgSet
   const lastCase = last ? caseOf(last.sCase) : undefined;
   const aLastTimes = last ? state.mTimes[timesKey(state.sSet, last.sCase)] : undefined;
   const nLastMean = recentMean(aLastTimes);
-  const bOwn = lastCase !== undefined && editKey(set, lastCase) in edits;
+  const bOwn = lastCase !== undefined && lastCase.sName in edits;
   const round = state.bOnce ? (state.mRounds[state.sSet] ?? null) : null;
   /** The last attempt belongs to the round: deleting it brings its case back. */
   const bInRound = last !== null && isLastOfRound(finished ?? round, last);

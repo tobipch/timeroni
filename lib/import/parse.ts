@@ -2,6 +2,7 @@ import * as z from "zod/mini";
 import { N_COMMENT_MAX, N_MAX_PHASES, N_MIN_PHASES, sessionSchema, solveSchema, type Session, type Solve } from "@/lib/db/schema";
 import { N_BACKUP_VERSION, S_BACKUP_FORMAT } from "@/lib/export/formats";
 import { learnStateSchema, type LearnState } from "@/lib/algs/learn";
+import { splitOhAlgs } from "@/lib/algs/setNames";
 import { algEditsSchema } from "@/lib/settings/schema";
 import { forEachSliced } from "@/lib/platform/slices";
 import type { EventId } from "@/lib/scramble/events";
@@ -40,6 +41,8 @@ const backupSchema = z.object({
   sessions: z.array(z.unknown()).check(z.maxLength(N_IMPORT_MAX_SESSIONS)),
   solves: z.array(z.unknown()).check(z.maxLength(N_IMPORT_MAX_SOLVES)),
   algEdits: z.optional(z.unknown()),
+  /** Missing in backups from before One Handed had its own algorithms. */
+  bOhAlgsSplit: z.optional(z.unknown()),
   algLearn: z.optional(z.unknown()),
 });
 
@@ -61,7 +64,8 @@ async function parseBackup(raw: unknown): Promise<ParsedImport> {
     if (solve.success && sessionIds.has(solve.data.sessionId)) solves.push(solve.data);
     else nInvalid++;
   });
-  return { format: "backup", sessions, solves, nInvalid, algEdits: algEditsSchema.parse(parsed.data.algEdits ?? {}), algLearn: learnStateSchema.parse(parsed.data.algLearn ?? {}) };
+  const algEdits = algEditsSchema.parse(parsed.data.algEdits ?? {});
+  return { format: "backup", sessions, solves, nInvalid, algEdits: parsed.data.bOhAlgsSplit === true ? algEdits : splitOhAlgs(algEdits), algLearn: learnStateSchema.parse(parsed.data.algLearn ?? {}) };
 }
 
 // ---------- csTimer ----------

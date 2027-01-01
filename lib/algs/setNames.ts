@@ -28,10 +28,21 @@ export const M_ALG_SET_NAMES = {
 export const S_SQ1PBL_FIRST = "Up to 5 slices";
 
 /*
- * One Handed (user request 2026-12-20): the 3x3 sets with the same cases and algorithms, trained under their
- * own key ("ohpll") so OH times and chosen cases stay apart from the two-handed ones.
+ * One Handed (user request 2026-12-20): the 3x3 sets with the same cases, trained under their own key ("ohpll")
+ * so OH times, chosen cases and own algorithms (user request 2027-01-01) stay apart from the two-handed ones.
  */
 export const S_OH_PREFIX = "oh";
+/** The sets that One Handed has too (the 3x3 sets; a test keeps it equal to sets.ts). */
+export const A_OH_SETS: readonly string[] = ["pll", "oll", "coll", "zbll", "cmll"];
+
+/**
+ * Own algorithms from before 3x3 and One Handed were apart ("pll:T" for both): One Handed gets its own copy, so
+ * nobody loses an algorithm. An entry One Handed already has stays.
+ */
+export function splitOhAlgs(algEdits: Readonly<Record<string, string>>): Record<string, string> {
+  const aShared = Object.entries(algEdits).filter(([sKey]) => A_OH_SETS.includes(sKey.slice(0, sKey.indexOf(":"))));
+  return { ...Object.fromEntries(aShared.map(([sKey, sAlg]) => [`${S_OH_PREFIX}${sKey}`, sAlg])), ...algEdits };
+}
 
 /** The set a training key uses: "ohpll" -> "pll". */
 export function baseSetId(sKey: string): string {

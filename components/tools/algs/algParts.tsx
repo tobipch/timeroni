@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronRightIcon } from "@/components/Icons";
 import { bldMoves } from "@/lib/algs/bld";
 import { shownAlg } from "@/lib/algs/check";
@@ -10,19 +10,25 @@ import { getSettings, subscribeSettings } from "@/lib/settings/settings";
 
 /* Shared by the Alg Trainer's views: the user's own algorithms, names and the setup line. */
 
+/** The user's own algorithms of one set, by case name. */
 export type Edits = Readonly<Record<string, string>>;
 const M_NO_EDITS: Edits = {};
-export const editKey = (set: AlgSet, c: AlgCase) => `${set.sId}:${c.sName}`;
+/** sSetKey is the key of the set in the picker: "ohpll" has its own algorithms, apart from "pll". */
+export const editKey = (sSetKey: string, c: AlgCase) => `${sSetKey}:${c.sName}`;
 
-/** The user's own algorithms (synced settings). */
-export function useEdits(): Edits {
-  return useSyncExternalStore(
+/** The user's own algorithms (synced settings) of a set. */
+export function useEdits(sSetKey: string): Edits {
+  const all = useSyncExternalStore(
     subscribeSettings,
     () => getSettings().algEdits,
     () => M_NO_EDITS,
   );
+  return useMemo(() => {
+    const sPrefix = `${sSetKey}:`;
+    return Object.fromEntries(Object.entries(all).flatMap(([sKey, sAlg]) => (sKey.startsWith(sPrefix) ? [[sKey.slice(sPrefix.length), sAlg]] : [])));
+  }, [all, sSetKey]);
 }
-export const algOf = (edits: Edits, set: AlgSet, c: AlgCase) => shownAlg(set, c, edits[editKey(set, c)]);
+export const algOf = (edits: Edits, set: AlgSet, c: AlgCase) => shownAlg(set, c, edits[c.sName]);
 
 /** Square-1 turns break only after a slice, never inside "-3,-3". */
 function SliceText({ sMoves }: { sMoves: string }) {

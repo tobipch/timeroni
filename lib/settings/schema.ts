@@ -4,6 +4,7 @@ import { stepSpecSchema } from "../scramble/stepSpec";
 import { A_THEME_IDS } from "./themes";
 import { goalsSchema } from "../goals/goals";
 import { bldTrainerSchema } from "../algs/bldScheme";
+import { splitOhAlgs } from "../algs/setNames";
 import { learnStateSchema, N_MAX_NEW_PER_DAY } from "../algs/learn";
 
 /*
@@ -106,8 +107,10 @@ export const settingsSchema = z.object({
   nDayStartHour: z.catch(z.pipe(z.number().check(z.int()), z.transform(clamp(0, 6))), 0),
   /** Goals tool (lib/goals/goals.ts); synced, not part of a reset. */
   goals: goalsSchema,
-  /** Alg Trainer: the user's own algorithm per case ("set:case"); synced and in the backup. */
+  /** Alg Trainer: the user's own algorithm per case ("set:case", One Handed "ohpll:T"); synced and in the backup. */
   algEdits: algEditsSchema,
+  /** algEdits holds One Handed apart from 3x3 (splitOhAlgs); synced, as settings of an older version lack it. */
+  bOhAlgsSplit: z.catch(z.boolean(), false),
   /** Alg Trainer, Learn: progress per case ("set:case") and new cases per day; synced, merged per case, in the backup. */
   algLearn: learnStateSchema,
   nLearnPerDay: z.catch(z.pipe(z.number().check(z.int()), z.transform(clamp(0, N_MAX_NEW_PER_DAY))), 2),
@@ -136,14 +139,15 @@ export const settingsSchema = z.object({
 
 export type Settings = z.infer<typeof settingsSchema>;
 
-export const defaultSettings: Settings = settingsSchema.parse({});
+export const defaultSettings: Settings = parseSettings({});
 
 
 export function parseSettings(raw: unknown): Settings {
   const input: Record<string, unknown> = typeof raw === "object" && raw !== null ? { ...raw } : {};
   // Before package 3: "Hide time while solving" became "Timer Update: None".
   if (input.bHideTimeWhileRunning === true && input.nTimerUpdate === undefined) input.nTimerUpdate = -1;
-  return settingsSchema.parse(input);
+  const settings = settingsSchema.parse(input);
+  return settings.bOhAlgsSplit ? settings : { ...settings, algEdits: splitOhAlgs(settings.algEdits), bOhAlgsSplit: true };
 }
 
 /** Settings reset by "Reset General Settings" and "Reset Appearance Settings" (CubeTime). */
@@ -192,5 +196,5 @@ export const A_BACKGROUND_KEYS = ["nBgDim", "nBgBlur", "nBgCardOpacity", "bgScop
 const isSyncedKey = (sKey: (typeof A_GENERAL_KEYS)[number]): sKey is Exclude<(typeof A_GENERAL_KEYS)[number], "timerMode"> => sKey !== "timerMode";
 
 /** Settings that follow the user to other devices (General and Appearance; not device state). */
-export const A_SYNCED_KEYS = [...A_GENERAL_KEYS.filter(isSyncedKey), ...A_APPEARANCE_KEYS, "bldScrambleSpec", "stepScrambleSpec", "goals", "algEdits", "algLearn", "nLearnPerDay", "bldTrainer"] as const;
+export const A_SYNCED_KEYS = [...A_GENERAL_KEYS.filter(isSyncedKey), ...A_APPEARANCE_KEYS, "bldScrambleSpec", "stepScrambleSpec", "goals", "algEdits", "bOhAlgsSplit", "algLearn", "nLearnPerDay", "bldTrainer"] as const;
 

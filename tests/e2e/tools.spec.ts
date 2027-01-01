@@ -234,7 +234,7 @@ test("alg trainer: puzzle, set, cases; a set-up scramble, the case after the sto
     while (await back.isVisible()) await back.click();
     await tool.getByRole("button", { name: sPuzzle, exact: true }).click();
     await tool.getByRole("button", { name: sSet, exact: true }).click();
-    await expect(tool.getByTestId("alg-set-badge")).toHaveText(sSet);
+    await expect(tool.getByTestId("alg-set-badge")).toHaveText(sPuzzle === "One Handed" ? `OH ${sSet}` : sSet);
   };
   // Opens on the puzzle list (user request); a set shows a labelled way back. Other sets load on demand
   // and keep their own choice.
@@ -329,6 +329,23 @@ test("alg trainer: puzzle, set, cases; a set-up scramble, the case after the sto
   await expect(reveal).toContainText("YOUR ALG");
   await expect(reveal.getByTestId("alg-setup")).toHaveText("Setup F' L' U L U' L' U' L2 F L' U' L' U L y2 U2");
   await tool.getByRole("button", { name: /Cases/ }).click();
+
+  // One Handed has its own algorithms: the default there, and a choice there leaves 3x3 alone.
+  await openSet("One Handed", "PLL");
+  await tool.getByRole("button", { name: "Algs", exact: true }).click();
+  await expect(tool.getByRole("button", { name: "Edited 0" })).toBeVisible();
+  const ohRow = tool.getByTestId("alg-row").filter({ hasText: "T perm" });
+  await expect(ohRow).toContainText("R U R' U' R' F R2 U' R' U' R U R' F'");
+  await ohRow.click();
+  await expect(sheet).toContainText("OH PLL");
+  await sheet.getByRole("button", { name: "Your own" }).click();
+  await sheet.getByLabel("Your algorithm").fill("U2 R U R' U' R' F R2 U' R' U' R U R' F' U2");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(tool.getByRole("button", { name: "Edited 1" })).toBeVisible();
+  await openSet("3x3", "PLL");
+  await tool.getByRole("button", { name: "Algs", exact: true }).click();
+  await expect(tool.getByTestId("alg-row").filter({ hasText: "T perm" })).toContainText("U2 y2 L' U' L U L F' L2 U L U L' U' L F");
+  await tool.getByRole("button", { name: "Train", exact: true }).click();
 
   // New puzzles: Skewb (random-state scramble of the case), FTO and 5x5 (the case's set-up).
   await openSet("Skewb", "NS");

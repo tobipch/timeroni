@@ -62,6 +62,7 @@ describe("settings parsing", () => {
       bldTrainer: { aCorners: [], aEdges: [], mLetters: {} },
       goals: [],
       algEdits: {},
+      bOhAlgsSplit: true,
       algLearn: {},
       nLearnPerDay: 2,
       bShowZenMode: false,
