@@ -60,6 +60,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
   {
     sDate: "2027-01-01",
     aItems: [
+      { icon: "target", area: "tools", sName: "Solves to reach a goal", sText: "See how many solves a time goal took you, today and over the past months. In Tools, under Goals: tap History." },
       { icon: "people", area: "timer", sName: "Friends", sText: "See who is online, what they solve and their PBs. Sign in with WCA, then tap the two people on the timer." },
       { icon: "battle", area: "timer", sName: "Race a friend", sText: "Challenge one friend or all, fair with times against your own mean. In the friends' menu, under Start a race." },
       { icon: "chart", area: "timer", sName: "Compare with friends", sText: "Single, ao5, last month and official, per event or side by side. In the friends' menu, under Ranking." },

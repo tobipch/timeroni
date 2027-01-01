@@ -63,6 +63,14 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   the timer checks the goals of that session (`checkGoals`) and shows `GoalToast` (top, 5 s, tap closes,
   success haptic); each goal is announced once per day (localStorage `timeroni.goals.v1`). No system
   notifications and no goal ring on the timer (not chosen).
+- **Goals: solves to reach a time goal** (user request 2027-01-01; `lib/goals/history.ts`, `GoalHistory`): for single,
+  AoN and mean goals the card has a second row "Reached after 14 solves" / "9 solves so far today" that opens the
+  history; the pop-up says "after 14 solves" too. Counted: the day's solves of the goal (DNFs too) up to the one that
+  first reached it. A mean goal counts from that moment, even if the mean gets worse again later that day. Nothing is
+  stored: the history is worked out from the solves, so it also covers the time before the goal was set, and always uses
+  the goal as it is now (said below the list). History sheet: days reached, average and fewest solves, a bar
+  per day (30 days), week (3 months) or month (1 year, All) and the same as a list; grey = not reached, its height the
+  solves done that day. Today counts as a missed day only once it is over. Longer periods show only when there are solves that far back.
 - **Solver** (Tools): optimal (HTM, face turns only) first steps for each colour as bottom (rotation from
   white top / green front, then y variants): 3x3 Cross, XCross, XXCross (adjacent or diagonal pairs), EOCross,
   First block (Roux), 2x2x2, 2x2x3, EOLine; 2x2 Face, Layer. Own coordinates on cubing.js's move tables

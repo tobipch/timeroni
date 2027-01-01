@@ -1,17 +1,19 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { TargetIcon } from "@/components/Icons";
+import { ChevronRightIcon, TargetIcon } from "@/components/Icons";
 import { Modal } from "@/components/Modal";
 import { ToolHeader } from "@/components/tools/ToolHeader";
 import { getDataStore, useData } from "@/lib/data/client";
 import type { Session } from "@/lib/db/schema";
-import { loadProgress } from "@/lib/goals/client";
+import { loadProgress, type GoalToday } from "@/lib/goals/client";
 import { A_GOAL_TYPES, goalTitle, M_AVERAGE_SIZES, N_MAX_GOALS, type Goal, type GoalProgress, type GoalType } from "@/lib/goals/goals";
+import { isTimeGoal } from "@/lib/goals/history";
 import { A_EVENTS, type EventId } from "@/lib/scramble/events";
 import { getServerSettings, getSettings, subscribeSettings, updateSettings } from "@/lib/settings/settings";
 import { formatStat, precisionFor } from "@/lib/stats/format";
 import { parseManualTime } from "@/lib/timer/manualEntry";
 import { formatMs } from "@/lib/timer/time";
+import { GoalHistory } from "./GoalHistory";
 
 const M_TYPE_LABEL: Record<GoalType, string> = { solves: "Solves", avg: "Average", single: "Single", mean: "Mean", minutes: "Minutes" };
 const S_FIELD = "w-full rounded-lg border border-black/10 bg-surface-2 px-2.5 py-1.5 dark:border-white/10";
@@ -28,8 +30,9 @@ export function GoalsTool({ onClose }: { onClose: () => void }) {
   const settings = useSyncExternalStore(subscribeSettings, getSettings, getServerSettings);
   const data = useData();
   const aGoals = settings.goals;
-  const [mProgress, setProgress] = useState<Map<string, GoalProgress>>(new Map());
+  const [mProgress, setProgress] = useState<Map<string, GoalToday>>(new Map());
   const [editing, setEditing] = useState<Goal | "new" | null>(null);
+  const [history, setHistory] = useState<Goal | null>(null);
   const nDp = settings.nTimesDp;
 
   // Recomputed when goals, solves (also another session's, via sync) or the day boundary change.
@@ -55,6 +58,13 @@ export function GoalsTool({ onClose }: { onClose: () => void }) {
     if (goal.type === "minutes") return `${Math.floor(nValue ?? 0)} / ${goal.nCount} min`;
     if (nValue === null) return goal.type === "mean" ? `0 / ${goal.nCount} solves` : "-";
     return `best ${formatStat(nValue, precisionFor(goal.event, nDp), goal.type === "single")}`;
+  };
+
+  // Time goals: how many solves it took today.
+  const todayText = (today: GoalToday | undefined): string => {
+    if (!today || today.nSolves === 0) return "No solves today";
+    if (today.nReachedAfter !== null) return `Reached after ${today.nReachedAfter} ${today.nReachedAfter === 1 ? "solve" : "solves"}`;
+    return `${today.nSolves} ${today.nSolves === 1 ? "solve" : "solves"} so far today`;
   };
 
   return (
@@ -85,8 +95,8 @@ export function GoalsTool({ onClose }: { onClose: () => void }) {
             const bDone = progress?.bDone === true;
             const aNames = goal.aSessionIds.map(sessionName).filter((s): s is string => s !== undefined);
             return (
-              <li key={goal.id}>
-                <button type="button" className="flex w-full flex-col gap-1.5 rounded-xl bg-surface p-3 text-left shadow-sm" onClick={() => setEditing(goal)} data-testid="goal">
+              <li key={goal.id} className="overflow-hidden rounded-xl bg-surface shadow-sm">
+                <button type="button" className="flex w-full flex-col gap-1.5 p-3 text-left" onClick={() => setEditing(goal)} data-testid="goal">
                   <span className="flex items-baseline justify-between gap-2">
                     <span className="text-[17px] font-semibold">{goalTitle(goal, (n) => formatMs(n, 2))}</span>
                     <span className={`shrink-0 font-mono text-sm ${bDone ? "font-semibold text-ready" : "text-muted"}`} data-testid="goal-value">
@@ -112,12 +122,26 @@ export function GoalsTool({ onClose }: { onClose: () => void }) {
                     )}
                   </span>
                 </button>
+                {isTimeGoal(goal) && (
+                  <button
+                    type="button"
+                    className="flex min-h-11 w-full items-center justify-between gap-2 border-t border-black/5 px-3 text-left text-sm dark:border-white/10"
+                    onClick={() => setHistory(goal)}
+                    data-testid="goal-history-open"
+                  >
+                    <span>{todayText(progress)}</span>
+                    <span className="flex shrink-0 items-center gap-1 font-medium text-accent-text">
+                      History <ChevronRightIcon width="12" height="12" aria-hidden="true" />
+                    </span>
+                  </button>
+                )}
               </li>
             );
           })}
         </ul>
         {aGoals.length > 0 && <p className="px-1 text-xs text-muted">Goals start over every day{settings.nDayStartHour > 0 ? ` at ${settings.nDayStartHour}:00` : " at midnight"} (Settings, Day Starts At).</p>}
       </div>
+      <GoalHistory goal={history} onClose={() => setHistory(null)} />
       <GoalSheet
         goal={editing}
         aSessions={data.sessions}

@@ -58,7 +58,7 @@ components/stats/     StatsScreen, StatsCards (BEST | CURRENT), CompsimBlocks, S
                       StatsDetail (average sheet), DailyBlock (heatmap, streak, day, last 7 days)
 components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, useToolTimer (timer machine of every tool), SaveToSession ("Add to my session": Cube Battle, Weekly Competition, Battle royale, races), useReportRoom (friends see the open room), useScrambleForRoom (scramble of a Cube Battle round, with retry),
                       TimerOnlyTool, ScrambleOnlyTool, ScrambleGeneratorTool, CalculatorTool, RoomTimer (timer of the rooms
-                      tools), useRoom (rooms polling, pause, actions), RoomParts (one-screen frame of the rooms tools); goals/ (GoalsTool),
+                      tools), useRoom (rooms polling, pause, actions), RoomParts (one-screen frame of the rooms tools); goals/ (GoalsTool, GoalHistory),
                       solver/ (SolverTool), algs/ (AlgTrainerTool, LearnView, algParts, CaseDiagram, BldSettings), LinearFmcTool (smart cube); versus/ (Versus, 2-4 players),
                       battle/ (Cube Battle: BattleTool lobby, BattleRoom, Tournament (setup, bracket, match, podium), InviteSheet, useBattleRoom actions), prestige/ (Manchester Prestige: PrestigeTool
                       lobby, PrestigeRoom, StoryCard (hero, story sheets), SecretStory (ticket, title / lost screens, star strip, spirit popup), RoundResult (count the sum), HistorySheet, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts / artWallis.ts /
@@ -87,7 +87,8 @@ lib/stats/            average.ts (aoN, mean, trimming), rolling.ts (all windows,
                       points, ranking, limit, summary)
 lib/records/          Record crowns: countries.ts (WCA countries / continents), records.ts (WCA units, tiers, hits),
                       past.ts (beaten records, for the medals), client.ts (device cache, useRecords); app/api/records (WCA API proxy)
-lib/goals/            goals.ts (Zod model in the settings, progress, titles), client.ts (today's solves, announce once)
+lib/goals/            goals.ts (Zod model in the settings, progress, titles), client.ts (today's solves, announce once),
+                      history.ts (solves a time goal took per day, periods, bars)
 lib/solver/           firstSteps.ts (optimal cross / xcross / xxcross / eocross / first block / 2x2x2 / 2x2x3 /
                       eoline, 2x2 face / layer; tables + IDA*), ftoSteps.ts (FTO first center, + triple, first block), solveRow.ts (one result line, runs in the worker)
 lib/algs/             pll.ts (21 PLL cases), sets.ts (puzzles, sets, corner shapes, case setups), cube.ts (state codes,

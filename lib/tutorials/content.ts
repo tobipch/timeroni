@@ -139,7 +139,7 @@ export const A_TOOL_TUTORIALS: readonly (Tutorial & { tool: ToolKey })[] = [
     sMinutes: "under 1 min",
     aCards: [
       { scene: "goalsSet", sTitle: "Set a daily goal", sText: "Example: Average, Ao12 sub 15.00 on 3x3, counted from Session 1. Other types: a number of solves, a single, a mean or minutes of solving.", sWhere: `${S_TOOLS}Goals > + Goal` },
-      { scene: "goalsReach", sTitle: "Reach it", sText: "The timer tells you the moment you make it, here \"Goal reached: 1 solve\". Goals start again every day." },
+      { scene: "goalsReach", sTitle: "Reach it", sText: "The timer tells you the moment you make it, here \"Goal reached: 1 solve\". Goals start again every day. For a time goal, History shows how many solves it took." },
     ],
   },
   {

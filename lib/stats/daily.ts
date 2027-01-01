@@ -91,8 +91,8 @@ function summarize(sKey: string, aSolves: readonly DailySolve[]): DaySummary {
   };
 }
 
-/** Solves (any order) grouped by day; the solves of a day are taken oldest first. */
-export function summarizeDays(aSolves: readonly DailySolve[], nDayStartHour: number): Map<string, DaySummary> {
+/** Solves (any order) grouped by day: days and the solves of a day oldest first. */
+export function groupByDay(aSolves: readonly DailySolve[], nDayStartHour: number): Map<string, DailySolve[]> {
   const mGroups = new Map<string, DailySolve[]>();
   // Sorted solves come day by day: a new key (Date work) only when a solve leaves the current local date.
   // The range is in the same shifted time dayKey uses, so the key is always the one dayKey gives.
@@ -112,7 +112,11 @@ export function summarizeDays(aSolves: readonly DailySolve[], nDayStartHour: num
     if (aDay) aDay.push(solve);
     else mGroups.set(sKey, [solve]);
   }
-  return new Map([...mGroups].map(([sKey, aDay]) => [sKey, summarize(sKey, aDay)]));
+  return mGroups;
+}
+
+export function summarizeDays(aSolves: readonly DailySolve[], nDayStartHour: number): Map<string, DaySummary> {
+  return new Map([...groupByDay(aSolves, nDayStartHour)].map(([sKey, aDay]) => [sKey, summarize(sKey, aDay)]));
 }
 
 /** Days in a row with solves, ending today (or yesterday while today has none yet). */
