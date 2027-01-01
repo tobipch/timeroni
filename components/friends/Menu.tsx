@@ -173,7 +173,7 @@ export function Menu({ api, sEntered }: { api: FriendsApi; sEntered: string | nu
           </button>
         </div>
       )}
-      <div className="flex shrink-0 justify-between gap-x-2">
+      <div className="flex shrink-0 justify-between">
         <button type="button" className={`${S_LINK} disabled:text-muted`} disabled={!bFriends} onClick={() => open({ id: "ranking" })}>
           Ranking
         </button>
