@@ -6,7 +6,6 @@ import type { PbClaim, PbKind } from "./history";
 /* Texts of the races, the Battle royale and the PBs. */
 
 export const eventName = (sEvent: string): string => getEvent(sEvent as EventId).name;
-export const M_GAME_NAME: Record<Game["type"], string> = { race: "Race", royale: "Battle royale" };
 export const M_FAIR_NAME: Record<Fair, string> = { month: "Mean of last month", official: "Official average", real: "Real times" };
 /** "You were 2.10% faster than your mean." */
 export const M_FAIR_SHORT: Record<Fair, string> = { month: "mean", official: "official average", real: "" };

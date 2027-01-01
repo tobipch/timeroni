@@ -2,6 +2,7 @@
 import { ChevronRightIcon, CloseIcon } from "@/components/Icons";
 import { Feed } from "@/components/tools/play/Feed";
 import { RunningTime, S_LINK } from "@/components/tools/play/parts";
+import { SolveIn, useSolveIn } from "@/components/tools/play/SolveIn";
 import type { Ask, Friend } from "@/lib/friends/protocol";
 import { agoText, asksText, isHidden, M_KIND_NAME, onlineFriends, practiceName, unreadCount } from "@/lib/friends/view";
 import { eventName, fairText, goalText } from "@/lib/play/texts";
@@ -15,12 +16,19 @@ const S_TOP_BUTTON = "min-h-11 flex-1 rounded-xl bg-surface-2 px-3 text-[15px] f
 function AskCard({ ask, api }: { ask: Ask; api: FriendsApi }) {
   const { race } = ask;
   const bRace = ask.kind === "race";
+  const { sSession, pick } = useSolveIn(race?.event ?? "333");
   return (
     <section className="flex shrink-0 flex-col gap-1 rounded-[14px] bg-accent p-3.5 text-white" role="alert" data-testid="friends-ask">
       <h3 className="text-[19px] leading-tight font-bold">{`${api.name(ask.id)} ${bRace ? "challenges" : "invites"} you`}</h3>
       <p className="mb-2 text-[15px]">{race ? `${eventName(race.event)}, ${goalText({ type: "race", n: race.n }).toLowerCase()}. ${fairText(race.fair)}` : `To a ${M_KIND_NAME[ask.kind]}.`}</p>
+      {race && (
+        <label className="mb-1.5 flex min-h-12 items-center gap-3 rounded-[10px] bg-black/20 pl-3.5">
+          <span className="shrink-0 text-[15px]">Solve in</span>
+          <SolveIn event={race.event} sSession={sSession} onPick={pick} sClassName="min-h-12 min-w-0 flex-1 truncate bg-transparent pr-3 text-right font-semibold [&>option]:text-black" />
+        </label>
+      )}
       <div className="flex gap-1.5">
-        <button type="button" className="min-h-12 flex-1 rounded-[10px] bg-white font-semibold text-[#223a86]" onClick={() => api.answer(ask.id, true)}>
+        <button type="button" className="min-h-12 flex-1 rounded-[10px] bg-white font-semibold text-[#223a86]" onClick={() => api.answer(ask.id, true, sSession)}>
           {bRace ? "Accept" : "Join"}
         </button>
         <button type="button" className="min-h-12 flex-1 rounded-[10px] bg-black/20 font-semibold" onClick={() => api.answer(ask.id, false)}>

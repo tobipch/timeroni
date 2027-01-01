@@ -33,12 +33,6 @@ function Line({ item, sMe, nDp }: { item: FeedItem; sMe: string; nDp: TimePrecis
   );
 }
 
-/** The newest entry in one line (phones; the rest opens with a tap). */
-export function FeedTicker({ aLog, sMe, nDp }: { aLog: readonly FeedEntry[]; sMe: string; nDp: TimePrecision }) {
-  const last = foldFeed(aLog).at(-1);
-  return <span className="min-w-0 flex-1 truncate text-left">{last ? <Line item={last} sMe={sMe} nDp={nDp} /> : "Nothing happened yet"}</span>;
-}
-
 type React = (sId: string, word: (typeof A_REACTIONS)[number] | null) => void;
 
 /** One tap on the newest PB of somebody else; a second one takes it back. */

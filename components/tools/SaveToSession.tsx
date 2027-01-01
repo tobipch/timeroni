@@ -6,9 +6,9 @@ import type { Solve } from "@/lib/db/schema";
 import { loadSaveChoice, S_NEW_SESSION, sessionsFor, storeSaveChoice, targetSession, type SaveChoice, type SaveTool } from "@/lib/data/saveTimes";
 import { getEvent, type EventId } from "@/lib/scramble/events";
 
-/* Own results of a tool into a normal session ("Add to my session"): Cube Battle, Weekly Competition, Battle royale, races between friends. */
+/* Own results of a tool into a normal session ("Add to my session"): Cube Battle, Weekly Competition, Battle royale. */
 
-const M_TOOL_NAME: Record<SaveTool, string> = { battle: "Cube Battle", weekly: "Weekly", playground: "Battle royale", race: "Race" };
+const M_TOOL_NAME: Record<SaveTool, string> = { battle: "Cube Battle", weekly: "Weekly", playground: "Battle royale" };
 const newName = (tool: SaveTool, sEvent: EventId): string => `${M_TOOL_NAME[tool]} ${getEvent(sEvent).name}`;
 
 /** Right after a reload the sessions may not be read yet; without them a new session would be made. */
@@ -45,8 +45,7 @@ export function useSaveToSession(tool: SaveTool) {
         setStatus("Could not create the session.");
         return null;
       }
-      // A race looks for a fitting session every time (and finds this one).
-      if (tool !== "race") change({ ...choice, mSessions: { ...choice.mSessions, [sEvent]: target.id } });
+      change({ ...choice, mSessions: { ...choice.mSessions, [sEvent]: target.id } });
     }
     const saved = await store.addSolve(input, target.id);
     setStatus(saved?.bSaved ? `Saved to ${target.name}.` : "Not saved yet: it is retried (see the banner).");

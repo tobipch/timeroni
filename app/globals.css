@@ -373,9 +373,55 @@ html[data-friends-panel] .timer-root[data-friends] .timer-scramble-area {
 html:is([data-solving], [data-zen]) .fr-panel {
   visibility: hidden;
 }
-/* A race covers the page: what is behind it takes no focus. */
-html[data-race] :is(.timer-root:not(.mp-timer), .page-frame) {
-  visibility: hidden;
+/* A race: its scoreboard takes the place of the friends' line, also beside the open menu. */
+html[data-friends-panel] .fr-slot[data-race] {
+  display: flex;
+}
+html[data-friends-panel] .timer-root[data-friends]:has(.fr-slot[data-race]) .timer-scramble-area {
+  top: 50px;
+}
+.race-board {
+  display: flex;
+  width: 100%;
+  height: 44px;
+  max-width: 520px;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-friends) 13%, var(--color-bg));
+  text-align: left;
+  font-size: 14px;
+  line-height: 17px;
+  pointer-events: auto;
+}
+.race-board:focus-visible {
+  outline: 2px solid var(--color-fg);
+}
+.race-field {
+  min-width: 0;
+  flex: 1 1 0;
+  padding: 5px 10px;
+}
+.race-field + .race-field {
+  border-left: 1px solid color-mix(in srgb, var(--color-friends) 30%, var(--color-bg));
+}
+.race-field[data-won] {
+  background: color-mix(in srgb, var(--color-friends) 30%, var(--color-bg));
+}
+.race-field b {
+  font-weight: 600;
+}
+.race-field small {
+  font-size: 13px;
+  line-height: 16px;
+  color: color-mix(in srgb, var(--color-fg) 72%, var(--color-bg));
+}
+.race-field small span {
+  color: inherit;
+}
+.race-field .race-points {
+  font-weight: 700;
+  color: var(--color-friends-text);
 }
 /* No scramble yet: grey, and the timer does not start (as CubeTime). */
 .timer-root[data-loading]:is([data-phase="idle"], [data-phase="result"]) .time-display {

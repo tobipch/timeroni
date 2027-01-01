@@ -55,7 +55,6 @@ const START: FriendsView = { bOpen: false, bSettings: false, bPanel: false, elSl
 let view = START;
 const M_LISTENERS = new Set<() => void>();
 let side: FriendsSide | null = null;
-let bTaken = false;
 
 export const getFriendsView = (): FriendsView => view;
 export const getServerFriendsView = (): FriendsView => START;
@@ -94,14 +93,8 @@ export function connectFriends(next: FriendsSide): () => void {
 }
 export const tellPhase = (phase: TimerPhase): void => side?.onPhase(phase);
 export const tellSolve = (solve: Solve): void => side?.onSolve(solve);
-/** From a race or a Battle royale. */
+/** From a Battle royale. */
 export const tellPbs: OnPbs = (sId, event, pbs) => side?.onPbs(sId, event, pbs);
-
-/** A race covers the timer: a Bluetooth timer, a Stackmat or a key must not start it behind the race. */
-export const setTimerTaken = (b: boolean): void => {
-  bTaken = b;
-};
-export const isTimerTaken = (): boolean => bTaken;
 
 /** Signed in at the last visit: the line has its place before the account is known, so nothing moves. */
 export const wasSignedIn = (): boolean => read(S_KEY);
