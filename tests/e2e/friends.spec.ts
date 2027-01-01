@@ -24,8 +24,13 @@ async function device(browser: Browser, sName: string): Promise<Page> {
   return page;
 }
 
-/** Console problems of a device; WebKit logs the blocked service worker. */
-const problems = (page: Page): string[] => consoleProblems(page).filter((s) => !/service worker/i.test(s));
+/**
+ * WebKit logs the blocked service worker, and a poll that page.goto cuts off ("Load failed" is its word for it). The devices
+ * of all tests share one address, so the measurements run into their rate limit.
+ */
+const A_NOISE = [/service worker/i, /^Friends: no answer TypeError: Load failed$/, /\/api\/friends due to access control checks\.$/, /429 \(Too Many Requests\) \S+\/api\/(signals|vitals)$/];
+/** Console problems of a device. */
+const problems = (page: Page): string[] => consoleProblems(page).filter((s) => !A_NOISE.some((re) => re.test(s)));
 
 const isWide = (page: Page): boolean => (page.viewportSize()?.width ?? 0) >= 1024;
 async function openMenu(page: Page): Promise<void> {
