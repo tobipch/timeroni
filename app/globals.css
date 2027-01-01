@@ -405,6 +405,10 @@ html[data-friends-panel] .timer-root[data-friends]:has(.fr-slot[data-race]) .tim
 .race-field + .race-field {
   border-left: 1px solid color-mix(in srgb, var(--color-friends) 30%, var(--color-bg));
 }
+/* Weekly Competition: up to five own times. */
+.race-board[data-weekly] .race-field {
+  padding-inline: 6px;
+}
 .race-field[data-won] {
   background: color-mix(in srgb, var(--color-friends) 30%, var(--color-bg));
 }

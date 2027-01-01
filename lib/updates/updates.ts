@@ -63,6 +63,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
       { icon: "target", area: "tools", sName: "Solves to reach a goal", sText: "See how many solves a time goal took you, today and over the past months. In Tools, under Goals: tap History." },
       { icon: "people", area: "timer", sName: "Friends", sText: "See who is online, what they solve, also PLL or Last layer, and their PBs. Sign in with WCA, then tap the two people on the timer." },
       { icon: "battle", area: "timer", sName: "Race a friend", sText: "Challenge one friend or all, in your normal timer and your own session. In the friends' menu, under Start a race." },
+      { icon: "crown", area: "timer", sName: "Weekly Competition in your timer", sText: "Solve the week's scrambles in your own timer and session. In Tools, under Weekly Competition: pick an event." },
       { icon: "list", area: "timer", sName: "Results of a race", sText: "All times of every round, right after the race. Past races are in the friends' menu, under Races." },
       { icon: "chart", area: "timer", sName: "Compare with friends", sText: "Single, ao5, last month and official, per event or side by side. In the friends' menu, under Ranking." },
       { icon: "list", area: "timer", sName: "Last times of a friend", sText: "The last 12 times with your friend's averages. In the friends' menu, tap a friend who is solving, then a time for its scramble." },

@@ -26,6 +26,7 @@ import { friendsNote } from "./friendsNote";
 import { MenuFrame } from "./MenuFrame";
 import { Pages } from "./Pages";
 import { RaceHost } from "./RaceHost";
+import { WeeklyHost } from "./WeeklyHost";
 import { enterRace, nameFor, openRoom } from "./rooms";
 import { useFriends } from "./useFriends";
 import { useHeldPbs } from "./useHeldPbs";
@@ -49,7 +50,7 @@ const isWide = () => matchMedia(S_WIDE).matches;
 /** The friends of a signed-in person: their line on the timer, the menu, and races on top of everything. */
 export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLinkDone: () => void }) {
   const router = useRouter();
-  const { bOpen, bSettings, bPanel: bPanelOn, elSlot, room } = useSyncExternalStore(subscribeFriendsView, getFriendsView, getServerFriendsView);
+  const { bOpen, bSettings, bPanel: bPanelOn, elSlot, room, weekly } = useSyncExternalStore(subscribeFriendsView, getFriendsView, getServerFriendsView);
   const account = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
   const session = useData().activeSession;
   const nDp = usePrecision();
@@ -171,7 +172,7 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
     if (aTold.length > 0) setSaid({ sText: `${listNames(aTold.map((c) => name(c.id)))} wrote to you`, bLineOnly: true });
   }
   const ask = now?.asksIn[0];
-  const notice = useNotice(now ? aFeed : null, now?.sMe ?? "", !bTimer || race !== null || ask !== undefined, bMenu, isBusy);
+  const notice = useNotice(now ? aFeed : null, now?.sMe ?? "", !bTimer || race !== null || weekly !== null || ask !== undefined, bMenu, isBusy);
 
   const closeSettings = () => setFriendsView({ bSettings: false });
   const closeMenu = () => {
@@ -183,9 +184,11 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
     setPages([]);
     setFriendsView({ bOpen: false });
   };
-  const S_IN_RACE = "You are in a race. Leave it first.";
+  const S_IN_RACE = weekly ? "You are in the Weekly Competition. Leave it first." : "You are in a race. Leave it first.";
+  /** A race or the Weekly Competition has the timer. */
+  const bTaken = race !== null || weekly !== null;
   const goTo = (kind: ToolKind, sCode: string) => {
-    if (race) return say(S_IN_RACE);
+    if (bTaken) return say(S_IN_RACE);
     nameFor(kind, sShort);
     setEntered(sCode);
     closeAll();
@@ -193,7 +196,7 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
   };
   const busyRef = useRef(false);
   const startRace = async (how: { options: RaceOptions } | { sCode: string }, sSession: string) => {
-    if (race) return say(S_IN_RACE);
+    if (bTaken) return say(S_IN_RACE);
     if (busyRef.current) return;
     busyRef.current = true;
     const result = await enterRace(sShort, how);
@@ -245,7 +248,7 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
     goTo,
     answer: (sId, bYes, sSession) => {
       const from = now.asksIn.find((a) => a.id === sId);
-      if (bYes && race) return say(S_IN_RACE);
+      if (bYes && bTaken) return say(S_IN_RACE);
       send({ action: "answer", id: sId, bYes });
       if (!from || !bYes) return;
       if (from.kind === "race") void startRace({ sCode: from.code }, sSession ?? S_TEMPORARY);
@@ -274,8 +277,21 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
           onExit={exitRace}
         />
       )}
+      {weekly && (
+        <WeeklyHost
+          key={`${weekly.state.nWeek}:${weekly.state.event}`}
+          run={weekly}
+          elSlot={elSlot}
+          subscribePhase={subscribePhase}
+          onFriends={openFriends}
+          onExit={(sSay) => {
+            setFriendsView({ weekly: null });
+            if (sSay) say(sSay);
+          }}
+        />
+      )}
       {elSlot &&
-        !race &&
+        !bTaken &&
         !bPanel &&
         createPortal(
           <FriendsBar nOnline={now ? now.friends.filter((f) => f.bOnline).length : null} nUnread={unreadCount(now?.chats ?? [])} sKey={note.sKey} onOpen={openFriends}>

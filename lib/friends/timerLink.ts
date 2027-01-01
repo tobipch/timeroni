@@ -2,12 +2,21 @@ import type { Solve } from "@/lib/db/schema";
 import type { PbClaim } from "@/lib/play/history";
 import type { EventId } from "@/lib/scramble/events";
 import type { TimerPhase } from "@/lib/timer/machine";
+import type { WeeklyEventState } from "@/lib/weekly/protocol";
 import type { FriendRoom } from "./protocol";
 
 /*
  * Between the friends and the rest of the app: the timer says what it does, a tool which room is open. Small on purpose,
  * the timer loads it always; the friends themselves are a chunk of their own.
  */
+
+/** An event of the Weekly Competition that goes to the normal timer. */
+export interface WeeklyRun {
+  /** As the event page had it. */
+  state: WeeklyEventState;
+  /** A session's id or S_TEMPORARY. */
+  sSession: string;
+}
 
 interface FriendsView {
   /** The menu is open as a sheet. */
@@ -20,6 +29,7 @@ interface FriendsView {
   elSlot: HTMLElement | null;
   /** The room of a tool that is on the screen. */
   room: FriendRoom | null;
+  weekly: WeeklyRun | null;
 }
 
 /** A solve with the PBs it sets; none = it has none (any more). */
@@ -51,7 +61,7 @@ function write(sKey: string, b: boolean): void {
   }
 }
 
-const START: FriendsView = { bOpen: false, bSettings: false, bPanel: false, elSlot: null, room: null };
+const START: FriendsView = { bOpen: false, bSettings: false, bPanel: false, elSlot: null, room: null, weekly: null };
 let view = START;
 const M_LISTENERS = new Set<() => void>();
 let side: FriendsSide | null = null;

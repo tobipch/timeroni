@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createConnection } from "mysql2/promise";
-import { consoleProblems } from "./helpers";
+import { consoleProblems, expectPhase, openTimer, pointer, setSetting } from "./helpers";
 import { sessionCookie } from "./syncAuth";
 
 test.use({ serviceWorkers: "block" });
@@ -10,6 +10,13 @@ const sDatabase = process.env.E2E_DATABASE_URL;
 const N_WEEK = 20261221;
 const N_NOW = Date.UTC(2026, 11, 22, 12);
 const A_EVENTS = ["333", "222", "444", "555", "666", "777", "333oh", "333bf", "333fm", "clock", "minx", "pyram", "skewb", "sq1", "444bf", "555bf", "333mbf", "fto"];
+
+const shot = async (page: Page, sName: string): Promise<void> => {
+  if (!process.env.PLAY_SHOTS) return;
+  // Sheets slide in, confetti falls.
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${process.env.PLAY_SHOTS}/${test.info().project.name}-${sName}.png` });
+};
 
 async function signedIn(browser: Browser, sUserId: string, sName: string): Promise<Page> {
   const context = await browser.newContext({ serviceWorkers: "block" });
@@ -53,7 +60,7 @@ const savedSolves = (page: Page) =>
         request.onsuccess = () => resolve(request.result as T[]);
       });
     const sessions = await all<{ id: string; name: string }>("sessions");
-    const solves = await all<{ sessionId: string; timeMs: number; penalty: string; scramble: string; event: string; comment?: string; multi?: { solved: number; attempted: number }; createdAt: number }>("solves");
+    const solves = await all<{ sessionId: string; timeMs: number; penalty: string; scramble: string; event: string; comment?: string; multi?: { solved: number; attempted: number }; createdAt: number; deleted: boolean }>("solves");
     db.close();
     return solves.sort((a, b) => a.createdAt - b.createdAt).map((s) => ({ ...s, sSession: sessions.find((x) => x.id === s.sessionId)?.name }));
   });
@@ -272,4 +279,119 @@ test("a result that is checked, last week's winners, and no connection", async (
   bOffline = false;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByTestId("wc-week")).toHaveText("Week 53");
+});
+
+/** One 2x2 event on a server of its own: five attempts, the ranking after the last one. */
+async function mockEvent(page: Page): Promise<{ nTimeMs: number; penalty: string }[]> {
+  const aResults: { nTimeMs: number; penalty: string }[] = [];
+  let bOpen = false;
+  const text = (r: { nTimeMs: number; penalty: string }) => (r.penalty === "dnf" ? "DNF" : `${((r.nTimeMs + (r.penalty === "plus2" ? 2000 : 0)) / 1000).toFixed(2)}${r.penalty === "plus2" ? "+" : ""}`);
+  await page.route("**/api/weekly", (route) => {
+    const request = route.request().postDataJSON() as { action: string; nTimeMs: number; penalty: string };
+    if (request.action === "list") {
+      const events = A_EVENTS.map((event) => ({ event, nDone: event === "222" ? aResults.length : 0, nPlace: null, status: "ok", sWinner: null }));
+      return route.fulfill({ json: { kind: "list", nWeek: N_WEEK, nNow: N_NOW, events } });
+    }
+    if (request.action === "result") {
+      if (request.penalty !== "dnf" && request.nTimeMs < 400) return route.fulfill({ status: 400, json: { error: "record" } });
+      aResults.push({ nTimeMs: request.nTimeMs, penalty: request.penalty });
+      bOpen = false;
+    }
+    if (request.action === "start") bOpen = true;
+    const bDone = aResults.length === 5;
+    const aAttempts = aResults.map(text);
+    const open = bOpen ? { n: aResults.length + 1, nStartedAt: N_NOW, nCubes: null, aScrambles: [`R U F R${"2".repeat(aResults.length % 2)} U2`] } : null;
+    const row = (nPlace: number, sName: string, sValue: string, bMe: boolean) => ({ nPlace, sName, sWcaId: null, sValue, aAttempts, bMe });
+    const aRanking = bDone ? [row(1, "Lena Muster", "3.10", false), row(2, "Anna Muster", "8.00", true)] : null;
+    return route.fulfill({ json: { kind: "event", nWeek: N_WEEK, nNow: N_NOW, event: "222", aAttempts, sValue: bDone ? "8.00" : null, sOfficial: null, status: "ok", open, aRanking } });
+  });
+  return aResults;
+}
+
+test("an event in the normal timer: own session or a temporary one, +2 before sending, ranking at the end", async ({ page }) => {
+  await signIn(page, true);
+  await mockSync(page);
+  const aResults = await mockEvent(page);
+  await openTimer(page);
+  await page.goto("/tools?tool=weekly");
+  await page.getByTestId("wc-event-222").click();
+  await expect(page.getByLabel("Solve in")).toHaveValue("new");
+  await shot(page, "weekly-1-start");
+  await page.getByRole("button", { name: "Solve in my timer" }).click();
+  await expect(page.getByTestId("scramble")).toHaveText("R U F R U2");
+  await expect(page.getByTestId("session-picker")).toContainText("Weekly 2x2");
+  const board = page.getByTestId("weekly-board");
+  await expect(board).toContainText("now");
+  await shot(page, "weekly-2-turn");
+
+  // The normal timer: hold, let go, stop. The time waits for "Send", so the penalty can be set.
+  await pointer(page, "pointerdown");
+  await expectPhase(page, "ready");
+  await pointer(page, "pointerup");
+  await expectPhase(page, "running");
+  await page.waitForTimeout(600);
+  await pointer(page, "pointerdown");
+  await pointer(page, "pointerup");
+  await expect(page.getByRole("button", { name: /^Send \d\.\d\d$/ })).toBeVisible();
+  await page.getByRole("button", { name: "+2" }).click();
+  await expect(page.getByRole("button", { name: /^Send \d\.\d\d\+$/ })).toBeVisible();
+  await shot(page, "weekly-3-send");
+  // No second attempt meanwhile.
+  await pointer(page, "pointerdown");
+  await expectPhase(page, "result");
+  await pointer(page, "pointerup");
+  expect(aResults).toEqual([]);
+  await page.getByRole("button", { name: /^Send/ }).click();
+  await expect(page.getByTestId("scramble")).toHaveText("R U F R2 U2");
+  expect(aResults.map((r) => r.penalty)).toEqual(["plus2"]);
+
+  // Typed; a time the server refuses can be typed again.
+  // Another tab in between: the event goes on, and nobody waits, so there is no dot.
+  await setSetting(page, "Timer Mode", "Typing");
+  await expect(page.getByTestId("scramble")).toHaveText("R U F R2 U2");
+  const type = async (sTime: string) => {
+    await page.getByRole("textbox", { name: "Enter time" }).fill(sTime);
+    await page.getByRole("textbox", { name: "Enter time" }).press("Enter");
+  };
+  await type("0.30");
+  await page.getByRole("button", { name: "Send 0.30" }).click();
+  await expect(page.getByTestId("race-wait")).toContainText("faster than the world record");
+  await page.getByRole("button", { name: "Type the time again" }).click();
+  await type("8.00");
+  await expect(page.getByRole("button", { name: "Send 8.00" })).toBeVisible();
+
+  // Left before it was sent: the event page has the time, and does not add it to a session twice.
+  await board.click();
+  await shot(page, "weekly-4-sheet");
+  await page.getByRole("button", { name: "Leave" }).click();
+  await expect(page.getByTestId("race-temporary")).toContainText("Your 2 solves from this event");
+  await page.getByRole("button", { name: "Keep as session" }).click();
+  await expect(board).toHaveCount(0);
+  await expect(page.getByTestId("session-picker")).not.toContainText("Weekly");
+  await page.goto("/tools?tool=weekly");
+  await page.getByTestId("wc-event-222").click();
+  await page.getByRole("switch", { name: "Add to my session" }).check();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(attempts(page).nth(1)).toHaveText("8.00");
+  expect(await savedSolves(page)).toHaveLength(3);
+
+  // On in the timer, in the session kept before; the session of before comes back at the end.
+  await expect(page.getByTestId("wc-scramble")).toBeVisible();
+  await page.getByRole("button", { name: "Continue in my timer" }).click();
+  for (let n = 3; n <= 5; n++) {
+    await type(n === 4 ? "DNF" : "8.00");
+    await page.getByRole("button", { name: /^Send/ }).click();
+    await expect.poll(() => aResults.length).toBe(n);
+  }
+  const end = page.getByTestId("weekly-end");
+  await expect(end).toContainText("Place 2 of 2");
+  await expect(end.getByTestId("wc-ranking")).toContainText("Lena Muster");
+  await expect(end.getByTestId("race-temporary")).toHaveCount(0);
+  await shot(page, "weekly-5-end");
+  await end.getByRole("button", { name: "All events" }).click();
+  await expect(page.getByTestId("wc-event-222")).toBeVisible();
+  const aSaved = (await savedSolves(page)).filter((s) => !s.deleted);
+  expect(aSaved.map((s) => [s.sSession, s.timeMs > 0 || s.penalty === "dnf"])).toEqual(Array.from({ length: 5 }, () => ["Weekly 2x2", true]));
+  await page.goto("/");
+  await expect(page.getByTestId("session-picker")).not.toContainText("Weekly");
 });

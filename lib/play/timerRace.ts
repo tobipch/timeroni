@@ -4,7 +4,8 @@ import type { Penalty } from "@/lib/timer/time";
 
 /*
  * A race in the normal timer (user decision 2027-01-01): the race (components/friends/RaceHost, loaded for it only) says
- * here what the timer shows, the timer gives back its solves. The own scrambles wait meanwhile.
+ * here what the timer shows, the timer gives back its solves. The own scrambles wait meanwhile. The Weekly Competition
+ * uses it the same way (components/friends/WeeklyHost).
  */
 
 export interface TimerRace {
@@ -20,6 +21,10 @@ export interface TimerRace {
   note: ReactNode;
   /** The last solve can still get a penalty: its buttons show by themselves. */
   bPenalty: boolean;
+  /** Blind events of the Weekly Competition: never an inspection. */
+  bNoInspection?: boolean;
+  /** Nobody waits for this person: no dot on the Timer tab. */
+  bNobodyWaits?: boolean;
   /** Everybody in the race and the way out of it. */
   onOpen: () => void;
   /** The own time of the round, at the stop. */
@@ -45,7 +50,8 @@ export function subscribeTimerRace(listener: () => void): () => void {
   };
 }
 /** For the dot on the Timer tab. */
-export const isRaceTurn = (): boolean => race?.bTurn ?? false;
+export const isRaceTurn = (): boolean => race !== null && race.bTurn && !race.bNobodyWaits;
+export const isTimerFree = (): boolean => race === null;
 
 /** The timer stopped: the round has its time, and no second attempt can start before the race has answered. */
 export function giveResult(nTimeMs: number, penalty: Penalty): void {

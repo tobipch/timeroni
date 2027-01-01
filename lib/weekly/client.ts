@@ -67,6 +67,8 @@ const openSchema = z.object({
   bRunning: z.catch(z.boolean(), false),
   /** A result that has not reached the server yet. */
   pending: z.catch(z.nullable(z.object({ nTimeMs: z.number(), penalty: z.enum(["none", "plus2", "dnf"]) })), null),
+  /** Solved in the normal timer: where the solve is. It is not added to a session again. */
+  saved: z.catch(z.nullable(z.object({ sId: z.string(), sSessionId: z.string() })), null),
   /** MultiBLD: when the clock was started. */
   nClockStart: z.catch(z.nullable(z.number()), null),
   /** FMC: what is typed so far. */
@@ -115,7 +117,7 @@ export function saveOpenAttempt(event: WeeklyEventId, open: OpenAttempt | null):
   saveStash({ ...stash, open: next });
 }
 
-const newOpenAttempt = (nWeek: number, n: number): OpenAttempt => ({ nWeek, n, bRunning: false, pending: null, nClockStart: null, sSolution: "" });
+const newOpenAttempt = (nWeek: number, n: number): OpenAttempt => ({ nWeek, n, bRunning: false, pending: null, saved: null, nClockStart: null, sSolution: "" });
 
 export const eventsDone = (overview: WeeklyOverview): number => overview.events.filter((e) => e.nDone >= weeklyFormat(e.event).nAttempts).length;
 

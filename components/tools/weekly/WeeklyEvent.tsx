@@ -1,9 +1,12 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronLeftIcon } from "@/components/Icons";
 import { PuzzleIcon } from "@/components/PuzzleIcon";
 import { RoomSwitch, S_PRIMARY } from "@/components/tools/RoomParts";
 import { RoomTimer, type RoomResult, type RoomTimerTexts } from "@/components/tools/RoomTimer";
+import { SolveIn, useSolveIn } from "@/components/tools/play/SolveIn";
+import { S_FIELD, S_LINK } from "@/components/tools/play/parts";
 import { SessionSelect, useSaveToSession } from "@/components/tools/SaveToSession";
 import { ScramblePreview } from "@/components/timer/ScramblePreview";
 import { launchConfetti } from "@/lib/platform/confetti";
@@ -12,10 +15,14 @@ import { countFmcMoves } from "@/lib/scramble/fmc";
 import { countKindOf, getEvent } from "@/lib/scramble/events";
 import { multiPenalty } from "@/lib/stats/multi";
 import { formatMs, N_MS_PER_MOVE } from "@/lib/timer/time";
-import { callWeekly, loadOpenAttempt, problemText, saveOpenAttempt, type OpenAttempt, type WeeklyProblem } from "@/lib/weekly/client";
-import type { WeeklyEventState, WeeklyRankingRow, WeeklyRequest } from "@/lib/weekly/protocol";
+import { getFriendsView, getServerFriendsView, setFriendsView, subscribeFriendsView } from "@/lib/friends/timerLink";
+import { isTimerFree, subscribeTimerRace } from "@/lib/play/timerRace";
+import { problemText } from "@/lib/weekly/client";
+import type { WeeklyRankingRow } from "@/lib/weekly/protocol";
 import { timeLeftText, weekDatesText, weekEndMs, weeklyFormat, type WeeklyEventId } from "@/lib/weekly/rules";
 import { CubesPicker, FmcAttempt, MultiAttempt } from "./CountAttempts";
+import { useWeeklyEvent } from "./useWeeklyEvent";
+import { Attempts, Notice, Ranking } from "./WeeklyParts";
 
 const T: RoomTimerTexts = {
   scrambleLoading: "",
@@ -46,139 +53,33 @@ function asSolve(event: WeeklyEventId, aScrambles: readonly string[], result: At
   return { timeMs: nTimeMs, penalty, scramble };
 }
 
-/** Own solves, the next one outlined. */
-function Attempts({ aAttempts, nAttempts, bNext }: { aAttempts: readonly string[]; nAttempts: number; bNext: boolean }) {
-  return (
-    <ol className="grid auto-cols-fr grid-flow-col gap-1.5" aria-label="Your solves" data-testid="wc-attempts">
-      {Array.from({ length: nAttempts }, (_, i) => {
-        const sText = aAttempts[i];
-        return (
-          <li
-            key={i}
-            className={`flex h-12 min-w-0 items-center justify-center rounded-xl bg-surface font-mono font-semibold shadow-sm ${nAttempts === 5 && (sText?.length ?? 0) > 6 ? "text-[12px]" : "text-[15px]"} ${bNext && i === aAttempts.length ? "outline-2 outline-accent" : ""}`}
-          >
-            {sText ?? <span className="text-muted">{i + 1}</span>}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-/** A tap on a person shows their single solves (user request). */
-function Ranking({ aRows, bAdmin, onRemove }: { aRows: readonly WeeklyRankingRow[]; bAdmin: boolean; onRemove: (row: WeeklyRankingRow) => void }) {
-  const [nOpen, setOpen] = useState<number | null>(null);
-  if (aRows.length === 0) return <p className="rounded-3xl bg-surface p-6 text-center text-muted shadow-sm">No results in the ranking yet.</p>;
-  return (
-    <ol className="rounded-3xl bg-surface px-4 py-1 shadow-sm" aria-label="Ranking" data-testid="wc-ranking">
-      {aRows.map((row, i) => (
-        <li key={i} className="border-b border-surface-2 last:border-0">
-          <button type="button" className={`flex min-h-[46px] w-full items-center gap-3 text-left ${row.bMe ? "font-bold text-accent-text" : ""}`} aria-expanded={nOpen === i} onClick={() => setOpen(nOpen === i ? null : i)}>
-            <span className={`w-7 shrink-0 text-right tabular-nums ${row.bMe ? "" : "text-muted"}`}>{row.nPlace}</span>
-            <span className="min-w-0 flex-1 truncate">{row.sName}</span>
-            <span className="shrink-0 font-mono">{row.sValue}</span>
-          </button>
-          {nOpen === i && (
-            <div className="flex flex-col gap-2 pb-3 pl-10" data-testid="wc-solves">
-              <p className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[15px]">
-                {row.aAttempts.map((sText, n) => (
-                  <span key={n}>{sText}</span>
-                ))}
-              </p>
-              {(row.sWcaId || bAdmin) && (
-                <p className="flex gap-5 text-sm font-semibold">
-                  {row.sWcaId && (
-                    <a href={`https://www.worldcubeassociation.org/persons/${row.sWcaId}`} target="_blank" rel="noreferrer" className="py-1 text-accent-text">
-                      WCA profile
-                    </a>
-                  )}
-                  {bAdmin && row.sUserId && (
-                    <button type="button" className="py-1 text-holding" onClick={() => onRemove(row)}>
-                      Remove
-                    </button>
-                  )}
-                </p>
-              )}
-            </div>
-          )}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function Notice({ state }: { state: WeeklyEventState }) {
-  if (state.status === "ok") return null;
-  const bReview = state.status === "review";
-  return (
-    <div className="rounded-2xl bg-warn-8/20 px-4 py-3 text-[15px]" role="status" data-testid="wc-notice">
-      <p className="font-bold">{bReview ? "Not in the ranking yet" : "Not in the ranking"}</p>
-      <p>
-        {!bReview
-          ? "An admin has removed this result."
-          : state.sOfficial
-            ? `Your ${state.sValue ?? "result"} is much better than your official ${state.sOfficial}. An admin will check it.`
-            : "This result is unusually fast. An admin will check it."}
-      </p>
-    </div>
-  );
-}
-
 /** One event of a week: own solves on top, the timer below; after the last solve the ranking takes its place. */
 export function WeeklyEvent({ nWeek, event, bAdmin, onClose }: { nWeek: number; event: WeeklyEventId; bAdmin: boolean; onClose: () => void }) {
-  const [state, setState] = useState<WeeklyEventState | null>(null);
-  const [open, setOpenState] = useState<OpenAttempt | null>(null);
-  const [problem, setProblem] = useState<WeeklyProblem | null>(null);
+  const { state, open, problem, bBusy, nClockOffset, openNow, keep, send } = useWeeklyEvent(nWeek, event);
   const [sNote, setNote] = useState<string | null>(null);
-  const [bBusy, setBusy] = useState(false);
   const [nCubes, setCubes] = useState(5);
-  /** Server clock minus this device's clock (the FMC hour). */
-  const [nClockOffset, setClockOffset] = useState(0);
-  const openRef = useRef<OpenAttempt | null>(null);
   const { choice: saveChoice, change: changeSaveChoice, sStatus: sSaveStatus, save } = useSaveToSession("weekly");
+  /** Before the scramble the switch shows only to people who use it: the normal timer has its own choice of a session. */
+  const [bSaves] = useState(saveChoice.bOn);
   const { nAttempts, sName } = weeklyFormat(event);
   const kind = countKindOf(event);
-
-  const setOpen = (next: OpenAttempt | null) => {
-    openRef.current = next;
-    setOpenState(next);
-  };
-  /** Kept on the device: a reload goes on with the same attempt. */
-  const keep = (patch: Partial<OpenAttempt>) => {
-    if (!openRef.current) return;
-    setOpen({ ...openRef.current, ...patch });
-    saveOpenAttempt(event, openRef.current);
-  };
-  const show = (next: WeeklyEventState) => {
-    setClockOffset(next.nNow - Date.now());
-    setState(next);
-    setProblem(null);
-    setOpen(next.open ? loadOpenAttempt(nWeek, event, next.open.n) : null);
-    if (!next.open) saveOpenAttempt(event, null);
-  };
-  const send = async (request: WeeklyRequest & { action: "event" | "start" | "result" }): Promise<WeeklyEventState | null> => {
-    setBusy(true);
-    const answer = await callWeekly(request);
-    setBusy(false);
-    if (answer.bOk) {
-      show(answer.state);
-      return answer.state;
-    }
-    setProblem(answer.code);
-    // Somewhere else the event went on, or the week ended while the page was open: show how it stands now.
-    if (answer.code === "changed" || answer.code === "over") {
-      const now = await callWeekly({ action: "event", week: nWeek, event });
-      if (now.bOk) show(now.state);
-      setProblem(answer.code);
-    }
-    return null;
+  const router = useRouter();
+  const solveIn = useSolveIn(event);
+  const run = useSyncExternalStore(subscribeFriendsView, getFriendsView, getServerFriendsView).weekly;
+  const bOnTimer = run?.state.nWeek === nWeek && run.state.event === event;
+  /** A race or another event has the timer. */
+  const bTimerFree = useSyncExternalStore(subscribeTimerRace, isTimerFree, () => true);
+  const toTimer = () => {
+    if (!state) return;
+    setFriendsView({ weekly: { state, sSession: solveIn.sSession } });
+    router.push("/");
   };
   const start = (n: number) => send({ action: "start", week: nWeek, event, n, ...(kind === "multi" ? { nCubes } : {}) });
 
   const load = async () => {
     const next = await send({ action: "event", week: nWeek, event });
     // The page went away while the timer ran: there is no time for this solve.
-    if (next?.open && openRef.current?.bRunning && !openRef.current.pending) {
+    if (next?.open && openNow()?.bRunning && !openNow()?.pending) {
       const { n, aScrambles } = next.open;
       if (!(await send({ action: "result", week: nWeek, event, n, nTimeMs: 0, penalty: "dnf" }))) return;
       setNote(`The timer was still running when you left, so solve ${n} is a DNF.`);
@@ -194,9 +95,11 @@ export function WeeklyEvent({ nWeek, event, bAdmin, onClose }: { nWeek: number; 
     if (!state?.open) return false;
     const { n, aScrambles } = state.open;
     setNote(null);
+    // Solved in the normal timer and not sent there: the solve is in its session already.
+    const bSaved = openNow()?.saved != null;
     const next = await send({ action: "result", week: nWeek, event, n, ...result });
     if (!next) return false;
-    await save(event, asSolve(event, aScrambles, result));
+    if (!bSaved) await save(event, asSolve(event, aScrambles, result));
     if (next.sValue !== null) {
       if (next.aRanking?.find((row) => row.bMe)?.nPlace === 1) launchConfetti(window.innerWidth / 2, window.innerHeight * 0.4);
     } else if (kind === null) {
@@ -218,6 +121,8 @@ export function WeeklyEvent({ nWeek, event, bAdmin, onClose }: { nWeek: number; 
   };
 
   const nNow = state?.nNow ?? 0;
+  /** FMC and MultiBLD have no stopwatch: they stay here. */
+  const bMyTimer = kind === null && bTimerFree;
   const nNext = (state?.aAttempts.length ?? 0) + 1;
   let body: ReactNode = null;
   if (!state)
@@ -229,6 +134,15 @@ export function WeeklyEvent({ nWeek, event, bAdmin, onClose }: { nWeek: number; 
       <p className="pt-6 text-center text-muted" role="status">
         Loading...
       </p>
+    );
+  else if (bOnTimer)
+    body = (
+      <section className="flex flex-col items-center gap-4 rounded-[26px] bg-surface p-6 text-center shadow-sm">
+        <p className="text-lg font-bold">This event is on your timer</p>
+        <button type="button" className={`${S_PRIMARY} max-w-[280px]`} onClick={() => router.push("/")}>
+          Back to the timer
+        </button>
+      </section>
     );
   else if (state.aRanking && !state.open) body = <Ranking aRows={state.aRanking} bAdmin={bAdmin} onRemove={(row) => void remove(row)} />;
   else {
@@ -242,8 +156,19 @@ export function WeeklyEvent({ nWeek, event, bAdmin, onClose }: { nWeek: number; 
           <p className="max-w-[280px] text-[15px] text-muted">
             {kind === "fmc" ? "Your hour starts as soon as you see the scramble." : kind === "multi" ? "You get one attempt. It counts once you see the scrambles." : "Once you see the scramble, the solve counts."}
           </p>
-          <button type="button" className={`${S_PRIMARY} max-w-[280px]`} disabled={bBusy} onClick={() => void start(nNext)}>
-            {bBusy ? "One moment..." : kind === "multi" ? "Show scrambles" : "Show scramble"}
+          {bMyTimer && (
+            <div className="flex w-full max-w-[280px] flex-col gap-2 text-left" data-testid="wc-my-timer">
+              <label className="text-sm text-muted">
+                Session
+                <SolveIn event={event} sSession={solveIn.sSession} onPick={solveIn.pick} sClassName={`${S_FIELD} mt-1 text-fg`} />
+              </label>
+              <button type="button" className={S_PRIMARY} disabled={bBusy} onClick={toTimer}>
+                Solve in my timer
+              </button>
+            </div>
+          )}
+          <button type="button" className={bMyTimer ? S_LINK : `${S_PRIMARY} max-w-[280px]`} disabled={bBusy} onClick={() => void start(nNext)}>
+            {bBusy ? "One moment..." : kind === "multi" ? "Show scrambles" : bMyTimer ? "Show scramble here" : "Show scramble"}
           </button>
         </div>,
       );
@@ -315,11 +240,16 @@ export function WeeklyEvent({ nWeek, event, bAdmin, onClose }: { nWeek: number; 
       )}
       {state && <Notice state={state} />}
       {body}
-      {state && (!state.aRanking || state.open) && (
+      {state && !bOnTimer && (state.open || (!state.aRanking && (!bMyTimer || bSaves))) && (
         <div className="flex items-center gap-2" data-testid="wc-save">
           <RoomSwitch sLabel="Add to my session" bOn={saveChoice.bOn} onChange={(bOn) => changeSaveChoice({ ...saveChoice, bOn })} />
           {saveChoice.bOn && <SessionSelect tool="weekly" sEvent={event} choice={saveChoice} onChoice={changeSaveChoice} sClassName="h-11 min-w-0 flex-1 rounded-full border-r-[10px] border-transparent bg-surface pl-3 text-[15px] font-bold shadow-sm" />}
         </div>
+      )}
+      {state?.open && bMyTimer && !bOnTimer && (
+        <button type="button" className={`${S_LINK} self-center`} disabled={bBusy} onClick={toTimer}>
+          Continue in my timer
+        </button>
       )}
       {sSaveStatus && (
         <p className="px-1 text-[13px] text-muted" role="status" data-testid="wc-save-status">

@@ -117,7 +117,7 @@ function isAttemptOver(state: TimerState): state is Extract<TimerState, { phase:
 function timerConfig(session: Session | null, settings: Settings): TimerConfig {
   return {
     nHoldMs: settings.nHoldMs,
-    bInspection: settings.bInspection,
+    bInspection: settings.bInspection && !getTimerRace()?.bNoInspection,
     nPhases: session?.type === "multiphase" ? (session.nPhases ?? 2) : 1,
   };
 }

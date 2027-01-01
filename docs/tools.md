@@ -528,6 +528,19 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
     per event, a choice of its own (`timeroni.weekly.save.v1`; shared code: `lib/data/saveTimes.ts`,
     `components/tools/SaveToSession.tsx`). Every result the server took is saved with its scramble, also the DNF of a solve
     left running; FMC with moves and solution, MultiBLD with cubes. Earlier solves of the week are not added afterwards.
+  - **In the normal timer** (user request 2027-01-01, as the races between friends): "Solve in my timer" on the event page, with the
+    session (fitting ones or a temporary "Weekly <event>", rules of `raceSession.ts`); "Show scramble here" keeps the timer of the page,
+    "Continue in my timer" changes over in the middle. Not for FMC and MultiBLD (no stopwatch).
+    - `components/friends/WeeklyHost.tsx` lives in `FriendsHost` (both need the sign-in, and share the line on top and the phases) and uses the
+      bridge of the races (`lib/play/timerRace.ts`, `useRaceSession`). The event page starts it with `setFriendsView({ weekly })`.
+      `useWeeklyEvent` (state, open attempt, requests) is shared with the event page. One at a time: race or Weekly Competition.
+    - The own solves stand in the place of the friends' line. After the stop the time waits for "Send", with +2 / DNF below it: a sent
+      result is final, so there is no time limit as in a race. A deleted solve is a DNF. Then the next scramble comes by itself.
+    - The first scramble is fetched only when the session is open, because a seen scramble counts. Blind events: never an inspection.
+    - Refused times (`record`, `impossible`): DNF, or in typing mode "Type the time again" (the solve goes to the trash).
+    - An unsent time stays on the device with its solve (`saved` in `timeroni.weekly.v1`), so the event page does not add it to a
+      session twice. After a reload the event goes on from Tools, not by itself; the timer running then is a DNF, as on the page.
+    - After the last solve: place, ranking, and for a temporary session "Move to", "Keep as session" or "Trash".
 - **Alg Trainer with a smart cube** (user request 2026-12-15, basics of algfolded): 3x3 sets PLL, OLL, COLL,
   ZBLL, CMLL, when a smart cube is connected (docs/timer.md "Smart cube"). The case scramble is followed on the
   cube in the trainer's frame (yellow on top, green in front: the cube's U / D and R / L swap names; the store

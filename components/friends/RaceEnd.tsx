@@ -69,7 +69,7 @@ export function PeopleSheet({ sCode, onStart, onStop, onLeave, onFriends, ...lis
 }
 
 /** What happens with the solves of a temporary session. No answer: it stays. */
-function TemporaryQuestion({ session, onProblem }: { session: ReturnType<typeof useRaceSession>; onProblem: () => void }) {
+export function TemporaryQuestion({ session, sFrom = "from this race", onProblem }: { session: ReturnType<typeof useRaceSession>; sFrom?: string; onProblem: () => void }) {
   const [sDone, setDone] = useState<string | null>(null);
   const [bBusy, setBusy] = useState(false);
   const { temp, moveTo } = session;
@@ -89,7 +89,7 @@ function TemporaryQuestion({ session, onProblem }: { session: ReturnType<typeof 
   };
   return (
     <section className="flex flex-col gap-1.5" aria-labelledby="race-solves" data-testid="race-temporary">
-      <h3 id="race-solves" className="font-semibold">{temp.nSolves === 1 ? "Your solve from this race" : `Your ${temp.nSolves} solves from this race`}</h3>
+      <h3 id="race-solves" className="font-semibold">{temp.nSolves === 1 ? `Your solve ${sFrom}` : `Your ${temp.nSolves} solves ${sFrom}`}</h3>
       {moveTo && (
         <button type="button" className={S_QUIET_BUTTON} disabled={bBusy} onClick={() => void run(session.move, `Moved to ${moveTo.name}.`)}>
           <span className="block truncate">Move to {moveTo.name}</span>
@@ -193,15 +193,15 @@ export function NumberSheet({ game, own, onJoin }: { game: PgGame; own: ReturnTy
 }
 
 /** A session that does not fit was opened in the middle of the race. */
-export function StraySheet({ sName, sEvent, onBack, onLeave }: { sName: string; sEvent: string; onBack: () => void; onLeave: () => void }) {
+export function StraySheet({ sName, sEvent, sWhat = "race", onBack, onLeave }: { sName: string; sEvent: string; sWhat?: string; onBack: () => void; onLeave: () => void }) {
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-muted">{`The race needs a normal ${sEvent} session with WCA scrambles. "${sName}" is not one.`}</p>
+      <p className="text-muted">{`The ${sWhat} needs a normal ${sEvent} session with WCA scrambles. "${sName}" is not one.`}</p>
       <button type="button" className={S_BIG_BUTTON} onClick={onBack}>
-        Back to the race
+        Back to the {sWhat}
       </button>
       <button type="button" className={`${S_LINK} self-center`} onClick={onLeave}>
-        Leave the race
+        Leave the {sWhat}
       </button>
     </div>
   );

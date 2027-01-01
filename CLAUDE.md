@@ -64,12 +64,12 @@ components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, u
                       lobby, PrestigeRoom, StoryCard (hero, story sheets), SecretStory (ticket, title / lost screens, star strip, spirit popup), RoundResult (count the sum), HistorySheet, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts / artWallis.ts /
                       fxArt.ts scenes, sound.ts, usePrestigeRoom actions)
                       play/ (Battle royale and what it shares with the races between friends: RoyaleTool, GameScreen, Feed, Notices, GameOptions, GameView, RaceResults, SolveIn; usePlayRoom, usePlaySolves, useEventHistory)
-                      weekly/ (Weekly Competition: WeeklyTool grid, WeeklyEvent solves + timer + ranking, CountAttempts FMC / MultiBLD)
+                      weekly/ (Weekly Competition: WeeklyTool grid, WeeklyEvent solves + timer + ranking, CountAttempts FMC / MultiBLD, useWeeklyEvent + WeeklyParts shared with the normal timer)
 components/updates/   UpdatesPage (Settings > Updates), useUnseenUpdate (red dot)
 components/account/   AccountPage (Settings, account row: overview over all sessions): PracticeDays, FlameCard, CubingClock, EventBests + BestTrend, OddFactsCard, parts
 components/medals/    MedalsCard (account page: rail, all medals, steps), MedalImage (SVG), MedalToast (timer pop-up, setting); rules in lib/medals/ (docs/ui.md)
 components/friends/   Friends on the timer (docs/tools.md): FriendsGate (shell), FriendsHost (line, menu, races), useFriends (poll), useTimerSolves (PBs), useNotice, FriendsBar, RaceSheets (past races),
-                      MenuFrame + Menu, Pages (PersonSheet, ListSheets, ActivitySheet, LinkSheet), RaceHost (race in the normal timer) + RaceBoard, RaceEnd, useRaceSession, rooms.ts (rooms of the tools), ownNumbers + useNumbersUpload (ranking)
+                      MenuFrame + Menu, Pages (PersonSheet, ListSheets, ActivitySheet, LinkSheet), RaceHost (race in the normal timer) + RaceBoard, RaceEnd, useRaceSession, WeeklyHost (Weekly Competition in the normal timer), rooms.ts (rooms of the tools), ownNumbers + useNumbersUpload (ranking)
 components/recap/     "Your early days" from 31 December 2026: RecapGate + RecapInvite (timer), RecapCard (account page), RecapStory, recapCards, PuzzleArt, ticketImage; data in lib/recap/
 components/official/  Congratulation for a new official PR: OfficialPrGate + OfficialPrWatch (timer), OfficialPrDialog, OfficialPrCard (account page); lib/official/ (docs/stats.md)
 components/christmas/ ChristmasGate (when to show), ChristmasPopup (25 December, docs/ui.md); lib/christmas/ (due once per year, local)

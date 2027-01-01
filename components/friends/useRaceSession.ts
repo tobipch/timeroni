@@ -14,11 +14,11 @@ interface Temporary {
 }
 
 /**
- * The session of a race on the timer: it is opened when the race starts (`bPlays`), and the one before comes back at its
+ * The session of a race (or the Weekly Competition) on the timer: it is opened when the race starts (`bPlays`), and the one before comes back at its
  * end. A temporary one is a normal session from its first solve on, so nothing is lost; afterwards it is asked what to
  * do with it, and without an answer it stays.
  */
-export function useRaceSession(event: EventId, sChosen: string, bPlays: boolean) {
+export function useRaceSession(event: EventId, sChosen: string, bPlays: boolean, sName = `Race ${eventName(event)}`) {
   const data = useData();
   const active = data.activeSession;
   /** Where the race runs; null = it does not, or not yet. */
@@ -42,7 +42,7 @@ export function useRaceSession(event: EventId, sChosen: string, bPlays: boolean)
     await sessionsRead(store);
     let sId = tempRef.current ?? sChosen;
     if (!isThere(sId)) {
-      const created = await store.createSession({ name: `Race ${eventName(event)}`, event, type: "standard" });
+      const created = await store.createSession({ name: sName, event, type: "standard" });
       // The store has shown why; the race can be left.
       if (!created) return;
       sId = created.id;
