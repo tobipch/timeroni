@@ -175,7 +175,7 @@ describe("the feed", () => {
     let s = await poll(b);
     expect(s.feed).toMatchObject([{ at: N0, entry: { k: "pb", pid: a.id, name: "Anna Muster", id: "solve-feed-001", pbs: [{ ms: 8000 }] } }]);
     const nSince = s.feed[0]?.entry.n ?? 0;
-    await send(b, { action: "react", id: "solve-feed-001", word: "Wow" });
+    await send(b, { action: "react", id: "solve-feed-001", word: "Flame" });
     // Only to a PB of a friend.
     await send(b, { action: "react", id: "solve-nobody-1", word: "Wow" });
     // From before messages were taken out: nobody gets it any more.

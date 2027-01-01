@@ -731,9 +731,14 @@ html:not([data-bg-on]) .timer-root[data-keyboard] [data-testid="typing-area"] > 
  * Streak badge tiers (user choice, variant 2): tiers 1-3 orange with 1-3 flames and growing glow, then
  * metal frames (text colour chosen per metal for contrast); the flame keeps its fire colours.
  */
-.streak {
+.streak,
+.flames {
   --flame-a: #ff5b1f;
   --flame-b: #ffcc33;
+}
+.flames-none {
+  --flame-a: var(--color-muted);
+  --flame-b: var(--color-muted);
 }
 /* A raised banner stands where the badge is: no half covered badge. */
 @media (min-height: 620.1px) and (max-width: 47.99rem) {
@@ -757,7 +762,8 @@ html:not([data-bg-on]) .timer-root[data-keyboard] [data-testid="typing-area"] > 
 }
 :root[data-theme="light"] :is(.streak-t1, .streak-t2, .streak-t3) { color: #a63f06; }
 @media (prefers-reduced-motion: no-preference) {
-  .streak {
+  .streak,
+  .flames-pop {
     animation: streak-pop 360ms cubic-bezier(0.2, 1.4, 0.4, 1);
   }
 }

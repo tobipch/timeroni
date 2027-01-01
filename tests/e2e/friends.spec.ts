@@ -145,8 +145,18 @@ test("friends see solves and PBs, react, hide, and race each other", async ({ br
   await openMenu(b);
   await expect(b.getByTestId("play-feed")).toContainText("12.34");
   await expect(b.getByTestId("play-feed")).not.toContainText("7.50");
-  await b.getByTestId("play-feed").getByRole("button", { name: "Wow" }).click();
-  await expect(b.getByTestId("play-feed")).toContainText("Wow: You");
+  // A flame for the PB, taken back and given again; Anna sees it.
+  const elFlame = b.getByTestId("play-feed").getByRole("button", { name: /^Flame for Anna/ }).last();
+  await elFlame.click();
+  await expect(b.getByTestId("play-feed")).toContainText("Flame from you");
+  await elFlame.click();
+  await expect(b.getByTestId("play-feed")).not.toContainText("Flame from you");
+  await elFlame.click();
+  await expect(elFlame).toHaveAccessibleName("Flame for Anna, 1 flame");
+  await openMenu(a);
+  await expect(a.getByTestId("play-feed").getByRole("img", { name: "1 flame" })).toBeVisible();
+  await expect(a.getByTestId("play-feed")).toContainText("Flame from Ben");
+  await closeMenu(a);
   // Nobody writes to all friends at once (user decision 2027-01-01); chats are their own test.
   await expect(b.getByTestId("friends-menu").getByRole("textbox")).toHaveCount(0);
 

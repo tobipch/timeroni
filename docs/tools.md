@@ -340,8 +340,12 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
     during an attempt and the time never moves. The pill or a swipe up opens the menu, from 1024 px width as a column
     beside the timer that stays until it is closed (remembered on the device).
   - **Menu** (`Menu`, `Pages`): challenges and invitations (only answered here), who is online (last ten times as bars, tall =
-    slow; running timer or last time; "Join" when they wait in a room), PBs, reactions and won races of the last 30 days. A scramble type other than WCA always stands below the name ("PLL", user request 2027-01-01), also in the
+    slow; running timer or last time; "Join" when they wait in a room), PBs with their flames and won races of the last 30 days. A scramble type other than WCA always stands below the name ("PLL", user request 2027-01-01), also in the
     sheet of that person and in the list of all friends; then only the times with that type are told, and no PB beside them. Behind it: a person, all friends, ranking, invite, race. Pictures: `docs/images/friends/`.
+  - **Flames** (user request 2027-01-01, instead of "Nice", "Wow" and "How?"): one flame per friend for any PB of somebody else, a second
+    tap takes it back. Each flame changes the look, with the ten tiers of the streak badge (`TierFlames`, `streak-t1` to `-t10`):
+    1 to 3 flames, then bronze, silver, gold, platinum, emerald, ruby and diamond from ten. Below stands who gave them. The old
+    words, also from older versions of the app, count as a flame. The own PB shows its flames without a button.
   - **A person** (`PersonSheet`, user request 2027-01-01): compact: PB and "Challenge" in one line, newest PBs, then the last
     12 times of the last 3 hours, newest first, each with the first two averages (ao / mo / wo) of that person's own session list as they
     were after that solve (`lib/friends/times.ts`, worked out on their device: an ao100 needs more than 12 times). The comparison is

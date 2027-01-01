@@ -1,5 +1,5 @@
 /** Own flame (no emoji, no SF Symbols): two-colour gradient from the tier's --flame-a / --flame-b. */
-function Flame({ sId }: { sId: string }) {
+export function Flame({ sId }: { sId: string }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 18" className="h-[15px] w-[13px]">
       <defs>
@@ -13,7 +13,7 @@ function Flame({ sId }: { sId: string }) {
   );
 }
 
-/** Flames of a streak tier (lib/stats/streak.ts), inside a `.streak .streak-t<tier>` pill: 1-3, then one; diamond sparkles. */
+/** Flames of a streak tier (lib/stats/streak.ts), inside a `.streak-t<tier>` pill with the colours of `.streak` or `.flames`: 1-3, then one; diamond sparkles. */
 export function TierFlames({ nTier, sIdPrefix }: { nTier: number; sIdPrefix: string }) {
   return (
     <>
