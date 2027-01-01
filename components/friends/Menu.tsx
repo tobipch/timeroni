@@ -5,7 +5,6 @@ import { RunningTime, S_LINK } from "@/components/tools/play/parts";
 import type { Ask, Friend } from "@/lib/friends/protocol";
 import { agoText, asksText, isHidden, M_KIND_NAME, onlineFriends } from "@/lib/friends/view";
 import { eventName, fairText, goalText } from "@/lib/play/texts";
-import { newPlayId } from "@/lib/play/client";
 import { formatResult } from "@/lib/timer/time";
 import type { FriendsApi } from "./api";
 import { Bars } from "./parts";
@@ -98,7 +97,7 @@ function OnlineRow({ friend, api }: { friend: Friend; api: FriendsApi }) {
   );
 }
 
-/** The friends' menu: who is online and what they solve, PBs and messages, and the ways to play together. */
+/** The friends' menu: who is online and what they solve, PBs and won races, and the ways to play together. */
 export function Menu({ api, sEntered }: { api: FriendsApi; sEntered: string | null }) {
   const { now, open, send } = api;
   const aOnline = onlineFriends(now.friends);
@@ -156,7 +155,6 @@ export function Menu({ api, sEntered }: { api: FriendsApi; sEntered: string | nu
                   )}
                 </small>
               )}
-              onSay={(text) => send({ action: "say", id: newPlayId(), text })}
               onReact={(id, word) => send({ action: "react", id, word })}
             />
           </div>

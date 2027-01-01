@@ -100,7 +100,7 @@ Last updated: Phase 4 (plus gestures and the new timer layout).
 
 ## Friends and Battle royale
 
-- [ ] Two phones that are friends: the other timer counts live, a PB and a message show on the line, a locked phone is
+- [ ] Two phones that are friends: the other timer counts live, a PB shows on the line, a locked phone is
       online again a few seconds after unlocking.
 - [ ] Hidden: the other phone shows only the name, at once.
 - [ ] Challenge and accept: both are in the race without a code, it starts by itself.

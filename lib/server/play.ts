@@ -313,7 +313,8 @@ async function roomState(tx: Tx, sCode: string, sPid: string, nSince: number, nN
     nNow,
     members: aMembers.filter((m) => m.active || m.pid === sPid).map((m) => memberFor(m, nNow)),
     game: gameFor(room.game as Game | null, sPid),
-    rounds: aRows.reverse().map((r) => ({ ...(r.data as NewEntry), n: r.n }) as FeedEntry),
+    // A race that was open when messages were taken out (2027-01-01) may still hold some.
+    rounds: aRows.reverse().filter((r) => (r.data as { k: string }).k !== "msg").map((r) => ({ ...(r.data as NewEntry), n: r.n }) as FeedEntry),
   };
 }
 
@@ -377,9 +378,6 @@ async function act(tx: Tx, visit: Visit, request: Exclude<InRoomRequest, { actio
       break;
     case "penalty":
       onPenalty(visit, request);
-      break;
-    case "say":
-      if (room.kind === "race") visit.add({ k: "msg", pid: me.pid, name: me.name, id: request.id, text: request.text });
       break;
     case "react":
       visit.add({ k: "re", pid: me.pid, name: me.name, id: request.id, word: request.word });

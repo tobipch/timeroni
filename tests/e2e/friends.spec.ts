@@ -99,7 +99,7 @@ test("signed out there is no line, a friend link asks for the sign-in", async ({
   expect(results.violations).toEqual([]);
 });
 
-test("friends see solves and PBs, write, hide, and race each other", async ({ browser }) => {
+test("friends see solves and PBs, react, hide, and race each other", async ({ browser }) => {
   test.skip(!bDb, S_NEEDS_DB);
   test.setTimeout(200_000);
   const [a, b] = await twoFriends(browser);
@@ -116,7 +116,7 @@ test("friends see solves and PBs, write, hide, and race each other", async ({ br
   await expect(b.getByTestId("friends-online")).toContainText(/\d\.\d\d\d$/);
   await a.keyboard.press("Backspace");
 
-  // Five solves to have a best, then a PB: Ben reacts to it and writes, Anna sees the message on her timer.
+  // Five solves to have a best, then a PB: Ben sees it on his timer and reacts to it.
   for (const s of ["15.00", "14.50", "15.20", "14.80", "15.10"]) await typeOwn(a, s);
   await typeOwn(a, "12.34");
   await expect(b.getByTestId("friends-online")).toContainText("12.34");
@@ -128,14 +128,16 @@ test("friends see solves and PBs, write, hide, and race each other", async ({ br
   await setSetting(a, "Timer Mode", "Timer");
   await a.keyboard.press("Backspace");
   await expect(b.getByTestId("friends-online")).not.toContainText("7.50", { timeout: N_LONG });
-  await expect(b.getByTestId("play-feed")).toContainText("12.34", { timeout: 45_000 });
+  await closeMenu(b);
+  await expect(b.getByTestId("friends-note")).toContainText(/Anna.*12\.34/, { timeout: 45_000 });
+  await shot(b, "friends-pb");
+  await openMenu(b);
+  await expect(b.getByTestId("play-feed")).toContainText("12.34");
   await expect(b.getByTestId("play-feed")).not.toContainText("7.50");
   await b.getByTestId("play-feed").getByRole("button", { name: "Wow" }).click();
   await expect(b.getByTestId("play-feed")).toContainText("Wow: You");
-  await b.getByRole("textbox", { name: "Message" }).fill("how did you do that");
-  await b.getByRole("textbox", { name: "Message" }).press("Enter");
-  await expect(a.getByTestId("friends-note")).toContainText("Ben how did you do that", { timeout: N_LONG });
-  await shot(a, "friends-message");
+  // No chat (user decision 2027-01-01).
+  await expect(b.getByTestId("friends-menu").getByRole("textbox")).toHaveCount(0);
 
   // Ben looks at Anna: her times, newest first, with the averages of her session; the comparison is folded away.
   await b.getByTestId("friends-online").getByRole("button", { name: /Anna/ }).click();
@@ -204,11 +206,13 @@ test("one tap invites into a Battle royale, the friend walks in without a code",
   await shot(a, "friends-invited");
   await expect(b.getByTestId("friends-note")).toContainText("Anna invites you: Battle royale", { timeout: N_LONG });
   // Touches on the notice go to the timer.
-  const sHit = await b.getByTestId("friends-note").evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.getAttribute("data-testid");
-  });
-  expect(sHit).toBe("timer-surface");
+  const hit = () =>
+    b.getByTestId("friends-note").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.getAttribute("data-testid");
+    });
+  // It slides out first.
+  await expect.poll(hit).toBe("timer-surface");
   // A swipe up opens the menu, too.
   await swipe(b, "up");
   await b.getByTestId("friends-ask").getByRole("button", { name: "Join" }).click();

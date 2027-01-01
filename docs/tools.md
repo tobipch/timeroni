@@ -321,22 +321,24 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   while a tournament runs the mode switch is hidden (room menu: "End the tournament for everyone"). Both
   semi-final losers are third. "Add to my session" works as in a battle.
 - **Friends** (on the timer) and **Battle royale** (Tools). Friends (user requests 2026-12-31 and 2027-01-01, approved
-  prototype) took the place of the Playground, a room to hang out in that was there for a day: who is online, PBs, messages
+  prototype) took the place of the Playground, a room to hang out in that was there for a day: who is online, PBs
   and races need no room. Code: `components/friends/`, `lib/friends/`, `lib/server/friends.ts`, `/api/friends`, tables
   `friends`, `friend_status`, `friend_feed`, `friend_asks` (migration 0007).
   - **Who**: signed in with WCA only. Two people are friends when both said yes: asked by WCA ID, or at once through the
     personal link (`/?friend=CODE`, the other confirms it). Whether a WCA ID uses Timeroni is never told. At most 100.
   - **Friends' line** (`FriendsBar`): a quiet pill under the header, in a turquoise used nowhere else, with the number of
-    friends online. A lighter part slides out from behind its point for PBs (8 s), messages and race results (6 s), and for
+    friends online. A lighter part slides out from behind its point for PBs (8 s), race results (6 s), and for
     a challenge or invitation until it is answered. The notice takes no touches (they go to the timer), nothing appears
     during an attempt and the time never moves. The pill or a swipe up opens the menu, from 1024 px width as a column
     beside the timer that stays until it is closed (remembered on the device).
   - **Menu** (`Menu`, `Pages`): challenges and invitations (only answered here), who is online (last ten times as bars, tall =
-    slow; running timer or last time; "Join" when they wait in a room), PBs and messages of the last 30 days. Behind it: a person, all friends, ranking, invite, race. Pictures: `docs/images/friends/`.
+    slow; running timer or last time; "Join" when they wait in a room), PBs, reactions and won races of the last 30 days. Behind it: a person, all friends, ranking, invite, race. Pictures: `docs/images/friends/`.
   - **A person** (`PersonSheet`, user request 2027-01-01): compact: PB and "Challenge" in one line, newest PBs, then the last
     12 times of the last 3 hours, newest first, each with the first two averages (ao / mo / wo) of that person's own session list as they
     were after that solve (`lib/friends/times.ts`, worked out on their device: an ao100 needs more than 12 times). The comparison is
     folded at the end, open only when there are no times. Scrambles are no longer shown or sent.
+  - **No chat** (user decision 2027-01-01, "not yet"): text messages between friends and in their races were taken out again, on the
+    server too (they are in the commits before). One-tap reactions to a PB stay.
   - **Friends settings** (`ActivitySheet`): "Settings" at the top of the menu, or the Friends row in the Settings tab (user request
     2027-01-01: the eye with "Visible" was not recognised as the way in). Hidden people see a line in the menu that says so.
     Nothing is shared before the first choice. Visible, hidden today or hidden; single switches (online, what is
@@ -346,7 +348,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
     sessions shared; `aPrivate` is filled as well for older versions of the app); "All sessions" off turns it off, too. Until the
     server has answered, nothing of a session is told.
   - **What is kept where**: The device does not send what is hidden, the server
-    does not keep it and checks again for everyone who asks. Messages are always seen by friends; in a race the others see its times.
+    does not keep it and checks again for everyone who asks. In a race the others see its times.
   - **One poll for everything** (`useFriends`): 4 s while the menu is open or an answer is awaited, 15 s with friends online,
     60 s otherwise, 5 min without friends; not in a hidden page. Each request carries what the own timer does when it changed.
     No push notifications: who has Timeroni closed sees an invitation only if it is opened within 10 minutes.
@@ -371,7 +373,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
     `Feed`, `Notices`, `GameOptions`, `GameView`; hooks `usePlayRoom`, `usePlaySolves`, `useEventHistory`),
     `lib/play/`, `lib/server/play.ts` (rooms) and `playGame.ts` (referee), `/api/play`, tables `pg_rooms`, `pg_members`,
     `pg_feed` (migration 0006). A room goes with the last person who leaves. Joining
-    is limited to 300 per hour and IP, so nobody finds rooms with messages by trying codes.
+    is limited to 300 per hour and IP, so nobody finds rooms by trying codes.
   - **Battle royale**: 3 to 16 people, 1 to 3 hearts, the slowest loses one; all level or all DNF: nobody. The host starts;
     whoever opens the room is in, late ones watch. "Play again" keeps the room. Hearts stay the same to the end (the user
     did not want it faster near the end). Rooms go like those of Cube Battle.

@@ -6,14 +6,13 @@ import { A_BASE_SOURCES, A_FAIR, A_HEARTS, A_RACE_POINTS } from "./game";
 import { A_PB_KINDS } from "./history";
 
 /**
- * Wire format of /api/play: rooms for a race between friends (with messages and PBs) and Battle royale rooms. Codes, device identity and names work as in the other rooms tools. The server owns the state; every answer
+ * Wire format of /api/play: rooms for a race between friends (with their PBs) and Battle royale rooms. Codes, device identity and names work as in the other rooms tools. The server owns the state; every answer
  * carries it (or only its version when nothing changed). The feed is a log: it only grows, reactions and a PB that was
  * taken back are entries of their own (lib/play/feed.ts puts them together).
  */
 
 const A_ROOM_KINDS = ["race", "royale"] as const;
 export type RoomKind = (typeof A_ROOM_KINDS)[number];
-export const N_MESSAGE_MAX = 200;
 export const A_REACTIONS = ["Nice", "Wow", "How?"] as const;
 /** Solves kept per person (the bars in the list, ao5 and ao12 now). */
 export const N_LOG_MAX = 12;
@@ -26,18 +25,6 @@ export const timeSchema = z.number().check(z.int(), z.gte(0), z.lte(3_600_000));
 export const penaltySchema = z.enum(["none", "plus2", "dnf"]);
 export const solveIdSchema = z.string().check(z.regex(/^[A-Za-z0-9_-]{8,40}$/));
 const baseSchema = z.nullable(z.object({ ms: z.number().check(z.int(), z.gte(100), z.lte(3_600_000)), src: z.enum(A_BASE_SOURCES) }));
-export const messageSchema = z.pipe(
-  z.pipe(
-    z.string().check(z.maxLength(1000)),
-    z.transform((s: string) =>
-      s
-        .replace(/[\u0000-\u001f\u007f]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim(),
-    ),
-  ),
-  z.string().check(z.minLength(1), z.maxLength(N_MESSAGE_MAX)),
-);
 const pbSchema = z.object({ kind: z.enum(A_PB_KINDS), ms: timeSchema, before: timeSchema });
 export const pbsSchema = z.array(pbSchema).check(z.maxLength(A_PB_KINDS.length));
 
@@ -70,7 +57,6 @@ export const pgRequestSchema = z.discriminatedUnion("action", [
   }),
   /** The penalty of an own solve changed; the PBs are the ones it has now. */
   z.object({ action: z.literal("penalty"), ...inRoom, ...known, id: solveIdSchema, pen: penaltySchema, pbs: pbsSchema }),
-  z.object({ action: z.literal("say"), ...inRoom, ...known, id: solveIdSchema, text: messageSchema }),
   z.object({ action: z.literal("react"), ...inRoom, ...known, id: solveIdSchema, word: z.nullable(z.enum(A_REACTIONS)) }),
   z.object({ action: z.literal("answer"), ...inRoom, ...known, ...gameId, bYes: z.boolean(), base: baseSchema }),
   z.object({ action: z.literal("start"), ...inRoom, ...known, ...gameId }),
@@ -108,7 +94,6 @@ const who = { n: intSchema, pid: z.string(), name: z.string() };
 export const feedEntrySchema = z.discriminatedUnion("k", [
   /** Something happened; the text goes on after the name ("Mia" + "joined"). */
   z.object({ k: z.literal("sys"), ...who, text: z.string() }),
-  z.object({ k: z.literal("msg"), ...who, id: z.string(), text: z.string() }),
   z.object({ k: z.literal("pb"), ...who, id: z.string(), event: z.string(), pbs: z.array(pbSchema) }),
   z.object({ k: z.literal("win"), ...who, id: z.string(), text: z.string() }),
   z.object({ k: z.literal("re"), ...who, id: z.string(), word: z.nullable(z.string()) }),

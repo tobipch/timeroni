@@ -40,7 +40,7 @@ const T: RoomTimerTexts = {
 /** PBs that came while nobody looked (a locked phone): only the newest ones are shown one after the other. */
 const N_NOTICES_MAX = 3;
 
-/** One screen: on phones a column, on wide screens the timer left, people and messages right. */
+/** One screen: on phones a column, on wide screens the timer left, people and PBs right. */
 const S_ROOM = "mx-auto flex h-full w-full max-w-xl flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-[max(12px,env(safe-area-inset-bottom))] min-[900px]:grid min-[900px]:max-w-[1080px] min-[900px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] min-[900px]:grid-rows-[auto_auto_minmax(0,1fr)] min-[900px]:gap-x-10";
 /** The list on top gives way to a long scramble (down to two and a half rows), a notice in its place does not. */
 const S_TOP = "relative min-[900px]:col-start-2 min-[900px]:row-start-2";
@@ -215,7 +215,7 @@ export function GameScreen({ identity, room, view, aInvited = [], onActive, onBa
 
   const icon = view.type === "royale" ? <HeartIcon width="18" height="18" /> : <VersusIcon width="20" height="20" />;
   const gameProps = { sMe, nDp, nClockMs, isBusy, members, own: ownResult, aInvited };
-  const feedProps = { aLog: state.rounds, sMe, nDp, onSay: room.say, onReact: (id: string, word: (typeof A_REACTIONS)[number] | null) => send({ action: "react", id, word }) };
+  const feedProps = { aLog: state.rounds, sMe, nDp, onReact: (id: string, word: (typeof A_REACTIONS)[number] | null) => send({ action: "react", id, word }) };
   return (
     <div className={S_ROOM} data-testid="play-room">
       <header className="flex shrink-0 items-center gap-2 min-[900px]:col-span-2">
@@ -276,7 +276,7 @@ export function GameScreen({ identity, room, view, aInvited = [], onActive, onBa
         {!bRoyale && (
           <button type="button" className="flex h-[46px] min-w-0 shrink-0 items-center rounded-xl bg-surface-2 px-3.5 text-[15px] min-[900px]:hidden" onClick={() => setSheet("feed")} data-testid="play-ticker">
             <FeedTicker aLog={state.rounds} sMe={sMe} nDp={nDp} />
-            <span className="sr-only">, open messages and PBs</span>
+            <span className="sr-only">, open all PBs</span>
           </button>
         )}
       </div>
@@ -287,7 +287,7 @@ export function GameScreen({ identity, room, view, aInvited = [], onActive, onBa
       )}
 
       {bRoyale && <InviteSheet sCode={state.code} tool={{ id: "royale", sName: "Battle royale" }} bOpen={bInvite} onClose={() => setInvite(false)} />}
-      <Modal bSheet sTitle={shown === "feed" ? "Messages and PBs" : "Leave the game?"} bOpen={sheet !== null} onClose={() => setSheet(null)}>
+      <Modal bSheet sTitle={shown === "feed" ? "PBs and results" : "Leave the game?"} bOpen={sheet !== null} onClose={() => setSheet(null)}>
         {shown === "feed" && (
           <div className="flex h-[min(70dvh,560px)] flex-col">
             <Feed {...feedProps} />

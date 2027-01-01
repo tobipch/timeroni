@@ -1,7 +1,7 @@
 import type { FeedEntry } from "./protocol";
 
 /** An entry as shown, with what came later put in: reactions, the newest version of a PB; taken back ones are gone. */
-export type FeedItem = Extract<FeedEntry, { k: "sys" | "msg" | "win" | "pb" }> & { aReactions: { pid: string; name: string; word: string }[] };
+export type FeedItem = Extract<FeedEntry, { k: "sys" | "win" | "pb" }> & { aReactions: { pid: string; name: string; word: string }[] };
 
 /** Folds the room's log (oldest first). */
 export function foldFeed(aLog: readonly FeedEntry[]): FeedItem[] {

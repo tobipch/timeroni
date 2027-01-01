@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, ne, or, sql } from "drizzle-orm";
 import { N_FRIENDS_MAX, type Ask, type AskKind, type Doing, type Friend, type FriendPrefs, type FriendsError, type FriendsFeed, type FriendsParsed, type FriendsState, type Numbers, type RaceRules } from "@/lib/friends/protocol";
 import type { FeedEntry } from "@/lib/play/protocol";
 import { getEvent } from "@/lib/scramble/events";
@@ -23,7 +23,7 @@ const N_FEED_FIRST = 60;
 const N_FEED_MAX = 300;
 /** Requests per minute and account: a poll every few seconds, and two per solve. */
 export const N_FRIENDS_RATE_MAX = 150;
-export const N_SAY_RATE_MAX = 15;
+export const N_ASK_RATE_MAX = 15;
 /** Friendship requests and looks at a link per hour: nobody tries out WCA IDs or codes. */
 export const N_ADD_RATE_MAX = 40;
 const N_HOUR_MS = 3_600_000;
@@ -41,7 +41,7 @@ export class FriendsRefused extends Error {
 
 export async function takeFriendsLimit(db: Db, sMe: string, sAction: FriendsParsed["action"], nNow: number): Promise<boolean> {
   if (!(await takeRateLimit(db, `fr:${sMe}`, nNow, N_FRIENDS_RATE_MAX))) return false;
-  if (sAction === "say" || sAction === "ask") return takeRateLimit(db, `frsay:${sMe}`, nNow, N_SAY_RATE_MAX);
+  if (sAction === "ask") return takeRateLimit(db, `frask:${sMe}`, nNow, N_ASK_RATE_MAX);
   if (sAction === "add" || sAction === "who") return takeRateLimit(db, `fradd:${sMe}`, nNow, N_ADD_RATE_MAX, N_HOUR_MS);
   return true;
 }
@@ -120,7 +120,7 @@ function friendFor(p: Row, nNow: number): Friend {
 
 async function feedFor(db: Db, sMe: string, aFriends: readonly Row[], nSince: number, nNow: number): Promise<FriendsFeed[]> {
   const mNames = new Map(aFriends.map((p) => [p.id, p.name]));
-  // Messages and reactions are written for the friends; PBs and races are activity.
+  // Reactions are made for the friends; PBs and races are activity.
   const aTalk = aFriends.filter((p) => p.theirs?.blind !== true).map((p) => p.id);
   const aPbs = aFriends.filter((p) => !isDark(p, nNow) && prefsOf(p.status)?.bPbs).map((p) => p.id);
   const bOwn = eq(friendFeed.userId, sMe);
@@ -130,8 +130,10 @@ async function feedFor(db: Db, sMe: string, aFriends: readonly Row[], nSince: nu
     .where(
       and(
         gt(friendFeed.n, nSince),
+        // Messages were taken out on 2027-01-01; the stored ones go after N_FEED_KEEP_MS.
+        ne(friendFeed.kind, "msg"),
         gt(friendFeed.at, nNow - N_FEED_KEEP_MS),
-        or(bOwn, aTalk.length > 0 ? and(inArray(friendFeed.userId, aTalk), inArray(friendFeed.kind, ["msg", "re"])) : undefined, aPbs.length > 0 ? and(inArray(friendFeed.userId, aPbs), inArray(friendFeed.kind, ["pb", "win", "gone"])) : undefined),
+        or(bOwn, aTalk.length > 0 ? and(inArray(friendFeed.userId, aTalk), eq(friendFeed.kind, "re")) : undefined, aPbs.length > 0 ? and(inArray(friendFeed.userId, aPbs), inArray(friendFeed.kind, ["pb", "win", "gone"])) : undefined),
       ),
     )
     .orderBy(desc(friendFeed.n))
@@ -251,9 +253,6 @@ async function act(db: Db, me: Status, request: FriendsParsed, aPeople: readonly
       if (isHidden(prefs, nNow) || !prefs?.bPbs || (await newestOf(db, sMe, request.id, ["win"]))) return;
       return addFeed(db, sMe, "win", request.id, { text: `won a race in ${getEvent(request.event).name}, ${request.nPeople} people` }, nNow);
     }
-    case "say":
-      if (await newestOf(db, sMe, request.id, ["msg"])) return;
-      return addFeed(db, sMe, "msg", request.id, { text: request.text }, nNow);
     case "react": {
       const aOf = aFriends.map((p) => p.id);
       if (aOf.length === 0) return;

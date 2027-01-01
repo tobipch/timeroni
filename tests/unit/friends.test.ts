@@ -133,20 +133,20 @@ describe("how friends look", () => {
 });
 
 describe("the answers, one on top of the other", () => {
-  const entry = (n: number, pid: string, patch: Partial<FeedEntry> = {}): { at: number; entry: FeedEntry } => ({ at: n * 1000, entry: { k: "msg", n, pid, name: pid, id: `message-${n}`, text: "hi", ...patch } as FeedEntry });
+  const entry = (n: number, pid: string, patch: Partial<FeedEntry> = {}): { at: number; entry: FeedEntry } => ({ at: n * 1000, entry: { k: "re", n, pid, name: pid, id: `solve-${n}`, word: "Wow", ...patch } as FeedEntry });
   const state = (patch: Partial<FriendsState> = {}): FriendsState => ({ nNow: 1000, sMe: "me", sCode: "abcdefghijkl", prefs: OPEN_PREFS, friends: [], aRequests: [], asked: [], asksIn: [], asksOut: [], feed: [], ...patch });
 
   it("goes on with the feed, takes nothing twice and tells who came online", () => {
     const first = mergeFriends(null, state({ friends: [friend("a")], feed: [entry(3, "a")], numbers: {} }), 1500);
     expect([lastEntry(first), first.nClockMs, first.feed.length]).toEqual([3, 500, 1]);
     const next = mergeFriends(first, state({ friends: [friend("a", { bOnline: true }), friend("new", { bOnline: true })], feed: [entry(3, "a"), entry(5, "me")] }), 1500);
-    expect(next.feed.map((e) => e.k)).toEqual(["msg", "msg", "sys"]);
+    expect(next.feed.map((e) => e.k)).toEqual(["re", "re", "sys"]);
     expect(lastEntry(next)).toBe(5);
     expect(next.mAt.get(5)).toBe(5000);
     expect(next.numbers).toEqual({});
   });
 
-  it("shows nothing of people who left, and only messages of those who hide", () => {
+  it("shows nothing of people who left, and only reactions of those who hide", () => {
     const aFeed = [entry(1, "me"), entry(2, "a"), entry(3, "gone"), entry(4, "b"), entry(5, "b", { k: "win" } as Partial<FeedEntry>)].map((e) => e.entry);
     expect(shownFeed(aFeed, "me", [friend("a"), friend("b", { bHidden: true })], (s) => s.toUpperCase()).map((e) => `${e.name}${e.n}`)).toEqual(["ME1", "A2", "B4"]);
   });

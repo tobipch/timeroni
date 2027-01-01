@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { friendsRequestSchema, N_FRIENDS_MAX, OPEN_PREFS, type Doing, type FriendPrefs, type FriendsRequest, type FriendsState, type Numbers } from "@/lib/friends/protocol";
 import * as schema from "@/lib/server/db/schema";
-import { FriendsRefused, handleFriends, N_ADD_RATE_MAX, N_ASK_KEEP_MS, N_FEED_KEEP_MS, N_FRIENDS_RATE_MAX, N_ONLINE_MS, N_SAY_RATE_MAX, takeFriendsLimit } from "@/lib/server/friends";
+import { FriendsRefused, handleFriends, N_ADD_RATE_MAX, N_ASK_KEEP_MS, N_FEED_KEEP_MS, N_FRIENDS_RATE_MAX, N_ONLINE_MS, N_ASK_RATE_MAX, takeFriendsLimit } from "@/lib/server/friends";
 import { N_RUNNING_MAX_MS } from "@/lib/server/playGame";
 import { ensureUser, type Db } from "@/lib/server/sync";
 import { testDb } from "./testDb";
@@ -160,15 +160,15 @@ describe("what friends see", () => {
     const c = await person("Cleo");
     await send(c, { action: "add", code: (await poll(a)).sCode });
     await send(a, pb("solve-blind-01"));
-    await send(a, { action: "say", id: "say-blind-0001", text: "hi" });
+    await send(a, { action: "win", id: "race-blind-01", event: "333", nPeople: 2 });
     expect((await send(a, { action: "blind", id: b.id, bOn: true })).friends[0]).toMatchObject({ id: b.id, bBlind: true });
     expect(await send(b, { action: "ranking" })).toMatchObject({ friends: [{ bHidden: true, doing: null }], feed: [] });
-    expect(kinds(await poll(c))).toEqual(["pb", "msg"]);
+    expect(kinds(await poll(c))).toEqual(["pb", "win"]);
   });
 });
 
 describe("the feed", () => {
-  it("PBs, taken back and again, reactions, messages, a won race; each of them once", async () => {
+  it("PBs, taken back and again, reactions, a won race; each of them once", async () => {
     const [a, b] = await pair();
     await send(a, pb("solve-feed-001"));
     await send(a, pb("solve-feed-001"));
@@ -178,27 +178,27 @@ describe("the feed", () => {
     await send(b, { action: "react", id: "solve-feed-001", word: "Wow" });
     // Only to a PB of a friend.
     await send(b, { action: "react", id: "solve-nobody-1", word: "Wow" });
-    for (let i = 0; i < 2; i++) await send(b, { action: "say", id: "say-feed-00001", text: " wow  " });
+    // From before messages were taken out: nobody gets it any more.
+    for (const p of [a, b]) await db.insert(schema.friendFeed).values({ userId: p.id, at: N0, kind: "msg", id: "say-feed-00001", data: { text: "hi" } });
     for (let i = 0; i < 2; i++) await send(a, { action: "win", id: "race-feed-0001", event: "222", nPeople: 3 });
     await send(a, { ...pb("solve-feed-001", 8100) });
     await send(a, { action: "pb", id: "solve-feed-001", event: "333", pbs: [] });
     await send(a, { action: "pb", id: "solve-feed-001", event: "333", pbs: [] });
     s = await poll(a, N0, { nSince });
-    expect(kinds(s)).toEqual(["re", "msg", "win", "pb", "gone"]);
+    expect(kinds(s)).toEqual(["re", "win", "pb", "gone"]);
     // The own name is not needed.
-    expect(s.feed.map((f) => f.entry.pid === a.id)).toEqual([false, false, true, true, true]);
-    expect(s.feed[2]?.entry).toMatchObject({ name: "", text: "won a race in 2x2, 3 people" });
-    expect(s.feed[1]?.entry).toMatchObject({ text: "wow" });
+    expect(s.feed.map((f) => f.entry.pid === a.id)).toEqual([false, true, true, true]);
+    expect(s.feed[1]?.entry).toMatchObject({ name: "", text: "won a race in 2x2, 3 people" });
   });
 
   it("reactions need a friend; old entries go", async () => {
     const a = await person("Anna");
     await share(a);
     await send(a, { action: "react", id: "solve-alone-01", word: "Nice" });
-    await send(a, { action: "say", id: "say-alone-0001", text: "old" });
-    await send(a, { action: "say", id: "say-alone-0002", text: "new" }, N0 + N_FEED_KEEP_MS + 1);
+    await send(a, { action: "win", id: "race-alone-001", event: "333", nPeople: 2 });
+    await send(a, { action: "win", id: "race-alone-002", event: "333", nPeople: 2 }, N0 + N_FEED_KEEP_MS + 1);
     const aRows = await db.select().from(schema.friendFeed).where(eq(schema.friendFeed.userId, a.id));
-    expect(aRows.map((r) => r.id)).toEqual(["say-alone-0002"]);
+    expect(aRows.map((r) => r.id)).toEqual(["race-alone-002"]);
   });
 });
 
@@ -239,21 +239,21 @@ describe("asking", () => {
   });
 
   it("limits per minute and hour", async () => {
-    const until = async (sAction: "poll" | "say" | "add", nStepMs: number) => {
+    const until = async (sAction: "poll" | "ask" | "add", nStepMs: number) => {
       const sMe = `limit-${sAction}`;
       let n = 0;
       while (await takeFriendsLimit(db, sMe, sAction, N0 - (N0 % 3_600_000) + n * nStepMs)) n++;
       return n;
     };
     expect(await until("poll", 1)).toBe(N_FRIENDS_RATE_MAX);
-    expect(await until("say", 1)).toBe(N_SAY_RATE_MAX);
+    expect(await until("ask", 1)).toBe(N_ASK_RATE_MAX);
     expect(await until("add", 1000)).toBe(N_ADD_RATE_MAX);
   });
 
   it("requests are checked", () => {
     const isOk = (raw: unknown) => friendsRequestSchema.safeParse(raw).success;
     expect(isOk({ action: "add", wcaId: "nobody" })).toBe(false);
-    expect(isOk({ action: "say", id: "say-000001", text: " \n " })).toBe(false);
+    expect(isOk({ action: "say", id: "say-000001", text: "hi" })).toBe(false);
     expect(isOk({ action: "ask", to: [], kind: "race", code: "ABCD" })).toBe(false);
     expect(isOk({ action: "numbers", numbers: { ...numbers, aWeek: [1] } })).toBe(false);
   });

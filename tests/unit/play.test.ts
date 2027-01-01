@@ -156,11 +156,11 @@ describe("feed", () => {
   const who = { pid: "p1", name: "Mia" };
   it("puts reactions to their PB, replaces a changed PB in place and drops one that was taken back", () => {
     const pb = (n: number, ms: number): FeedEntry => ({ k: "pb", n, ...who, id: "s1", event: "333", pbs: [{ kind: "single", ms, before: 9000 }] });
-    const log: FeedEntry[] = [pb(1, 8000), { k: "msg", n: 2, ...who, id: "m1", text: "hi" }, { k: "re", n: 3, pid: "p2", name: "Tim", id: "s1", word: "Nice" }, { k: "re", n: 4, pid: "p2", name: "Tim", id: "s1", word: "Wow" }, { k: "re", n: 5, pid: "p3", name: "Lea", id: "older", word: "Wow" }];
+    const log: FeedEntry[] = [pb(1, 8000), { k: "win", n: 2, ...who, id: "w1", text: "won" }, { k: "re", n: 3, pid: "p2", name: "Tim", id: "s1", word: "Nice" }, { k: "re", n: 4, pid: "p2", name: "Tim", id: "s1", word: "Wow" }, { k: "re", n: 5, pid: "p3", name: "Lea", id: "older", word: "Wow" }];
     const items = foldFeed([...log, pb(6, 8500)]);
     expect(items.map((i) => i.n)).toEqual([1, 2]);
     expect(items[0]).toMatchObject({ pbs: [{ ms: 8500 }], aReactions: [{ name: "Tim", word: "Wow" }] });
-    expect(foldFeed([...log, { k: "gone", n: 7, ...who, id: "s1" }]).map((i) => i.k)).toEqual(["msg"]);
+    expect(foldFeed([...log, { k: "gone", n: 7, ...who, id: "s1" }]).map((i) => i.k)).toEqual(["win"]);
     expect(foldFeed([...log, { k: "re", n: 7, pid: "p2", name: "Tim", id: "s1", word: null }])[0]?.aReactions).toEqual([]);
   });
 });

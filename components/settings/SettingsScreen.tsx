@@ -437,13 +437,13 @@ export function SettingsScreen() {
                   <li>A Stackmat timer is read from the audio input on this device. Nothing is recorded or sent.</li>
                   <li>Cube Battle and Manchester Prestige send your player name and results to the room on the server.</li>
                   <li>
-                    Battle royale and races between friends do the same, with your best times, your usual time for a fair race and your messages.
+                    Battle royale and races between friends do the same, with your best times and your usual time for a fair race.
                     Everyone in the room sees them.
                   </li>
                   <li>
                     Friends is only for people signed in with WCA. Nothing is shared before you choose. Then only people you accepted see
                     what you allow: when you are online, your event, newest times and scramble, PBs, bests per event and the number of solves per day.
-                    Messages and PBs are deleted after 30 days. You can hide everything, from one friend or from all, at any time.
+                    PBs are deleted after 30 days. You can hide everything, from one friend or from all, at any time.
                   </li>
                   <li>
                     To stop abuse, the server counts requests to rooms, record crowns, speed numbers and problem counts per IP address. Only a hash of the address is

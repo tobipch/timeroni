@@ -1,11 +1,10 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Segmented } from "@/components/tools/RoomParts";
 import { foldFeed, type FeedItem } from "@/lib/play/feed";
-import { A_REACTIONS, N_MESSAGE_MAX, type FeedEntry } from "@/lib/play/protocol";
+import { A_REACTIONS, type FeedEntry } from "@/lib/play/protocol";
 import { listNames, pbText } from "@/lib/play/texts";
 import { formatMs, type TimePrecision } from "@/lib/timer/time";
-import { S_FIELD } from "./parts";
 
 const nameOf = (who: { pid: string; name: string }, sMe: string): string => (who.pid === sMe ? "You" : who.name);
 
@@ -37,7 +36,7 @@ function Line({ item, sMe, nDp }: { item: FeedItem; sMe: string; nDp: TimePrecis
 /** The newest entry in one line (phones; the rest opens with a tap). */
 export function FeedTicker({ aLog, sMe, nDp }: { aLog: readonly FeedEntry[]; sMe: string; nDp: TimePrecision }) {
   const last = foldFeed(aLog).at(-1);
-  return <span className="min-w-0 flex-1 truncate text-left">{last ? <Line item={last} sMe={sMe} nDp={nDp} /> : "Say something"}</span>;
+  return <span className="min-w-0 flex-1 truncate text-left">{last ? <Line item={last} sMe={sMe} nDp={nDp} /> : "Nothing happened yet"}</span>;
 }
 
 type React = (sId: string, word: (typeof A_REACTIONS)[number] | null) => void;
@@ -64,14 +63,12 @@ interface FeedProps {
   ago?: (item: FeedItem) => string;
   /** Below an own PB. */
   ownNote?: (item: FeedItem & { id: string }) => ReactNode;
-  onSay: (sText: string) => void;
   onReact: React;
 }
 
-/** Messages, PBs, who came and went. */
-export function Feed({ aLog, sMe, nDp, ago, ownNote, onSay, onReact }: FeedProps) {
+/** PBs with reactions, won races, who came and went. */
+export function Feed({ aLog, sMe, nDp, ago, ownNote, onReact }: FeedProps) {
   const [show, setShow] = useState<"all" | "pb">("all");
-  const [sText, setText] = useState("");
   const elList = useRef<HTMLUListElement>(null);
   const aItems = foldFeed(aLog);
   const aPbs = aItems.filter((i) => i.k === "pb");
@@ -82,7 +79,7 @@ export function Feed({ aLog, sMe, nDp, ago, ownNote, onSay, onReact }: FeedProps
     const el = elList.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [nLast, show]);
-  // Opened in a sheet it has no height yet at first; a screen keyboard makes it lower.
+  // Opened in a sheet it has no height yet at first.
   useEffect(() => {
     const el = elList.current;
     if (!el) return;
@@ -92,16 +89,6 @@ export function Feed({ aLog, sMe, nDp, ago, ownNote, onSay, onReact }: FeedProps
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const s = sText.trim();
-    if (!s) return;
-    onSay(s);
-    setText("");
-    setShow("all");
-    // On wide screens the timer stands beside it: Space is for the timer again.
-    if (matchMedia("(pointer: fine)").matches) (document.activeElement as HTMLElement | null)?.blur();
-  };
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2.5" data-testid="play-feed">
       <div className="flex shrink-0">
@@ -141,12 +128,6 @@ export function Feed({ aLog, sMe, nDp, ago, ownNote, onSay, onReact }: FeedProps
           </li>
         ))}
       </ul>
-      <form className="flex shrink-0 gap-2" onSubmit={onSubmit}>
-        <input className={S_FIELD} maxLength={N_MESSAGE_MAX} autoComplete="off" placeholder="Say something" aria-label="Message" value={sText} onChange={(e) => setText(e.target.value)} />
-        <button type="submit" className="h-12 rounded-xl bg-accent px-5 font-semibold text-white">
-          Send
-        </button>
-      </form>
     </div>
   );
 }

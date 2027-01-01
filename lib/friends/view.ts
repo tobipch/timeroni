@@ -61,7 +61,7 @@ export function shownFeed(aFeed: readonly FeedEntry[], sMe: string, aFriends: re
     .filter((e) => {
       if (e.pid === sMe) return true;
       const friend = mFriends.get(e.pid);
-      return friend !== undefined && (!friend.bHidden || e.k === "msg" || e.k === "re");
+      return friend !== undefined && (!friend.bHidden || e.k === "re");
     })
     .map((e) => ({ ...e, name: name(e.pid) }));
 }

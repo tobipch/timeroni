@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef } from "react";
 import { useRoom, type RoomRequestBase } from "@/components/tools/useRoom";
-import { callPlay, newPlayId, type PlayIdentity, type PlayState } from "@/lib/play/client";
+import { callPlay, type PlayIdentity, type PlayState } from "@/lib/play/client";
 import type { PgRequest } from "@/lib/play/protocol";
 import type { RoomProblem } from "@/lib/rooms/client";
 
@@ -72,7 +72,6 @@ export function usePlayRoom(identity: PlayIdentity, initial: PlayState, onGone: 
     ...room,
     send,
     sendOnce,
-    say: (text: string) => send({ action: "say", id: newPlayId(), text }),
     leave: () => leaveWith((base) => ({ action: "leave", ...base })),
   };
 }

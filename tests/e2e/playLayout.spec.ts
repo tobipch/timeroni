@@ -39,7 +39,7 @@ function state(patch: Partial<PgState> = {}): PgState {
     game: null,
     rounds: [
       { k: "sys", n: 1, ...who(1), text: "is here" },
-      { k: "msg", n: 2, ...who(2), id: "msg-00001", text: "one-handed only today, my left hand needs it more than ever before" },
+      { k: "win", n: 2, ...who(2), id: "game-0", text: "won the race in 3x3, 2 people" },
       { k: "pb", n: 3, ...who(3), id: "pb-000001", event: "333", pbs: [{ kind: "single", ms: 9120, before: 9870 }] },
       { k: "re", n: 4, ...who(1), id: "pb-000001", word: "Wow" },
       { k: "win", n: 5, ...who(1), id: "game-1", text: "won the race in 3x3, 4 people" },
@@ -77,7 +77,7 @@ function friends(patch: Partial<FriendsState> = {}): FriendsState {
     asksIn: [],
     asksOut: [],
     feed: [
-      entry(1, 2, { k: "msg", id: "msg-00001", text: "one-handed only today, my left hand needs it more than ever before" }),
+      entry(1, 2, { k: "win", id: "game-000", text: "won a race in OH, 2 people" }),
       entry(2, 3, { k: "pb", id: "pb-000001", event: "333", pbs: [{ kind: "single", ms: 9120, before: 9870 }] }),
       entry(3, 1, { k: "re", id: "pb-000001", word: "Wow" }),
       entry(4, 1, { k: "win", id: "game-001", text: "won a race in 3x3, 4 people" }),
@@ -159,7 +159,7 @@ for (const [nWidth, nHeight] of [
     await expect(page.getByTestId("play-feed")).toContainText("14.120");
     await expect(page.getByTestId("friends-online").getByRole("listitem")).toHaveCount(8);
     await shot(page, `fit-${nWidth}-menu`);
-    await expect(page.getByTestId("play-feed").getByRole("textbox")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("play-feed").getByRole("textbox")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "All friends, 1 request" })).toBeInViewport({ ratio: 1 });
     expect(await overflow(page, "friends-menu")).toEqual({ nOver: 0, nWide: 0 });
     await page.getByRole("button", { name: "Close" }).click();

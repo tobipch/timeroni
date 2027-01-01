@@ -59,7 +59,7 @@ describe("A room for a race", () => {
     expect(texts(s)).toEqual(["Ben joined", "Cleo joined"]);
   });
 
-  it("a PB, messages and reactions reach everybody; a later penalty takes the PB back", async () => {
+  it("a PB and reactions reach everybody; a later penalty takes the PB back", async () => {
     const code = await room();
     const id = newId();
     const pbs = [{ kind: "single" as const, ms: 8000, before: 8500 }];
@@ -68,9 +68,11 @@ describe("A room for a race", () => {
     // The same request again (lost answer) changes nothing.
     await send(request);
     await send({ action: "react", ...B, code, id, word: "Wow" });
-    await send({ action: "say", ...B, code, id: newId(), text: "  so   fast\n" });
+    // From before messages were taken out: nobody gets it any more.
+    await db.insert(schema.pgFeed).values({ room: code, n: 500, data: { k: "msg", pid: B.pid, name: "Ben", id: newId(), text: "hi" } });
     let s = await send({ action: "poll", ...C, code });
-    expect(s.rounds.slice(2)).toMatchObject([{ k: "pb", name: "Anna", id, pbs }, { k: "re", name: "Ben", id, word: "Wow" }, { k: "msg", name: "Ben", text: "so fast" }]);
+    expect(s.rounds.slice(2)).toMatchObject([{ k: "pb", name: "Anna", id, pbs }, { k: "re", name: "Ben", id, word: "Wow" }]);
+    expect(s.rounds).toHaveLength(4);
     expect(s.members[0]?.log).toHaveLength(1);
     s = await send({ action: "penalty", ...A, code, id, pen: "dnf", pbs: [] });
     expect(s.rounds.at(-1)).toMatchObject({ k: "gone", id });
@@ -96,7 +98,7 @@ describe("A room for a race", () => {
     s = await send({ action: "leave", ...A, code, target: B.pid }, nLater);
     expect(texts(s).at(-1)).toBe("Anna removed Ben");
     expect((await send({ action: "poll", ...B, code }, nLater)).members.find((m) => m.name === "Ben")?.bActive).toBe(false);
-    await rejects(send({ action: "say", ...B, code, id: newId(), text: "hey" }, nLater), "auth");
+    await rejects(send({ action: "react", ...B, code, id: newId(), word: "Wow" }, nLater), "auth");
     // With the code everyone can come back.
     expect((await send({ action: "join", ...B, code, name: "Ben" }, nLater)).members.every((m) => m.bActive)).toBe(true);
     await rejects(send({ action: "poll", pid: A.pid, token: B.token, code }, nLater), "auth");
@@ -116,7 +118,7 @@ describe("A room for a race", () => {
   it("keeps the newest feed entries only", async () => {
     const code = await room();
     await db.update(schema.pgRooms).set({ feedN: 1000 }).where(eq(schema.pgRooms.code, code));
-    await send({ action: "say", ...A, code, id: newId(), text: "new" });
+    await send({ action: "react", ...A, code, id: newId(), word: "Wow" });
     const aRows = await db.select().from(schema.pgFeed).where(eq(schema.pgFeed.room, code));
     expect(aRows.map((r) => r.n)).toEqual([1001]);
     expect(N_FEED_KEEP).toBeLessThan(1000);
@@ -350,8 +352,7 @@ describe("Battle royale", () => {
     s = await send({ action: "poll", ...A, code }, 9000 + N_RESULT_MS);
     expect(s.game?.st).toBe("end");
     expect(texts(s).at(-1)).toBe("Cleo won the Battle royale in 3x3, 3 people");
-    // No messages here, and the same room for the next game.
-    expect(texts(await send({ action: "say", ...A, code, id: newId(), text: "gg" }, 16_000)).at(-1)).not.toContain("gg");
+    // The same room for the next game.
     s = await send({ action: "again", ...B, code, nId, base: null }, 16_000);
     expect(s.game).toMatchObject({ nId: nId + 1, st: "join", by: B.pid, players: [{ name: "Ben" }] });
     await send({ action: "answer", ...C, code, nId: nId + 1, bYes: true, base: null }, 16_000);
@@ -371,6 +372,6 @@ describe("Battle royale", () => {
     await rejects(send({ action: "create", ...A, name: "Anna", kind: "royale", game: { ...royale, n: 5 } }), "invalid");
     await rejects(send({ action: "create", ...A, name: "Anna", kind: "race", game: { ...royale, n: 2 } }), "invalid");
     expect(pgRequestSchema.safeParse({ action: "create", ...A, name: "A", kind: "race", game: { ...royale, event: "333fm" } }).success).toBe(false);
-    expect(pgRequestSchema.safeParse({ action: "say", ...A, code, id: newId(), text: " \n " }).success).toBe(false);
+    expect(pgRequestSchema.safeParse({ action: "say", ...A, code, id: newId(), text: "hi" }).success).toBe(false);
   });
 });

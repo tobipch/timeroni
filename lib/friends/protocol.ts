@@ -1,7 +1,7 @@
 import * as z from "zod/mini";
 import { scrambleSchema } from "@/lib/battle/protocol";
 import { A_FAIR, A_RACE_POINTS } from "@/lib/play/game";
-import { A_REACTIONS, eventSchema, feedEntrySchema, messageSchema, penaltySchema, pbsSchema, solveIdSchema, timeSchema } from "@/lib/play/protocol";
+import { A_REACTIONS, eventSchema, feedEntrySchema, penaltySchema, pbsSchema, solveIdSchema, timeSchema } from "@/lib/play/protocol";
 import { codeSchema } from "@/lib/prestige/protocol";
 
 /**
@@ -102,7 +102,6 @@ export const friendsRequestSchema = z.discriminatedUnion("action", [
   /** The PBs of a solve; none = they no longer count (penalty, deleted, hidden by hand). */
   z.object({ action: z.literal("pb"), ...known, id: solveIdSchema, event: eventSchema, pbs: pbsSchema }),
   z.object({ action: z.literal("win"), ...known, id: solveIdSchema, event: eventSchema, nPeople: z.number().check(z.int(), z.gte(2), z.lte(64)) }),
-  z.object({ action: z.literal("say"), ...known, id: solveIdSchema, text: messageSchema }),
   z.object({ action: z.literal("react"), ...known, id: solveIdSchema, word: z.nullable(z.enum(A_REACTIONS)) }),
   /** Asks for a friendship; with somebody's link both are friends at once. */
   z.object({ action: z.literal("add"), ...known, wcaId: z.optional(wcaIdSchema), code: z.optional(friendCodeSchema) }),
