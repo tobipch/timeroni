@@ -94,6 +94,24 @@ function friends(patch: Partial<FriendsState> = {}): FriendsState {
   };
 }
 
+/** PBs with 0 to 9 flames, the last one also from this person, and an own PB. */
+function flames(): FriendsState {
+  const base = friends();
+  const nAt = base.nNow - 20 * N_MIN;
+  const aFriends = base.friends.filter((f) => !f.bHidden);
+  const aFeed: FriendsState["feed"] = [];
+  const add = (data: object) => aFeed.push({ at: nAt, entry: { n: 100 + aFeed.length, ...data } as FriendsState["feed"][number]["entry"] });
+  for (let nFlames = 0; nFlames <= 9; nFlames++) {
+    const bOwn = nFlames === 6;
+    const owner = bOwn ? { id: S_ME, name: "Tobi" } : aFriends[nFlames % aFriends.length]!;
+    const id = `pb-flames-${nFlames}`;
+    add({ k: "pb", pid: owner.id, name: owner.name, id, event: "333", pbs: [{ kind: "single", ms: 9990 - nFlames * 110, before: 10_500 }] });
+    const aFrom = [...(bOwn ? [] : [{ id: S_ME, name: "Tobi" }]), ...aFriends.filter((f) => f.id !== owner.id), { id: "person-21", name: "Nils Frei" }].slice(nFlames === 1 ? 1 : 0);
+    for (const f of aFrom.slice(0, nFlames)) add({ k: "re", pid: f.id, name: f.name, id, word: "Flame" });
+  }
+  return { ...base, feed: aFeed };
+}
+
 /** A signed-in device with faked servers. */
 async function signedIn(page: Page): Promise<void> {
   await page.route("**/api/account", (route) => route.fulfill({ json: { bConfigured: true, user: { id: S_ME, name: "Tobi Muster", image: null, wcaId: null } } }));
@@ -274,6 +292,11 @@ for (const colorScheme of ["dark", "light"] as const) {
       await elSheet.getByRole("button", { name: "Close" }).click();
       await expect(elSheet).toHaveCount(0);
     };
+    // Every number of flames up to nine.
+    await show(() => flames());
+    await expect(page.getByRole("button", { name: /9 flames$/ })).toBeVisible();
+    expect((await overflow(page, "friends-menu")).nWide).toBe(0);
+    await check("flames");
     await page.getByRole("button", { name: "Invite", exact: true }).click();
     await check("invite");
     await back("Invite friends");

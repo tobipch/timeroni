@@ -5,6 +5,7 @@ import { RunningTime, S_LINK } from "@/components/tools/play/parts";
 import { SolveIn, useSolveIn } from "@/components/tools/play/SolveIn";
 import type { Ask, Friend } from "@/lib/friends/protocol";
 import { agoText, asksText, isHidden, M_KIND_NAME, onlineFriends, practiceName, unreadCount } from "@/lib/friends/view";
+import { S_FLAME } from "@/lib/play/protocol";
 import { eventName, fairText, goalText } from "@/lib/play/texts";
 import { formatResult } from "@/lib/timer/time";
 import type { FriendsApi } from "./api";
@@ -168,7 +169,7 @@ export function Menu({ api, sEntered }: { api: FriendsApi; sEntered: string | nu
                   )}
                 </small>
               )}
-              onReact={(id, word) => send({ action: "react", id, word })}
+              onReact={(id, bFlame) => send({ action: "react", id, word: bFlame ? S_FLAME : null })}
             />
           </div>
         </>

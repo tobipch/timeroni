@@ -13,7 +13,9 @@ import { A_PB_KINDS } from "./history";
 
 const A_ROOM_KINDS = ["race", "royale"] as const;
 export type RoomKind = (typeof A_ROOM_KINDS)[number];
-export const A_REACTIONS = ["Nice", "Wow", "How?"] as const;
+export const S_FLAME = "Flame";
+/** What a reaction may say: a flame; older versions of the app still send the words, which count as one, too. */
+export const A_REACTIONS = [S_FLAME, "Nice", "Wow", "How?"] as const;
 /** Solves kept per person (the bars in the list, ao5 and ao12 now). */
 export const N_LOG_MAX = 12;
 
