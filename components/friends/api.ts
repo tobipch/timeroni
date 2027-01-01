@@ -2,13 +2,14 @@ import type { Session } from "@/lib/db/schema";
 import type { AskKind, FriendPrefs } from "@/lib/friends/protocol";
 import type { FriendsNow } from "@/lib/friends/view";
 import type { Base, Fair } from "@/lib/play/game";
+import type { PastRace } from "@/lib/play/raceLog";
 import type { FeedItem } from "@/lib/play/feed";
 import type { EventId } from "@/lib/scramble/events";
 import type { TimePrecision } from "@/lib/timer/time";
 import type { FriendsHook } from "./useFriends";
 
 /** The sheets over the menu. */
-export type Page = { id: "person"; sId: string } | { id: "race"; sId: string | null } | { id: "all" } | { id: "add" } | { id: "ranking" } | { id: "activity" } | { id: "invite" } | { id: "chats" } | { id: "chat"; sId: string } | { id: "link"; sCode: string };
+export type Page = { id: "person"; sId: string } | { id: "race"; sId: string | null } | { id: "all" } | { id: "add" } | { id: "ranking" } | { id: "activity" } | { id: "invite" } | { id: "chats" } | { id: "races" } | { id: "result"; race: PastRace } | { id: "chat"; sId: string } | { id: "link"; sCode: string };
 
 export interface RaceOptions {
   event: EventId;

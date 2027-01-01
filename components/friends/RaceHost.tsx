@@ -10,6 +10,7 @@ import { setTimerTaken } from "@/lib/friends/timerLink";
 import type { PlayIdentity, PlayState } from "@/lib/play/client";
 import { isLobby, standing } from "@/lib/play/game";
 import type { PgGame } from "@/lib/play/protocol";
+import { raceResult, saveRace } from "@/lib/play/raceLog";
 import type { RoomProblem } from "@/lib/rooms/client";
 
 /** Everybody asked has answered: a moment to see it, then the race starts. */
@@ -66,6 +67,13 @@ export function RaceHost({ identity, initial, aInvited, onActive, onWon, onExit 
     toldRef.current = game.nId;
     tellWin(game, state.code);
   }, [game, sMe, state.code]);
+
+  // Kept from the first round on: a race that is left or interrupted can be looked at, too.
+  const sMyCode = state.code;
+  useEffect(() => {
+    const race = game && raceResult(game, sMyCode, sMe, Date.now());
+    if (race) saveRace(race);
+  }, [game, sMyCode, sMe]);
 
   // Who said yes and is not here yet is on the way.
   const bComing = (game?.players.length ?? 1) - 1 < aInvited.filter((i) => i.answer === "yes").length;

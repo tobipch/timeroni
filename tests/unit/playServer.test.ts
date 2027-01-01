@@ -176,6 +176,8 @@ describe("Races", () => {
     s = await send({ action: "poll", ...A, code }, 12_000);
     // The next round opens with the scramble that came along.
     expect(s.game).toMatchObject({ st: "solve", nRound: 2, cur: { scramble: "D2 F" }, players: [{ nPoints: 1 }, { nPoints: 0 }] });
+    // The finished round stays in the results, with the penalty.
+    expect(s.game?.aRounds).toEqual([{ nRound: 1, res: { [A.pid]: { ms: 9800, pen: "none" }, [B.pid]: { ms: 19_000, pen: "plus2" } }, aHit: [A.pid] }]);
   });
 
   it("without a limit: past five points, stop, keep going, stop", async () => {
@@ -194,6 +196,7 @@ describe("Races", () => {
     await send(solve(B, code, 100, { scramble: "x", ...inRound(s.game) }), nNow);
     s = await send({ action: "stop", ...B, code, nId }, nNow);
     expect(s.game).toMatchObject({ st: "end", bStopped: true });
+    expect(s.game?.aRounds.map((r) => r.nRound)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(texts(s).at(-1)).toBe("Anna won the race in 3x3, 2 people");
     s = await send({ action: "more", ...A, code, nId }, nNow);
     expect(s.game).toMatchObject({ st: "solve", bStopped: false, players: [{ nPoints: 7 }, { nPoints: 0 }] });

@@ -381,7 +381,11 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   - **Races** (`RaceHost`): who, event, points 1 / 3 / 5 or "No limit" (user request: past five points, stop
     whenever you want). The room is a `/api/play` room of kind "race"; it starts by itself when everybody asked is in, or with "Start" from two people.
     With two players either can stop, else who started; an unfinished round does not count; "Keep going"
-    goes on with the points. "Play again" gives 60 s to answer. A race covers the timer (`setTimerTaken`), its solves go to a session of the event.
+    goes on with the points. **Results** (`RaceResults`, `lib/play/raceLog.ts`, user request 2027-01-01: after a race one saw only who
+    won): at the end a table takes the place of the list, a column per person (the own one first) and a row per round, with mean and best; in a fair race the
+    small number is the distance to the own mean. The server keeps the last 100 rounds in the game (`aRounds`). Past races are under "Races" in the
+    friends' menu, on the device only (`timeroni.races.v1`, at most 100 races or 300 KB; not synced), from the first finished round on, so a
+    race that was left is there, too. "Play again" gives 60 s to answer. A race covers the timer (`setTimerTaken`), its solves go to a session of the event.
   - **Battle royale** and races share rooms and the screen of a game: `components/tools/play/` (`RoyaleTool` lobby, `GameScreen`,
     `Feed`, `Notices`, `GameOptions`, `GameView`; hooks `usePlayRoom`, `usePlaySolves`, `useEventHistory`),
     `lib/play/`, `lib/server/play.ts` (rooms) and `playGame.ts` (referee), `/api/play`, tables `pg_rooms`, `pg_members`,

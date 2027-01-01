@@ -30,6 +30,12 @@ type NewEntry = FeedEntry extends infer E ? (E extends FeedEntry ? Omit<E, "n"> 
 const logOf = (m: Member): PersonSolve[] => (m.log as PersonSolve[] | null) ?? [];
 const isHere = (m: Member, nNow: number): boolean => m.active && m.lastSeen >= nNow - N_INACTIVE_MS;
 
+/** A game that was open when the rounds began to be kept (2027-01-01) has none yet. */
+function storedGame(room: Room): Game | null {
+  const game = room.game as Game | null;
+  return game && { ...game, aRounds: game.aRounds ?? [] };
+}
+
 /** One request's view of the room; what changed is written at the end. */
 class Visit {
   readonly mMembers: Map<string, Member>;
@@ -46,7 +52,7 @@ class Visit {
     readonly nNow: number,
   ) {
     this.mMembers = new Map(aMembers.map((m) => [m.pid, m]));
-    this.game = room.game as Game | null;
+    this.game = storedGame(room);
     this.nGames = room.gameN;
   }
 
@@ -107,6 +113,7 @@ function newGame(visit: Visit, options: { type: GameType; event: EventId; n: num
     players: [newPlayer({ type, n }, me.pid, me.name, base)],
     nRound: 0,
     cur: newRound(),
+    aRounds: [],
     sNext: null,
     nUntil: type === "race" && aAsked.length > 0 ? visit.nNow + N_JOIN_MS : null,
     bLast: false,
@@ -312,7 +319,7 @@ async function roomState(tx: Tx, sCode: string, sPid: string, nSince: number, nN
     nVersion: room.version,
     nNow,
     members: aMembers.filter((m) => m.active || m.pid === sPid).map((m) => memberFor(m, nNow)),
-    game: gameFor(room.game as Game | null, sPid),
+    game: gameFor(storedGame(room), sPid),
     // A race that was open when messages were taken out (2027-01-01) may still hold some.
     rounds: aRows.reverse().filter((r) => (r.data as { k: string }).k !== "msg").map((r) => ({ ...(r.data as NewEntry), n: r.n }) as FeedEntry),
   };

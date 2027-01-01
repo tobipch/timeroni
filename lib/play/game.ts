@@ -53,6 +53,17 @@ export interface Round {
   bDone: boolean;
 }
 
+/** A round that counts, as the results show it. */
+export interface PastRound {
+  nRound: number;
+  /** A player without an entry was not in it any more. */
+  res: Record<string, Pick<Result, "ms" | "pen">>;
+  /** Who got the point or lost a heart. */
+  aHit: string[];
+}
+/** More are not kept (a race without a limit); the points stay right. */
+const N_PAST_ROUNDS = 100;
+
 export interface Game {
   nId: number;
   type: GameType;
@@ -70,6 +81,8 @@ export interface Game {
   players: Player[];
   nRound: number;
   cur: Round;
+  /** The rounds before the open one, oldest first. */
+  aRounds: PastRound[];
   /** The scramble a device had ready for the next round. */
   sNext: string | null;
   /** join: starts by itself; solve: who is missing then gets a DNF; result: the next round. Server time, null = no limit. */
@@ -132,6 +145,13 @@ export function standing(game: Game): Standing {
     }
   }
   return { players, aHit: aHit.map((p) => p.pid), ...outcome(game, players) };
+}
+
+/** Every round that counts, with the open one once it is done (its penalties can still change). */
+export function pastRounds(game: Game): PastRound[] {
+  if (!game.cur.bDone) return game.aRounds;
+  const res = Object.fromEntries(Object.entries(game.cur.res).map(([sPid, { ms, pen }]) => [sPid, { ms, pen }]));
+  return [...game.aRounds, { nRound: game.nRound, res, aHit: standing(game).aHit }].slice(-N_PAST_ROUNDS);
 }
 
 function outcome(game: Game, players: readonly Player[]): Pick<Standing, "winner" | "bOver"> {
