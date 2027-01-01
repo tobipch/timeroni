@@ -13,12 +13,14 @@ import { canStop, isIn, isLobby, missing, resultMs, standing } from "@/lib/play/
 import type { A_REACTIONS, PgGame } from "@/lib/play/protocol";
 import { M_GAME_NAME } from "@/lib/play/texts";
 import { N_MP_DNF } from "@/lib/prestige/rules";
+import { raceResult } from "@/lib/play/raceLog";
 import { usePrecision } from "@/lib/settings/settings";
 import { DNF } from "@/lib/stats/average";
 import { formatMs, formatResult } from "@/lib/timer/time";
 import { Feed, FeedTicker } from "./Feed";
 import { useOwnBase } from "./GameOptions";
 import { GameBar, GameMiddle, GameRows, type Invited } from "./GameView";
+import { RaceResults } from "./RaceResults";
 import { PbNotice } from "./Notices";
 import { S_BIG_BUTTON, S_LINK } from "./parts";
 import { roundKey, usePlaySolves } from "./usePlaySolves";
@@ -44,7 +46,7 @@ const N_NOTICES_MAX = 3;
 const S_ROOM = "mx-auto flex h-full w-full max-w-xl flex-col gap-2.5 px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-[max(12px,env(safe-area-inset-bottom))] min-[900px]:grid min-[900px]:max-w-[1080px] min-[900px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] min-[900px]:grid-rows-[auto_auto_minmax(0,1fr)] min-[900px]:gap-x-10";
 /** The list on top gives way to a long scramble (down to two and a half rows), a notice in its place does not. */
 const S_TOP = "relative min-[900px]:col-start-2 min-[900px]:row-start-2";
-const S_MAIN = "flex flex-1 flex-col gap-2.5 min-[900px]:col-start-1 min-[900px]:row-span-2 min-[900px]:row-start-2 min-[900px]:min-h-0";
+const S_MAIN = "flex flex-col gap-2.5 min-[900px]:col-start-1 min-[900px]:row-span-2 min-[900px]:row-start-2 min-[900px]:min-h-0";
 
 type Sheet = "feed" | "leave";
 
@@ -214,6 +216,8 @@ export function GameScreen({ identity, room, view, aInvited = [], onActive, onBa
   );
 
   const icon = view.type === "royale" ? <HeartIcon width="18" height="18" /> : <VersusIcon width="20" height="20" />;
+  // Over: every round instead of the list (user request 2027-01-01).
+  const result = view.st === "end" ? raceResult(view, state.code, sMe, 0) : null;
   const gameProps = { sMe, nDp, nClockMs, isBusy, members, own: ownResult, aInvited };
   const feedProps = { aLog: state.rounds, sMe, nDp, onReact: (id: string, word: (typeof A_REACTIONS)[number] | null) => send({ action: "react", id, word }) };
   return (
@@ -241,14 +245,18 @@ export function GameScreen({ identity, room, view, aInvited = [], onActive, onBa
         </button>
       </header>
 
-      <div className={`${S_TOP} ${notice ? "shrink-0" : "min-h-[112px]"} ${bRoyale ? "h-[300px] min-[900px]:row-span-2 min-[900px]:h-auto min-[900px]:min-h-0 [@media(max-height:700px)_and_(max-width:899px)]:h-[252px]" : "h-[250px] [@media(max-height:700px)]:h-[204px]"}`}>
+      <div className={`${S_TOP} ${result ? "min-h-0" : notice ? "shrink-0" : "min-h-[112px]"} ${bRoyale ? "h-[300px] min-[900px]:row-span-2 min-[900px]:h-auto min-[900px]:min-h-0 [@media(max-height:700px)_and_(max-width:899px)]:h-[252px]" : result ? "flex flex-auto flex-col min-[900px]:max-h-[60vh]" : "h-[250px] [@media(max-height:700px)]:h-[204px]"}`}>
         {notice?.k === "pb" && sheet === null && !bInvite && <PbNotice key={notice.n} item={notice} sMe={sMe} nDp={nDp} onClose={closeNotice} />}
-        <div className="h-full">
-          <GameRows game={view} {...gameProps} />
-        </div>
+        {result ? (
+          <RaceResults race={result} nDp={nDp} />
+        ) : (
+          <div className="h-full">
+            <GameRows game={view} {...gameProps} />
+          </div>
+        )}
       </div>
 
-      <div className={S_MAIN}>
+      <div className={`${result ? "shrink-0" : "flex-1"} ${S_MAIN}`}>
         {sProblem && (
           <p className="rounded-xl bg-holding/15 px-4 py-2.5 text-sm" role="alert">
             {sProblem}

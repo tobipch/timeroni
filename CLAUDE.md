@@ -63,12 +63,12 @@ components/tools/     ToolsScreen (/tools, CubeTime's Tools list), ToolHeader, u
                       battle/ (Cube Battle: BattleTool lobby, BattleRoom, Tournament (setup, bracket, match, podium), InviteSheet, useBattleRoom actions), prestige/ (Manchester Prestige: PrestigeTool
                       lobby, PrestigeRoom, StoryCard (hero, story sheets), SecretStory (ticket, title / lost screens, star strip, spirit popup), RoundResult (count the sum), HistorySheet, PrestigeFx (popup, legends, finale), art.ts / artSecret.ts / artWallis.ts /
                       fxArt.ts scenes, sound.ts, usePrestigeRoom actions)
-                      play/ (Battle royale and what it shares with the races between friends: RoyaleTool, GameScreen, Feed, Notices, GameOptions, GameView; usePlayRoom, usePlaySolves, useEventHistory)
+                      play/ (Battle royale and what it shares with the races between friends: RoyaleTool, GameScreen, Feed, Notices, GameOptions, GameView, RaceResults; usePlayRoom, usePlaySolves, useEventHistory)
                       weekly/ (Weekly Competition: WeeklyTool grid, WeeklyEvent solves + timer + ranking, CountAttempts FMC / MultiBLD)
 components/updates/   UpdatesPage (Settings > Updates), useUnseenUpdate (red dot)
 components/account/   AccountPage (Settings, account row: overview over all sessions): PracticeDays, FlameCard, CubingClock, EventBests + BestTrend, OddFactsCard, parts
 components/medals/    MedalsCard (account page: rail, all medals, steps), MedalImage (SVG), MedalToast (timer pop-up, setting); rules in lib/medals/ (docs/ui.md)
-components/friends/   Friends on the timer (docs/tools.md): FriendsGate (shell), FriendsHost (line, menu, races), useFriends (poll), useTimerSolves (PBs), useNotice, FriendsBar,
+components/friends/   Friends on the timer (docs/tools.md): FriendsGate (shell), FriendsHost (line, menu, races), useFriends (poll), useTimerSolves (PBs), useNotice, FriendsBar, RaceSheets (past races),
                       MenuFrame + Menu, Pages (PersonSheet, ListSheets, ActivitySheet, LinkSheet), RaceHost, rooms.ts (rooms of the tools), ownNumbers + useNumbersUpload (ranking)
 components/recap/     "Your early days" from 31 December 2026: RecapGate + RecapInvite (timer), RecapCard (account page), RecapStory, recapCards, PuzzleArt, ticketImage; data in lib/recap/
 components/official/  Congratulation for a new official PR: OfficialPrGate + OfficialPrWatch (timer), OfficialPrDialog, OfficialPrCard (account page); lib/official/ (docs/stats.md)
@@ -108,7 +108,7 @@ lib/prestige/         Manchester Prestige: rules.ts (rounding, Wiise / Marokanne
                       protocol.ts (Zod wire format; also the shared room schemas), client.ts (identity, API call)
 lib/battle/           Cube Battle: rules.ts (winners, ranking, standings), tournament.ts (bracket, matches), protocol.ts (Zod wire format), client.ts (identity, API call)
 lib/friends/          Friends: protocol.ts (Zod wire format), timerLink.ts (timer <-> friends), view.ts (texts, feed, poll times), numbers.ts (bests for the ranking), client.ts (API call)
-lib/play/             Races and Battle royale: game.ts (races, hearts, fair score), history.ts (own number, PBs), feed.ts (log -> entries), ownSolves.ts (PBs of a new solve),
+lib/play/             Races and Battle royale: game.ts (races, hearts, fair score), history.ts (own number, PBs), feed.ts (log -> entries), raceLog.ts (results, past races on the device), ownSolves.ts (PBs of a new solve),
                       protocol.ts (Zod wire format), client.ts (identity, API call), texts.ts
 lib/weekly/           Weekly Competition: rules.ts (weeks, formats, WCA units, ranking, unrealistic results), protocol.ts (Zod wire format),
                       client.ts (API call, open attempt on the device, tile text)

@@ -184,6 +184,10 @@ test("friends see solves and PBs, react, hide, and race each other", async ({ br
   await expect(b.getByRole("heading", { name: "You win the round" })).toBeVisible();
   await a.getByRole("button", { name: "Stop race" }).click();
   await expect(b.getByRole("heading", { name: "You win" })).toBeVisible();
+  // All times of the round, the own one first.
+  await expect(a.getByTestId("race-results").getByRole("row").nth(1)).toContainText(/14\.00.*18\.00/);
+  await expect(b.getByTestId("race-results").getByRole("row").nth(1)).toContainText(/18\.00.*14\.00/);
+  await shot(a, "friends-race-results");
   await a.getByRole("button", { name: "Back to the timer" }).click();
   await b.getByRole("button", { name: "Back to the timer" }).click();
   await openMenu(a);

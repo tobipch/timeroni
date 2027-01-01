@@ -1,4 +1,4 @@
-import { isIn, isLobby, missing, N_MIN_PLAYERS, newRound, standing, type Game, type Player } from "@/lib/play/game";
+import { isIn, isLobby, missing, N_MIN_PLAYERS, newRound, pastRounds, standing, type Game, type Player } from "@/lib/play/game";
 import { getEvent } from "@/lib/scramble/events";
 
 /*
@@ -57,6 +57,7 @@ export function begin(game: Game, aNotes: Note[]): void {
 }
 
 function openRound(game: Game, players: Player[]): void {
+  game.aRounds = pastRounds(game);
   game.players = players.map((p) => (p.bLeft && !p.nOut ? { ...p, nOut: game.nRound } : p));
   game.nRound++;
   game.cur = newRound(game.sNext);

@@ -103,7 +103,8 @@ export const feedEntrySchema = z.discriminatedUnion("k", [
 export type FeedEntry = z.infer<typeof feedEntrySchema>;
 
 const resultSchema = z.object({ id: z.string(), ms: intSchema, pen: penaltySchema });
-const playerSchema = z.object({ pid: z.string(), name: z.string(), base: baseSchema, nHearts: intSchema, nPoints: intSchema, nOut: intSchema, bLeft: z.boolean() });
+export const playerSchema = z.object({ pid: z.string(), name: z.string(), base: baseSchema, nHearts: intSchema, nPoints: intSchema, nOut: intSchema, bLeft: z.boolean() });
+export const pastRoundSchema = z.object({ nRound: intSchema, res: z.record(z.string(), z.object({ ms: intSchema, pen: penaltySchema })), aHit: z.array(z.string()) });
 const gameSchema = z.object({
   nId: intSchema,
   type: z.enum(["race", "royale"]),
@@ -117,6 +118,7 @@ const gameSchema = z.object({
   players: z.array(playerSchema),
   nRound: intSchema,
   /** The others' results stay secret until the own one is in (aDone says who is done). */
+  aRounds: z._default(z.array(pastRoundSchema), []),
   cur: z.object({ scramble: z.nullable(z.string()), res: z.record(z.string(), resultSchema), bDone: z.boolean() }),
   sNext: z.nullable(z.string()),
   nUntil: z.nullable(intSchema),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Solve } from "@/lib/db/schema";
-import { canStop, deviation, missing, newPlayer, newRound, ordered, standing, type Game, type GameType, type Result } from "@/lib/play/game";
+import { canStop, deviation, missing, newPlayer, newRound, ordered, pastRounds, standing, type Game, type GameType, type Result } from "@/lib/play/game";
 import { baseFor, eventHistory, pbClaims, withSolve } from "@/lib/play/history";
 import { foldFeed } from "@/lib/play/feed";
 import { formatDeviation, goalText, listNames, pbText } from "@/lib/play/texts";
@@ -14,7 +14,7 @@ function game(type: GameType, n: number, mResults: Record<string, Result>, patch
   return {
     nId: 1, type, by: "a", event: "333", n, fair: "real", st: "result", aAsked: [], aNo: [],
     players: aPids.map((s) => newPlayer({ type, n }, s, s.toUpperCase(), { ms: 10_000, src: "month" })),
-    nRound: 1, cur: { ...newRound("R U"), res: mResults, bDone: true }, sNext: null, nUntil: null, bLast: false, bStopped: false, ...patch,
+    nRound: 1, cur: { ...newRound("R U"), res: mResults, bDone: true }, aRounds: [], sNext: null, nUntil: null, bLast: false, bStopped: false, ...patch,
   };
 }
 const hearts = (g: Game) => standing(g).players.map((p) => p.nHearts);
@@ -67,6 +67,13 @@ describe("games of the Playground and the Battle royale", () => {
     expect(standing({ ...g, bStopped: true })).toMatchObject({ bOver: true, winner: null });
     const three = game("race", 0, { a: res(1), b: res(2), c: res(3) });
     expect([canStop(three, "a"), canStop(three, "b"), canStop({ ...three, n: 5 }, "a")]).toEqual([true, false, false]);
+  });
+
+  it("keeps every round that counts; the open one only once it is done", () => {
+    const aRounds = [{ nRound: 1, res: { a: { ms: 9000, pen: "none" as const } }, aHit: ["a"] }];
+    const g = game("race", 3, { a: res(9500), b: res(9000, "plus2") }, { nRound: 2, aRounds });
+    expect(pastRounds(g)).toEqual([...aRounds, { nRound: 2, res: { a: { ms: 9500, pen: "none" }, b: { ms: 9000, pen: "plus2" } }, aHit: ["a"] }]);
+    expect(pastRounds({ ...g, cur: { ...g.cur, bDone: false } })).toEqual(aRounds);
   });
 
   it("the list: points first while a race runs, the round's order in the result, places at the end", () => {

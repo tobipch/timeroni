@@ -111,7 +111,6 @@ export function Menu({ api, sEntered }: { api: FriendsApi; sEntered: string | nu
   const nUnread = unreadCount(now.chats);
   const nLocal = now.nNow + now.nClockMs;
   const bPbsShown = now.prefs?.bPbs === true && !isHidden(now.prefs, nLocal);
-  const sRequests = now.aRequests.length === 0 ? "" : `, ${now.aRequests.length} ${now.aRequests.length === 1 ? "request" : "requests"}`;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="friends-menu">
       <div className="flex shrink-0 gap-2">
@@ -174,16 +173,20 @@ export function Menu({ api, sEntered }: { api: FriendsApi; sEntered: string | nu
           </button>
         </div>
       )}
-      <div className="flex shrink-0 justify-between">
+      <div className="flex shrink-0 justify-between gap-x-2">
         <button type="button" className={`${S_LINK} disabled:text-muted`} disabled={!bFriends} onClick={() => open({ id: "ranking" })}>
           Ranking
+        </button>
+        <button type="button" className={S_LINK} onClick={() => open({ id: "races" })}>
+          Races
         </button>
         <button type="button" className={`${S_LINK} inline-flex items-center gap-1.5 disabled:text-muted`} disabled={!bFriends} onClick={() => open({ id: "chats" })}>
           Chats
           {nUnread > 0 && <Badge n={nUnread} />}
         </button>
-        <button type="button" className={S_LINK} onClick={() => open({ id: "all" })}>
-          All friends{sRequests}
+        <button type="button" className={`${S_LINK} inline-flex items-center gap-1.5`} onClick={() => open({ id: "all" })}>
+          All friends
+          {now.aRequests.length > 0 && <Badge n={now.aRequests.length} sWhat={now.aRequests.length === 1 ? "request" : "requests"} />}
         </button>
       </div>
     </div>

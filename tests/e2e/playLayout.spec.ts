@@ -51,7 +51,7 @@ function state(patch: Partial<PgState> = {}): PgState {
 function game(patch: Partial<PgGame> = {}): PgGame {
   const players = A_NAMES.slice(0, 8).map((name, i) => ({ pid: pid(i), name, base: { ms: 10_000 + i * 1500, src: "month" as const }, nHearts: i === 7 ? 0 : 3 - (i % 3), nPoints: i, nOut: i === 7 ? 3 : 0, bLeft: false }));
   const res = Object.fromEntries(players.slice(0, 7).map((p, i) => [p.pid, { id: `res-${i}-00`, ms: 9900 + i * 1600, pen: "none" as const }]));
-  return { nId: 4, type: "royale", by: pid(1), event: "333", n: 3, fair: "month", st: "result", aAsked: [], aNo: [], players, nRound: 5, cur: { scramble: S_SCRAMBLE, res, bDone: true }, sNext: null, nUntil: Date.now() + 60_000, bLast: false, bStopped: false, aDone: Object.keys(res), ...patch };
+  return { nId: 4, type: "royale", by: pid(1), event: "333", n: 3, fair: "month", st: "result", aAsked: [], aNo: [], players, nRound: 5, cur: { scramble: S_SCRAMBLE, res, bDone: true }, aRounds: [], sNext: null, nUntil: Date.now() + 60_000, bLast: false, bStopped: false, aDone: Object.keys(res), ...patch };
 }
 
 const N_MIN = 60_000;
@@ -166,7 +166,7 @@ for (const [nWidth, nHeight] of [
     await expect(page.getByTestId("friends-online").getByRole("listitem")).toHaveCount(8);
     await shot(page, `fit-${nWidth}-menu`);
     await expect(page.getByTestId("play-feed").getByRole("textbox")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "All friends, 1 request" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: /^All friends ?1 request$/ })).toBeInViewport({ ratio: 1 });
     expect(await overflow(page, "friends-menu")).toEqual({ nOver: 0, nWide: 0 });
     await page.getByRole("button", { name: "Close" }).click();
     await expect(page.getByTestId("friends-menu")).toHaveCount(0);
@@ -318,11 +318,24 @@ for (const colorScheme of ["dark", "light"] as const) {
     showRoom(() => state({ game: race({}) }));
     await expect(page.getByRole("heading", { name: /win/ })).toBeVisible();
     await check("race-result");
-    showRoom(() => state({ game: race({ st: "end", bStopped: true, by: S_ME }) }));
+    const aRounds = Array.from({ length: 12 }, (_, k) => ({ nRound: k + 1, res: Object.fromEntries(game().players.map((p, i) => [p.pid, { ms: 9500 + i * 1300 + ((k * 731) % 2600), pen: k === 3 && i === 1 ? ("dnf" as const) : ("none" as const) }])), aHit: [pid(k % 3)] }));
+    showRoom(() => state({ game: race({ st: "end", bStopped: true, by: S_ME, nRound: 13, aRounds }) }));
     await expect(page.getByRole("button", { name: "Keep going" })).toBeVisible();
+    // Every round of everybody, right there; many people scroll inside the table.
+    await expect(page.getByTestId("race-results").getByRole("row")).toHaveCount(16);
+    await expect(page.getByTestId("race-results")).toContainText("DNF");
+    expect(await overflow(page, "friends-race")).toEqual({ nOver: 0, nWide: 0 });
     await check("race-end");
     await page.getByRole("button", { name: "Back to the timer" }).click();
     await expect(page.getByTestId("friends-race")).toHaveCount(0);
+    // And later, from the friends' menu (wide screens: the column is still there).
+    if ((await page.getByRole("complementary", { name: "Friends" }).count()) === 0) await openMenu(page);
+    await page.getByRole("button", { name: "Races", exact: true }).click();
+    await expect(page.getByTestId("friends-races").getByRole("listitem")).toHaveCount(1);
+    await check("races");
+    await page.getByTestId("friends-races").getByRole("button").click();
+    await expect(page.getByRole("dialog", { name: "Race in 3x3" }).getByTestId("race-results").getByRole("row")).toHaveCount(16);
+    await check("race-past");
     expect(aReport).toEqual([]);
   });
 }
