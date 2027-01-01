@@ -23,7 +23,7 @@ interface OwnSolve {
   /** "3-2": the round it was solved in. */
   sRound: string;
   pbs: PbClaim[];
-  /** Far too fast to be real (a false start): not told to the others as a PB. */
+  /** Too fast to be real (a wrong stop): not told to the others as a PB. */
   bMisstart: boolean;
   /** What was known before it: a changed penalty is judged from there. */
   before: OwnHistory | null;
@@ -45,19 +45,18 @@ export function usePlaySolves(event: EventId | null, tool: SaveTool, save: Retur
   const [last, setLast] = useState<OwnSolve | null>(null);
   const savedRef = useRef<{ id: string; pSaved: Promise<Solve | null> } | null>(null);
 
-  const remember = (before: OwnHistory | null, nTimeMs: number, penalty: Penalty, bMisstart: boolean) => {
-    if (before) ownRef.current = withOwnSolve(before, nTimeMs, penalty, bMisstart);
+  const remember = (before: OwnHistory | null, nTimeMs: number, penalty: Penalty) => {
+    if (before) ownRef.current = withOwnSolve(before, nTimeMs, penalty);
   };
 
   const add = (solveEvent: EventId, sScramble: string, { nTimeMs, penalty }: RoomResult, where: { game: PgGame; sNext: string | undefined }): void => {
     const own = ownRef.current;
     const before = own?.event === solveEvent ? own : null;
-    const bMisstart = before !== null && isMisstart(before, nTimeMs, penalty);
-    const pbs = claimsOf(before, nTimeMs, penalty, bMisstart);
-    remember(before, nTimeMs, penalty, bMisstart);
+    const pbs = claimsOf(before, nTimeMs, penalty);
+    remember(before, nTimeMs, penalty);
     const id = newPlayId();
     savedRef.current = { id, pSaved: save(solveEvent, { timeMs: nTimeMs, penalty, scramble: sScramble }) };
-    setLast({ id, event: solveEvent, nTimeMs, penalty, sRound: roundKey(where.game), pbs, bMisstart, before });
+    setLast({ id, event: solveEvent, nTimeMs, penalty, sRound: roundKey(where.game), pbs, bMisstart: before !== null && isMisstart(before, nTimeMs, penalty), before });
     if (pbs.length > 0) tellPbs(id, solveEvent, pbs);
     send({
       action: "solve",
@@ -73,8 +72,8 @@ export function usePlaySolves(event: EventId | null, tool: SaveTool, save: Retur
 
   const fix = (penalty: Penalty): void => {
     if (!last || last.penalty === penalty) return;
-    const pbs = claimsOf(last.before, last.nTimeMs, penalty, last.bMisstart);
-    remember(last.before, last.nTimeMs, penalty, last.bMisstart);
+    const pbs = claimsOf(last.before, last.nTimeMs, penalty);
+    remember(last.before, last.nTimeMs, penalty);
     setLast({ ...last, penalty, pbs });
     send({ action: "penalty", id: last.id, pen: penalty, pbs });
     if (pbs.length > 0 || last.pbs.length > 0) tellPbs(last.id, last.event, pbs);

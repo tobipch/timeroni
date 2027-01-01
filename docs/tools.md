@@ -350,7 +350,12 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   - `lib/friends/timerLink.ts` is all the timer loads: it says what it does (`tellPhase`, `tellSolve`, `tellPbs`), the friends
     listen. They live in the shell (`FriendsGate`), so they go on in the other tabs.
   - **PBs** (single, ao5, ao12) are found on the device from every solve of the event with a competition scramble; an
-    ao5 / ao12 counts only within a session. A changed penalty or a delete takes the PB back for everyone, "Hide" too; a false start is not told. No PBs before five solves.
+    ao5 / ao12 counts only within a session. A changed penalty or a delete takes the PB back for everyone, "Hide" too. No PBs before five solves.
+  - **Wrong stops** (user request 2027-01-01): friends hear of a PB 30 s after it (`lib/friends/heldPbs.ts`, `useHeldPbs`), or
+    after the running attempt. Deleted, a DNF or moved meanwhile: nobody is told; a +2 counts as corrected. Waiting PBs are kept on the
+    device and told at the next start. Never told (`lib/play/ownSolves.ts`): a time under half of the best before it, with a best
+    of 5 s or less under a third (a lucky 2x2), and averages with such a time in them. The own timer shows a PB at once, and so
+    does a race to the people in it.
   - **Ranking and comparison**: bests per event, mean of the last 30 days and official average, worked out on the device and
     sent about once an hour and after a PB.
   - **Invite**: one tap per person into a Battle royale, Cube Battle or Manchester Prestige; the first one opens the room with

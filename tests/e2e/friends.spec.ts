@@ -101,7 +101,7 @@ test("signed out there is no line, a friend link asks for the sign-in", async ({
 
 test("friends see solves and PBs, write, hide, and race each other", async ({ browser }) => {
   test.skip(!bDb, S_NEEDS_DB);
-  test.setTimeout(150_000);
+  test.setTimeout(200_000);
   const [a, b] = await twoFriends(browser);
 
   // Anna solves with her timer: Ben sees it running, then the time.
@@ -120,6 +120,14 @@ test("friends see solves and PBs, write, hide, and race each other", async ({ br
   for (const s of ["15.00", "14.50", "15.20", "14.80", "15.10"]) await typeOwn(a, s);
   await typeOwn(a, "12.34");
   await expect(b.getByTestId("friends-online")).toContainText("12.34");
+  // A wrong stop, deleted right away: nobody hears of it. The real PB is told after 30 s.
+  await typeOwn(a, "7.50");
+  await expect(b.getByTestId("friends-online")).toContainText("7.50");
+  await expect(b.getByTestId("play-feed")).not.toContainText("12.34");
+  await a.getByRole("textbox", { name: "Enter time" }).blur();
+  await a.keyboard.press("Backspace");
+  await expect(b.getByTestId("play-feed")).toContainText("12.34", { timeout: 45_000 });
+  await expect(b.getByTestId("play-feed")).not.toContainText("7.50");
   await b.getByTestId("play-feed").getByRole("button", { name: "Wow" }).click();
   await expect(b.getByTestId("play-feed")).toContainText("Wow: You");
   await b.getByRole("textbox", { name: "Message" }).fill("how did you do that");

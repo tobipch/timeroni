@@ -3,9 +3,10 @@ import { useEffect, useRef } from "react";
 import { useEventHistory } from "@/components/tools/play/useEventHistory";
 import { useData } from "@/lib/data/client";
 import type { Session, Solve } from "@/lib/db/schema";
+import type { HeldPb } from "@/lib/friends/heldPbs";
 import { N_TIMES_MAX, type Doing } from "@/lib/friends/protocol";
 import type { PbClaim } from "@/lib/play/history";
-import { claimsOf, isMisstart, withOwnSolve, type OwnHistory } from "@/lib/play/ownSolves";
+import { claimsOf, withOwnSolve, type OwnHistory } from "@/lib/play/ownSolves";
 import { isOfficialScramble } from "@/lib/records/records";
 import { A_TIMED_EVENTS, type EventId } from "@/lib/scramble/events";
 import type { Penalty } from "@/lib/timer/time";
@@ -13,12 +14,12 @@ import type { Penalty } from "@/lib/timer/time";
 /** A solve the friends were told about. */
 interface Told {
   id: string;
+  nCreatedAt: number;
   sSessionId: string;
   nTimeMs: number;
   penalty: Penalty;
   /** A scramble as in a competition; others are never a PB. */
   bCounts: boolean;
-  bMisstart: boolean;
   before: OwnHistory | null;
   sPbs: string;
 }
@@ -35,9 +36,9 @@ export function timedEvent(session: Session | null): EventId | null {
 
 /**
  * The solves of the timer screen: what the friends see of them (`doing`), and the PBs, also when a solve is changed or
- * deleted afterwards, wherever that happens. Nothing of a private session (`bPrivate`: the open one is). `nVersion`: other solves were added (a race).
+ * deleted afterwards, wherever that happens. A PB that is still held back (`isHeld`) does not show in `doing` either. Nothing of a private session (`bPrivate`: the open one is). `nVersion`: other solves were added (a race).
  */
-export function useTimerSolves(onPbs: (sId: string, event: EventId, pbs: PbClaim[]) => void, bPrivate: boolean, nVersion: number): { onSolve: (solve: Solve) => void; doing: () => Omit<Doing, "room"> } {
+export function useTimerSolves(onPbs: (sId: string, event: EventId, pbs: PbClaim[], solve: HeldPb["solve"]) => void, isHeld: (sId: string) => boolean, bPrivate: boolean, nVersion: number): { onSolve: (solve: Solve) => void; doing: () => Omit<Doing, "room"> } {
   const data = useData();
   const session = data.activeSession;
   const event = bPrivate ? null : timedEvent(session);
@@ -57,10 +58,10 @@ export function useTimerSolves(onPbs: (sId: string, event: EventId, pbs: PbClaim
   /** Judges a solve from what was known before it, keeps what is known after it, and tells what is new. */
   const judge = (told: Told, solveEvent: EventId): void => {
     told.before = ownRef.current;
-    const pbs = told.bCounts && told.before ? claimsOf(told.before, told.nTimeMs, told.penalty, told.bMisstart) : [];
-    if (told.bCounts && told.before) ownRef.current = withOwnSolve(told.before, told.nTimeMs, told.penalty, told.bMisstart);
+    const pbs = told.bCounts && told.before ? claimsOf(told.before, told.nTimeMs, told.penalty) : [];
+    if (told.bCounts && told.before) ownRef.current = withOwnSolve(told.before, told.nTimeMs, told.penalty);
     const sPbs = JSON.stringify(pbs);
-    if (sPbs !== told.sPbs) onPbsRef.current(told.id, solveEvent, pbs);
+    if (sPbs !== told.sPbs) onPbsRef.current(told.id, solveEvent, pbs, { sessionId: told.sSessionId, createdAt: told.nCreatedAt, timeMs: told.nTimeMs, penalty: told.penalty });
     told.sPbs = sPbs;
   };
 
@@ -79,7 +80,7 @@ export function useTimerSolves(onPbs: (sId: string, event: EventId, pbs: PbClaim
         told.penalty = now.penalty;
         judge(told, event);
       } else {
-        if (told.sPbs !== "[]") onPbsRef.current(told.id, event, []);
+        if (told.sPbs !== "[]") onPbsRef.current(told.id, event, [], null);
         aTold.splice(i, 1);
       }
       for (const later of aTold.slice(now ? i + 1 : i)) judge(later, event);
@@ -91,16 +92,17 @@ export function useTimerSolves(onPbs: (sId: string, event: EventId, pbs: PbClaim
     onSolve: (solve) => {
       if (!event || solve.event !== event || solve.multi || !solve.scramble) return;
       const own = ownRef.current?.event === event ? ownRef.current : null;
-      const told: Told = { id: solve.id, sSessionId: solve.sessionId, nTimeMs: solve.timeMs, penalty: solve.penalty, bCounts: isOfficialScramble(solve) && own !== null, bMisstart: own !== null && isMisstart(own, solve.timeMs, solve.penalty), before: null, sPbs: "[]" };
+      const told: Told = { id: solve.id, nCreatedAt: solve.createdAt, sSessionId: solve.sessionId, nTimeMs: solve.timeMs, penalty: solve.penalty, bCounts: isOfficialScramble(solve) && own !== null, before: null, sPbs: "[]" };
       judge(told, event);
       toldRef.current = [...toldRef.current, told].slice(-N_TOLD_MAX);
     },
     doing: () => {
       const aNewest = event ? data.solves.filter((s) => s.event === event && !s.multi && s.createdAt > Date.now() - N_FRESH_MS).slice(0, N_TIMES_MAX) : [];
-      const mPbs = new Map(toldRef.current.map((t) => [t.id, t.sPbs !== "[]"]));
+      const mPbs = new Map(toldRef.current.map((t) => [t.id, t.sPbs !== "[]" && !isHeld(t.id)]));
+      const own = toldRef.current.find((t) => t.sPbs !== "[]" && isHeld(t.id))?.before ?? ownRef.current;
       return {
         event,
-        best: ownRef.current?.event === event ? (ownRef.current?.history.bests.single ?? null) : null,
+        best: own?.event === event ? own.history.bests.single : null,
         log: aNewest.map((s) => ({ id: s.id, ms: s.timeMs, pen: s.penalty, bPb: mPbs.get(s.id) ?? false })).reverse(),
         scramble: aNewest[0]?.scramble || null,
       };

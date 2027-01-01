@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useData } from "@/lib/data/client";
 import type { Solve } from "@/lib/db/schema";
 import type { AskKind, FriendRoom } from "@/lib/friends/protocol";
+import type { HeldPb } from "@/lib/friends/heldPbs";
 import { isShared, type Sharing } from "@/lib/friends/sharing";
 import { closeFriends, connectFriends, getFriendsView, getServerFriendsView, openFriends, restorePanel, setFriendsView, S_WIDE, subscribeFriendsView } from "@/lib/friends/timerLink";
 import { shortNames, shownFeed } from "@/lib/friends/view";
@@ -28,6 +29,7 @@ import { Pages } from "./Pages";
 import { RaceHost } from "./RaceHost";
 import { enterRace, nameFor, openRoom } from "./rooms";
 import { useFriends } from "./useFriends";
+import { useHeldPbs } from "./useHeldPbs";
 import { useNotice } from "./useNotice";
 import { useNumbersUpload } from "./useNumbersUpload";
 import { timedEvent, useTimerSolves } from "./useTimerSolves";
@@ -61,12 +63,13 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
   const raceBusyRef = useRef(false);
   const isBusy = useCallback(() => raceBusyRef.current || !A_AT_REST.includes(phaseRef.current), []);
 
-  const sendRef = useRef<(sId: string, event: EventId, pbs: PbClaim[]) => void>(() => undefined);
+  const sendRef = useRef<(sId: string, event: EventId, pbs: PbClaim[], solve: HeldPb["solve"]) => void>(() => undefined);
+  const isHeldRef = useRef<(sId: string) => boolean>(() => false);
   /** null = not known yet: nothing of a session is told before. */
   const [sharing, setSharing] = useState<Sharing | null>(null);
   const bPrivate = session !== null && !(sharing && isShared(sharing, session.id));
   const [nVersion, setVersion] = useState(0);
-  const timer = useTimerSolves((...args) => sendRef.current(...args), bPrivate, nVersion);
+  const timer = useTimerSolves((...args) => sendRef.current(...args), (sId) => isHeldRef.current(sId), bPrivate, nVersion);
   const ownRoom: FriendRoom | null = race ? { kind: "race", code: race.state.code } : room;
   const friends = useFriends(
     () => ({ ...timer.doing(), room: ownRoom }),
@@ -81,15 +84,17 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
   if (JSON.stringify(sharing) !== JSON.stringify(next)) setSharing(next);
 
   const ownIds = useRef(new Set<string>());
+  const tellPb = ({ id, event: pbEvent, pbs }: Pick<HeldPb, "id" | "event" | "pbs">) => {
+    ownIds.current.add(id);
+    setPbs((n) => n + 1);
+    send({ action: "pb", id, event: pbEvent as "333", pbs });
+  };
+  const { hold, isHeld } = useHeldPbs(now?.sMe ?? null, sharing, isBusy, tellPb);
   useEffect(() => {
     for (const e of now?.feed ?? []) if (e.k === "pb" && e.pid === now?.sMe) ownIds.current.add(e.id);
-    sendRef.current = (sId, pbEvent, pbs) => {
-      // Nobody needs to hear that a solve nobody heard of is no PB.
-      if (pbs.length === 0 && !ownIds.current.has(sId)) return;
-      if (pbs.length > 0) ownIds.current.add(sId);
-      setPbs((n) => n + 1);
-      send({ action: "pb", id: sId, event: pbEvent as "333", pbs });
-    };
+    isHeldRef.current = isHeld;
+    // A new one waits; a change of one the friends know is told at once.
+    sendRef.current = (id, pbEvent, pbs, solve) => (ownIds.current.has(id) ? tellPb({ id, event: pbEvent, pbs }) : hold({ id, event: pbEvent, pbs, solve }));
   });
   const onSolve = useEffectEvent((solve: Solve) => {
     timer.onSolve(solve);
@@ -103,7 +108,7 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
     // Ended without a solve (left the timer, a Stackmat set back).
     else if (before === "running" && phase === "idle") tellNow(0);
   });
-  useEffect(() => connectFriends({ onPhase: (phase) => onPhase(phase), onSolve: (solve) => onSolve(solve), onPbs: (...args) => sendRef.current(...args) }), []);
+  useEffect(() => connectFriends({ onPhase: (phase) => onPhase(phase), onSolve: (solve) => onSolve(solve), onPbs: (...args) => sendRef.current(...args, null) }), []);
   useEffect(() => restorePanel(), []);
   // Back on the timer: times may have been added elsewhere.
   const bTimer = elSlot !== null;

@@ -4,10 +4,11 @@ import { sessionsRead } from "@/components/tools/SaveToSession";
 import { getDataStore } from "@/lib/data/client";
 import { loadSaveChoice, targetSession, type SaveTool } from "@/lib/data/saveTimes";
 import { baseFor, eventHistory } from "@/lib/play/history";
-import type { OwnHistory } from "@/lib/play/ownSolves";
+import { sinceSlip, type OwnHistory } from "@/lib/play/ownSolves";
 import type { Base, Fair } from "@/lib/play/game";
 import { isOfficialScramble } from "@/lib/records/records";
 import { useRecords } from "@/lib/records/client";
+import type { Solve } from "@/lib/db/schema";
 import type { EventId } from "@/lib/scramble/events";
 import { effectiveMs } from "@/lib/stats/average";
 
@@ -25,15 +26,15 @@ async function readHistory(event: EventId, { sSessionId, tool = "race" }: Target
   const { bOn, mSessions } = loadSaveChoice(tool);
   const sTarget = sSessionId ?? (bOn ? targetSession(sessions, activeSession, event, mSessions[event])?.id : undefined);
   const aSessions = [];
-  let aTail: number[] = [];
+  let aTail: Solve[] = [];
   for (const session of sessions) {
     // A playground session changes its event as it likes, the others have one.
     if (session.deleted || session.type === "timeronly" || (session.event !== event && session.type !== "playground")) continue;
     const aSolves = (await store.getSessionSolves(session.id)).filter((s) => !s.deleted && s.event === event && isOfficialScramble(s));
     aSessions.push(aSolves);
-    if (session.id === sTarget) aTail = aSolves.slice(-12).map(effectiveMs);
+    if (session.id === sTarget) aTail = aSolves.slice(-12);
   }
-  return { event, history: eventHistory(aSessions, Date.now()), aTail };
+  return { event, history: eventHistory(aSessions, Date.now()), aTail: aTail.map(effectiveMs), nSinceSlip: sinceSlip(aTail, aSessions.flat()) };
 }
 
 /** What this device knows about the event; null while it is being read. Another `nVersion` reads it again. */
@@ -49,7 +50,7 @@ export function useEventHistory(event: EventId | null, { sSessionId, tool }: Tar
       (cause: unknown) => {
         getDataStore().logError("Event history", String(cause));
         // Unknown: no PBs are sent, and a fair race asks for the usual time.
-        if (!bCancelled) setOwn({ event, history: eventHistory([], 0), aTail: [] });
+        if (!bCancelled) setOwn({ event, history: eventHistory([], 0), aTail: [], nSinceSlip: Infinity });
       },
     );
     return () => {
