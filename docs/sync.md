@@ -137,7 +137,14 @@ conventions apply here too.
   browser and system. No account, device id, times or texts. Table `signals` (migration 0002): one row per day, signal,
   version and browser with a count, 90 days. `/admin` ("Problems", `SignalsCard`): last 7 days next to the week
   before, red = new or at least doubled and 5 more (`isRising`). Seen only by opening the page (no notifications).
+  Since 2027-01-01 (user decision): uncaught errors ("app") also say their kind and place in the code (`errorPlace`, column `place`,
+  migration 0009; only names of script files), and known numbers stand in plain words (`lib/signals/known.ts`: the message texts
+  are hashed like on the device; new known messages go there).
   Tests: `signals.test.ts` (MariaDB), `admin.spec.ts`.
+- **Lost database connection on iOS** (2027-01-01, half of the errors on the admin page): Safari drops its IndexedDB connection,
+  and after a few failed tries Dexie keeps the error until the page reloads. `TimeroniDb.open()` forgets it after `N_REOPEN_MS`,
+  so the retries of saves and sync open the database again; `readRows` tries once more.
+- The WCA API may take 20 s for crowns and official PRs (`N_BACKGROUND_TIMEOUT_MS`), 5 s in the Weekly Competition.
 - **Database move Neon -> Hostpoint MariaDB** (user decision 2026-12-21; plan doc "Timeroni: Datenbank-Umzug Neon ->
   Hostpoint"): done and live since 2026-12-22 (16 accounts, 55,218 sync records, every table equal after the copy).
   Neon's free space filled too fast, Hostpoint's is part of the hosting plan (as for algfolded).

@@ -3,7 +3,8 @@ import * as z from "zod/mini";
 /*
  * Problems of real visits (user request 2026-12-23, "Probleme automatisch sehen"): counts of errors and of a
  * few signs of friction, shown on the admin page. Anonymous: no account, no device id, no times, never an
- * error text (it could contain a name); only where it happened and a number per kind of error.
+ * error text (it could contain a name); only where it happened (uncaught errors: kind and place in the code)
+ * and a number per kind of error.
  */
 
 /** What is counted besides errors. first_*: time from opening the app on the timer to the first solve. */
@@ -39,7 +40,17 @@ export const signalsReportSchema = z.object({
   browser: z.enum(A_BROWSERS),
   system: z.enum(A_SYSTEMS),
   counts: z.array(z.object({ counter: z.enum(A_COUNTERS), n: count })).check(z.maxLength(A_COUNTERS.length)),
-  errors: z.array(z.object({ area: z.enum(A_ERROR_AREAS), code: z.number().check(z.int(), z.gte(0), z.lte(9999)), n: count })).check(z.maxLength(20)),
+  errors: z
+    .array(
+      z.object({
+        area: z.enum(A_ERROR_AREAS),
+        code: z.number().check(z.int(), z.gte(0), z.lte(9999)),
+        n: count,
+        /** Uncaught errors: kind and place in the code ("TypeError 1a2b.js:1:2345", see errorPlace). */
+        place: z.optional(z.string().check(z.regex(/^[A-Za-z]{1,40}( [\w.~-]{1,63}:\d{1,7}:\d{1,7})?$/))),
+      }),
+    )
+    .check(z.maxLength(20)),
 });
 export type SignalsReport = z.infer<typeof signalsReportSchema>;
 
@@ -73,6 +84,8 @@ export const signalsStatsSchema = z.object({
       /** Oldest version seen with it in the last 90 days, and where it happened in the two weeks. */
       sFirstVersion: z.string(),
       aWhere: z.array(z.string()),
+      /** Kind and place in the code of the last one that said so. */
+      sPlace: z.optional(z.string()),
     }),
   ),
 });

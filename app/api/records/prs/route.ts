@@ -1,6 +1,6 @@
 import { newOfficialPrs, wcaCompetitionsSchema, wcaResultsSchema } from "@/lib/official/prs";
 import { isWcaId, limitRecords } from "@/lib/server/recordsLimit";
-import { wcaJson } from "@/lib/server/wca";
+import { N_BACKGROUND_TIMEOUT_MS, wcaJson } from "@/lib/server/wca";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const limited = await limitRecords(request);
     if (limited) return limited;
-    const [results, competitions] = await Promise.all([wcaJson(`/persons/${sWcaId}/results`, true), wcaJson(`/persons/${sWcaId}/competitions`, true)]);
+    const [results, competitions] = await Promise.all([wcaJson(`/persons/${sWcaId}/results`, true, N_BACKGROUND_TIMEOUT_MS), wcaJson(`/persons/${sWcaId}/competitions`, true, N_BACKGROUND_TIMEOUT_MS)]);
     const aPrs = newOfficialPrs(wcaResultsSchema.parse(results), wcaCompetitionsSchema.parse(competitions), Date.now());
     return Response.json({ aPrs }, { headers: { "Cache-Control": "no-store" } });
   } catch (error: unknown) {

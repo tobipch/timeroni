@@ -1,6 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import { TimeroniDb } from "@/lib/db/database";
+import { errorPlace } from "@/lib/signals/collect";
 import { SolveWal } from "@/lib/db/wal";
 import { getSettings, readLegacySessionValues, updateSettings } from "@/lib/settings/settings";
 import { DataStore, type DataSnapshot } from "./dataStore";
@@ -25,10 +26,10 @@ async function requestPersist(): Promise<boolean | null> {
 }
 
 function installGlobalHandlers(data: DataStore): void {
-  window.addEventListener("error", (e) => data.logError("app", e.message || "Unknown error"));
+  window.addEventListener("error", (e) => data.logError("app", e.message || "Unknown error", errorPlace(e.error, e)));
   window.addEventListener("unhandledrejection", (e) => {
     const reason: unknown = e.reason;
-    data.logError("app", reason instanceof Error ? reason.message : String(reason));
+    data.logError("app", reason instanceof Error ? reason.message : String(reason), errorPlace(reason));
   });
   // Warn before closing the tab while changes are not committed yet.
   window.addEventListener("beforeunload", (e) => {

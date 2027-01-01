@@ -31,6 +31,7 @@ const STATS = {
     aErrors: [
       { sArea: "sync", nCode: 42, n7: 12, nBefore: 3, sFirstVersion: "2026-12-20 abc1234", aWhere: ["Safari, iOS"] },
       { sArea: "pwa", nCode: 7, n7: 4, nBefore: 5, sFirstVersion: "2026-12-10 abc1234", aWhere: ["Firefox, Android"] },
+      { sArea: "sync", nCode: 6041, n7: 5, nBefore: 5, sFirstVersion: "2026-12-30 abc1234", aWhere: ["Safari, iOS"], sPlace: "UnknownError a.js:1:2" },
     ],
   },
   limit: { nRecordLimit: 500_000, aAccounts: [{ sWcaId: "2016ABCD01", sName: "Heavy User", nRecords: 500_000 }, { sWcaId: null, sName: "Near", nRecords: 460_000 }] },
@@ -79,8 +80,11 @@ test("admin page: link in the account card for admins, four tabs with their numb
   await expect(page.getByTestId("admin-error").first()).toContainText("since 2026-12-20 abc1234; Safari, iOS");
   await expect(page.getByTestId("admin-error").first().locator("[data-rising]")).toContainText("12");
   await expect(page.getByText("pwa #0007")).toBeHidden();
-  await page.getByText("Other errors (1)").click();
+  await page.getByText("Other errors (2)").click();
   await expect(page.getByText("pwa #0007")).toBeVisible();
+  const known = page.getByTestId("admin-error").filter({ hasText: "sync #6041" });
+  await expect(known).toContainText("Connection to the local database lost");
+  await expect(known).toContainText("UnknownError a.js:1:2");
   await expect(page.getByTestId("admin-signal-save_failed").locator("[data-rising]")).toHaveCount(1);
   await expect(page.getByTestId("admin-signal-deleted_fast").locator("[data-rising]")).toHaveCount(0);
   await tabs.getByRole("button", { name: "System" }).click();
@@ -112,7 +116,7 @@ test("problems of a visit are sent as counts when the page is hidden", async ({ 
   expect(Object.keys(aBodies[0] ?? {}).sort()).toEqual(["browser", "counts", "errors", "system", "version"]);
   expect(aBodies[0]?.counts).toEqual([{ counter: "visit", n: 1 }]);
   // Only area, number and count (service workers are blocked here, which is an error of its own); never a text.
-  for (const error of aBodies[0]?.errors ?? []) expect(Object.keys(error as object).sort()).toEqual(["area", "code", "n"]);
+  for (const error of aBodies[0]?.errors ?? []) expect(Object.keys(error as object).filter((sKey) => sKey !== "place").sort()).toEqual(["area", "code", "n"]);
 });
 
 test("every visit reports its speed once, anonymously, when the page is hidden", async ({ page }) => {

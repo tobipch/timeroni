@@ -1,0 +1,1 @@
+ALTER TABLE `signals` ADD `place` varchar(128) DEFAULT '' NOT NULL;

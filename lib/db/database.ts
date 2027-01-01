@@ -38,6 +38,9 @@ export interface OutboxEntry {
   tombstone?: Solve | Session;
 }
 
+/** After a failed opening, the next access tries again only after this long: what waits now has to fail first. */
+export const N_REOPEN_MS = 500;
+
 export class TimeroniDb extends Dexie {
   declare solves: EntityTable<Solve, "id">;
   declare sessions: EntityTable<Session, "id">;
@@ -48,5 +51,20 @@ export class TimeroniDb extends Dexie {
   constructor(sName: string = S_DB_NAME) {
     super(sName);
     defineSchema(this);
+  }
+
+  /**
+   * iOS Safari sometimes drops the connection to IndexedDB. Dexie reopens it by itself, but after a few failed
+   * tries it keeps the error and every later access fails until the page reloads. Forgetting that error lets
+   * the next access (retry of a save, next sync) open the database again.
+   */
+  override open() {
+    const opening = super.open();
+    opening.catch(() => {
+      setTimeout(() => {
+        if (!this.isOpen() && this.hasFailed()) this.close({ disableAutoOpen: false });
+      }, N_REOPEN_MS);
+    });
+    return opening;
   }
 }

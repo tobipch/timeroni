@@ -371,6 +371,8 @@ export const signals = mysqlTable(
     version: varchar("version", { length: 24 }).notNull(),
     browser: varchar("browser", { length: 32 }).notNull(),
     count: int("count").notNull(),
+    /** Uncaught errors: kind and place in the code of the last one. */
+    place: varchar("place", { length: 128 }).notNull().default(""),
   },
   (t) => [primaryKey({ columns: [t.day, t.signal, t.code, t.version, t.browser] })],
 );

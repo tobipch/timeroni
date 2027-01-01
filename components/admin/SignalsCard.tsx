@@ -1,4 +1,5 @@
 import { isRising, type Counter, type SignalsStats } from "@/lib/signals/protocol";
+import { knownError } from "@/lib/signals/known";
 import { ColumnHead, Fold, Panel } from "./parts";
 
 /*
@@ -73,9 +74,11 @@ function ErrorTable({ aErrors }: { aErrors: readonly SignalError[] }) {
           <tr key={`${error.sArea}-${error.nCode}`} className="border-t border-surface-2" data-testid="admin-error">
             <th scope="row" className="py-1.5 text-left font-normal">
               {error.sArea} #{String(error.nCode).padStart(4, "0")}
+              {knownError(error.nCode) && <span className="block">{knownError(error.nCode)}</span>}
               <span className="block text-xs text-muted">
                 since {error.sFirstVersion}; {error.aWhere.join(" / ")}
               </span>
+              {error.sPlace && <span className="block text-xs break-all text-muted">{error.sPlace}</span>}
             </th>
             <Numbers n7={error.n7} nBefore={error.nBefore} bAlert={rises(error)} />
           </tr>

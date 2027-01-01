@@ -10,7 +10,7 @@ const N_QUICK_MS = 10_000;
 const N_ERRORS_MAX = 20;
 
 const mCounts = new Map<Counter, number>();
-const mErrors = new Map<string, { area: ErrorArea; code: number; n: number }>();
+const mErrors = new Map<string, { area: ErrorArea; code: number; n: number; place?: string }>();
 let lastPenalty: { sId: string; from: Penalty; nAt: number } | null = null;
 let bFirstSolveNoted = false;
 
@@ -18,13 +18,26 @@ export function countSignal(counter: Counter): void {
   mCounts.set(counter, Math.min(10_000, (mCounts.get(counter) ?? 0) + 1));
 }
 
-export function countError(sSource: string, sMessage: string): void {
+/**
+ * Kind of an uncaught error and where in the code it happened ("TypeError 1a2b.js:1:2345"), never its text.
+ * Only names of script files: a page address could say more than the place.
+ */
+export function errorPlace(error: unknown, event?: { filename?: string; lineno?: number; colno?: number }): string {
+  const sName = error instanceof Error ? error.name : "";
+  const sKind = /^[A-Za-z]{1,40}$/.test(sName) ? sName : error === undefined || error === null ? "NoDetails" : "Other";
+  const frame = /([\w.~-]{1,60}\.js)(?:\?[^\s:)]*)?:(\d{1,7}):(\d{1,7})/.exec(error instanceof Error ? (error.stack ?? "") : "");
+  if (frame) return `${sKind} ${frame[1]}:${frame[2]}:${frame[3]}`;
+  const sFile = /([\w.~-]{1,60}\.js)(?:\?.*)?$/.exec(event?.filename ?? "")?.[1];
+  return sFile ? `${sKind} ${sFile}:${event?.lineno ?? 0}:${event?.colno ?? 0}` : sKind;
+}
+
+export function countError(sSource: string, sMessage: string, sPlace?: string): void {
   const area = errorArea(sSource);
   const code = errorCode(sMessage);
   const sKey = `${area}:${code}`;
   const entry = mErrors.get(sKey);
   if (entry) entry.n = Math.min(10_000, entry.n + 1);
-  else if (mErrors.size < N_ERRORS_MAX) mErrors.set(sKey, { area, code, n: 1 });
+  else if (mErrors.size < N_ERRORS_MAX) mErrors.set(sKey, { area, code, n: 1, ...(sPlace ? { place: sPlace } : {}) });
 }
 
 /** A solve deleted within 10 s after it ended: a false start or a wrong stop. */

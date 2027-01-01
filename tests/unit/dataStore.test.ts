@@ -505,6 +505,33 @@ describe("error paths", () => {
     expect(store.getSnapshot().deletedSolves.find((s) => s.id === a.id)?.penalty).toBe("plus2");
   });
 
+  it("iOS lost the database connection: saves and reads work again without a reload", async () => {
+    const { store, db, aScheduled } = await ready();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const sId = store.getSnapshot().activeSession?.id ?? "";
+    const factory = (db as unknown as { _deps: { indexedDB: IDBFactory } })._deps.indexedDB;
+    const sLost = "Connection to Indexed Database server lost. Refresh the page to try again";
+    const open = vi.spyOn(factory, "open").mockImplementation(() => {
+      const request = {} as IDBOpenDBRequest;
+      setTimeout(() => {
+        Object.assign(request, { error: new DOMException(sLost, "UnknownError") });
+        request.onerror?.({ target: request, preventDefault: () => undefined, stopPropagation: () => undefined } as unknown as Event);
+      }, 0);
+      return request;
+    });
+    // What Safari does: the connection closes by itself.
+    db.backendDB().onclose?.(new Event("close"));
+    expect((await store.addSolve(input))?.bSaved).toBe(false);
+    expect(store.getSnapshot().sWriteError).toContain("OpenFailedError: UnknownError Connection to Indexed Database server lost.");
+    // Safari has its database back: the read waits for it, the retry saves the solve.
+    open.mockRestore();
+    expect(await store.getSessionSolves(sId)).toHaveLength(0);
+    aScheduled[0]?.fn();
+    await vi.waitFor(() => expect(store.getSnapshot().pending).toHaveLength(0));
+    expect(await store.getSessionSolves(sId)).toHaveLength(1);
+    expect(store.getSnapshot().sWriteError).toBeNull();
+  });
+
   it("reports failed session writes without applying them", async () => {
     const { store, db } = await ready();
     expect(await store.createSession({ name: "   ", event: "333", type: "standard" })).toBeNull();

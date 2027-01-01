@@ -1,6 +1,6 @@
 import * as z from "zod/mini";
 import Dexie from "dexie";
-import type { OutboxEntry, TimeroniDb } from "@/lib/db/database";
+import { N_REOPEN_MS, type OutboxEntry, type TimeroniDb } from "@/lib/db/database";
 import {
   defaultSessionSettings,
   sessionSchema,
@@ -124,6 +124,7 @@ export interface DataStoreDeps {
   channel?: BroadcastChannel | null;
 }
 
+const A_LOST_CONNECTION = ["UnknownError", "DatabaseClosedError", "OpenFailedError", "AbortError"];
 const A_PENDING_RETRY_MS = [1000, 3000, 10000, 30000] as const;
 const N_ERROR_LOG_MAX = 100;
 
@@ -521,6 +522,18 @@ export class DataStore {
 
   /** A session's stored rows, oldest first: one consistent read in pages of N_READ_ROWS, so input gets through in between. */
   private async readRows(sSessionId: string, nSince?: number): Promise<unknown[]> {
+    try {
+      return await this.readRowsOnce(sSessionId, nSince);
+    } catch (error: unknown) {
+      // iOS Safari lost its connection to the database: it is opened again, so one more try. Not inside a
+      // transaction: that one is over.
+      if (Dexie.currentTransaction || !(error instanceof Error) || !A_LOST_CONNECTION.includes(error.name)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 2 * N_REOPEN_MS));
+      return this.readRowsOnce(sSessionId, nSince);
+    }
+  }
+
+  private async readRowsOnce(sSessionId: string, nSince?: number): Promise<unknown[]> {
     const { db } = this.deps;
     return db.transaction("r", db.solves, async () => {
       const mRows = new Map<unknown, unknown>();
@@ -867,10 +880,11 @@ export class DataStore {
   // ---------------------------------------------------------------- error log
 
   /** Appends to the local error log (last 100 entries). Never throws. */
-  logError(sSource: string, sMessage: string): void {
+  /** sPlace: kind of error and place in the code, for the admin page (errorPlace). */
+  logError(sSource: string, sMessage: string, sPlace?: string): void {
     const entry: ErrorLogEntry = { createdAt: this.deps.now(), source: sSource, message: sMessage.slice(0, 1000) };
     console.error(`[${sSource}] ${sMessage}`);
-    countError(sSource, sMessage);
+    countError(sSource, sMessage, sPlace);
     this.memoryLog = [...this.memoryLog, entry].slice(-N_ERROR_LOG_MAX);
     const { db } = this.deps;
     if (!db.isOpen()) return;

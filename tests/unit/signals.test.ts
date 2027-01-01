@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as schema from "@/lib/server/db/schema";
 import { N_SIGNALS_KEEP_DAYS, recordSignals, signalsStats } from "@/lib/server/signals";
-import { browserOf, countError, countSignal, noteDelete, notePenalty, noteSolve, startSignals, systemOf, takeReport } from "@/lib/signals/collect";
+import { browserOf, countError, countSignal, errorPlace, noteDelete, notePenalty, noteSolve, startSignals, systemOf, takeReport } from "@/lib/signals/collect";
+import { knownError } from "@/lib/signals/known";
 import { errorArea, errorCode, isRising, signalsReportSchema, signalsStatsSchema, type SignalsReport } from "@/lib/signals/protocol";
 import type { Db } from "@/lib/server/sync";
 import { testDb } from "./testDb";
@@ -19,6 +20,31 @@ describe("error areas and codes", () => {
     expect(errorCode("Something else")).not.toBe(n);
     expect(n).toBeGreaterThanOrEqual(0);
     expect(n).toBeLessThan(10_000);
+  });
+  it("known numbers in plain words (as seen on the admin page 2027-01-01)", () => {
+    const sLost = "Connection to the local database lost";
+    expect([3317, 6041, 8289, 7454].map(knownError)).toEqual([sLost, sLost, sLost, sLost]);
+    expect([7868, 9129, 4078, 3864, 3666].map(knownError)).toEqual(["Local database: transaction aborted", "Server answered with an error", "No answer in time", "Offline version not installed", "Script error without details (the browser hides them)"]);
+    expect(knownError(2717)).toBeUndefined();
+  });
+  it("kind and place of an uncaught error, never its text or a page address", () => {
+    const error = new TypeError("Anna is not a function");
+    error.stack = "a@https://timeroni.vercel.app/_next/static/chunks/3s-a~b.js:1:2345\nb@https://timeroni.vercel.app/x.js:2:3";
+    expect(errorPlace(error)).toBe("TypeError 3s-a~b.js:1:2345");
+    error.stack = "    at f (https://timeroni.vercel.app/x.js?dpl=1:2:3)";
+    expect(errorPlace(error)).toBe("TypeError x.js:2:3");
+    error.stack = "global code@https://timeroni.vercel.app/friend/ABC:1:2";
+    expect(errorPlace(error)).toBe("TypeError");
+    expect(errorPlace(null, { filename: "", lineno: 0, colno: 0 })).toBe("NoDetails");
+    expect(errorPlace(null, { filename: "https://x.ch/y.js", lineno: 4, colno: 5 })).toBe("NoDetails y.js:4:5");
+    expect(errorPlace("Anna")).toBe("Other");
+    takeReport();
+    vi.stubGlobal("navigator", { userAgent: S_IPHONE, maxTouchPoints: 5 });
+    countError("app", "x", "TypeError x.js:2:3");
+    const report = takeReport();
+    expect(signalsReportSchema.safeParse(report).success).toBe(true);
+    expect(report?.errors[0]?.place).toBe("TypeError x.js:2:3");
+    expect(signalsReportSchema.safeParse({ ...report, errors: [{ area: "app", code: 1, n: 1, place: "Anna was here" }] }).success).toBe(false);
   });
   it("maps the sources of the error log", () => {
     expect(["sync", "Daily stats", "Alg Trainer cases", "MultiBLD scrambles"].map(errorArea)).toEqual(["sync", "daily", "alg trainer", "other"]);
@@ -123,6 +149,16 @@ describe("signals on the server", () => {
       { sArea: "sync", nCode: 42, n7: 3, nBefore: 4, sFirstVersion: "2026-12-10 0000001", aWhere: ["Chrome, Android", "Safari, iOS"] },
       { sArea: "ui", nCode: 7, n7: 0, nBefore: 9, sFirstVersion: "2026-11-30 0000000", aWhere: ["Chrome, Android"] },
     ]);
+  });
+
+  it("keeps the last place of an uncaught error", async () => {
+    const db = (await testDb()).db as unknown as Db;
+    const nNow = 1000 * N_DAY + 1;
+    const error = { area: "app" as const, code: 1, n: 1 };
+    await recordSignals(db, report({ errors: [{ ...error, place: "TypeError a.js:1:2" }] }), nNow);
+    await recordSignals(db, report({ errors: [{ ...error, place: "TypeError b.js:1:2" }] }), nNow);
+    await recordSignals(db, report({ errors: [error] }), nNow);
+    expect((await signalsStats(db, nNow)).aErrors).toMatchObject([{ n7: 3, sPlace: "TypeError b.js:1:2" }]);
   });
 
   it("deletes days older than the keep time now and then", async () => {

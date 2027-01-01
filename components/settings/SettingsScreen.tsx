@@ -462,8 +462,8 @@ export function SettingsScreen() {
                   </li>
                   <li data-testid="privacy-signals">
                     Each visit also sends anonymous error numbers, the app version, the browser type and a few counts (such as deleted solves
-                    or failed saves), so problems can be found. No account, no device ID, no times, no names, no error texts; deleted after 90
-                    days.
+                    or failed saves), so problems can be found. No account, no device ID, no times, no names, no error texts (only the kind of error
+                    and its place in the code); deleted after 90 days.
                   </li>
                   <li>No ads, no tracking across visits.</li>
                 </ul>

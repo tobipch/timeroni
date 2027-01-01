@@ -2,7 +2,7 @@ import * as z from "zod/mini";
 import { countryByIso2 } from "@/lib/records/countries";
 import { buildRegionRecords, personalValues, wcaPersonalSchema, wcaRecordsSchema, type RegionRecords } from "@/lib/records/records";
 import { isWcaId, limitRecords } from "@/lib/server/recordsLimit";
-import { wcaJson } from "@/lib/server/wca";
+import { N_BACKGROUND_TIMEOUT_MS, wcaJson } from "@/lib/server/wca";
 
 export const dynamic = "force-dynamic";
 
@@ -26,12 +26,12 @@ export async function GET(request: Request): Promise<Response> {
     const limited = await limitRecords(request);
     if (limited) return limited;
     if (isWcaId(sWcaId)) {
-      const profile = await wcaJson(`/persons/${sWcaId}`, true);
+      const profile = await wcaJson(`/persons/${sWcaId}`, true, N_BACKGROUND_TIMEOUT_MS);
       personal = personalValues(wcaPersonalSchema.parse(profile));
       const { person } = personSchema.parse(profile);
       if (!bGivenCountry) sIso2 = person.country_iso2 ?? person.country?.iso2 ?? "";
     }
-    const records = buildRegionRecords(wcaRecordsSchema.parse(await wcaJson("/records")), sIso2);
+    const records = buildRegionRecords(wcaRecordsSchema.parse(await wcaJson("/records", false, N_BACKGROUND_TIMEOUT_MS)), sIso2);
     if (!records) return Response.json({ sError: "The WCA does not list this country." }, { status: 404 });
     return Response.json({ ...records, ...(personal ? { personal } : {}) }, { headers: { "Cache-Control": "public, max-age=3600" } });
   } catch (error: unknown) {

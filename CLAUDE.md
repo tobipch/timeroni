@@ -117,7 +117,7 @@ lib/smartcube/        tracker.ts (scramble -> cube-frame face turns, scramble pr
                       goals.ts (Alg Trainer goals), linearFmc.ts (Linear FMC counting, results)
 lib/tutorials/        content.ts (tutorial cards incl. tools, gestures list), toolIds.ts, shots.json (tap marks of public/tutorials screenshots), setup.ts (Setup questions), progress.ts (seen cards per tutorial, local)
 lib/updates/          updates.ts (list of new features by day, Settings > Updates), seen.ts (newest date, red dot, local)
-lib/signals/          Problems of real visits: protocol.ts (Zod, counters, error areas and numbers), collect.ts (count in memory, send on page hide)
+lib/signals/          Problems of real visits: protocol.ts (Zod, counters, error areas and numbers), collect.ts (count in memory, send on page hide), known.ts (numbers in plain words)
 lib/feedback/         User feedback: protocol.ts (Zod wire format, limits), hint.ts (banner rules, device state), client.ts (send)
 lib/admin/            stats.ts (Zod model of the admin numbers, formatBytes)
 lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (Prestige rooms),
