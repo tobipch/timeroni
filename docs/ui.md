@@ -83,7 +83,7 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
   app pages (`A_APP_PAGES`), and embeds them with a content hash as version. App-shell model: everything precached on
   install (all or nothing), pages and assets served cache-first, other requests untouched. Tab switches
   to app pages (Next.js RSC requests, header `RSC: 1`) are answered from the same cache: the worker stores each
-  page's RSC answer (whole page and the prefetch parts `_tree`, `_index`, `__PAGE__`) at install, best effort (since 2027-01-01 from one file, `public/page-data.json`, written after the build by `scripts/page-data.mjs`).
+  page's RSC answer (whole page and the prefetch parts `_tree`, `_index`, `__PAGE__`) at install, best effort (since 2027-01-01 from one file, `public/page-data.json`, written after the build by `scripts/page-data.mjs`; on Vercel the page files are then already in `/vercel/output/functions`, so the script looks there too: the build log must say "32 parts").
   Reasons: Next.js forgets prefetched pages after 5 minutes, so every tab tap after a few solves waited for the
   network, and after a deploy the server's answers belong to another build (full page load per tap). Other RSC requests go to the network with a 3 s limit; on a failure or timeout the
   worker answers with a network error at once, so Next.js falls back to a full page load, which the cache

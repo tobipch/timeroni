@@ -30,7 +30,9 @@ for (const sPage of A_PAGES) {
   for (const [sPart, sFile] of Object.entries(filesOf(sPage))) {
     // A missing part is asked for by the worker itself.
     const sFound = fileOf(sFile);
-    if (sFound) (pages[sPage] ??= {})[sPart] = readFileSync(sFound, "utf8");
+    const sData = sFound ? readFileSync(sFound, "utf8") : "";
+    // Every RSC answer starts with a row id ("0:", ":HL"); anything else in a moved file is not taken.
+    if (/^[0-9a-f]*:/.test(sData)) (pages[sPage] ??= {})[sPart] = sData;
     else console.warn(`page-data: ${path.relative(process.cwd(), sFile)} is missing`);
   }
 }
