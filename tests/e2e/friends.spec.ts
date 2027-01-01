@@ -136,7 +136,7 @@ test("friends see solves and PBs, react, hide, and race each other", async ({ br
   await expect(b.getByTestId("play-feed")).not.toContainText("7.50");
   await b.getByTestId("play-feed").getByRole("button", { name: "Wow" }).click();
   await expect(b.getByTestId("play-feed")).toContainText("Wow: You");
-  // No chat (user decision 2027-01-01).
+  // Nobody writes to all friends at once (user decision 2027-01-01); chats are their own test.
   await expect(b.getByTestId("friends-menu").getByRole("textbox")).toHaveCount(0);
 
   // Ben looks at Anna: her times, newest first, with the averages of her session; the comparison is folded away.
@@ -193,6 +193,46 @@ test("friends see solves and PBs, react, hide, and race each other", async ({ br
   await a.goto("/times");
   await expect(a.getByText("14.00").first()).toBeVisible();
   expect([...consoleProblems(a), ...consoleProblems(b)]).toEqual([]);
+});
+
+test("two friends write to each other, only the line says who, not what", async ({ browser }) => {
+  test.skip(!bDb, S_NEEDS_DB);
+  test.setTimeout(90_000);
+  const [a, b] = await twoFriends(browser);
+  await closeMenu(b);
+  await a.getByTestId("friends-online").getByRole("button", { name: /Ben/ }).click();
+  await a.getByRole("button", { name: "Message Ben" }).click();
+  const chatOf = (page: Page) => page.getByTestId("friends-chat");
+  await expect(chatOf(a)).toContainText("No messages yet");
+  await chatOf(a).getByRole("textbox", { name: "Message" }).fill("race tonight?");
+  await chatOf(a).getByRole("textbox", { name: "Message" }).press("Enter");
+  await expect(chatOf(a).getByRole("listitem")).toContainText("You: race tonight?");
+  await expect(chatOf(a).getByRole("textbox")).toHaveValue("");
+
+  await expect(b.getByTestId("friends-note")).toHaveText("Anna wrote to you", { timeout: N_LONG });
+  await expect(b.getByTestId("friends-bar").getByRole("button", { name: /1 new message/ })).toBeVisible();
+  await shot(b, "friends-wrote");
+  await openMenu(b);
+  await b.getByRole("button", { name: /^Chats/ }).click();
+  await b.getByTestId("friends-chats").getByRole("button", { name: /Anna/ }).click();
+  await expect(chatOf(b)).toContainText("race tonight?");
+  // With a broken connection the text stays and goes out with the next try.
+  await b.route("**/api/friends", (route) => route.abort());
+  await chatOf(b).getByRole("textbox").fill("yes!");
+  await chatOf(b).getByRole("button", { name: "Send" }).click();
+  await expect(chatOf(b).getByRole("alert")).toHaveText("Not sent. Try again.");
+  await expect(chatOf(b).getByRole("textbox")).toHaveValue("yes!");
+  await b.unroute("**/api/friends");
+  await chatOf(b).getByRole("button", { name: "Send" }).click();
+  // Anna's chat is open: it comes by itself.
+  await expect(chatOf(a).getByRole("listitem")).toHaveCount(2);
+  await expect(chatOf(a)).toContainText("yes!");
+  // Back to the list, then out.
+  await b.getByRole("dialog", { name: "Anna Muster" }).getByRole("button", { name: "Close" }).click();
+  await expect(b.getByTestId("friends-chats")).toContainText("You: yes!");
+  await closeMenu(b);
+  await expect(b.getByTestId("friends-unread")).toHaveCount(0);
+  expect(consoleProblems(a)).toEqual([]);
 });
 
 test("one tap invites into a Battle royale, the friend walks in without a code", async ({ browser }) => {

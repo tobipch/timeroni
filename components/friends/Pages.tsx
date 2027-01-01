@@ -5,11 +5,12 @@ import { RaceSetup } from "@/components/tools/play/GameOptions";
 import { isHidden } from "@/lib/friends/view";
 import { ActivitySheet } from "./ActivitySheet";
 import type { FriendsApi, Page } from "./api";
+import { ChatSheet, ChatsSheet } from "./ChatSheets";
 import { LinkSheet } from "./LinkSheet";
 import { AddSheet, AllSheet, InviteSheet, RankingSheet } from "./ListSheets";
 import { PersonSheet } from "./PersonSheet";
 
-const M_TITLE: Record<Exclude<Page["id"], "person">, string> = { race: "Start a race", all: "All friends", add: "Add a friend", ranking: "Ranking", activity: "Friends settings", invite: "Invite friends", link: "Friends" };
+const M_TITLE: Record<Exclude<Page["id"], "person" | "chat">, string> = { race: "Start a race", all: "All friends", add: "Add a friend", ranking: "Ranking", activity: "Friends settings", invite: "Invite friends", chats: "Chats", link: "Friends" };
 
 interface Props {
   /** null = nothing known yet. */
@@ -52,11 +53,15 @@ function PageSheet({ api, aPages, sEntered, sOwnName, sSaid }: Props & { api: Fr
         return <ActivitySheet api={api} sOwnName={sOwnName} />;
       case "invite":
         return <InviteSheet api={api} sEntered={sEntered} />;
+      case "chats":
+        return <ChatsSheet api={api} />;
+      case "chat":
+        return <ChatSheet key={p.sId} sId={p.sId} api={api} />;
       case "link":
         return <LinkSheet key={p.sCode} sCode={p.sCode} api={api} />;
     }
   };
-  const sTitle = !shown ? "Friends" : shown.id === "person" ? (now.friends.find((f) => f.id === shown.sId)?.name ?? "Gone") : M_TITLE[shown.id];
+  const sTitle = !shown ? "Friends" : shown.id === "person" || shown.id === "chat" ? (now.friends.find((f) => f.id === shown.sId)?.name ?? "Gone") : M_TITLE[shown.id];
   const bOnlyYou = shown?.id === "ranking" && (isHidden(now.prefs, now.nNow) || now.prefs?.bNumbers !== true);
   return (
     <Modal bSheet sTitle={sTitle} {...(bOnlyYou ? { sSubtitle: "only you see yours" } : {})} bOpen={page !== null} onClose={api.back}>

@@ -5,7 +5,7 @@ import { timeoutSignal } from "@/lib/platform/timeoutSignal";
 /* The friends in the browser: the API call. */
 
 const N_TIMEOUT_MS = 15_000;
-const errorSchema = z.object({ error: z.enum(["unavailable", "signin", "rate", "invalid", "full", "server"]) });
+const errorSchema = z.object({ error: z.enum(["unavailable", "signin", "rate", "invalid", "full", "gone", "server"]) });
 export type FriendsProblem = FriendsError | "offline";
 export type FriendsResult = { bOk: true; state: FriendsState } | { bOk: false; code: FriendsProblem };
 

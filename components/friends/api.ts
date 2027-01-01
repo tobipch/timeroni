@@ -8,7 +8,7 @@ import type { TimePrecision } from "@/lib/timer/time";
 import type { FriendsHook } from "./useFriends";
 
 /** The sheets over the menu. */
-export type Page = { id: "person"; sId: string } | { id: "race"; sId: string | null } | { id: "all" } | { id: "add" } | { id: "ranking" } | { id: "activity" } | { id: "invite" } | { id: "link"; sCode: string };
+export type Page = { id: "person"; sId: string } | { id: "race"; sId: string | null } | { id: "all" } | { id: "add" } | { id: "ranking" } | { id: "activity" } | { id: "invite" } | { id: "chats" } | { id: "chat"; sId: string } | { id: "link"; sCode: string };
 
 export interface RaceOptions {
   event: EventId;

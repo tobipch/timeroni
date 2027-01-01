@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, customType, double, index, int, mysqlTable, primaryKey, text, varchar } from "drizzle-orm/mysql-core";
+import { bigint, boolean, customType, double, index, int, mysqlTable, primaryKey, text, uniqueIndex, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * MariaDB on Hostpoint (moved from Neon Postgres, user decision 2026-12-21; docs/sync.md). Every table uses
@@ -279,7 +279,28 @@ export const friendStatus = mysqlTable("friend_status", {
   numbers: json("numbers"),
 });
 
-/** PBs, messages, reactions and race results; the newest 30 days stay. */
+/** Private chats: a message from one friend to another, only for the two. Gone after N_CHAT_KEEP_MS or with the friendship. */
+export const friendMessages = mysqlTable(
+  "friend_messages",
+  {
+    n: bigint("n", { mode: "number" }).autoincrement().primaryKey(),
+    fromId: varchar("from_id", { length: 64 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    toId: varchar("to_id", { length: 64 })
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    at: bigint("at", { mode: "number" }).notNull(),
+    /** From the device: the same message again (a lost answer) is stored once. */
+    id: varchar("id", { length: 40 }).notNull(),
+    text: text("text").notNull(),
+    /** The other one has opened it. */
+    bRead: boolean("is_read").notNull(),
+  },
+  (t) => [uniqueIndex("friend_messages_id").on(t.fromId, t.id), index("friend_messages_pair").on(t.fromId, t.toId, t.n), index("friend_messages_to").on(t.toId, t.fromId, t.n), index("friend_messages_at").on(t.at)],
+);
+
+/** PBs, reactions and race results; the newest 30 days stay. */
 export const friendFeed = mysqlTable(
   "friend_feed",
   {
@@ -289,7 +310,7 @@ export const friendFeed = mysqlTable(
       .references(() => users.id, { onDelete: "cascade" }),
     at: bigint("at", { mode: "number" }).notNull(),
     kind: varchar("kind", { length: 8 }).notNull(),
-    /** Of the PB, message or race; a reaction has the one it belongs to. */
+    /** Of the PB or race; a reaction has the one it belongs to. */
     id: varchar("id", { length: 40 }).notNull(),
     data: json("data").notNull(),
   },

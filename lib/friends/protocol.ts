@@ -73,6 +73,21 @@ export function cleanDoing(doing: Doing): Doing {
   return { event: clean(eventSchema, doing.event), best: clean(timeSchema, doing.best), aStats: doing.aStats, log: doing.log.filter((s) => ownTimeSchema.safeParse(s).success).slice(-N_TIMES_MAX), scramble: clean(scrambleSchema, doing.scramble), room: doing.room };
 }
 
+export const N_MESSAGE_MAX = 500;
+/** Line breaks and runs of spaces become one space. */
+const messageSchema = z.pipe(
+  z.pipe(
+    z.string().check(z.maxLength(2000)),
+    z.transform((s: string) =>
+      s
+        .replace(/[\u0000-\u001f\u007f]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim(),
+    ),
+  ),
+  z.string().check(z.minLength(1), z.maxLength(N_MESSAGE_MAX)),
+);
+
 const numberSchema = z.nullable(z.number().check(z.int(), z.gte(0), z.lte(36_000_000)));
 export const A_NUMBERS = ["single", "ao5", "month", "official"] as const;
 export type NumberKind = (typeof A_NUMBERS)[number];
@@ -103,6 +118,10 @@ export const friendsRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("pb"), ...known, id: solveIdSchema, event: eventSchema, pbs: pbsSchema }),
   z.object({ action: z.literal("win"), ...known, id: solveIdSchema, event: eventSchema, nPeople: z.number().check(z.int(), z.gte(2), z.lte(64)) }),
   z.object({ action: z.literal("react"), ...known, id: solveIdSchema, word: z.nullable(z.enum(A_REACTIONS)) }),
+  /** A private message (`id` is its own). */
+  z.object({ action: z.literal("say"), ...known, id: solveIdSchema, to: idSchema, text: messageSchema }),
+  /** The chat with one friend; what it brings counts as read. */
+  z.object({ action: z.literal("chat"), ...known, id: idSchema }),
   /** Asks for a friendship; with somebody's link both are friends at once. */
   z.object({ action: z.literal("add"), ...known, wcaId: z.optional(wcaIdSchema), code: z.optional(friendCodeSchema) }),
   z.object({ action: z.literal("accept"), ...known, id: idSchema, bYes: z.boolean() }),
@@ -142,6 +161,11 @@ const askSchema = z.object({ id: z.string(), name: z.string(), kind: kindSchema,
 /** A question: `id` and `name` are the other person's. */
 export type Ask = z.infer<typeof askSchema>;
 const strangerSchema = z.object({ id: z.string(), name: z.string() });
+const chatMessageSchema = z.object({ n: intSchema, id: z.string(), bMine: z.boolean(), text: z.string(), at: intSchema });
+export type ChatMessage = z.infer<typeof chatMessageSchema>;
+/** The newest message with a friend (`id`), and how many of theirs are not read yet. */
+const chatSchema = z.object({ id: z.string(), last: chatMessageSchema, nUnread: intSchema });
+export type Chat = z.infer<typeof chatSchema>;
 const feedSchema = z.object({ at: intSchema, entry: feedEntrySchema });
 export type FriendsFeed = z.infer<typeof feedSchema>;
 
@@ -162,9 +186,13 @@ export const friendsStateSchema = z.object({
   feed: z.array(feedSchema),
   /** Answer of "ranking": id -> bests. */
   numbers: z.optional(z.record(z.string(), numbersSchema)),
+  /** With whom this person writes, the newest first. */
+  chats: z._default(z.array(chatSchema), []),
+  /** Answer of "chat" and "say", oldest first. */
+  messages: z.optional(z.array(chatMessageSchema)),
   /** Answer of "who"; null = no such link. */
   who: z.optional(z.nullable(strangerSchema)),
 });
 export type FriendsState = z.infer<typeof friendsStateSchema>;
-export type FriendsError = "unavailable" | "signin" | "rate" | "invalid" | "full" | "server";
+export type FriendsError = "unavailable" | "signin" | "rate" | "invalid" | "full" | "gone" | "server";
 export const N_FRIENDS_BODY_MAX = 24_000;

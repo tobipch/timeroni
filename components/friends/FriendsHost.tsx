@@ -8,12 +8,12 @@ import type { AskKind, FriendRoom } from "@/lib/friends/protocol";
 import type { HeldPb } from "@/lib/friends/heldPbs";
 import { isShared, type Sharing } from "@/lib/friends/sharing";
 import { closeFriends, connectFriends, getFriendsView, getServerFriendsView, openFriends, restorePanel, setFriendsView, S_WIDE, subscribeFriendsView } from "@/lib/friends/timerLink";
-import { shortNames, shownFeed } from "@/lib/friends/view";
+import { shortNames, shownFeed, unreadCount } from "@/lib/friends/view";
 import type { PlayIdentity, PlayState } from "@/lib/play/client";
 import { foldFeed } from "@/lib/play/feed";
 import type { PbClaim } from "@/lib/play/history";
 import type { PgGame } from "@/lib/play/protocol";
-import { playProblem } from "@/lib/play/texts";
+import { listNames, playProblem } from "@/lib/play/texts";
 import { N_NAME_MAX } from "@/lib/prestige/protocol";
 import type { RoomProblem } from "@/lib/rooms/client";
 import type { EventId } from "@/lib/scramble/events";
@@ -153,6 +153,16 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
     setKnownRequests([...aKnownRequests, ...aNewRequests.map((r) => r.id)]);
     setSaid({ sText: `${aNewRequests[0]?.name} wants to be friends`, bLineOnly: true });
   }
+  // A new message: told once, unless its chat is open. What it says stays in the chat.
+  const sOpenChat = aOpenPages.find((p) => p.id === "chat")?.sId;
+  const aUnread = now?.chats.filter((c) => c.nUnread > 0 && !c.last.bMine) ?? [];
+  const nNewest = Math.max(0, ...aUnread.map((c) => c.last.n));
+  const [nToldMessage, setToldMessage] = useState(0);
+  if (nNewest > nToldMessage) {
+    setToldMessage(nNewest);
+    const aTold = aUnread.filter((c) => c.last.n > nToldMessage && c.id !== sOpenChat);
+    if (aTold.length > 0) setSaid({ sText: `${listNames(aTold.map((c) => name(c.id)))} wrote to you`, bLineOnly: true });
+  }
   const ask = now?.asksIn[0];
   const notice = useNotice(now ? aFeed : null, now?.sMe ?? "", !bTimer || race !== null || ask !== undefined, bMenu, isBusy);
 
@@ -257,7 +267,7 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
       {elSlot &&
         !bPanel &&
         createPortal(
-          <FriendsBar nOnline={now ? now.friends.filter((f) => f.bOnline).length : null} sKey={note.sKey} onOpen={openFriends}>
+          <FriendsBar nOnline={now ? now.friends.filter((f) => f.bOnline).length : null} nUnread={unreadCount(now?.chats ?? [])} sKey={note.sKey} onOpen={openFriends}>
             {note.content}
           </FriendsBar>,
           elSlot,

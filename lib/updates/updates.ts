@@ -65,6 +65,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
       { icon: "battle", area: "timer", sName: "Race a friend", sText: "Challenge one friend or all, fair with times against your own mean. In the friends' menu, under Start a race." },
       { icon: "chart", area: "timer", sName: "Compare with friends", sText: "Single, ao5, last month and official, per event or side by side. In the friends' menu, under Ranking." },
       { icon: "list", area: "timer", sName: "Last times of a friend", sText: "The last 12 times with the averages your friend chose. In the friends' menu, tap a friend who is solving." },
+      { icon: "bubble", area: "timer", sName: "Chats with friends", sText: "Write to one friend, just the two of you. In the friends' menu, under Chats." },
       { icon: "sliders", area: "timer", sName: "Choose what friends see", sText: "Share all sessions, one event or single ones. In the friends' menu, or in Settings under Friends." },
     ],
   },

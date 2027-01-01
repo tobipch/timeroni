@@ -57,6 +57,13 @@
       "when": 1798764736005,
       "tag": "0007_friends",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1798810803073,
+      "tag": "0008_friend_messages",
+      "breakpoints": true
     }
   ]
 }

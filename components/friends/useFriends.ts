@@ -65,7 +65,7 @@ export function useFriends(getDoing: () => Doing, bRunning: () => boolean) {
         nowRef.current = mergeFriends(bFresh && old ? { ...old, feed: [] } : old, state, Date.now());
         show();
       }
-      if (!pausedRef.current) setProblem(result.bOk || result.code === "invalid" || result.code === "full" ? null : result.code);
+      if (!pausedRef.current) setProblem(result.bOk || result.code === "invalid" || result.code === "full" || result.code === "gone" ? null : result.code);
       return result;
     },
     [show],

@@ -3,11 +3,11 @@ import { ChevronRightIcon, CloseIcon } from "@/components/Icons";
 import { Feed } from "@/components/tools/play/Feed";
 import { RunningTime, S_LINK } from "@/components/tools/play/parts";
 import type { Ask, Friend } from "@/lib/friends/protocol";
-import { agoText, asksText, isHidden, M_KIND_NAME, onlineFriends } from "@/lib/friends/view";
+import { agoText, asksText, isHidden, M_KIND_NAME, onlineFriends, unreadCount } from "@/lib/friends/view";
 import { eventName, fairText, goalText } from "@/lib/play/texts";
 import { formatResult } from "@/lib/timer/time";
 import type { FriendsApi } from "./api";
-import { Bars } from "./parts";
+import { Badge, Bars } from "./parts";
 
 const S_TOP_BUTTON = "min-h-11 flex-1 rounded-xl bg-surface-2 px-3 text-[15px] font-semibold disabled:text-muted";
 
@@ -103,6 +103,7 @@ export function Menu({ api, sEntered }: { api: FriendsApi; sEntered: string | nu
   const aOnline = onlineFriends(now.friends);
   const bFriends = now.friends.length > 0;
   const ask = now.asksIn[0];
+  const nUnread = unreadCount(now.chats);
   const nLocal = now.nNow + now.nClockMs;
   const bPbsShown = now.prefs?.bPbs === true && !isHidden(now.prefs, nLocal);
   const sRequests = now.aRequests.length === 0 ? "" : `, ${now.aRequests.length} ${now.aRequests.length === 1 ? "request" : "requests"}`;
@@ -171,6 +172,10 @@ export function Menu({ api, sEntered }: { api: FriendsApi; sEntered: string | nu
       <div className="flex shrink-0 justify-between">
         <button type="button" className={`${S_LINK} disabled:text-muted`} disabled={!bFriends} onClick={() => open({ id: "ranking" })}>
           Ranking
+        </button>
+        <button type="button" className={`${S_LINK} inline-flex items-center gap-1.5 disabled:text-muted`} disabled={!bFriends} onClick={() => open({ id: "chats" })}>
+          Chats
+          {nUnread > 0 && <Badge n={nUnread} />}
         </button>
         <button type="button" className={S_LINK} onClick={() => open({ id: "all" })}>
           All friends{sRequests}

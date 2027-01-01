@@ -11,6 +11,16 @@ export const S_QUIET_BUTTON = "min-h-[50px] w-full rounded-[13px] bg-surface-2 p
 /** The button at the end of a row. */
 export const S_ROW_BUTTON = "min-h-11 shrink-0 rounded-xl px-4 text-[15px] font-semibold";
 
+/** How many messages are new. */
+export function Badge({ n }: { n: number }) {
+  return (
+    <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs font-bold text-white">
+      {n > 99 ? "99+" : n}
+      <span className="sr-only"> new</span>
+    </span>
+  );
+}
+
 /** The last times as bars, tall = slow; a PB is yellow, a DNF an outline. */
 export function Bars({ log }: { log: readonly PersonSolve[] }) {
   const aShown = log.slice(-10);

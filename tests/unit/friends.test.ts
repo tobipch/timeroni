@@ -4,7 +4,7 @@ import { friendNumbers } from "@/lib/friends/numbers";
 import { cleanDoing, OPEN_PREFS, type Ask, type Doing, type Friend, type FriendsState } from "@/lib/friends/protocol";
 import { isShared, N_SESSION_IDS_MAX, shareAll, shareNew, shareSessions, type Sharing } from "@/lib/friends/sharing";
 import { closeFriends, connectFriends, getFriendsView, getServerFriendsView, isTimerTaken, openFriends, rememberSignedIn, restorePanel, setFriendsSlot, setFriendsView, setTimerTaken, subscribeFriendsView, tellPbs, tellPhase, tellSolve, wasSignedIn } from "@/lib/friends/timerLink";
-import { agoText, askText, asksText, isHidden, lastEntry, mergeFriends, onlineFriends, pollMs, shortNames, shownFeed, stateText } from "@/lib/friends/view";
+import { agoText, askText, asksText, isHidden, lastEntry, mergeFriends, messageTime, onlineFriends, pollMs, shortNames, shownFeed, stateText, unreadCount } from "@/lib/friends/view";
 import { averagesAt, chosenAverages } from "@/lib/friends/times";
 import type { FeedEntry } from "@/lib/play/protocol";
 
@@ -124,6 +124,12 @@ describe("how friends look", () => {
     expect(stateText(friend("a", { bOnline: true, doing: doing({ room: { kind: "battle", code: "ABCD" } }) }), N_NOW)).toBe("In a Cube Battle");
   });
 
+  it("says when a message was written", () => {
+    const at = (nDay: number, nHour: number) => new Date(2027, 0, nDay, nHour, 5).getTime();
+    expect([at(10, 9), at(9, 23), at(3, 14)].map((n) => messageTime(n, at(10, 12)))).toEqual(["9:05", "Yesterday 23:05", "3 Jan, 14:05"]);
+    expect(unreadCount([{ id: "a", last: { n: 1, id: "m", bMine: false, text: "hi", at: 1 }, nUnread: 2 }, { id: "b", last: { n: 2, id: "n", bMine: true, text: "hi", at: 1 }, nUnread: 0 }])).toBe(2);
+  });
+
   it("says who was asked and what somebody asks", () => {
     expect(asksText([ask("Mia", { answer: "yes" }), ask("Tim"), ask("Jan", { answer: "no" })], (s) => s)).toBe("Mia is in, Tim asked, Jan not now");
     expect(asksText([ask("Mia", { answer: "yes" }), ask("Tim", { answer: "yes" })], (s) => s)).toBe("Mia and Tim are in");
@@ -134,7 +140,7 @@ describe("how friends look", () => {
 
 describe("the answers, one on top of the other", () => {
   const entry = (n: number, pid: string, patch: Partial<FeedEntry> = {}): { at: number; entry: FeedEntry } => ({ at: n * 1000, entry: { k: "re", n, pid, name: pid, id: `solve-${n}`, word: "Wow", ...patch } as FeedEntry });
-  const state = (patch: Partial<FriendsState> = {}): FriendsState => ({ nNow: 1000, sMe: "me", sCode: "abcdefghijkl", prefs: OPEN_PREFS, friends: [], aRequests: [], asked: [], asksIn: [], asksOut: [], feed: [], ...patch });
+  const state = (patch: Partial<FriendsState> = {}): FriendsState => ({ nNow: 1000, sMe: "me", sCode: "abcdefghijkl", prefs: OPEN_PREFS, friends: [], aRequests: [], asked: [], asksIn: [], asksOut: [], chats: [], feed: [], ...patch });
 
   it("goes on with the feed, takes nothing twice and tells who came online", () => {
     const first = mergeFriends(null, state({ friends: [friend("a")], feed: [entry(3, "a")], numbers: {} }), 1500);

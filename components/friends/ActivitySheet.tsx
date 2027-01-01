@@ -162,7 +162,7 @@ export function ActivitySheet({ api, sOwnName }: { api: FriendsApi; sOwnName: st
         <dd className="text-muted">{bHidden || !prefs.bNumbers ? "not in the ranking" : "in the ranking"}</dd>
       </dl>
       {bHidden ? (
-        <p className="mt-3 text-sm text-muted">You still see your friends and can play with them. They see only your name. In a race the others see your times of that race.</p>
+        <p className="mt-3 text-sm text-muted">You still see your friends, and can play with them and write to each other. They see only your name. In a race the others see your times of that race.</p>
       ) : (
         <>
           <p className={S_LABEL}>What friends see</p>
@@ -197,7 +197,7 @@ export function FirstChoice({ onPick }: { onPick: (prefs: FriendPrefs) => void }
       <h3 className="text-xl leading-tight font-bold">What may your friends see?</h3>
       <p className="mb-2 text-[15px] text-muted">Nothing is shared before you choose. You can change it at any time.</p>
       {option("Share my activity", "When you are online, your PBs and averages", OPEN_PREFS)}
-      {option("Keep it hidden", "Friends see your name and can challenge you", { ...OPEN_PREFS, hide: "on" })}
+      {option("Keep it hidden", "Friends see your name, can write to you and challenge you", { ...OPEN_PREFS, hide: "on" })}
       <p className="mt-2 text-sm text-muted">Only people you accept as friends. Never everyone.</p>
     </div>
   );

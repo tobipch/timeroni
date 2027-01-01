@@ -345,8 +345,11 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
     12 times of the last 3 hours, newest first, each with the first two averages (ao / mo / wo) of that person's own session list as they
     were after that solve (`lib/friends/times.ts`, worked out on their device: an ao100 needs more than 12 times). The comparison is
     folded at the end, open only when there are no times. Scrambles are no longer shown or sent.
-  - **No chat** (user decision 2027-01-01, "not yet"): text messages between friends and in their races were taken out again, on the
-    server too (they are in the commits before). One-tap reactions to a PB stay.
+  - **Chats** (`ChatSheets`, user request 2027-01-01): private, always between two friends; the open chat among all friends and the one in
+    races were taken out the same day (user decision). Under "Chats" in the menu or "Message" on a person. Table `friend_messages`
+    (migration 0008): 30 days, deleted with the friendship. Every poll brings the newest message and the unread count per friend
+    (`chats`); the sheet then reads the chat (`chat`, which marks it as read). A message that did not go out stays in the field. The
+    line only says who wrote, never what; until it is read the pill has a red dot. Hidden activity does not stop chats.
   - **Friends settings** (`ActivitySheet`): "Settings" at the top of the menu, or the Friends row in the Settings tab (user request
     2027-01-01: the eye with "Visible" was not recognised as the way in). Hidden people see a line in the menu that says so.
     Nothing is shared before the first choice. Visible, hidden today or hidden; single switches (online, what is

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray, lt, ne, or, sql } from "drizzle-orm";
-import { N_FRIENDS_MAX, type Ask, type AskKind, type Doing, type Friend, type FriendPrefs, type FriendsError, type FriendsFeed, type FriendsParsed, type FriendsState, type Numbers, type RaceRules } from "@/lib/friends/protocol";
+import { and, asc, desc, eq, gt, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
+import { N_FRIENDS_MAX, type Ask, type AskKind, type Chat, type ChatMessage, type Doing, type Friend, type FriendPrefs, type FriendsError, type FriendsFeed, type FriendsParsed, type FriendsState, type Numbers, type RaceRules } from "@/lib/friends/protocol";
 import type { FeedEntry } from "@/lib/play/protocol";
 import { getEvent } from "@/lib/scramble/events";
 import * as schema from "@/lib/server/db/schema";
@@ -19,16 +19,20 @@ const N_SEEN_WRITE_MS = 20_000;
 /** A challenge or invitation stays open this long. */
 export const N_ASK_KEEP_MS = 10 * 60_000;
 export const N_FEED_KEEP_MS = 30 * 86_400_000;
+export const N_CHAT_KEEP_MS = 30 * 86_400_000;
+/** Messages of a chat that are shown. */
+const N_CHAT_MAX = 200;
 const N_FEED_FIRST = 60;
 const N_FEED_MAX = 300;
 /** Requests per minute and account: a poll every few seconds, and two per solve. */
 export const N_FRIENDS_RATE_MAX = 150;
 export const N_ASK_RATE_MAX = 15;
+export const N_SAY_RATE_MAX = 30;
 /** Friendship requests and looks at a link per hour: nobody tries out WCA IDs or codes. */
 export const N_ADD_RATE_MAX = 40;
 const N_HOUR_MS = 3_600_000;
 
-const { friends, friendStatus, friendFeed, friendAsks, users } = schema;
+const { friends, friendStatus, friendFeed, friendAsks, friendMessages, users } = schema;
 type Status = typeof friendStatus.$inferSelect;
 type Action<K extends FriendsParsed["action"]> = Extract<FriendsParsed, { action: K }>;
 type NewEntry = FeedEntry extends infer E ? (E extends FeedEntry ? Omit<E, "n" | "pid" | "name" | "id" | "k"> : never) : never;
@@ -42,6 +46,7 @@ export class FriendsRefused extends Error {
 export async function takeFriendsLimit(db: Db, sMe: string, sAction: FriendsParsed["action"], nNow: number): Promise<boolean> {
   if (!(await takeRateLimit(db, `fr:${sMe}`, nNow, N_FRIENDS_RATE_MAX))) return false;
   if (sAction === "ask") return takeRateLimit(db, `frask:${sMe}`, nNow, N_ASK_RATE_MAX);
+  if (sAction === "say") return takeRateLimit(db, `frsay:${sMe}`, nNow, N_SAY_RATE_MAX);
   if (sAction === "add" || sAction === "who") return takeRateLimit(db, `fradd:${sMe}`, nNow, N_ADD_RATE_MAX, N_HOUR_MS);
   return true;
 }
@@ -164,6 +169,56 @@ async function asksFor(db: Db, sMe: string, nNow: number): Promise<Pick<FriendsS
   };
 }
 
+const messageFor = (r: typeof friendMessages.$inferSelect, sMe: string): ChatMessage => ({ n: r.n, id: r.id, bMine: r.fromId === sMe, text: r.text, at: r.at });
+const between = (sA: string, sB: string) => or(and(eq(friendMessages.fromId, sA), eq(friendMessages.toId, sB)), and(eq(friendMessages.fromId, sB), eq(friendMessages.toId, sA)));
+
+/** The newest message with every friend, and what is not read yet. */
+async function chatsFor(db: Db, sMe: string, aFriends: readonly Row[], nNow: number): Promise<Chat[]> {
+  if (aFriends.length === 0) return [];
+  const other = sql<string>`if(${friendMessages.fromId} = ${sMe}, ${friendMessages.toId}, ${friendMessages.fromId})`;
+  const aSums = await db
+    .select({ id: other, n: sql<number>`max(${friendMessages.n})`, nUnread: sql<number>`sum(${friendMessages.toId} = ${sMe} and not ${friendMessages.bRead})` })
+    .from(friendMessages)
+    .where(and(or(eq(friendMessages.fromId, sMe), eq(friendMessages.toId, sMe)), gt(friendMessages.at, nNow - N_CHAT_KEEP_MS)))
+    .groupBy(other);
+  const aOf = aSums.filter((c) => aFriends.some((p) => p.id === c.id));
+  if (aOf.length === 0) return [];
+  const aLast = await db
+    .select()
+    .from(friendMessages)
+    .where(inArray(friendMessages.n, aOf.map((c) => Number(c.n))))
+    .orderBy(desc(friendMessages.n));
+  return aLast.map((r) => {
+    const last = messageFor(r, sMe);
+    const id = last.bMine ? r.toId : r.fromId;
+    return { id, last, nUnread: Number(aOf.find((c) => c.id === id)?.nUnread ?? 0) };
+  });
+}
+
+/** The chat of two friends; what the other one wrote is read now. */
+async function readChat(db: Db, sMe: string, sOther: string, nNow: number): Promise<ChatMessage[]> {
+  const aRows = await db
+    .select()
+    .from(friendMessages)
+    .where(and(between(sMe, sOther), gt(friendMessages.at, nNow - N_CHAT_KEEP_MS)))
+    .orderBy(desc(friendMessages.n))
+    .limit(N_CHAT_MAX);
+  const nLast = aRows[0]?.n;
+  // Only up to what is handed out: one that arrives meanwhile stays unread.
+  if (nLast !== undefined && aRows.some((r) => r.toId === sMe && !r.bRead))
+    await db.update(friendMessages).set({ bRead: true }).where(and(eq(friendMessages.fromId, sOther), eq(friendMessages.toId, sMe), lte(friendMessages.n, nLast)));
+  return aRows.reverse().map((r) => messageFor(r, sMe));
+}
+
+async function onSay(db: Db, sMe: string, { id, to, text }: Action<"say">, aFriends: readonly Row[], nNow: number): Promise<void> {
+  if (!aFriends.some((p) => p.id === to)) throw new FriendsRefused("gone");
+  await db.delete(friendMessages).where(lt(friendMessages.at, nNow - N_CHAT_KEEP_MS));
+  await db
+    .insert(friendMessages)
+    .values({ fromId: sMe, toId: to, at: nNow, id, text, bRead: false })
+    .onDuplicateKeyUpdate({ set: { id: sql`${friendMessages.id}` } });
+}
+
 async function addFeed(db: Db, sMe: string, sKind: FeedEntry["k"], sId: string, data: object, nNow: number): Promise<void> {
   await db.delete(friendFeed).where(lt(friendFeed.at, nNow - N_FEED_KEEP_MS));
   await db.insert(friendFeed).values({ userId: sMe, at: nNow, kind: sKind, id: sId, data });
@@ -253,6 +308,8 @@ async function act(db: Db, me: Status, request: FriendsParsed, aPeople: readonly
       if (isHidden(prefs, nNow) || !prefs?.bPbs || (await newestOf(db, sMe, request.id, ["win"]))) return;
       return addFeed(db, sMe, "win", request.id, { text: `won a race in ${getEvent(request.event).name}, ${request.nPeople} people` }, nNow);
     }
+    case "say":
+      return onSay(db, sMe, request, aFriends, nNow);
     case "react": {
       const aOf = aFriends.map((p) => p.id);
       if (aOf.length === 0) return;
@@ -271,6 +328,7 @@ async function act(db: Db, me: Status, request: FriendsParsed, aPeople: readonly
     }
     case "remove":
       await db.delete(friends).where(pair(sMe, request.id));
+      await db.delete(friendMessages).where(between(sMe, request.id));
       await db.delete(friendAsks).where(or(and(eq(friendAsks.fromId, sMe), eq(friendAsks.toId, request.id)), and(eq(friendAsks.fromId, request.id), eq(friendAsks.toId, sMe))));
       return;
     case "blind":
@@ -296,6 +354,8 @@ export async function handleFriends(db: Db, sMe: string, request: FriendsParsed,
     if (["add", "accept", "remove", "blind"].includes(request.action)) aPeople = await friendRows(db, sMe);
   }
   const aFriends = aPeople.filter(isFriend);
+  const sChat = request.action === "chat" ? request.id : request.action === "say" ? request.to : null;
+  const messages = sChat !== null && aFriends.some((p) => p.id === sChat) ? await readChat(db, sMe, sChat, nNow) : undefined;
   const stranger = ({ id, name }: Row) => ({ id, name });
   const state: FriendsState = {
     nNow,
@@ -306,6 +366,8 @@ export async function handleFriends(db: Db, sMe: string, request: FriendsParsed,
     aRequests: aPeople.filter((p) => p.theirs && !p.mine).map(stranger),
     asked: aPeople.filter((p) => p.mine && !p.theirs).map(stranger),
     ...(await asksFor(db, sMe, nNow)),
+    chats: await chatsFor(db, sMe, aFriends, nNow),
+    ...(messages ? { messages } : {}),
     feed: await feedFor(db, sMe, aFriends, request.nSince, nNow),
   };
   if (request.action === "ranking") {

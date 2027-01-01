@@ -7,7 +7,7 @@ import { ensureUser } from "@/lib/server/sync";
 
 export const dynamic = "force-dynamic";
 
-const M_STATUS: Record<FriendsError, number> = { unavailable: 503, signin: 401, rate: 429, invalid: 400, full: 409, server: 500 };
+const M_STATUS: Record<FriendsError, number> = { unavailable: 503, signin: 401, rate: 429, invalid: 400, full: 409, gone: 409, server: 500 };
 const refuse = (error: FriendsError): Response => Response.json({ error }, { status: M_STATUS[error], headers: { "Cache-Control": "no-store" } });
 
 /** Friends: signed-in WCA accounts only (lib/server/friends.ts). */

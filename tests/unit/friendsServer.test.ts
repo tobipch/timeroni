@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { friendsRequestSchema, N_FRIENDS_MAX, OPEN_PREFS, type Doing, type FriendPrefs, type FriendsRequest, type FriendsState, type Numbers } from "@/lib/friends/protocol";
 import * as schema from "@/lib/server/db/schema";
-import { FriendsRefused, handleFriends, N_ADD_RATE_MAX, N_ASK_KEEP_MS, N_FEED_KEEP_MS, N_FRIENDS_RATE_MAX, N_ONLINE_MS, N_ASK_RATE_MAX, takeFriendsLimit } from "@/lib/server/friends";
+import { FriendsRefused, handleFriends, N_ADD_RATE_MAX, N_ASK_KEEP_MS, N_CHAT_KEEP_MS, N_FEED_KEEP_MS, N_FRIENDS_RATE_MAX, N_ONLINE_MS, N_ASK_RATE_MAX, N_SAY_RATE_MAX, takeFriendsLimit } from "@/lib/server/friends";
 import { N_RUNNING_MAX_MS } from "@/lib/server/playGame";
 import { ensureUser, type Db } from "@/lib/server/sync";
 import { testDb } from "./testDb";
@@ -202,6 +202,47 @@ describe("the feed", () => {
   });
 });
 
+describe("chats", () => {
+  const say = (to: P, id: string, text: string): FriendsRequest => ({ action: "say", id, to: to.id, text });
+
+  it("reach only the other one, unread until opened, each message once", async () => {
+    const [a, b] = await pair();
+    const c = await person("Cleo");
+    await send(c, { action: "add", code: (await poll(a)).sCode });
+    await send(c, { action: "add", code: (await poll(b)).sCode });
+    for (let i = 0; i < 2; i++) await send(a, say(b, "chat-00001", "  hi \n Ben \u{1F44D} "));
+    let s = await send(a, say(b, "chat-00002", "race?"), N0 + 5);
+    expect(s.messages).toMatchObject([{ bMine: true, text: "hi Ben \u{1F44D}", at: N0 }, { bMine: true, text: "race?" }]);
+    expect(s.chats).toMatchObject([{ id: b.id, last: { text: "race?", bMine: true }, nUnread: 0 }]);
+    s = await poll(b, N0 + 5);
+    expect(s.messages).toBeUndefined();
+    expect(s.chats).toMatchObject([{ id: a.id, last: { text: "race?", bMine: false }, nUnread: 2 }]);
+    // Nobody else gets anything of it, in no way.
+    s = await send(c, { action: "chat", id: a.id });
+    expect([s.chats, s.messages, s.feed]).toEqual([[], [], []]);
+    s = await send(b, { action: "chat", id: a.id });
+    expect(s.messages?.map((m) => m.bMine)).toEqual([false, false]);
+    expect(s.chats[0]?.nUnread).toBe(0);
+    await send(c, say(b, "chat-00001", "me too"), N0 + 6);
+    expect((await poll(b, N0 + 6)).chats.map((x) => [x.id, x.nUnread])).toEqual([[c.id, 1], [a.id, 0]]);
+  });
+
+  it("also while hidden; not to strangers; gone with the friendship and after 30 days", async () => {
+    const [a, b] = await pair();
+    const d = await person("Dan");
+    await share(a, { hide: "on" });
+    await send(a, { action: "blind", id: b.id, bOn: true });
+    await send(a, say(b, "chat-hidden-1", "hi"));
+    expect((await poll(b)).chats).toHaveLength(1);
+    await expect(send(d, say(a, "chat-strange-1", "hi"))).rejects.toMatchObject({ code: "gone" });
+    expect((await send(d, { action: "chat", id: a.id })).messages).toBeUndefined();
+    expect((await poll(b, N0 + N_CHAT_KEEP_MS)).chats).toEqual([]);
+    await send(b, { action: "remove", id: a.id });
+    expect(await db.select().from(schema.friendMessages).where(eq(schema.friendMessages.toId, b.id))).toEqual([]);
+    await expect(send(a, say(b, "chat-hidden-2", "hi"))).rejects.toMatchObject({ code: "gone" });
+  });
+});
+
 describe("asking", () => {
   const race = { event: "333", n: 3, fair: "month" } as const;
 
@@ -239,13 +280,14 @@ describe("asking", () => {
   });
 
   it("limits per minute and hour", async () => {
-    const until = async (sAction: "poll" | "ask" | "add", nStepMs: number) => {
+    const until = async (sAction: "poll" | "ask" | "say" | "add", nStepMs: number) => {
       const sMe = `limit-${sAction}`;
       let n = 0;
       while (await takeFriendsLimit(db, sMe, sAction, N0 - (N0 % 3_600_000) + n * nStepMs)) n++;
       return n;
     };
     expect(await until("poll", 1)).toBe(N_FRIENDS_RATE_MAX);
+    expect(await until("say", 1)).toBe(N_SAY_RATE_MAX);
     expect(await until("ask", 1)).toBe(N_ASK_RATE_MAX);
     expect(await until("add", 1000)).toBe(N_ADD_RATE_MAX);
   });
@@ -253,7 +295,7 @@ describe("asking", () => {
   it("requests are checked", () => {
     const isOk = (raw: unknown) => friendsRequestSchema.safeParse(raw).success;
     expect(isOk({ action: "add", wcaId: "nobody" })).toBe(false);
-    expect(isOk({ action: "say", id: "say-000001", text: "hi" })).toBe(false);
+    expect(isOk({ action: "say", id: "say-000001", to: "u1", text: " \n " })).toBe(false);
     expect(isOk({ action: "ask", to: [], kind: "race", code: "ABCD" })).toBe(false);
     expect(isOk({ action: "numbers", numbers: { ...numbers, aWeek: [1] } })).toBe(false);
   });

@@ -161,15 +161,20 @@ export function PersonSheet({ sId, api }: { sId: string; api: FriendsApi }) {
             </span>
           )}
         </p>
-        {room && room.kind !== "race" ? (
-          <button type="button" className={S_ACTION} aria-label={`Join the ${M_KIND_NAME[room.kind]}`} onClick={() => room.kind !== "race" && api.goTo(room.kind, room.code)}>
-            Join
+        <div className="flex shrink-0 gap-2">
+          <button type="button" className="min-h-11 rounded-xl bg-surface-2 px-4 text-[15px] font-semibold" aria-label={`Message ${sName}`} onClick={() => api.open({ id: "chat", sId })}>
+            Message
           </button>
-        ) : (
-          <button type="button" className={S_ACTION} {...(bCanAsk ? { "aria-label": `Challenge ${sName}` } : {})} disabled={!bCanAsk} onClick={() => api.open({ id: "race", sId })}>
-            {friend.bAsks ? "Challenge" : "No challenges"}
-          </button>
-        )}
+          {room && room.kind !== "race" ? (
+            <button type="button" className={S_ACTION} aria-label={`Join the ${M_KIND_NAME[room.kind]}`} onClick={() => room.kind !== "race" && api.goTo(room.kind, room.code)}>
+              Join
+            </button>
+          ) : (
+            <button type="button" className={S_ACTION} {...(bCanAsk ? { "aria-label": `Challenge ${sName}` } : {})} disabled={!bCanAsk} onClick={() => api.open({ id: "race", sId })}>
+              {friend.bAsks ? "Challenge" : "No challenges"}
+            </button>
+          )}
+        </div>
       </div>
       {aPbs.length > 0 && (
         <ul className="mt-2 text-[15px]" aria-label="Newest PBs">
@@ -205,7 +210,7 @@ export function PersonSheet({ sId, api }: { sId: string; api: FriendsApi }) {
             api.back();
           }}
         >
-          {bAsked ? `Really remove ${sName}?` : "Remove"}
+          {bAsked ? now.chats.some((c) => c.id === sId) ? `Really remove ${sName} and the chat?` : `Really remove ${sName}?` : "Remove"}
         </button>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { OPEN_PREFS, type FriendsState } from "@/lib/friends/protocol";
+import { OPEN_PREFS, type ChatMessage, type FriendsState } from "@/lib/friends/protocol";
 import type { PgGame, PgMember, PgState } from "@/lib/play/protocol";
 import { consoleProblems, createSession, openTimer } from "./helpers";
 
@@ -56,6 +56,7 @@ function game(patch: Partial<PgGame> = {}): PgGame {
 
 const N_MIN = 60_000;
 const M_NUMBERS = { single: 8120, ao5: 9870, month: 10_430, official: 10_120 };
+const message = (n: number, bMine: boolean, text: string): ChatMessage => ({ n, id: `message-${n}`, bMine, text, at: Date.now() - (5 - n) * 9 * N_MIN });
 /** Eight people online, two away, one who keeps it private, a request. */
 function friends(patch: Partial<FriendsState> = {}): FriendsState {
   const nNow = Date.now();
@@ -76,6 +77,11 @@ function friends(patch: Partial<FriendsState> = {}): FriendsState {
     asked: [],
     asksIn: [],
     asksOut: [],
+    chats: [
+      { id: "person-3", last: message(4, false, "see you on Saturday in Zurich, I bring the 7x7"), nUnread: 2 },
+      { id: "person-4", last: message(2, true, "ok"), nUnread: 0 },
+    ],
+    messages: [message(1, false, "are you going to the competition on Saturday?"), message(2, true, "yes! my first one with 7x7"), message(3, false, "https://example.com/" + "long".repeat(30)), message(4, false, "see you on Saturday in Zurich, I bring the 7x7")],
     feed: [
       entry(1, 2, { k: "win", id: "game-000", text: "won a race in OH, 2 people" }),
       entry(2, 3, { k: "pb", id: "pb-000001", event: "333", pbs: [{ kind: "single", ms: 9120, before: 9870 }] }),
@@ -254,6 +260,15 @@ for (const colorScheme of ["dark", "light"] as const) {
     await check("add");
     await back("Add a friend");
     await back("All friends");
+    await page.getByRole("button", { name: /^Chats/ }).click();
+    await expect(page.getByTestId("friends-chats").getByRole("button")).toHaveCount(10);
+    await check("chats");
+    await page.getByTestId("friends-chats").getByRole("button", { name: /^Mia/ }).click();
+    await expect(page.getByTestId("friends-chat").getByRole("listitem")).toHaveCount(4);
+    expect((await overflow(page, "friends-chat")).nWide).toBe(0);
+    await check("chat");
+    await back("Mia Muster");
+    await back("Chats");
     await page.getByRole("button", { name: "Ranking" }).click();
     await expect(page.getByTestId("friends-ranking").getByRole("listitem")).not.toHaveCount(1);
     await check("ranking");

@@ -443,7 +443,8 @@ export function SettingsScreen() {
                   <li>
                     Friends is only for people signed in with WCA. Nothing is shared before you choose. Then only people you accepted see
                     what you allow: when you are online, your event, newest times and scramble, PBs, bests per event and the number of solves per day.
-                    PBs are deleted after 30 days. You can hide everything, from one friend or from all, at any time.
+                    PBs are deleted after 30 days. A chat is shown only to the two friends; its messages are stored on the server (not end-to-end
+                    encrypted) and deleted after 30 days, or when one removes the other. You can hide everything, from one friend or from all, at any time.
                   </li>
                   <li>
                     To stop abuse, the server counts requests to rooms, record crowns, speed numbers and problem counts per IP address. Only a hash of the address is

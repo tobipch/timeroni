@@ -1,6 +1,6 @@
 import type { FeedEntry } from "@/lib/play/protocol";
 import { eventName, goalText, listNames } from "@/lib/play/texts";
-import type { Ask, AskKind, Friend, FriendPrefs, FriendsState } from "./protocol";
+import type { Ask, AskKind, Chat, Friend, FriendPrefs, FriendsState } from "./protocol";
 
 /* What the friends look like on the screen: short names, the order of the list, texts. Pure. */
 
@@ -23,6 +23,8 @@ export const onlineFriends = (aFriends: readonly Friend[]): Friend[] => {
   return [...aOn.filter(isWaiting), ...aOn.filter((f) => !isWaiting(f))];
 };
 
+export const unreadCount = (aChats: readonly Chat[]): number => aChats.reduce((n, c) => n + c.nUnread, 0);
+
 const N_MIN = 60_000;
 const N_DAY = 1440;
 /** "now", "25 min ago", "3 h ago", "yesterday", "4 days ago" */
@@ -41,6 +43,15 @@ export function stateText(f: Friend, nNow: number): string {
   const room = f.doing?.room;
   if (room) return room.kind === "race" ? "In a race" : `In a ${M_KIND_NAME[room.kind]}`;
   return f.doing?.event ? `Online, ${eventName(f.doing.event)}` : "Online";
+}
+
+/** "14:05", "Yesterday 14:05", "3 Jan, 14:05" (local time) */
+export function messageTime(nAt: number, nNow: number): string {
+  const d = new Date(nAt);
+  const sTime = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const today = new Date(nNow);
+  const nDays = Math.round((new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / (N_DAY * N_MIN));
+  return nDays <= 0 ? sTime : nDays === 1 ? `Yesterday ${sTime}` : `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, ${sTime}`;
 }
 
 /** "Mia is in, Tim asked, Jan not now" */
