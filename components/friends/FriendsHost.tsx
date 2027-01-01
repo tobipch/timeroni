@@ -17,7 +17,6 @@ import { playProblem } from "@/lib/play/texts";
 import { N_NAME_MAX } from "@/lib/prestige/protocol";
 import type { RoomProblem } from "@/lib/rooms/client";
 import type { EventId } from "@/lib/scramble/events";
-import { requestRedo } from "@/lib/scramble/redo";
 import { usePrecision } from "@/lib/settings/settings";
 import { getAccount, getServerAccount, subscribeAccount } from "@/lib/sync/client";
 import type { TimerPhase } from "@/lib/timer/machine";
@@ -73,7 +72,7 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
   const ownRoom: FriendRoom | null = race ? { kind: "race", code: race.state.code } : room;
   const friends = useFriends(
     () => ({ ...timer.doing(), room: ownRoom }),
-    () => phaseRef.current === "running" && timer.doing().event !== null,
+    () => phaseRef.current === "running" && event !== null && !bPrivate,
   );
   const { now, request, send, setPaused, setWatching, tellNow } = friends;
   const [nPbs, setPbs] = useState(0);
@@ -211,11 +210,6 @@ export function FriendsHost({ sLink, onLinkDone }: { sLink: string | null; onLin
     back: () => (sLink ? onLinkDone() : bSettings ? closeSettings() : setPages((a) => a.slice(0, -1))),
     openMenu: openFriends,
     setPrefs: friends.setPrefs,
-    tryScramble: (sScramble) => {
-      if (!session) return;
-      requestRedo(session.id, sScramble);
-      closeAll();
-    },
     race: (options) => void startRace({ options }),
     invite: async (kind, sId, base) => {
       const first = now.asksOut.find((a) => a.kind === kind && a.code !== sEntered);

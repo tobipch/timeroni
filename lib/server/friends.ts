@@ -61,7 +61,7 @@ async function statusOf(db: Db, sMe: string, nNow: number): Promise<Status> {
   return made as Status;
 }
 
-const NOTHING: Doing = { event: null, best: null, log: [], scramble: null, room: null };
+const NOTHING: Doing = { event: null, best: null, log: [], aStats: [], scramble: null, room: null };
 
 /** Keeps what the device says, as far as the person shares it. */
 async function keep(db: Db, before: Status, request: FriendsParsed, nNow: number): Promise<Status> {

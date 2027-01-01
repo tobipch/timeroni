@@ -68,7 +68,7 @@ function friends(patch: Partial<FriendsState> = {}): FriendsState {
     sCode: "abcdefghijkl",
     prefs: OPEN_PREFS,
     friends: [
-      ...aPeople.map((m, i) => ({ ...away, id: m.pid, name: m.name.includes(" ") ? m.name : `${m.name} Muster`, bOnline: true, nSeenAt: nNow, nStartedAt: m.nStartedAt, doing: { event: m.event as "333" | null, best: m.best, log: m.log, scramble: m.sScramble, room: i === 4 ? { kind: "royale" as const, code: "KXRT" } : i === 5 ? { kind: "race" as const, code: "RUFF" } : null } })),
+      ...aPeople.map((m, i) => ({ ...away, id: m.pid, name: m.name.includes(" ") ? m.name : `${m.name} Muster`, bOnline: true, nSeenAt: nNow, nStartedAt: m.nStartedAt, doing: { event: m.event as "333" | null, best: m.best, log: m.log.map((s, k) => ({ ...s, aAvg: [k < 4 ? null : s.ms + 312.4, k === 10 ? "dnf" as const : null] })), aStats: ["ao5", "ao12"], scramble: null, room: i === 4 ? { kind: "royale" as const, code: "KXRT" } : i === 5 ? { kind: "race" as const, code: "RUFF" } : null } })),
       { ...away, id: "person-20", name: "Lea Koch", nSeenAt: nNow - 200 * N_MIN },
       { ...away, id: "person-21", name: "Nils Frei", bHidden: true, nSeenAt: null },
     ],
@@ -263,8 +263,15 @@ for (const colorScheme of ["dark", "light"] as const) {
     await check("activity");
     await back("Friends settings");
     await page.getByTestId("friends-online").getByRole("button", { name: /^Christoph/ }).click();
-    await expect(page.getByTestId("friends-person").getByRole("table")).toBeVisible();
+    const elPerson = page.getByTestId("friends-person");
+    await expect(elPerson.getByTestId("friends-times").getByRole("columnheader")).toHaveText(["Time", "AO5", "AO12"]);
+    // Newest first, with the averages after that solve.
+    await expect(elPerson.getByTestId("friends-times").getByRole("row").nth(1)).toHaveText("15.51015.822DNF");
+    await expect(elPerson.getByRole("table")).toHaveCount(1);
     await check("person");
+    await elPerson.getByText("Christoph and you").click();
+    await expect(elPerson.getByRole("table")).toHaveCount(2);
+    await check("person-compare");
     await page.getByRole("button", { name: "Challenge Christoph" }).click();
     await check("race");
     await back("Start a race");

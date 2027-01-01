@@ -5,6 +5,7 @@ import { cleanDoing, OPEN_PREFS, type Ask, type Doing, type Friend, type Friends
 import { isShared, N_SESSION_IDS_MAX, shareAll, shareNew, shareSessions, type Sharing } from "@/lib/friends/sharing";
 import { closeFriends, connectFriends, getFriendsView, getServerFriendsView, isTimerTaken, openFriends, rememberSignedIn, restorePanel, setFriendsSlot, setFriendsView, setTimerTaken, subscribeFriendsView, tellPbs, tellPhase, tellSolve, wasSignedIn } from "@/lib/friends/timerLink";
 import { agoText, askText, asksText, isHidden, lastEntry, mergeFriends, onlineFriends, pollMs, shortNames, shownFeed, stateText } from "@/lib/friends/view";
+import { averagesAt, chosenAverages } from "@/lib/friends/times";
 import type { FeedEntry } from "@/lib/play/protocol";
 
 const N_NOW = Date.UTC(2027, 0, 10, 12);
@@ -12,7 +13,7 @@ const N_DAY = 86_400_000;
 const solve = (i: number, timeMs: number, patch: Partial<Solve> = {}): Solve => ({ id: `solve-${i}`, sessionId: "a", timeMs, penalty: "none", scramble: "R U", event: "333", createdAt: N_NOW - 3_600_000 + i * 1000, updatedAt: 1, deleted: false, ...patch });
 const session = (id: string, patch: Partial<Session> = {}): Session => ({ id, name: id, event: "333", type: "standard", sortOrder: 0, createdAt: 1, updatedAt: 1, deleted: false, ...patch }) as Session;
 const friend = (id: string, patch: Partial<Friend> = {}): Friend => ({ id, name: `${id} Muster`, bHidden: false, bAsks: true, bBlind: false, bOnline: false, nSeenAt: null, doing: null, nStartedAt: null, ...patch });
-const doing = (patch: Partial<Doing> = {}): Doing => ({ event: "333", best: 9000, log: [], scramble: "R U", room: null, ...patch });
+const doing = (patch: Partial<Doing> = {}): Doing => ({ event: "333", best: 9000, log: [], aStats: [], scramble: null, room: null, ...patch });
 const ask = (id: string, patch: Partial<Ask> = {}): Ask => ({ id, name: id, kind: "royale", code: "ABCD", race: null, answer: "", at: 1, ...patch });
 
 describe("numbers for the ranking", () => {
@@ -35,6 +36,22 @@ describe("numbers for the ranking", () => {
 
   it("shows official averages also without solves", () => {
     expect(friendNumbers([], [], { ...options, official: { "222": { average: 312 }, "444": {} } }).events).toEqual({ "222": { single: null, ao5: null, month: null, official: 3120 } });
+  });
+});
+
+describe("averages beside the times", () => {
+  it("takes the first two averages of the session's list", () => {
+    expect(chosenAverages(null)).toEqual(["ao5", "ao12"]);
+    expect(chosenAverages(session("a", { stats: ["best", "mo3", "mean", "ao50", "ao100"] }))).toEqual(["mo3", "ao50"]);
+    expect(chosenAverages(session("a", { event: "333bf" }))).toEqual(["ao5", "wo50"]);
+    expect(chosenAverages(session("a", { stats: ["mean"] }))).toEqual([]);
+  });
+
+  it("says them as they were after that solve", () => {
+    const aNewest = [solve(4, 10_000), solve(3, 11_000, { penalty: "dnf" }), solve(2, 12_000), solve(1, 13_000, { penalty: "plus2" }), solve(0, 14_000)];
+    expect(averagesAt(["ao3", "mo3"], aNewest, 0)).toEqual([12_000, "dnf"]);
+    expect(averagesAt(["ao3", "mo3"], aNewest, 2)).toEqual([14_000, (12_000 + 15_000 + 14_000) / 3]);
+    expect(averagesAt(["ao3", "mean"], aNewest, 3)).toEqual([null, null]);
   });
 });
 
@@ -71,8 +88,8 @@ describe("shared sessions", () => {
 
 describe("what is sent", () => {
   it("drops what the server would refuse and keeps the rest", () => {
-    const bad = doing({ best: -1, scramble: "<b>", log: [{ id: "solve-0001", ms: 9000, pen: "none", bPb: false }, { id: "x", ms: 1, pen: "none", bPb: false }], event: "333fm" as "333" });
-    expect(cleanDoing(bad)).toEqual({ event: null, best: null, scramble: null, room: null, log: [{ id: "solve-0001", ms: 9000, pen: "none", bPb: false }] });
+    const bad = doing({ best: -1, scramble: "<b>", log: [{ id: "solve-0001", ms: 9000, pen: "none", bPb: false, aAvg: [9100.5, "dnf"] }, { id: "x", ms: 1, pen: "none", bPb: false, aAvg: [] }], event: "333fm" as "333" });
+    expect(cleanDoing(bad)).toEqual({ event: null, best: null, aStats: [], scramble: null, room: null, log: [{ id: "solve-0001", ms: 9000, pen: "none", bPb: false, aAvg: [9100.5, "dnf"] }] });
     expect(cleanDoing(doing())).toEqual(doing());
   });
 });

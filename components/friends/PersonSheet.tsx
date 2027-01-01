@@ -1,23 +1,25 @@
 "use client";
 import { useEffect, useState } from "react";
+import { ChevronRightIcon } from "@/components/Icons";
 import { Segmented } from "@/components/tools/RoomParts";
-import { S_BIG_BUTTON, S_LINK } from "@/components/tools/play/parts";
-import { A_NUMBERS, OPEN_PREFS, type NumberKind, type Numbers } from "@/lib/friends/protocol";
+import { S_LINK } from "@/components/tools/play/parts";
+import { A_NUMBERS, OPEN_PREFS, type Doing, type NumberKind, type Numbers } from "@/lib/friends/protocol";
 import { agoText, M_KIND_NAME, stateText } from "@/lib/friends/view";
-import { resultMs } from "@/lib/play/game";
-import { eventName, pbText } from "@/lib/play/texts";
+import { pbText } from "@/lib/play/texts";
 import { DNF } from "@/lib/stats/average";
 import { shiftKey, dayKey, weekdayOf } from "@/lib/stats/daily";
-import { lastAverage } from "@/lib/stats/rolling";
+import { statLabel } from "@/lib/stats/customAverages";
+import { formatStat } from "@/lib/stats/format";
 import { A_TIMED_EVENTS } from "@/lib/scramble/events";
 import { getSettings } from "@/lib/settings/settings";
-import { formatAverageMs, formatMs, formatResult } from "@/lib/timer/time";
+import { formatAverageMs, formatMs, formatResult, type TimePrecision } from "@/lib/timer/time";
 import type { FriendsApi } from "./api";
 import { useOwnNumbers } from "./ownNumbers";
-import { S_LABEL, S_QUIET_BUTTON } from "./parts";
+import { S_LABEL } from "./parts";
 
 const M_NUMBER_NAME: Record<NumberKind, string> = { single: "Single", ao5: "ao5", month: "Month", official: "Official" };
 export const A_NUMBER_OPTIONS = A_NUMBERS.map((k) => [k, M_NUMBER_NAME[k]] as const);
+const S_ACTION = "min-h-11 shrink-0 rounded-xl bg-accent px-4 text-[15px] font-semibold text-white disabled:bg-surface-2 disabled:text-muted";
 const A_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** One number of one event. */
@@ -26,15 +28,19 @@ export function numberText(numbers: Numbers | null | undefined, sEvent: string, 
   return { nMs, sText: nMs === null ? "-" : kind === "single" ? formatMs(nMs, nDp) : formatAverageMs(nMs, nDp) };
 }
 
-/** Event by event, the faster one of the two stands out. */
-function Compare({ sName, theirs, api }: { sName: string; theirs: Numbers; api: FriendsApi }) {
+/** Event by event, the faster one of the two stands out; folded away while there are times to look at. */
+function Compare({ sName, theirs, api, bStartOpen }: { sName: string; theirs: Numbers; api: FriendsApi; bStartOpen: boolean }) {
   const [kind, setKind] = useState<NumberKind>("ao5");
+  const [bOpen, setOpen] = useState(bStartOpen);
   const mine = useOwnNumbers(api.now.prefs ?? OPEN_PREFS);
   const aEvents = A_TIMED_EVENTS.filter((e) => theirs.events[e.id as "333"]);
   if (aEvents.length === 0) return null;
   return (
-    <section aria-label={`${sName} and you`}>
-      <p className={S_LABEL}>{sName} and you</p>
+    <details className="group mt-4 border-y border-muted/20" open={bOpen} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold [&::-webkit-details-marker]:hidden">
+        {sName} and you
+        <ChevronRightIcon className="shrink-0 rotate-90 text-muted group-open:-rotate-90" />
+      </summary>
       <div className="flex">
         <Segmented sLabel="Compare" aOptions={A_NUMBER_OPTIONS} value={kind} onPick={setKind} sClassName="bg-surface-2 [&_button]:h-10" />
       </div>
@@ -65,7 +71,7 @@ function Compare({ sName, theirs, api }: { sName: string; theirs: Numbers; api: 
           })}
         </tbody>
       </table>
-    </section>
+    </details>
   );
 }
 
@@ -88,7 +94,45 @@ function Week({ aWeek, nNow }: { aWeek: readonly number[]; nNow: number }) {
   );
 }
 
-/** One friend: what they solve now, a challenge, their scramble, and how the two compare. */
+/** The last times, newest first, each with the averages this friend chose. */
+function Times({ sName, doing, nDp }: { sName: string; doing: Doing; nDp: TimePrecision }) {
+  return (
+    <table className="mt-3 w-full table-fixed text-right font-mono text-base leading-none tabular-nums [&_td]:border-t [&_td]:border-muted/20 [&_td]:py-1.5" aria-label={`Last times of ${sName}, newest first`} data-testid="friends-times">
+      <thead className="font-sans text-[13px] text-muted [&_th]:pb-1.5 [&_th]:font-medium">
+        <tr>
+          <th scope="col" className="text-left">
+            Time
+          </th>
+          {doing.aStats.map((sId) => (
+            <th key={sId} scope="col">
+              {statLabel(sId)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {[...doing.log].reverse().map((s) => (
+          <tr key={s.id}>
+            <td className={`text-left font-semibold ${s.bPb ? "text-pb-text" : ""}`}>
+              {formatResult(s.ms, s.pen, nDp)}
+              {s.bPb && <span className="sr-only"> PB</span>}
+            </td>
+            {doing.aStats.map((sId, i) => {
+              const avg = s.aAvg[i] ?? null;
+              return (
+                <td key={sId} className="text-muted">
+                  {formatStat(avg === "dnf" ? DNF : avg, nDp)}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** One friend: what they solve now, a challenge, their last times, and how the two compare. */
 export function PersonSheet({ sId, api }: { sId: string; api: FriendsApi }) {
   const { now, nDp, send } = api;
   const friend = now.friends.find((f) => f.id === sId);
@@ -101,74 +145,52 @@ export function PersonSheet({ sId, api }: { sId: string; api: FriendsApi }) {
   const sName = api.name(sId);
   const { doing } = friend;
   const room = doing?.room;
-  const aValues = doing?.log.map(resultMs) ?? [];
-  const last = doing?.log.at(-1);
-  const average = (n: number) => {
-    const nValue = lastAverage(aValues, n);
-    return nValue === null ? "-" : nValue === DNF ? "DNF" : formatAverageMs(nValue, nDp);
-  };
+  const bCanAsk = friend.bAsks && room?.kind !== "race";
+  const bTimes = doing?.event != null && doing.log.length > 0;
   const theirs = friend.bHidden ? undefined : now.numbers?.[sId];
   const aPbs = api.aFeed.filter((i) => i.k === "pb" && i.pid === sId).slice(-2).reverse();
   const nLocal = now.nNow + now.nClockMs;
   return (
     <div data-testid="friends-person">
-      <p className="-mt-2 mb-3 text-[15px] text-muted">{stateText(friend, now.nNow)}</p>
-      {doing?.event && last && (
-        <dl className="mb-3.5 grid grid-cols-3">
-          {(
-            [
-              ["PB", doing.best === null ? "-" : formatMs(doing.best, nDp)],
-              ["ao5 now", average(5)],
-              ["ao12 now", average(12)],
-            ] as const
-          ).map(([sLabel, sValue]) => (
-            <div key={sLabel} className="border-l border-muted/20 pl-3 first:border-l-0 first:pl-0">
-              <dt className="text-[13px] text-muted">{sLabel}</dt>
-              <dd className="font-mono text-[21px] font-semibold">{sValue}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {room && room.kind !== "race" ? (
-        <button type="button" className={S_BIG_BUTTON} onClick={() => room.kind !== "race" && api.goTo(room.kind, room.code)}>
-          Join the {M_KIND_NAME[room.kind]}
-        </button>
-      ) : (
-        <button type="button" className={S_BIG_BUTTON} disabled={!friend.bAsks || room?.kind === "race"} onClick={() => api.open({ id: "race", sId })}>
-          {!friend.bAsks ? `${sName} takes no challenges` : room ? `${sName} is in a race` : `Challenge ${sName}`}
-        </button>
+      <div className="-mt-2 flex items-center justify-between gap-3">
+        <p className="min-w-0 text-[15px] text-muted">
+          {stateText(friend, now.nNow)}
+          {bTimes && doing.best !== null && (
+            <span className="block">
+              PB <b className="font-mono text-[17px] font-semibold text-fg">{formatMs(doing.best, nDp)}</b>
+            </span>
+          )}
+        </p>
+        {room && room.kind !== "race" ? (
+          <button type="button" className={S_ACTION} aria-label={`Join the ${M_KIND_NAME[room.kind]}`} onClick={() => room.kind !== "race" && api.goTo(room.kind, room.code)}>
+            Join
+          </button>
+        ) : (
+          <button type="button" className={S_ACTION} {...(bCanAsk ? { "aria-label": `Challenge ${sName}` } : {})} disabled={!bCanAsk} onClick={() => api.open({ id: "race", sId })}>
+            {friend.bAsks ? "Challenge" : "No challenges"}
+          </button>
+        )}
+      </div>
+      {aPbs.length > 0 && (
+        <ul className="mt-2 text-[15px]" aria-label="Newest PBs">
+          {aPbs.map(
+            (i) =>
+              i.k === "pb" && (
+                <li key={i.id} className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate">
+                    {pbText(i.event, i.pbs)}
+                    <span className="text-muted">, {agoText(now.mAt.get(i.n) ?? now.nNow, now.nNow)}</span>
+                  </span>
+                  <b className="font-mono font-semibold text-pb-text">{formatMs(i.pbs[0]?.ms ?? 0, nDp)}</b>
+                </li>
+              ),
+          )}
+        </ul>
       )}
       {friend.bHidden && <p className="mt-4 text-[15px] text-muted">{sName} keeps times, PBs and when they are online private. You can still play together. In a race you see the times of that race.</p>}
-      {last && doing?.scramble && doing.event && (
-        <section>
-          <p className={S_LABEL}>Scramble of the {formatResult(last.ms, last.pen, nDp)}</p>
-          <p className="max-h-40 overflow-y-auto rounded-xl bg-surface-2 p-3 font-mono text-[15px] whitespace-pre-line">{doing.scramble}</p>
-          <button type="button" className={`${S_QUIET_BUTTON} mt-2`} disabled={doing.event !== api.event} onClick={() => doing.scramble && api.tryScramble(doing.scramble)}>
-            {doing.event === api.event ? "Try this scramble" : `To try the scramble, open ${eventName(doing.event)}`}
-          </button>
-        </section>
-      )}
-      {theirs && <Compare sName={sName} theirs={theirs} api={api} />}
-      {aPbs.length > 0 && (
-        <section>
-          <p className={S_LABEL}>{aPbs.length === 1 ? "Newest PB" : "Newest PBs"}</p>
-          <ul className="border-y border-muted/20">
-            {aPbs.map(
-              (i) =>
-                i.k === "pb" && (
-                  <li key={i.id} className="flex items-baseline justify-between gap-3 border-t border-muted/20 py-2 first:border-t-0">
-                    <span>
-                      {pbText(i.event, i.pbs)}
-                      <small className="text-sm text-muted">, {agoText(now.mAt.get(i.n) ?? now.nNow, now.nNow)}</small>
-                    </span>
-                    <span className="font-mono text-[22px] font-bold text-pb-text">{formatMs(i.pbs[0]?.ms ?? 0, nDp)}</span>
-                  </li>
-                ),
-            )}
-          </ul>
-        </section>
-      )}
+      {bTimes && <Times sName={sName} doing={doing} nDp={nDp} />}
       {theirs && <Week aWeek={theirs.aWeek} nNow={nLocal} />}
+      {theirs && <Compare sName={sName} theirs={theirs} api={api} bStartOpen={!bTimes} />}
       <div className="mt-3 flex flex-wrap justify-between gap-x-4">
         <button type="button" className={S_LINK} onClick={() => send({ action: "blind", id: sId, bOn: !friend.bBlind })}>
           {friend.bBlind ? `Show ${sName} my activity` : `Hide my activity from ${sName}`}

@@ -124,8 +124,10 @@ test("friends see solves and PBs, write, hide, and race each other", async ({ br
   await typeOwn(a, "7.50");
   await expect(b.getByTestId("friends-online")).toContainText("7.50");
   await expect(b.getByTestId("play-feed")).not.toContainText("12.34");
-  await a.getByRole("textbox", { name: "Enter time" }).blur();
+  // The timer takes the key, the typing field does not.
+  await setSetting(a, "Timer Mode", "Timer");
   await a.keyboard.press("Backspace");
+  await expect(b.getByTestId("friends-online")).not.toContainText("7.50", { timeout: N_LONG });
   await expect(b.getByTestId("play-feed")).toContainText("12.34", { timeout: 45_000 });
   await expect(b.getByTestId("play-feed")).not.toContainText("7.50");
   await b.getByTestId("play-feed").getByRole("button", { name: "Wow" }).click();
@@ -135,13 +137,14 @@ test("friends see solves and PBs, write, hide, and race each other", async ({ br
   await expect(a.getByTestId("friends-note")).toContainText("Ben how did you do that", { timeout: N_LONG });
   await shot(a, "friends-message");
 
-  // Ben tries Anna's scramble.
+  // Ben looks at Anna: her times, newest first, with the averages of her session; the comparison is folded away.
   await b.getByTestId("friends-online").getByRole("button", { name: /Anna/ }).click();
-  await expect(b.getByTestId("friends-person")).toContainText("12.34");
+  const elTimes = b.getByTestId("friends-times");
+  await expect(elTimes.getByRole("columnheader")).toHaveText(["Time", "AO5", "AO12"]);
+  await expect(elTimes.getByRole("row").nth(1)).toHaveText(/^12\.340( PB)?14\.800-$/);
+  await expect(elTimes.getByRole("row").nth(6)).toHaveText(/^15\.000--$/);
   await shot(b, "friends-person");
-  const sScramble = (await b.getByTestId("friends-person").locator("section p").nth(1).textContent()) ?? "";
-  await b.getByRole("button", { name: "Try this scramble" }).click();
-  await expect(b.getByTestId("scramble")).toHaveText(sScramble);
+  await closeMenu(b);
 
   // Anna hides: Ben only sees her name, and she still sees him.
   await openMenu(a);

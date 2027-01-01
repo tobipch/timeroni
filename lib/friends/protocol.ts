@@ -12,7 +12,7 @@ import { codeSchema } from "@/lib/prestige/protocol";
 const A_ASK_KINDS = ["race", "royale", "battle", "prestige"] as const;
 export type AskKind = (typeof A_ASK_KINDS)[number];
 export const N_FRIENDS_MAX = 100;
-/** Times shown per person (the bars). */
+/** Times shown per person (the bars, the list of a person). */
 export const N_TIMES_MAX = 12;
 
 const intSchema = z.number().check(z.int());
@@ -43,14 +43,25 @@ export const OPEN_PREFS: FriendPrefs = { hide: "", nUntil: null, bOnline: true, 
 
 const roomSchema = z.object({ kind: kindSchema, code: codeSchema });
 export type FriendRoom = z.infer<typeof roomSchema>;
-const ownTimeSchema = z.object({ id: solveIdSchema, ms: timeSchema, pen: penaltySchema, bPb: z.boolean() });
+/** Averages shown beside each time. */
+export const N_STATS_MAX = 2;
+const ownTimeSchema = z.object({
+  id: solveIdSchema,
+  ms: timeSchema,
+  pen: penaltySchema,
+  bPb: z.boolean(),
+  /** The averages of aStats right after this solve; null = too few solves. Older versions of the app tell none. */
+  aAvg: z._default(z.array(z.nullable(z.union([z.number().check(z.gte(0), z.lte(3_600_000)), z.literal("dnf")]))).check(z.maxLength(N_STATS_MAX)), []),
+});
 const doingSchema = z.object({
   /** null = nothing with a time, or a private session. */
   event: z.nullable(eventSchema),
   best: z.nullable(timeSchema),
   /** Newest last. */
   log: z.array(ownTimeSchema).check(z.maxLength(N_TIMES_MAX)),
-  /** Scramble of the newest solve. */
+  /** The averages the person chose for the session ("ao5", "mo3", "wo50"). */
+  aStats: z._default(z.array(z.string().check(z.regex(/^(ao|mo|wo)\d{1,4}$/))).check(z.maxLength(N_STATS_MAX)), []),
+  /** No longer told or shown (user request 2027-01-01); older versions of the app still expect it. */
   scramble: z.nullable(scrambleSchema),
   /** A room friends can join. */
   room: z.nullable(roomSchema),
@@ -59,7 +70,7 @@ export type Doing = z.infer<typeof doingSchema>;
 /** Without what the server would refuse (a typed scramble, a time of hours): the rest still goes. */
 export function cleanDoing(doing: Doing): Doing {
   const clean = <T>(schema: z.ZodMiniType<T>, value: T | null): T | null => (schema.safeParse(value).success ? value : null);
-  return { event: clean(eventSchema, doing.event), best: clean(timeSchema, doing.best), log: doing.log.filter((s) => ownTimeSchema.safeParse(s).success).slice(-N_TIMES_MAX), scramble: clean(scrambleSchema, doing.scramble), room: doing.room };
+  return { event: clean(eventSchema, doing.event), best: clean(timeSchema, doing.best), aStats: doing.aStats, log: doing.log.filter((s) => ownTimeSchema.safeParse(s).success).slice(-N_TIMES_MAX), scramble: clean(scrambleSchema, doing.scramble), room: doing.room };
 }
 
 const numberSchema = z.nullable(z.number().check(z.int(), z.gte(0), z.lte(36_000_000)));

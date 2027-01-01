@@ -5,6 +5,7 @@ import { useData } from "@/lib/data/client";
 import type { Session, Solve } from "@/lib/db/schema";
 import type { HeldPb } from "@/lib/friends/heldPbs";
 import { N_TIMES_MAX, type Doing } from "@/lib/friends/protocol";
+import { averagesAt, chosenAverages } from "@/lib/friends/times";
 import type { PbClaim } from "@/lib/play/history";
 import { claimsOf, withOwnSolve, type OwnHistory } from "@/lib/play/ownSolves";
 import { isOfficialScramble } from "@/lib/records/records";
@@ -98,13 +99,15 @@ export function useTimerSolves(onPbs: (sId: string, event: EventId, pbs: PbClaim
     },
     doing: () => {
       const aNewest = event ? data.solves.filter((s) => s.event === event && !s.multi && s.createdAt > Date.now() - N_FRESH_MS).slice(0, N_TIMES_MAX) : [];
+      const aStats = event ? chosenAverages(session) : [];
       const mPbs = new Map(toldRef.current.map((t) => [t.id, t.sPbs !== "[]" && !isHeld(t.id)]));
       const own = toldRef.current.find((t) => t.sPbs !== "[]" && isHeld(t.id))?.before ?? ownRef.current;
       return {
         event,
         best: own?.event === event ? own.history.bests.single : null,
-        log: aNewest.map((s) => ({ id: s.id, ms: s.timeMs, pen: s.penalty, bPb: mPbs.get(s.id) ?? false })).reverse(),
-        scramble: aNewest[0]?.scramble || null,
+        log: aNewest.map((s) => ({ id: s.id, ms: s.timeMs, pen: s.penalty, bPb: mPbs.get(s.id) ?? false, aAvg: averagesAt(aStats, data.solves, data.solves.indexOf(s)) })).reverse(),
+        aStats,
+        scramble: null,
       };
     },
   };

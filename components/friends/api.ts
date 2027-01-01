@@ -36,8 +36,6 @@ export interface FriendsApi {
   back: () => void;
   openMenu: () => void;
   setPrefs: (prefs: FriendPrefs) => void;
-  /** Somebody's scramble on the own timer. */
-  tryScramble: (sScramble: string) => void;
   race: (options: RaceOptions) => void;
   /** One more person is asked into the room of this kind; the first one opens it. */
   invite: (kind: Exclude<AskKind, "race">, sId: string, base: Base | null) => Promise<void>;

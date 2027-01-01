@@ -332,8 +332,11 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
     during an attempt and the time never moves. The pill or a swipe up opens the menu, from 1024 px width as a column
     beside the timer that stays until it is closed (remembered on the device).
   - **Menu** (`Menu`, `Pages`): challenges and invitations (only answered here), who is online (last ten times as bars, tall =
-    slow; running timer or last time; "Join" when they wait in a room), PBs and messages of the last 30 days. Behind it: a person (values,
-    "Try this scramble", comparison, solves of the week), all friends, ranking, invite, race. Pictures: `docs/images/friends/`.
+    slow; running timer or last time; "Join" when they wait in a room), PBs and messages of the last 30 days. Behind it: a person, all friends, ranking, invite, race. Pictures: `docs/images/friends/`.
+  - **A person** (`PersonSheet`, user request 2027-01-01): compact: PB and "Challenge" in one line, newest PBs, then the last
+    12 times of the last 3 hours, newest first, each with the first two averages (ao / mo / wo) of that person's own session list as they
+    were after that solve (`lib/friends/times.ts`, worked out on their device: an ao100 needs more than 12 times). The comparison is
+    folded at the end, open only when there are no times. Scrambles are no longer shown or sent.
   - **Friends settings** (`ActivitySheet`): "Settings" at the top of the menu, or the Friends row in the Settings tab (user request
     2027-01-01: the eye with "Visible" was not recognised as the way in). Hidden people see a line in the menu that says so.
     Nothing is shared before the first choice. Visible, hidden today or hidden; single switches (online, what is
