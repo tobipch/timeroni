@@ -11,7 +11,7 @@
     "predev": "npm run vendor",
     "dev": "next dev",
     "prebuild": "npm run vendor",
-    "build": "node scripts/migrate.mjs && next build",
+    "build": "node scripts/migrate.mjs && next build && node scripts/page-data.mjs",
     "start": "next start",
     "lint": "eslint --max-warnings 0 .",
     "db:generate": "drizzle-kit generate",

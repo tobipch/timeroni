@@ -91,6 +91,10 @@ export interface FriendsNow extends Omit<FriendsState, "feed"> {
   mAt: ReadonlyMap<number, number>;
   /** This device's clock minus the server's. */
   nClockMs: number;
+  /** When an answer last brought something new (this device's clock). */
+  nChangedAt: number;
+  /** When the newest answer came (this device's clock). */
+  nAnsweredAt: number;
 }
 
 /** An answer on top of what is known: the feed goes on, and who came online since is told in it. */
@@ -110,14 +114,44 @@ export function mergeFriends(old: FriendsNow | null, next: FriendsState, nLocalN
       mAt.set(n, next.nNow);
     }
   }
-  return { ...next, feed: feed.slice(-N_FEED_MAX), mAt, nClockMs: nLocalNow - next.nNow, numbers: next.numbers ?? old?.numbers };
+  const bSame = old !== null && whatMoves(old) === whatMoves(next) && feed.length === old.feed.length;
+  return { ...next, feed: feed.slice(-N_FEED_MAX), mAt, nClockMs: nLocalNow - next.nNow, nChangedAt: bSame ? old.nChangedAt : nLocalNow, nAnsweredAt: nLocalNow, numbers: next.numbers ?? old?.numbers };
 }
+/** Everything of an answer that somebody would notice, besides the feed. */
+const whatMoves = ({ friends, asksIn, asksOut, chats, aRequests }: Omit<FriendsState, "feed">): string =>
+  JSON.stringify([friends.map((f) => [f.id, f.bOnline, f.doing, f.nStartedAt]), asksIn, asksOut, chats, aRequests]);
 /** Number of the newest entry the server knows. */
 export const lastEntry = (now: Pick<FriendsNow, "feed">): number => Math.floor(now.feed.at(-1)?.n ?? 0);
 
-/** Between two requests: quick while somebody is looked at or asked, rare without friends. */
-export function pollMs(now: FriendsNow | null, bWatching: boolean): number {
-  if (bWatching || (now && (now.asksOut.some((a) => a.answer === "") || now.asksIn.length > 0))) return 4000;
-  if (!now || now.friends.some((f) => f.bOnline)) return 15_000;
-  return now.friends.length > 0 ? 60_000 : 300_000;
+export type Watch = "" | "panel" | "menu";
+export interface PollNeeds {
+  /** The menu is open; "panel" = it only stands beside the timer on a wide screen, often for hours. */
+  watch: Watch;
+  /** The own timer runs: answers are not shown before its end. */
+  bRunning: boolean;
+  /** Since somebody last touched this page. */
+  nQuietMs: number;
+}
+/** So long without a touch nobody is looking. */
+export const N_QUIET_MS = 10 * 60_000;
+const N_AWAY_MS = 30 * 60_000;
+/** After something new more is likely to come; an unanswered question is awaited most at its beginning. */
+const N_LIVELY_MS = 60_000;
+
+/**
+ * Time between two requests. Every request counts for the hosting's free plan (docs/tools.md), so quick only while
+ * somebody looks at something that moves.
+ */
+export function pollMs(now: FriendsNow | null, { watch, bRunning, nQuietMs }: PollNeeds): number {
+  // Away for long: this person goes offline for the others, as with the app closed.
+  if (nQuietMs >= N_AWAY_MS) return 300_000;
+  if (!now) return 15_000;
+  const nRest = now.friends.length > 0 ? 60_000 : 300_000;
+  // Still online for the others (N_ONLINE_MS).
+  if (bRunning || nQuietMs >= N_QUIET_MS) return nRest;
+  const aOut = now.asksOut.filter((a) => a.answer === "");
+  if (aOut.length > 0 || now.asksIn.length > 0) return aOut.some((a) => now.nNow - a.at < N_LIVELY_MS) ? 4000 : 10_000;
+  const bOnline = now.friends.some((f) => f.bOnline);
+  if (watch) return now.nAnsweredAt - now.nChangedAt < N_LIVELY_MS ? (watch === "menu" ? 4000 : 8000) : bOnline ? 10_000 : 20_000;
+  return bOnline ? 20_000 : nRest;
 }

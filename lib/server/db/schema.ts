@@ -275,6 +275,8 @@ export const friendStatus = mysqlTable("friend_status", {
   /** Event, newest times, scramble, room. */
   now: json("now"),
   startedAt: bigint("started_at", { mode: "number" }),
+  /** When this person last looked at the friends' menu. */
+  watchAt: bigint("watch_at", { mode: "number" }),
   /** Bests per event and solves per day. */
   numbers: json("numbers"),
 });

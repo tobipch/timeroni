@@ -28,6 +28,8 @@ export function AccountCard() {
   // "Sync now" of the sync nudge opens /settings?highlight=sync: scroll here, ring the card, pulse the button.
   const [bHighlight, setHighlight] = useState(false);
   const elCard = useRef<HTMLElement>(null);
+  // "Synced" stands here: what still waits for company goes now.
+  useEffect(() => getSyncEngine().flush(), []);
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("highlight") !== "sync") return;
     // The query is only known in the browser (static page), so the highlight starts after hydration.

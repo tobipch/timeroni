@@ -47,6 +47,15 @@ export function retryDelay(nAttempt: number): number {
   return Math.min(300_000, 2000 * 2 ** Math.max(0, nAttempt - 1));
 }
 
+/** The first local change goes up after about 5 s (spec) ... */
+const N_CHANGE_DELAY_MS = 5000;
+/**
+ * ... and what follows within this time together: one request per solve would use up the hosting's free plan. The
+ * changes are safe on the device, and other devices only fetch them when they come to the front; the app going to the
+ * background sends them at once (`flush`).
+ */
+const N_BATCH_MS = 120_000;
+
 /** While a solve runs nothing is synced; check again after this. */
 const N_PAUSED_RETRY_MS = 2000;
 /** Another tab is syncing: look again later (it uploads this tab's changes too, the outbox is shared). */
@@ -65,6 +74,10 @@ export class SyncEngine {
   private nAttempt = 0;
   private cancelTimer: (() => void) | null = null;
   private nTimerAt = Number.POSITIVE_INFINITY;
+  /** The planned sync also fetches what is new; otherwise it only runs when there is something to send. */
+  private bPull = false;
+  /** When own changes were last sent. */
+  private nSentAt = Number.NEGATIVE_INFINITY;
   private bRunning = false;
   private bAgain = false;
   private listeners = new Set<() => void>();
@@ -90,9 +103,20 @@ export class SyncEngine {
     else this.request(0);
   }
 
+  /** Something changed on this device, or may have: sent soon, or together with what came shortly before. */
+  changed(): void {
+    this.request(Math.max(N_CHANGE_DELAY_MS, this.nSentAt + N_BATCH_MS - Date.now()), false);
+  }
+
+  /** Sends what is waiting now (the app goes to the background, the account is looked at). */
+  flush(): void {
+    this.request(0, false);
+  }
+
   /** Asks for a sync after nDelayMs (debounced: an earlier request keeps its earlier time). */
-  request(nDelayMs: number): void {
+  request(nDelayMs: number, bPull = true): void {
     if (this.sUserId === null) return;
+    this.bPull ||= bPull;
     const nAt = Date.now() + nDelayMs;
     if (nAt >= this.nTimerAt) return;
     this.clearTimer();
@@ -100,8 +124,19 @@ export class SyncEngine {
     this.cancelTimer = this.deps.schedule(() => {
       this.cancelTimer = null;
       this.nTimerAt = Number.POSITIVE_INFINITY;
-      void this.run();
+      const bAlways = this.bPull;
+      this.bPull = false;
+      void this.runIfNeeded(bAlways);
     }, nDelayMs);
+  }
+
+  private async runIfNeeded(bAlways: boolean): Promise<void> {
+    // Not readable: the sync finds out and reports it.
+    if (bAlways || (await this.isWaiting().catch(() => true))) await this.run();
+  }
+
+  private async isWaiting(): Promise<boolean> {
+    return this.deps.settings.dirtyRecord() !== null || (await this.deps.store.countOutbox()) > 0;
   }
 
   /** Runs one sync now (also used by tests); resolves when it is done. */
@@ -126,7 +161,7 @@ export class SyncEngine {
       const result = await this.deps.lock(() => this.syncRounds(sUserId));
       if (result === null) this.request(N_LOCKED_RETRY_MS);
       this.nAttempt = 0;
-      const bPending = (await this.deps.store.countOutbox()) > 0 || this.deps.settings.dirtyRecord() !== null;
+      const bPending = await this.isWaiting();
       this.setStatus(result === "full" ? "full" : bPending ? "pending" : "synced", null);
     } catch (error: unknown) {
       this.onFailure(error);
@@ -167,6 +202,7 @@ export class SyncEngine {
         this.request(N_PAUSED_RETRY_MS);
         return "done";
       }
+      if (aRecords.length > 0) this.nSentAt = Date.now();
       const setOver = new Set(response.aOverLimit ?? []);
       await store.clearOutbox(aItems.filter((item) => !setOver.has(item.sKey)));
       if (settingsRecord && !setOver.has(`settings:${settingsRecord.id}`)) settings.clearDirty(settingsRecord.updatedAt);

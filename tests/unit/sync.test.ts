@@ -456,6 +456,58 @@ describe("SyncEngine scheduling and settings", () => {
     unsubscribe();
   });
 
+  it("own changes go together, and only when there are some", async () => {
+    vi.useFakeTimers();
+    try {
+      let nWaiting = 0;
+      const item = { sKey: "solve:1", record: { kind: "solve", id: "1", updatedAt: 1, deleted: false, data: {} } } as unknown as import("@/lib/data/dataStore").OutboxItem;
+      const send = vi.fn(() => Promise.resolve(okResponse));
+      const store = fakeStore({
+        countOutbox: () => Promise.resolve(nWaiting),
+        readOutbox: () => Promise.resolve(nWaiting > 0 ? [item] : []),
+        clearOutbox: () => {
+          nWaiting = 0;
+          return Promise.resolve();
+        },
+      });
+      const engine = new SyncEngine({ store, settings: noSettings, send, lock: (fn) => fn(), schedule: (fn, nMs) => (((n) => () => clearTimeout(n))(setTimeout(fn, nMs))), isOnline: () => true });
+      engine.setUser("u1");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(send).toHaveBeenCalledTimes(1);
+      // The store only loaded something.
+      engine.changed();
+      await vi.advanceTimersByTimeAsync(300_000);
+      expect(send).toHaveBeenCalledTimes(1);
+      // A solve after a pause goes soon, the next ones together.
+      nWaiting = 1;
+      engine.changed();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(send).toHaveBeenCalledTimes(2);
+      nWaiting = 1;
+      engine.changed();
+      await vi.advanceTimersByTimeAsync(100_000);
+      expect(send).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(send).toHaveBeenCalledTimes(3);
+      // Into the background: at once; nothing waits: nothing is sent.
+      nWaiting = 1;
+      engine.changed();
+      engine.flush();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(send).toHaveBeenCalledTimes(4);
+      engine.flush();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(send).toHaveBeenCalledTimes(4);
+      // Back in front: always, for what other devices did; a change before does not hold it back.
+      engine.changed();
+      engine.request(0);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(send).toHaveBeenCalledTimes(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a request during a running sync runs once more afterwards", async () => {
     let release: () => void = () => undefined;
     const send = vi.fn(

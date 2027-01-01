@@ -1,9 +1,8 @@
 import { friendsRequestSchema, N_FRIENDS_BODY_MAX, type FriendsError } from "@/lib/friends/protocol";
-import { auth } from "@/lib/server/auth";
 import { getDb } from "@/lib/server/db/client";
 import { isDbPaused, isSyncConfigured } from "@/lib/server/env";
 import { FriendsRefused, handleFriends, takeFriendsLimit } from "@/lib/server/friends";
-import { ensureUser } from "@/lib/server/sync";
+import { ensureSessionUser, sessionUser } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
 
@@ -13,9 +12,9 @@ const refuse = (error: FriendsError): Response => Response.json({ error }, { sta
 /** Friends: signed-in WCA accounts only (lib/server/friends.ts). */
 export async function POST(request: Request): Promise<Response> {
   if (!isSyncConfigured() || isDbPaused()) return refuse("unavailable");
-  const session = await auth();
-  const user = session?.user as { id?: string; name?: string | null; image?: string | null; wcaId?: string | null } | undefined;
-  if (!user?.id) return refuse("signin");
+  const nNow = Date.now();
+  const user = await sessionUser(request, nNow);
+  if (!user) return refuse("signin");
   const sBody = await request.text();
   if (sBody.length > N_FRIENDS_BODY_MAX) return refuse("invalid");
   let raw: unknown;
@@ -29,9 +28,8 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return refuse("invalid");
   try {
     const db = getDb();
-    const nNow = Date.now();
     if (!(await takeFriendsLimit(db, user.id, parsed.data.action, nNow))) return refuse("rate");
-    await ensureUser(db, { id: user.id, wcaId: user.wcaId ?? null, name: user.name ?? "", avatarUrl: user.image ?? null }, nNow);
+    await ensureSessionUser(db, request, user, nNow);
     return Response.json(await handleFriends(db, user.id, parsed.data, nNow), { headers: { "Cache-Control": "no-store" } });
   } catch (cause: unknown) {
     if (cause instanceof FriendsRefused) return refuse(cause.code);

@@ -31,6 +31,9 @@ export interface SwClientDeps {
   onError: (sMessage: string) => void;
 }
 
+/** Between two looks for a new version: the app comes to the front many times a day. */
+export const N_UPDATE_CHECK_MS = 10 * 60_000;
+
 export class SwClient {
   private deps: SwClientDeps;
   private registration: RegistrationLike | null = null;
@@ -38,6 +41,7 @@ export class SwClient {
   private listeners = new Set<() => void>();
   private bReloadRequested = false;
   private bRegistered = false;
+  private nCheckedAt = 0;
 
   constructor(deps: SwClientDeps) {
     this.deps = deps;
@@ -61,6 +65,8 @@ export class SwClient {
     try {
       const registration = await container.register("/sw.js", { scope: "/", updateViaCache: "none" });
       this.registration = registration;
+      // Registering looks for a new version, too.
+      this.nCheckedAt = Date.now();
       if (registration.waiting && container.controller) this.setReady();
       registration.addEventListener("updatefound", () => this.watchInstalling(registration, registration.installing));
     } catch (error: unknown) {
@@ -68,9 +74,11 @@ export class SwClient {
     }
   }
 
-  /** Looks for a new version (called when the app becomes visible again). */
+  /** Looks for a new version (called when the app becomes visible again), at most every N_UPDATE_CHECK_MS. */
   checkForUpdate(): void {
-    this.registration?.update().catch((error: unknown) => {
+    if (!this.registration || Date.now() - this.nCheckedAt < N_UPDATE_CHECK_MS) return;
+    this.nCheckedAt = Date.now();
+    this.registration.update().catch((error: unknown) => {
       // Offline or server unreachable: expected, the next check will try again.
       console.info("Update check failed:", error instanceof Error ? error.message : error);
     });

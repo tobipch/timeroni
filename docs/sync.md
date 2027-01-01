@@ -178,3 +178,22 @@ conventions apply here too.
     on MariaDB, so never switch back without `back`.
   - After that: delete the Neon project with its Vercel variables and the two GitHub secrets, then remove
     `scripts/move-db.mjs`, the workflow, the `postgres` dev dependency and these notes. `SYNC_PAUSED` stays.
+
+## Requests and the free plan
+
+User request 2027-01-01: stay on Vercel's free plan (Hobby) as long as possible, with the friends, without taking anything away. Its limits
+per month: 1,000,000 CDN requests (every file counts), 1,000,000 function calls, 4 hours of processor time, 360 GB-hours of memory, 100 GB
+of transfer. Measured that day: 12,600 requests in 12 hours, of them 2,500 friends, 1,100 sync, 570 races, about 3,000 page data of app updates;
+a friends request took 22 ms of processor time, so that limit comes before the one on calls.
+
+- Friends: docs/tools.md "One poll for everything".
+- Rooms (`roomPollMs` in `components/tools/useRoom.ts`): 2 s, 1 s while only the others' results are missing (at most 30 s without news), 25 s during
+  an own attempt (then asked right after it), 5 s after 3 min and 30 s after 10 min without news or a touch; a touch asks at once.
+- Sync: the first change after a pause goes after 5 s, later ones together every 2 min (`N_BATCH_MS`), at once when the app goes to the
+  background or the account is looked at. Only when there is something to send; coming to the front always asks.
+- App update: the page data (RSC) of all pages comes in one file, `public/page-data.json` (`scripts/page-data.mjs`, written after the
+  build), instead of 64 requests per device and update; without the file the worker asks for the parts as before. A look for a new version
+  at most every 10 min.
+- Server: cookie check and account row are remembered for 5 min per instance (`lib/server/session.ts`), the friends' limit per minute is
+  counted in memory.
+- New features that ask the server regularly: no fixed short interval, nothing in a hidden page, slower when nobody is there (`lib/platform/lastInput.ts`).

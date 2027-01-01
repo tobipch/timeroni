@@ -120,7 +120,7 @@ lib/updates/          updates.ts (list of new features by day, Settings > Update
 lib/signals/          Problems of real visits: protocol.ts (Zod, counters, error areas and numbers), collect.ts (count in memory, send on page hide), known.ts (numbers in plain words)
 lib/feedback/         User feedback: protocol.ts (Zod wire format, limits), hint.ts (banner rules, device state), client.ts (send)
 lib/admin/            stats.ts (Zod model of the admin numbers, formatBytes)
-lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), prestige.ts (Prestige rooms),
+lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, users, rate limit), session.ts (who asks, remembered per instance), prestige.ts (Prestige rooms),
                       admin.ts (admin WCA IDs, touchLastSync, adminStats), signals.ts,
                       weekly.ts (Weekly Competition: attempts, checks, hidden ranking, admin list), weeklyScrambles.ts (scrambles made on the
                       server, cubing.js in Node), wca.ts (WCA API), battle.ts (Cube Battle rooms), friends.ts (friends, what each may see), play.ts (race and Battle royale rooms), playGame.ts (their referee), rooms.ts (shared room model: join, poll, leave, results,
@@ -129,14 +129,14 @@ lib/server/           auth.ts (Auth.js + WCA provider), sync.ts (handleSync, use
 lib/scramble/         events.ts, cubing.ts (runtime loader), scrambleQueue.ts (prefetch, pause, retry), scrambleStash.ts (shown and next scramble kept for the next start), reserve.ts (slow events of other sessions prepared), multiStash.ts (MultiBLD attempt), batch.ts (generator),
                       redo.ts ("Redo scramble" handoff to the timer), oldScrambles.ts (old scrambles that come back)
 lib/share/            solveImage.ts ("Share Solve" PNG card)
-lib/platform/         installTarget.ts (install case per device, banner snooze; pure) + install.ts (install event), haptics.ts (triggerHaptic), timeoutSignal.ts (request timeouts), slices.ts (long work in short parts), btTimer.ts (GAN timer over Web Bluetooth), stackmat.ts (Stackmat on the audio input; worklet in public/worklets/), smartCube.ts (GAN / MoYu smart cube connection + tracking store), wakeLock.ts, audio.ts (unlock, voice/beep), confetti.ts, ghostClicks.ts (a stop never clicks a control),
+lib/platform/         installTarget.ts (install case per device, banner snooze; pure) + install.ts (install event), haptics.ts (triggerHaptic), timeoutSignal.ts (request timeouts), slices.ts (long work in short parts), btTimer.ts (GAN timer over Web Bluetooth), stackmat.ts (Stackmat on the audio input; worklet in public/worklets/), smartCube.ts (GAN / MoYu smart cube connection + tracking store), wakeLock.ts, lastInput.ts (when somebody last touched the page: polls slow down), audio.ts (unlock, voice/beep), confetti.ts, ghostClicks.ts (a stop never clicks a control),
                       saveFiles.ts (share sheet on touch devices, downloads elsewhere)
 lib/pwa/              precache.ts (asset list + version hash), serviceWorkerSource.ts, swClient.ts (update flow),
                       shareTarget.ts (Android "Share to Timeroni" inbox)
 lib/settings/         schema.ts (Zod model, no React; server-safe), settings.ts (localStorage store, reset
                       groups, migrations), storageKey.ts, themeScript.ts (pre-paint appearance override),
                       gradient.ts (static / dynamic gradient)
-scripts/              build-cubing.mjs + cubing entry files (smartcube-entry.ts: GAN / MoYu libraries), migrate.mjs (database migrations), move-db.mjs (Neon <-> MariaDB copy + verify), tutorial-shots.mjs (tool tutorial screenshots), gen-algs/ (Alg
+scripts/              build-cubing.mjs + cubing entry files (smartcube-entry.ts: GAN / MoYu libraries), migrate.mjs (database migrations), page-data.mjs (page data for the service worker in one file, after the build), move-db.mjs (Neon <-> MariaDB copy + verify), tutorial-shots.mjs (tool tutorial screenshots), gen-algs/ (Alg
                       Trainer generator: search3.ts IDA*, gen.ts, write.ts, oll.ts, bld.ts)
 tests/unit/           Vitest (fake-indexeddb for the data layer; server tests on a real MariaDB via testDb.ts, TEST_DATABASE_URL)
 tests/e2e/            Playwright (helpers.ts dispatches synthetic PointerEvents; load.spec = 20k solves)
@@ -216,7 +216,7 @@ there (not here) in the same style. Add a new file and a row below for a new are
 | `docs/ui.md` | Settings, design system, themes, background image, motion, PWA / offline, CSP and the Times / Sessions tabs. |
 | `docs/tools.md` | The Tools list: Timer Only, Scramble Only / Generator, Calculator, Versus, Goals, Solver, Alg Trainer, Friends (on the timer), Battle royale, Cube Battle, Manchester Prestige, Weekly Competition. |
 | `docs/data-io.md` | Export formats, import, backup reminder. |
-| `docs/sync.md` | WCA sign-in, sync protocol and storage, sync nudge, admin page, user feedback. |
+| `docs/sync.md` | WCA sign-in, sync protocol and storage, few requests (free plan: read before adding anything that polls), sync nudge, admin page, user feedback. |
 | `docs/cubetime-parity.md` | CubeTime reference: what CubeTime does, and the accepted exceptions. |
 | `docs/device-checklist.md` | Real-device checks (update after phases 4 and 7). |
 

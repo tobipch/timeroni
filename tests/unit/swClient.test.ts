@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { SwClient } from "@/lib/pwa/swClient";
+import { N_UPDATE_CHECK_MS, SwClient } from "@/lib/pwa/swClient";
 
 class FakeWorker extends EventTarget {
   state = "installing";
@@ -152,7 +152,12 @@ describe("SwClient", () => {
     vi.spyOn(console, "info").mockImplementation(() => undefined);
     await second.client.register();
     second.container.registration.update.mockRejectedValueOnce(new Error("offline"));
+    // Registering has just looked.
     second.client.checkForUpdate();
+    expect(second.container.registration.update).not.toHaveBeenCalled();
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + N_UPDATE_CHECK_MS);
+    second.client.checkForUpdate();
+    now.mockRestore();
     await vi.waitFor(() => expect(console.info).toHaveBeenCalled());
     const third = setup(true);
     third.container.register.mockRejectedValueOnce("plain");

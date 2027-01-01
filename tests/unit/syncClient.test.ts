@@ -14,6 +14,8 @@ vi.mock("@/lib/sync/engine", () => ({
     }
     setUser = setUser;
     request = () => undefined;
+    changed = () => undefined;
+    flush = () => undefined;
   },
 }));
 

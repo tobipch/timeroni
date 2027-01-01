@@ -10,8 +10,8 @@ import { createSettingsSync } from "./settingsSync";
 /** Account state for the UI: "unknown" = the server could not be reached (offline). */
 export type AccountState = { status: "loading" } | { status: "unknown" } | ({ status: "ready" } & AccountResponse);
 
-/** Debounce after a local change (spec: about 5 s, never during a solve - the engine checks that). */
-const N_CHANGE_DELAY_MS = 5000;
+/** Bodies up to this size may outlive the page (the browsers' limit for all such requests is 64 KB). */
+const N_KEEPALIVE_MAX = 30_000;
 /** A request that hangs would hold the sync of every tab (one at a time): given up and repeated after this long. */
 const N_SYNC_TIMEOUT_MS = 60_000;
 const N_ACCOUNT_TIMEOUT_MS = 20_000;
@@ -21,10 +21,13 @@ let account: AccountState = { status: "loading" };
 const accountListeners = new Set<() => void>();
 
 async function send(request: SyncRequest): Promise<SyncResponse> {
+  const sBody = JSON.stringify(request);
   const response = await fetch("/api/sync", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(request),
+    body: sBody,
+    // Sent while the app goes to the background.
+    keepalive: document.visibilityState === "hidden" && sBody.length < N_KEEPALIVE_MAX,
     credentials: "same-origin",
     cache: "no-store",
     signal: timeoutSignal(N_SYNC_TIMEOUT_MS),
@@ -117,16 +120,16 @@ async function loadAccount(): Promise<void> {
 export function startSync(): () => void {
   const sync = getSyncEngine();
   void loadAccount();
-  const unsubscribeData = getDataStore().subscribe(() => sync.request(N_CHANGE_DELAY_MS));
+  const unsubscribeData = getDataStore().subscribe(() => sync.changed());
   const unsubscribeSettings = subscribeSettings(() => {
-    if (getSettings().bSettingsDirty) sync.request(N_CHANGE_DELAY_MS);
+    if (getSettings().bSettingsDirty) sync.changed();
   });
   const onOnline = () => {
     if (account.status !== "ready") void loadAccount();
     sync.request(0);
   };
   const onVisibility = () => {
-    if (document.visibilityState !== "visible") return;
+    if (document.visibilityState !== "visible") return sync.flush();
     // The first check may have failed while online (server error): without it nothing would sync.
     if (account.status === "unknown") void loadAccount();
     sync.request(0);

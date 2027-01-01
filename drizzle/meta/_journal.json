@@ -71,6 +71,13 @@
       "when": 1798812375291,
       "tag": "0009_signal_place",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1798817611598,
+      "tag": "0010_friends_watch",
+      "breakpoints": true
     }
   ]
 }

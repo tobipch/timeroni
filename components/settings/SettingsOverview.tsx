@@ -1,5 +1,5 @@
 "use client";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { BluetoothIcon, BubbleIcon, ChevronRightIcon, CloudUpIcon, ContrastIcon, DownloadIcon, InfoCircleIcon, MegaphoneIcon, PeopleIcon, PlayCardIcon, SlidersIcon, StackmatIcon } from "@/components/Icons";
 import { FeedbackSheet } from "@/components/feedback/FeedbackSheet";
 import { useFriendsOn } from "@/components/friends/useFriendsOn";
@@ -8,7 +8,7 @@ import { useUnseenUpdate } from "@/components/updates/useUnseenUpdate";
 import { useInstallState, useInstallTarget } from "@/components/shell/InstallHint";
 import { openFriendsSettings } from "@/lib/friends/timerLink";
 import { promptInstall } from "@/lib/platform/install";
-import { getAccount, getServerAccount, getServerSyncStatus, getSyncStatus, subscribeAccount, subscribeSyncStatus } from "@/lib/sync/client";
+import { getAccount, getServerAccount, getServerSyncStatus, getSyncEngine, getSyncStatus, subscribeAccount, subscribeSyncStatus } from "@/lib/sync/client";
 import type { SyncStatus } from "@/lib/sync/engine";
 import { openGroup, type Group } from "./settingsGroup";
 import { WcaAvatar } from "./WcaAvatar";
@@ -43,6 +43,8 @@ function AccountRow() {
   const account = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
   const sync = useSyncExternalStore(subscribeSyncStatus, getSyncStatus, getServerSyncStatus);
   const user = account.status === "ready" ? account.user : null;
+  // "Synced" stands here: what still waits for company goes now.
+  useEffect(() => getSyncEngine().flush(), []);
   return (
     <Row
       group="sync"

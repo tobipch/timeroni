@@ -2,11 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { callFriends, type FriendsProblem } from "@/lib/friends/client";
 import { cleanDoing, type Doing, type FriendPrefs, type FriendsRequest, type FriendsState } from "@/lib/friends/protocol";
-import { isHidden, lastEntry, mergeFriends, pollMs, type FriendsNow } from "@/lib/friends/view";
+import { isHidden, lastEntry, mergeFriends, N_QUIET_MS, pollMs, type FriendsNow, type Watch } from "@/lib/friends/view";
+import { noteInput, quietMs, watchInput } from "@/lib/platform/lastInput";
 
 type Distribute<T, K extends string> = T extends unknown ? Omit<T, K> : never;
 /** An action without what every request carries. */
-export type FriendsAction = Distribute<FriendsRequest, "nSince" | "doing" | "bRunning">;
+export type FriendsAction = Distribute<FriendsRequest, "nSince" | "doing" | "bRunning" | "bWatch">;
 
 const N_RETRY_MS = 5000;
 const N_TRIES = 20;
@@ -24,10 +25,11 @@ export function useFriends(getDoing: () => Doing, bRunning: () => boolean) {
   const [now, setNow] = useState<FriendsNow | null>(null);
   const [problem, setProblem] = useState<FriendsProblem | null>(null);
   const pausedRef = useRef(false);
-  const watchingRef = useRef(false);
+  const watchRef = useRef<Watch>("");
   const goneRef = useRef(false);
   /** What the server knows of the own timer. */
   const toldRef = useRef("");
+  /** Plans the next request: after nMs, else when it is due from now on. */
   const replanRef = useRef<(nMs?: number) => void>(() => undefined);
   const queueRef = useRef<{ action: FriendsAction; nTries: number }[]>([]);
   const doingRef = useRef(getDoing);
@@ -54,6 +56,7 @@ export function useFriends(getDoing: () => Doing, bRunning: () => boolean) {
         nSince: nowRef.current && !bFresh ? lastEntry(nowRef.current) : 0,
         ...(!bHidden && sDoing !== toldRef.current ? { doing } : {}),
         bRunning: !bHidden && runningRef.current(),
+        bWatch: watchRef.current !== "" && quietMs() < N_QUIET_MS,
       } as FriendsRequest);
       if (goneRef.current) return { bOk: false, code: "offline" };
       if (result.bOk) {
@@ -76,11 +79,13 @@ export function useFriends(getDoing: () => Doing, bRunning: () => boolean) {
     let nTimeout = 0;
     let bBusy = false;
     let nFails = 0;
+    /** Something to tell came up while a request was on its way. */
+    let nNext: number | null = null;
     const plan = (nMs: number) => {
       window.clearTimeout(nTimeout);
       nTimeout = window.setTimeout(() => void tick(), nMs);
     };
-    const normal = () => pollMs(nowRef.current, watchingRef.current);
+    const normal = () => pollMs(nowRef.current, { watch: watchRef.current, bRunning: runningRef.current(), nQuietMs: quietMs() });
     async function tick() {
       if (bBusy || goneRef.current || document.visibilityState === "hidden") return;
       bBusy = true;
@@ -88,19 +93,32 @@ export function useFriends(getDoing: () => Doing, bRunning: () => boolean) {
       bBusy = false;
       if (goneRef.current) return;
       nFails = bOk ? 0 : nFails + 1;
-      plan(bOk ? normal() : Math.min(N_BACKOFF_MAX_MS, N_RETRY_MS * 2 ** nFails));
+      plan(bOk ? (nNext ?? normal()) : Math.min(N_BACKOFF_MAX_MS, N_RETRY_MS * 2 ** nFails));
+      nNext = null;
     }
     replanRef.current = (nMs) => {
-      if (!bBusy && (nFails === 0 || nMs === 0)) plan(nMs ?? normal());
+      if (bBusy) nNext = nMs ?? nNext;
+      else if (nFails === 0 || nMs === 0) plan(nMs ?? Math.max(0, (nowRef.current?.nAnsweredAt ?? 0) + normal() - Date.now()));
     };
     const onVisibility = () => {
-      if (document.visibilityState === "visible") plan(0);
+      if (document.visibilityState !== "visible") return;
+      noteInput();
+      plan(0);
     };
+    // Somebody is back at a page that was left alone.
+    let nQuietBefore = 0;
+    const unwatch = watchInput(() => {
+      const bBack = Date.now() - nQuietBefore >= N_QUIET_MS;
+      nQuietBefore = Date.now();
+      if (bBack) replanRef.current();
+    });
+    nQuietBefore = Date.now();
     plan(0);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       goneRef.current = true;
       window.clearTimeout(nTimeout);
+      unwatch();
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [request]);
@@ -145,14 +163,18 @@ export function useFriends(getDoing: () => Doing, bRunning: () => boolean) {
     [show],
   );
   /** The menu is open: quicker, and the newest right away. */
-  const setWatching = useCallback((bWatching: boolean) => {
-    if (watchingRef.current === bWatching) return;
-    watchingRef.current = bWatching;
-    replanRef.current(bWatching ? 0 : undefined);
+  const setWatching = useCallback((watch: Watch) => {
+    if (watchRef.current === watch) return;
+    watchRef.current = watch;
+    replanRef.current(watch ? 0 : undefined);
   }, []);
-  /** The own timer started, or there is a new time: told at once when somebody can see it. */
+  /**
+   * The own timer started or ended, or there is a new time (after nMs). Told at once when a friend looks at their menu
+   * right now; otherwise it goes along with the next request, which is rare during an attempt.
+   */
   const tellNow = useCallback((nMs: number) => {
-    if (nowRef.current?.friends.some((f) => f.bOnline)) replanRef.current(nMs);
+    noteInput();
+    replanRef.current(nowRef.current?.bWatched ? nMs : undefined);
   }, []);
 
   return { now, problem, request, send, setPrefs, setPaused, setWatching, tellNow };

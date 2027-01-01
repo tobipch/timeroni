@@ -161,14 +161,35 @@ describe("the answers, one on top of the other", () => {
   });
 
   it("asks quickly only when it matters", () => {
-    const now = (patch: Partial<FriendsState>) => mergeFriends(null, state(patch), 0);
-    expect(pollMs(null, false)).toBe(15_000);
-    expect(pollMs(now({}), false)).toBe(300_000);
-    expect(pollMs(now({ friends: [friend("a")] }), false)).toBe(60_000);
-    expect(pollMs(now({ friends: [friend("a", { bOnline: true })] }), false)).toBe(15_000);
-    expect(pollMs(now({ friends: [friend("a")] }), true)).toBe(4000);
-    expect(pollMs(now({ asksOut: [ask("a")] }), false)).toBe(4000);
-    expect(pollMs(now({ asksOut: [ask("a", { answer: "no" })], asksIn: [ask("b")] }), false)).toBe(4000);
+    const now = (patch: Partial<FriendsState>, nAnswered = 0) => ({ ...mergeFriends(null, state(patch), 0), nAnsweredAt: nAnswered });
+    const needs = { watch: "" as const, bRunning: false, nQuietMs: 0 };
+    const look = { ...needs, watch: "menu" as const };
+    const online = { friends: [friend("a", { bOnline: true })] };
+    expect(pollMs(null, needs)).toBe(15_000);
+    expect(pollMs(now({}), needs)).toBe(300_000);
+    expect(pollMs(now({ friends: [friend("a")] }), needs)).toBe(60_000);
+    expect(pollMs(now(online), needs)).toBe(20_000);
+    // The menu: quick while something moves.
+    expect(pollMs(now(online), look)).toBe(4000);
+    expect(pollMs(now(online), { ...look, watch: "panel" })).toBe(8000);
+    expect(pollMs(now(online, 60_000), look)).toBe(10_000);
+    expect(pollMs(now({ friends: [friend("a")] }, 60_000), look)).toBe(20_000);
+    // A question: quick at first.
+    expect(pollMs(now({ nNow: 50_000, asksOut: [ask("a")] }), needs)).toBe(4000);
+    expect(pollMs(now({ nNow: 70_000, asksOut: [ask("a")] }), needs)).toBe(10_000);
+    expect(pollMs(now({ asksOut: [ask("a", { answer: "no" })], asksIn: [ask("b")] }), needs)).toBe(10_000);
+    // Nothing is shown during an attempt, and nobody looks at a page that was left alone.
+    expect(pollMs(now(online), { ...look, bRunning: true })).toBe(60_000);
+    expect(pollMs(now(online), { ...look, nQuietMs: 10 * 60_000 })).toBe(60_000);
+    expect(pollMs(now(online), { ...look, nQuietMs: 30 * 60_000 })).toBe(300_000);
+  });
+
+  it("knows when something moved", () => {
+    const first = mergeFriends(null, state({ friends: [friend("a", { nSeenAt: 1 })] }), 1000);
+    const same = mergeFriends(first, state({ friends: [friend("a", { nSeenAt: 2 })] }), 2000);
+    expect([same.nChangedAt, same.nAnsweredAt]).toEqual([1000, 2000]);
+    expect(mergeFriends(same, state({ friends: [friend("a", { nStartedAt: 5 })] }), 3000).nChangedAt).toBe(3000);
+    expect(mergeFriends(same, state({ friends: [friend("a", { bOnline: true })] }), 3000).nChangedAt).toBe(3000);
   });
 });
 

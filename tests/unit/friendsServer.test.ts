@@ -292,6 +292,19 @@ describe("asking", () => {
     expect(await until("add", 1000)).toBe(N_ADD_RATE_MAX);
   });
 
+  it("tells who is looked at right now", async () => {
+    const [a, b] = await pair();
+    expect((await poll(a)).bWatched).toBe(false);
+    await poll(b, N0 + 1000, { bWatch: true });
+    expect((await poll(a, N0 + 2000)).bWatched).toBe(true);
+    // Not by somebody who sees nothing of it, and not when the menu is closed again.
+    await send(a, { action: "blind", id: b.id, bOn: true }, N0 + 2000);
+    expect((await poll(a, N0 + 2000)).bWatched).toBe(false);
+    await send(a, { action: "blind", id: b.id, bOn: false }, N0 + 2000);
+    await poll(b, N0 + 30_000);
+    expect((await poll(a, N0 + 47_000)).bWatched).toBe(false);
+  });
+
   it("requests are checked", () => {
     const isOk = (raw: unknown) => friendsRequestSchema.safeParse(raw).success;
     expect(isOk({ action: "add", wcaId: "nobody" })).toBe(false);

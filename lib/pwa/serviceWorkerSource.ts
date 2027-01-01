@@ -22,6 +22,9 @@ const N_RSC_TIMEOUT_MS = 3000;
 /** After a timeout, tab switches skip the network this long (each would wait again otherwise). */
 const N_RSC_PAUSE_MS = 30_000;
 
+/** Written after the build, so it is not part of the precache list. */
+const S_PAGE_DATA = "/page-data.json";
+
 export function serviceWorkerSource(sVersion: string, aUrls: readonly string[], M_hashes: Readonly<Record<string, string>>): string {
   return `/* Timeroni service worker, generated at build time. */
 const CACHE = ${JSON.stringify(`timeroni-${sVersion}`)};
@@ -42,7 +45,8 @@ self.addEventListener("install", (event) => {
       const installed = await installedVersions();
       await Promise.all(PRECACHE.map((url) => storeFile(cache, installed, url)));
       await cache.put(HASH_ENTRY, new Response(JSON.stringify(HASHES)));
-      await Promise.all(PAGES.flatMap((page) => RSC_PARTS.map((part) => storeRsc(cache, page, part))));
+      const packed = await packedPages();
+      await Promise.all(PAGES.flatMap((page) => RSC_PARTS.map((part) => storePacked(cache, packed, page, part))));
     }),
   );
 });
@@ -74,6 +78,25 @@ const rscKey = (page, part) => "/__rsc" + page + "?part=" + part;
 
 /** The part as Next.js names it in the request header. */
 const segmentOf = (page, part) => (part === "/__PAGE__" && page !== "/" ? page + part : part);
+
+/** All parts of all pages in one file (scripts/page-data.mjs); {} = not there, then each is asked for. */
+async function packedPages() {
+  try {
+    const response = await fetch(${JSON.stringify(S_PAGE_DATA)}, { cache: "no-store" });
+    return response.ok ? await response.json() : {};
+  } catch (error) {
+    console.info("Page data not packed:", error);
+    return {};
+  }
+}
+
+function storePacked(cache, packed, page, part) {
+  const body = packed[page] && packed[page][part];
+  if (typeof body !== "string") return storeRsc(cache, page, part);
+  // The headers Next.js reads: a part counts as prefetched only with "postponed: 2".
+  const headers = { "content-type": "text/x-component", "x-nextjs-prerender": "1", ...(part ? { "x-nextjs-postponed": "2" } : { "x-nextjs-stale-time": "300" }) };
+  return cache.put(rscKey(page, part), new Response(body, { headers }));
+}
 
 async function storeRsc(cache, page, part) {
   try {

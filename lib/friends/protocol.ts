@@ -112,6 +112,8 @@ const known = {
   doing: z.optional(doingSchema),
   /** The own timer runs. */
   bRunning: z._default(z.boolean(), false),
+  /** Somebody looks at the menu here. */
+  bWatch: z._default(z.boolean(), false),
 };
 
 export const friendsRequestSchema = z.discriminatedUnion("action", [
@@ -192,6 +194,8 @@ export const friendsStateSchema = z.object({
   numbers: z.optional(z.record(z.string(), numbersSchema)),
   /** With whom this person writes, the newest first. */
   chats: z._default(z.array(chatSchema), []),
+  /** A friend who may see this person's activity looks at the menu right now: what the own timer does is told at once. */
+  bWatched: z.optional(z.boolean()),
   /** Answer of "chat" and "say", oldest first. */
   messages: z.optional(z.array(chatMessageSchema)),
   /** Answer of "who"; null = no such link. */

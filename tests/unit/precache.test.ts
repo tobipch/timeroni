@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { collectPrecache } from "@/lib/pwa/precache";
+import { A_APP_PAGES, collectPrecache } from "@/lib/pwa/precache";
 import { serviceWorkerSource } from "@/lib/pwa/serviceWorkerSource";
 
 function fixture(): string {
@@ -52,9 +52,13 @@ describe("precache manifest", () => {
   });
 });
 
+/** Pages whose parts the last install asked for one by one. */
+let aRsc: string[] = [];
+
 /** Runs a worker's install step with fake caches (name -> URL -> text) and a fake server. */
-async function install(sVersion: string, M_hashes: Record<string, string>, caches: Map<string, Map<string, string>>, sFailing = "") {
+async function install(sVersion: string, M_hashes: Record<string, string>, caches: Map<string, Map<string, string>>, sFailing = "", packed: object | null = null) {
   const aFetched: string[] = [];
+  aRsc = [];
   const cacheOf = (sName: string) => {
     const m = caches.get(sName) ?? new Map<string, string>();
     caches.set(sName, m);
@@ -70,7 +74,8 @@ async function install(sVersion: string, M_hashes: Record<string, string>, cache
     },
   };
   const fetchFake = async (sUrl: string, init: RequestInit) => {
-    // The pages' RSC answers are not part of this test.
+    if (sUrl === "/page-data.json") return packed ? Response.json(packed) : new Response("", { status: 404 });
+    if (init.headers) aRsc.push(sUrl);
     if (init.headers) return new Response("", { status: 404 });
     aFetched.push(`${sUrl} ${init.cache}`);
     return new Response(`${sUrl} of ${sVersion}`, { status: sUrl === sFailing ? 500 : 200 });
@@ -91,6 +96,20 @@ describe("service worker install", () => {
     expect(await install("v2", { [S_CHUNK]: "1", [S_ENTRY]: "2" }, caches)).toEqual(["/ reload", `${S_ENTRY} reload`]);
     expect(caches.get("timeroni-v2")?.get(S_CHUNK)).toBe(`${S_CHUNK} of v1`);
     expect(caches.get("timeroni-v2")?.get(S_ENTRY)).toBe(`${S_ENTRY} of v2`);
+  });
+
+  it("takes the pages' data from one file, and asks for what is not in it", async () => {
+    const parts = { "": "whole", "/_tree": "tree", "/_index": "index", "/__PAGE__": "page" };
+    const pages = Object.fromEntries(A_APP_PAGES.map((sPage) => [sPage, parts]));
+    const caches = new Map<string, Map<string, string>>();
+    await install("v1", {}, caches, "", pages);
+    expect(aRsc).toEqual([]);
+    expect(caches.get("timeroni-v1")?.get("/__rsc/times?part=/_tree")).toBe("tree");
+    await install("v2", {}, caches, "", { ...pages, "/times": { "": "whole" } });
+    expect(aRsc).toEqual(["/times", "/times", "/times"]);
+    await install("v3", {}, caches);
+    expect(aRsc).toHaveLength(4 * A_APP_PAGES.length);
+    expect(readFileSync("scripts/page-data.mjs", "utf8")).toContain(`const A_PAGES = ${JSON.stringify(A_APP_PAGES).replaceAll(",", ", ")};`);
   });
 
   it("loads everything next to a version without hashes, and fails as a whole", async () => {

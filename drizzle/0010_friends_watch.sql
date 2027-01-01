@@ -1,0 +1,1 @@
+ALTER TABLE `friend_status` ADD `watch_at` bigint;

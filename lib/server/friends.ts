@@ -16,6 +16,8 @@ import { takeRateLimit, type Db } from "@/lib/server/sync";
 export const N_ONLINE_MS = 130_000;
 /** last_seen is written at most this often. */
 const N_SEEN_WRITE_MS = 20_000;
+/** Somebody with the menu open asks at least every 20 s, and that is written every N_SEEN_WRITE_MS. */
+const N_WATCH_MS = 45_000;
 /** A challenge or invitation stays open this long. */
 export const N_ASK_KEEP_MS = 10 * 60_000;
 export const N_FEED_KEEP_MS = 30 * 86_400_000;
@@ -43,8 +45,23 @@ export class FriendsRefused extends Error {
   }
 }
 
+/**
+ * Requests per person in the current minute. Only in the memory of this server instance (there are few): two queries
+ * for every poll would cost more than what they guard. What others notice is counted in the database.
+ */
+const mMinute = new Map<string, number>();
+let nMinute = 0;
+function takeMinute(sMe: string, nNow: number): boolean {
+  const nThis = Math.floor(nNow / 60_000);
+  if (nThis !== nMinute) mMinute.clear();
+  nMinute = nThis;
+  const n = (mMinute.get(sMe) ?? 0) + 1;
+  mMinute.set(sMe, n);
+  return n <= N_FRIENDS_RATE_MAX;
+}
+
 export async function takeFriendsLimit(db: Db, sMe: string, sAction: FriendsParsed["action"], nNow: number): Promise<boolean> {
-  if (!(await takeRateLimit(db, `fr:${sMe}`, nNow, N_FRIENDS_RATE_MAX))) return false;
+  if (!takeMinute(sMe, nNow)) return false;
   if (sAction === "ask") return takeRateLimit(db, `frask:${sMe}`, nNow, N_ASK_RATE_MAX);
   if (sAction === "say") return takeRateLimit(db, `frsay:${sMe}`, nNow, N_SAY_RATE_MAX);
   if (sAction === "add" || sAction === "who") return takeRateLimit(db, `fradd:${sMe}`, nNow, N_ADD_RATE_MAX, N_HOUR_MS);
@@ -60,7 +77,7 @@ async function statusOf(db: Db, sMe: string, nNow: number): Promise<Status> {
   if (found) return found;
   await db
     .insert(friendStatus)
-    .values({ userId: sMe, code: randomBytes(9).toString("base64url"), prefs: null, lastSeen: nNow, now: null, startedAt: null, numbers: null })
+    .values({ userId: sMe, code: randomBytes(9).toString("base64url"), prefs: null, lastSeen: nNow, now: null, startedAt: null, watchAt: null, numbers: null })
     .onDuplicateKeyUpdate({ set: { lastSeen: nNow } });
   const [made] = await db.select().from(friendStatus).where(eq(friendStatus.userId, sMe));
   return made as Status;
@@ -78,9 +95,9 @@ async function keep(db: Db, before: Status, request: FriendsParsed, nNow: number
   const startedAt = bSolving && request.bRunning ? (before.startedAt ?? nNow) : null;
   const numbers = isHidden(prefs, nNow) || !prefs?.bNumbers ? null : request.action === "numbers" ? request.numbers : before.numbers;
   const bPrefs = request.action === "prefs";
-  const bChanged = bPrefs || startedAt !== before.startedAt || numbers !== before.numbers || (now === null) !== (before.now === null) || request.doing !== undefined;
+  const bChanged = bPrefs || startedAt !== before.startedAt || numbers !== before.numbers || (now === null) !== (before.now === null) || request.doing !== undefined || (request.bWatch && (before.watchAt ?? 0) <= nNow - N_SEEN_WRITE_MS);
   if (!bChanged && before.lastSeen > nNow - N_SEEN_WRITE_MS) return before;
-  const patch = { prefs, lastSeen: nNow, now, startedAt, numbers };
+  const patch = { prefs, lastSeen: nNow, now, startedAt, numbers, watchAt: request.bWatch ? nNow : before.watchAt };
   await db.update(friendStatus).set(patch).where(eq(friendStatus.userId, before.userId));
   return { ...before, ...patch };
 }
@@ -368,6 +385,7 @@ export async function handleFriends(db: Db, sMe: string, request: FriendsParsed,
     ...(await asksFor(db, sMe, nNow)),
     chats: await chatsFor(db, sMe, aFriends, nNow),
     ...(messages ? { messages } : {}),
+    bWatched: aFriends.some((p) => (p.status?.watchAt ?? 0) > nNow - N_WATCH_MS && p.mine?.blind !== true),
     feed: await feedFor(db, sMe, aFriends, request.nSince, nNow),
   };
   if (request.action === "ranking") {
