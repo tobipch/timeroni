@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { ChevronRightIcon } from "@/components/Icons";
 import { Segmented } from "@/components/tools/RoomParts";
 import { S_LINK } from "@/components/tools/play/parts";
@@ -94,10 +94,17 @@ function Week({ aWeek, nNow }: { aWeek: readonly number[]; nNow: number }) {
   );
 }
 
-/** The last times, newest first, each with the averages this friend chose. */
+/** The last times, newest first, each with the averages this friend chose; a tap on one shows its scramble. */
 function Times({ sName, doing, nDp }: { sName: string; doing: Doing; nDp: TimePrecision }) {
+  const [sOpen, setOpen] = useState<string | null>(null);
+  const time = (s: Doing["log"][number]) => (
+    <>
+      {formatResult(s.ms, s.pen, nDp)}
+      {s.bPb && <span className="sr-only"> PB</span>}
+    </>
+  );
   return (
-    <table className="mt-3 w-full table-fixed text-right font-mono text-base leading-none tabular-nums [&_td]:border-t [&_td]:border-muted/20 [&_td]:py-1.5" aria-label={`Last times of ${sName}, newest first`} data-testid="friends-times">
+    <table className="mt-3 w-full table-fixed text-right font-mono text-base leading-none tabular-nums [&_td]:border-t [&_td]:border-muted/20 [&_td]:py-2" aria-label={`Last times of ${sName}, newest first`} data-testid="friends-times">
       <thead className="font-sans text-[13px] text-muted [&_th]:pb-1.5 [&_th]:font-medium">
         <tr>
           <th scope="col" className="text-left">
@@ -112,20 +119,37 @@ function Times({ sName, doing, nDp }: { sName: string; doing: Doing; nDp: TimePr
       </thead>
       <tbody>
         {[...doing.log].reverse().map((s) => (
-          <tr key={s.id}>
-            <td className={`text-left font-semibold ${s.bPb ? "text-pb-text" : ""}`}>
-              {formatResult(s.ms, s.pen, nDp)}
-              {s.bPb && <span className="sr-only"> PB</span>}
-            </td>
-            {doing.aStats.map((sId, i) => {
-              const avg = s.aAvg[i] ?? null;
-              return (
-                <td key={sId} className="text-muted">
-                  {formatStat(avg === "dnf" ? DNF : avg, nDp)}
+          <Fragment key={s.id}>
+            <tr className={s.scramble ? "cursor-pointer" : ""} onClick={() => s.scramble && setOpen(sOpen === s.id ? null : s.id)}>
+              <td className={`text-left font-semibold ${s.bPb ? "text-pb-text" : ""}`}>
+                {/* The whole row takes the tap, the button is for keyboard and screen reader. */}
+                {s.scramble ? (
+                  <button type="button" aria-expanded={sOpen === s.id}>
+                    {time(s)}
+                  </button>
+                ) : (
+                  time(s)
+                )}
+              </td>
+              {doing.aStats.map((sId, i) => {
+                const avg = s.aAvg[i] ?? null;
+                return (
+                  <td key={sId} className="text-muted">
+                    {formatStat(avg === "dnf" ? DNF : avg, nDp)}
+                  </td>
+                );
+              })}
+            </tr>
+            {s.scramble && sOpen === s.id && (
+              <tr>
+                <td colSpan={1 + doing.aStats.length} className="border-t-0! pt-0! text-left text-[15px] leading-snug">
+                  <p className="rounded-lg bg-surface-2 px-3 py-2 break-words whitespace-pre-line" data-testid="friends-scramble">
+                    {s.scramble}
+                  </p>
                 </td>
-              );
-            })}
-          </tr>
+              </tr>
+            )}
+          </Fragment>
         ))}
       </tbody>
     </table>

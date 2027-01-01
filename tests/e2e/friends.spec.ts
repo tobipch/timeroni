@@ -118,6 +118,7 @@ test("friends see solves and PBs, react, hide, and race each other", async ({ br
 
   // Five solves to have a best, then a PB: Ben sees it on his timer and reacts to it.
   for (const s of ["15.00", "14.50", "15.20", "14.80", "15.10"]) await typeOwn(a, s);
+  const sScramble = (await a.getByTestId("scramble").textContent()) ?? "";
   await typeOwn(a, "12.34");
   await expect(b.getByTestId("friends-online")).toContainText("12.34");
   // A wrong stop, deleted right away: nobody hears of it. The real PB is told after 30 s.
@@ -145,6 +146,8 @@ test("friends see solves and PBs, react, hide, and race each other", async ({ br
   await expect(elTimes.getByRole("columnheader")).toHaveText(["Time", "AO5", "AO12"]);
   await expect(elTimes.getByRole("row").nth(1)).toHaveText(/^12\.340( PB)?14\.800-$/);
   await expect(elTimes.getByRole("row").nth(6)).toHaveText(/^15\.000--$/);
+  await elTimes.getByText("12.340").click();
+  await expect(b.getByTestId("friends-scramble")).toHaveText(sScramble);
   await shot(b, "friends-person");
   await closeMenu(b);
 

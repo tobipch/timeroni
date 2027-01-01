@@ -88,8 +88,8 @@ describe("shared sessions", () => {
 
 describe("what is sent", () => {
   it("drops what the server would refuse and keeps the rest", () => {
-    const bad = doing({ best: -1, scramble: "<b>", log: [{ id: "solve-0001", ms: 9000, pen: "none", bPb: false, aAvg: [9100.5, "dnf"] }, { id: "x", ms: 1, pen: "none", bPb: false, aAvg: [] }], event: "333fm" as "333" });
-    expect(cleanDoing(bad)).toEqual({ event: null, type: "", best: null, aStats: [], scramble: null, room: null, log: [{ id: "solve-0001", ms: 9000, pen: "none", bPb: false, aAvg: [9100.5, "dnf"] }] });
+    const bad = doing({ best: -1, scramble: "<b>", log: [{ id: "solve-0001", ms: 9000, pen: "none", bPb: false, aAvg: [9100.5, "dnf"], scramble: "R U" }, { id: "solve-0002", ms: 9000, pen: "none", bPb: false, aAvg: [], scramble: "typed <b>" }, { id: "x", ms: 1, pen: "none", bPb: false, aAvg: [], scramble: null }], event: "333fm" as "333" });
+    expect(cleanDoing(bad)).toEqual({ event: null, type: "", best: null, aStats: [], scramble: null, room: null, log: [{ id: "solve-0001", ms: 9000, pen: "none", bPb: false, aAvg: [9100.5, "dnf"], scramble: "R U" }, { id: "solve-0002", ms: 9000, pen: "none", bPb: false, aAvg: [], scramble: null }] });
     expect(cleanDoing(doing())).toEqual(doing());
   });
 });

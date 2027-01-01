@@ -69,7 +69,7 @@ function friends(patch: Partial<FriendsState> = {}): FriendsState {
     sCode: "abcdefghijkl",
     prefs: OPEN_PREFS,
     friends: [
-      ...aPeople.map((m, i) => ({ ...away, id: m.pid, name: m.name.includes(" ") ? m.name : `${m.name} Muster`, bOnline: true, nSeenAt: nNow, nStartedAt: m.nStartedAt, doing: { event: m.event as "333" | null, type: i === 0 ? "pll" : i === 1 ? "domino" : "", best: m.best, log: m.log.map((s, k) => ({ ...s, aAvg: [k < 4 ? null : s.ms + 312.4, k === 10 ? "dnf" as const : null] })), aStats: ["ao5", "ao12"], scramble: null, room: i === 4 ? { kind: "royale" as const, code: "KXRT" } : i === 5 ? { kind: "race" as const, code: "RUFF" } : null } })),
+      ...aPeople.map((m, i) => ({ ...away, id: m.pid, name: m.name.includes(" ") ? m.name : `${m.name} Muster`, bOnline: true, nSeenAt: nNow, nStartedAt: m.nStartedAt, doing: { event: m.event as "333" | null, type: i === 0 ? "pll" : i === 1 ? "domino" : "", best: m.best, log: m.log.map((s, k) => ({ ...s, aAvg: [k < 4 ? null : s.ms + 312.4, k === 10 ? "dnf" as const : null], scramble: k === 8 ? null : S_SCRAMBLE })), aStats: ["ao5", "ao12"], scramble: null, room: i === 4 ? { kind: "royale" as const, code: "KXRT" } : i === 5 ? { kind: "race" as const, code: "RUFF" } : null } })),
       { ...away, id: "person-20", name: "Lea Koch", nSeenAt: nNow - 200 * N_MIN },
       { ...away, id: "person-21", name: "Nils Frei", bHidden: true, nSeenAt: null },
     ],
@@ -284,6 +284,16 @@ for (const colorScheme of ["dark", "light"] as const) {
     await expect(elPerson.getByTestId("friends-times").getByRole("row").nth(1)).toHaveText("15.51015.822DNF");
     await expect(elPerson.getByRole("table")).toHaveCount(1);
     await check("person");
+    // A tap anywhere on a time shows its scramble, the next tap another one or none; not every time has one.
+    await elPerson.getByText("15.822").click();
+    await expect(elPerson.getByTestId("friends-scramble")).toHaveText(S_SCRAMBLE);
+    await expect(elPerson.getByRole("button", { name: "15.510" })).toHaveAttribute("aria-expanded", "true");
+    await elPerson.getByRole("button", { name: "14.779" }).click();
+    await expect(elPerson.getByTestId("friends-scramble")).toHaveCount(1);
+    await check("person-scramble");
+    await elPerson.getByRole("button", { name: "14.779" }).click();
+    await expect(elPerson.getByTestId("friends-scramble")).toHaveCount(0);
+    await expect(elPerson.getByRole("button", { name: "14.048" })).toHaveCount(0);
     await elPerson.getByText("Christoph and you").click();
     await expect(elPerson.getByRole("table")).toHaveCount(2);
     await check("person-compare");

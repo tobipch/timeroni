@@ -52,6 +52,8 @@ const ownTimeSchema = z.object({
   bPb: z.boolean(),
   /** The averages of aStats right after this solve; null = too few solves. Older versions of the app tell none. */
   aAvg: z._default(z.array(z.nullable(z.union([z.number().check(z.gte(0), z.lte(3_600_000)), z.literal("dnf")]))).check(z.maxLength(N_STATS_MAX)), []),
+  /** null = none that can be shown, or an older version of the app. */
+  scramble: z._default(z.nullable(scrambleSchema), null),
 });
 const doingSchema = z.object({
   /** null = nothing with a time, or a private session. */
@@ -63,7 +65,7 @@ const doingSchema = z.object({
   log: z.array(ownTimeSchema).check(z.maxLength(N_TIMES_MAX)),
   /** The averages the person chose for the session ("ao5", "mo3", "wo50"). */
   aStats: z._default(z.array(z.string().check(z.regex(/^(ao|mo|wo)\d{1,4}$/))).check(z.maxLength(N_STATS_MAX)), []),
-  /** No longer told or shown (user request 2027-01-01); older versions of the app still expect it. */
+  /** No longer told, each time has its own; older versions of the app still expect it. */
   scramble: z.nullable(scrambleSchema),
   /** A room friends can join. */
   room: z.nullable(roomSchema),
@@ -72,7 +74,7 @@ export type Doing = z.infer<typeof doingSchema>;
 /** Without what the server would refuse (a typed scramble, a time of hours): the rest still goes. */
 export function cleanDoing(doing: Doing): Doing {
   const clean = <T>(schema: z.ZodMiniType<T>, value: T | null): T | null => (schema.safeParse(value).success ? value : null);
-  return { event: clean(eventSchema, doing.event), type: doing.type, best: clean(timeSchema, doing.best), aStats: doing.aStats, log: doing.log.filter((s) => ownTimeSchema.safeParse(s).success).slice(-N_TIMES_MAX), scramble: clean(scrambleSchema, doing.scramble), room: doing.room };
+  return { event: clean(eventSchema, doing.event), type: doing.type, best: clean(timeSchema, doing.best), aStats: doing.aStats, log: doing.log.map((s) => ({ ...s, scramble: clean(scrambleSchema, s.scramble) })).filter((s) => ownTimeSchema.safeParse(s).success).slice(-N_TIMES_MAX), scramble: clean(scrambleSchema, doing.scramble), room: doing.room };
 }
 
 export const N_MESSAGE_MAX = 500;
@@ -197,4 +199,5 @@ export const friendsStateSchema = z.object({
 });
 export type FriendsState = z.infer<typeof friendsStateSchema>;
 export type FriendsError = "unavailable" | "signin" | "rate" | "invalid" | "full" | "gone" | "server";
-export const N_FRIENDS_BODY_MAX = 24_000;
+/** Room for the scrambles of 12 times, also of a long relay. */
+export const N_FRIENDS_BODY_MAX = 64_000;

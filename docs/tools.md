@@ -345,7 +345,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   - **A person** (`PersonSheet`, user request 2027-01-01): compact: PB and "Challenge" in one line, newest PBs, then the last
     12 times of the last 3 hours, newest first, each with the first two averages (ao / mo / wo) of that person's own session list as they
     were after that solve (`lib/friends/times.ts`, worked out on their device: an ao100 needs more than 12 times). The comparison is
-    folded at the end, open only when there are no times. Scrambles are no longer shown or sent.
+    folded at the end, open only when there are no times. A tap on a time shows its scramble below it (user request 2027-01-01), one at a time; each time carries its own.
   - **Chats** (`ChatSheets`, user request 2027-01-01): private, always between two friends; the open chat among all friends and the one in
     races were taken out the same day (user decision). Under "Chats" in the menu or "Message" on a person. Table `friend_messages`
     (migration 0008): 30 days, deleted with the friendship. Every poll brings the newest message and the unread count per friend

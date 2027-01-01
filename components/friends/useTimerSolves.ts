@@ -113,7 +113,7 @@ export function useTimerSolves(onPbs: (sId: string, event: EventId, pbs: PbClaim
         type,
         // The PB is one with WCA scrambles: beside other times it would mislead.
         best: own?.event === event && isOfficialScramble(type ? { scrambleType: type } : {}) ? own.history.bests.single : null,
-        log: aNewest.map((s) => ({ id: s.id, ms: s.timeMs, pen: s.penalty, bPb: mPbs.get(s.id) ?? false, aAvg: averagesAt(aStats, data.solves, data.solves.indexOf(s)) })).reverse(),
+        log: aNewest.map((s) => ({ id: s.id, ms: s.timeMs, pen: s.penalty, bPb: mPbs.get(s.id) ?? false, aAvg: averagesAt(aStats, data.solves, data.solves.indexOf(s)), scramble: s.scramble || null })).reverse(),
         aStats,
         scramble: null,
       };
