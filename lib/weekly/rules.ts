@@ -79,11 +79,12 @@ export interface WeeklyFormat {
   sName: string;
 }
 
-const isBestOf3 = (event: WeeklyEventId): boolean => event === "444bf" || event === "555bf";
+/** Blind events are ranked by the best single, as at competitions (WCA 9b3, 9b5, 9b6; user request). */
+export const isBestOf = (event: WeeklyEventId): boolean => event === "333bf" || event === "444bf" || event === "555bf" || event === "333mbf";
 
 export function weeklyFormat(event: WeeklyEventId): WeeklyFormat {
   if (event === "333mbf") return { nAttempts: 1, sName: "One attempt" };
-  if (isBestOf3(event)) return { nAttempts: 3, sName: "Best of 3" };
+  if (isBestOf(event)) return event === "333bf" ? { nAttempts: 5, sName: "Best of 5" } : { nAttempts: 3, sName: "Best of 3" };
   return averageSize(event)?.bMean ? { nAttempts: 3, sName: "Mean of 3" } : { nAttempts: 5, sName: "Average of 5" };
 }
 
@@ -102,7 +103,7 @@ export function attemptValue(event: WeeklyEventId, result: WeeklyResult): number
 }
 
 export interface EntryValue {
-  /** The ranked result (average, mean, best of 3, MultiBLD), null = DNF. */
+  /** The ranked result (average, mean, best single, MultiBLD), null = DNF. */
   nValue: number | null;
   nBest: number | null;
 }
@@ -115,7 +116,7 @@ export function entryValue(event: WeeklyEventId, aResults: readonly WeeklyResult
   aValues.sort((a, b) => a - b);
   const nBest = aValues[0] ?? Infinity;
   const finite = (n: number): number | null => (Number.isFinite(n) ? n : null);
-  if (nAttempts === 1 || isBestOf3(event)) return { nValue: finite(nBest), nBest: finite(nBest) };
+  if (isBestOf(event)) return { nValue: finite(nBest), nBest: finite(nBest) };
   const aCounted = nAttempts === 5 ? aValues.slice(1, 4) : aValues;
   // FMC means are moves x 100, times are centiseconds.
   const nMean = (aCounted.reduce((a, b) => a + b, 0) / 3) * (event === "333fm" ? 100 : 1);
@@ -144,7 +145,7 @@ export function rankEntries<T extends EntryValue>(aEntries: readonly T[]): (T & 
 /** The ranked result as text: "12.34", "DNF", FMC "27.33", MultiBLD "7/8 52:10". */
 export function valueText(event: WeeklyEventId, nValue: number | null): string {
   if (nValue === null) return "DNF";
-  return formatRecord(nValue, event === "333mbf" || isBestOf3(event) ? "single" : "average", event);
+  return formatRecord(nValue, isBestOf(event) ? "single" : "average", event);
 }
 
 /** One attempt as text; +2 is marked as everywhere ("14.34+"). */
@@ -156,7 +157,7 @@ export function attemptText(event: WeeklyEventId, result: WeeklyResult): string 
 /** All attempts of a finished average of 5 as at competitions: the best and the worst, which do not count, in brackets. */
 export function attemptTexts(event: WeeklyEventId, aResults: readonly WeeklyResult[]): string[] {
   const aTexts = aResults.map((r) => attemptText(event, r));
-  if (weeklyFormat(event).nAttempts !== 5 || aResults.length !== 5) return aTexts;
+  if (isBestOf(event) || weeklyFormat(event).nAttempts !== 5 || aResults.length !== 5) return aTexts;
   const aValues = aResults.map((r) => attemptValue(event, r) ?? Infinity);
   const nBest = aValues.indexOf(Math.min(...aValues));
   // Five equal times: the last one is the worst.

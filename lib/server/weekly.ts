@@ -16,6 +16,7 @@ import {
   attemptTexts,
   attemptValue,
   entryValue,
+  isBestOf,
   isUnrealistic,
   isWeek,
   N_FIRST_WEEK,
@@ -242,8 +243,7 @@ async function submit(db: Db, deps: WeeklyDeps, user: WeeklyUser, request: Weekl
 
 /** The number a ranked result is compared with: the average, for "best of" events and MultiBLD the single. */
 function comparable(event: WeeklyEventId, pair: WcaPair): number | null {
-  const { sName } = weeklyFormat(event);
-  if (sName === "Best of 3" || sName === "One attempt") return pair.nSingle;
+  if (isBestOf(event)) return pair.nSingle;
   return pair.nAverage ?? (pair.nSingle === null ? null : pair.nSingle * (event === "333fm" ? 100 : 1));
 }
 
