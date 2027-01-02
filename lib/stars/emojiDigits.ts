@@ -3,9 +3,9 @@
  * text nodes change; the data, exports, shared images and input fields keep their digits.
  */
 
-/** The user's list, by number (0 is not in it: a star). Written as escapes, the code is ASCII only. */
+/** The user's list, by number (0 came later, 2027-01-02). Written as escapes, the code is ASCII only. */
 const A_EMOJIS = [
-  "\u2B50", // 0 star
+  "\u{1F483}\u{1F3FC}", // 0 dancer
   "\u2600\uFE0F", // 1 sun
   "\u{1F30A}", // 2 wave
   "\u{1F377}", // 3 wine

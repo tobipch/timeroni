@@ -354,7 +354,7 @@ Moved from CLAUDE.md; its rules and conventions apply here too.
 - **Easter egg "13 Sterne"** (user request 2027-01-02): 13 quick taps (at most 1 s apart) on the title of Settings > About show
   every number as emojis, 13 more bring the digits back. Hidden on purpose: not in Updates, the tutorials or the settings list.
   `bThirteenStars` stays on the device (not synced, not part of a reset). The list is `A_EMOJIS` in `lib/stars/emojiDigits.ts`: 1-13 as the user gave them
-  (12, Walliserdeutsch, is the German flag by his choice), 0 is a star (default, not in his list); other numbers, decimals and "05" go digit by digit.
+  (12, Walliserdeutsch, is the German flag by his choice), 0 is a dancer (his choice); other numbers, decimals and "05" go digit by digit.
   A MutationObserver rewrites the text nodes before they are painted, so no component knows about it; data, exports, shared
   images, input fields and labels for screen readers (aria-label) keep digits. Emojis are wider: `--emoji-fit` (fitFontSize) and `--time-chars` shrink
   the values; gradient text is plain accent colour meanwhile (emojis would be transparent).

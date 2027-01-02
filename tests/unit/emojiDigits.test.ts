@@ -5,7 +5,7 @@ const S_SUN = "\u2600\uFE0F";
 const S_WAVE = "\u{1F30A}";
 const S_WINE = "\u{1F377}";
 const S_SNOW = "\u2744\uFE0F";
-const S_STAR = "\u2B50";
+const S_DANCER = "\u{1F483}\u{1F3FC}";
 const S_FAMILY = "\u{1F9D1}\u200D\u{1F9D1}\u200D\u{1F9D2}\u200D\u{1F9D2}";
 
 describe("toEmojis", () => {
@@ -19,12 +19,12 @@ describe("toEmojis", () => {
   });
   it("builds all other numbers from their digits", () => {
     expect(toEmojis("14")).toBe(S_SUN + S_SNOW);
-    expect(toEmojis("20")).toBe(S_WAVE + S_STAR);
+    expect(toEmojis("20")).toBe(S_WAVE + S_DANCER);
     expect(toEmojis("113")).toBe(S_SUN + S_SUN + S_WINE);
   });
   it("takes decimals and leading zeros digit by digit", () => {
     expect(toEmojis("13.13")).toBe(`${S_FAMILY}.${S_SUN}${S_WINE}`);
-    expect(toEmojis("1:02.34+")).toBe(`${S_SUN}:${S_STAR}${S_WAVE}.${S_WINE}${S_SNOW}+`);
+    expect(toEmojis("1:02.34+")).toBe(`${S_SUN}:${S_DANCER}${S_WAVE}.${S_WINE}${S_SNOW}+`);
   });
   it("keeps everything else", () => {
     expect(toEmojis("R2 U' DNF")).toBe(`R${S_WAVE} U' DNF`);

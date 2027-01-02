@@ -14,13 +14,13 @@ test("13 taps on the About title show numbers as emojis, 13 more bring them back
   await expect(license).toContainText("v3.0");
   await page.waitForTimeout(1100);
   await tapTitle(page, 13);
-  await expect(license).toContainText("v\u{1F377}.\u2B50");
+  await expect(license).toContainText("v\u{1F377}.\u{1F483}\u{1F3FC}");
 
   await page.goto("/");
-  await expect(page.getByTestId("time")).toHaveText("\u2B50.\u2B50\u2B50\u2B50");
+  await expect(page.getByTestId("time")).toHaveText("\u{1F483}\u{1F3FC}.\u{1F483}\u{1F3FC}\u{1F483}\u{1F3FC}\u{1F483}\u{1F3FC}");
 
   await page.goto("/settings#about");
-  await expect(license).toContainText("v\u{1F377}.\u2B50");
+  await expect(license).toContainText("v\u{1F377}.\u{1F483}\u{1F3FC}");
   await tapTitle(page, 13);
   await expect(license).toContainText("v3.0");
   await page.goto("/");
