@@ -235,7 +235,8 @@ test("friends see solves and PBs, react, hide, and race each other", async ({ br
   await shot(b, "friends-race-final");
   await b.getByRole("button", { name: "DNF", exact: true }).click();
   await expect(b.getByTestId("race-note")).toContainText("Anna wins");
-  await b.getByRole("button", { name: "OK", exact: true }).click();
+  // On a phone the DNF key itself takes it back, a computer has the penalty bar.
+  await b.getByRole("button", { name: (await b.getByTestId("typing-pad").isVisible()) ? "DNF" : "OK", exact: true }).click();
   await expect(b.getByTestId("race-note")).toContainText("You win");
   // All times of the round, the own one first.
   await expect(a.getByRole("dialog", { name: "Ben wins" })).toBeVisible({ timeout: 20_000 });

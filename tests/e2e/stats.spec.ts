@@ -18,7 +18,9 @@ test.afterEach(async ({ page }) => {
   expect(consoleProblems(page)).toEqual([]);
 });
 
-test("timer stats card: ao5; the mean is in the Stats tab", async ({ page }) => {
+test("timer stats card: ao5; the mean is in the Stats tab", async ({ page, isMobile }) => {
+  // A low phone screen has the one-row card with four values in typing mode.
+  if (isMobile) await page.setViewportSize({ width: 393, height: 852 });
   await enterTimes(page, ["1000", "1200", "1100", "1300"]);
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 4");
   await expect(page.getByTestId("stat-ao5")).toHaveText("1 to go");

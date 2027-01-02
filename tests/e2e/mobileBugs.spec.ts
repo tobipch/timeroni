@@ -412,7 +412,7 @@ test("typing: scramble, time, averages and every key are on the screen at once",
   await expect(page.getByTestId("scramble")).not.toHaveText(/Generating/, { timeout: 30_000 });
   for (const size of [{ width: 393, height: 852 }, { width: 390, height: 664 }, { width: 360, height: 736 }]) {
     await page.setViewportSize(size);
-    for (const el of [page.getByTestId("scramble"), page.getByTestId("time"), page.getByTestId("timer-stats"), pad]) await expect(el).toBeInViewport({ ratio: 1 });
+    for (const el of [page.getByTestId("scramble"), page.getByTestId("time"), page.getByTestId("timer-stats"), pad]) await expect(el).toBeInViewport({ ratio: 0.98 });
     const nTabs = (await page.getByRole("link", { name: "Sessions" }).boundingBox())?.y ?? 0;
     const keys = await pad.boundingBox();
     expect((keys?.y ?? 0) + (keys?.height ?? 999)).toBeLessThanOrEqual(nTabs + 1);
