@@ -41,21 +41,48 @@ test("computer: a time can be typed from the start, after Save time and after a 
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 2");
 });
 
-test("phone: a tap beside the field opens it, Save time keeps it open", async ({ page, isMobile }) => {
+test("computer: the last times stand beside it with their averages, a click opens the solve", async ({ page, isMobile }) => {
+  test.skip(isMobile, "wide screens only");
+  for (const sTime of ["1000", "1100", "1200", "1300", "1400"]) {
+    await page.keyboard.type(sTime);
+    await page.keyboard.press("Enter");
+  }
+  const list = page.getByRole("complementary", { name: "Last times" });
+  await expect(list.getByRole("listitem").first()).toHaveText("514.00012.000");
+  await list.getByRole("button").first().click();
+  await expect(page.getByRole("dialog")).toContainText("14.000");
+});
+
+test("phone: the app's own keys type, change and save a time", async ({ page, isMobile }) => {
   test.skip(!isMobile, "touch only");
-  await expect(field(page)).not.toBeFocused();
-  await page.getByTestId("time").tap();
-  await expect(field(page)).toBeFocused();
-  await field(page).fill("1234");
-  await page.getByRole("button", { name: "Save time" }).tap();
+  const pad = page.getByTestId("typing-pad");
+  const key = (sName: string) => pad.getByRole("button", { name: sName, exact: true });
+  const typed = page.getByTestId("typed-time");
+  const time = page.getByTestId("time");
+  await expect(key("Save time")).toBeDisabled();
+  for (const s of ["1", "2", "8", "9"]) await key(s).tap();
+  await key("Delete digit").tap();
+  await key("7").tap();
+  await expect(typed).toHaveText("12.87");
+  // +2 belongs to the typed time, a second tap takes it back.
+  await key("+2").tap();
+  await expect(typed).toHaveText("12.87+");
+  await key("+2").tap();
+  await key("Save time").tap();
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
-  await expect(field(page)).toBeFocused();
-  // A typed time and a tap beside it: saved once, ready for the next one.
-  await field(page).fill("1300");
-  await page.getByTestId("time").tap();
+  await expect(time).toHaveText("12.870");
+  await expect(typed).toHaveCount(0);
+  // Nothing typed: the keys change the time on the screen.
+  await key("+2").tap();
+  await expect(time).toHaveText("14.870+");
+  await key("DNF").tap();
+  await expect(time).toHaveText("DNF");
+  await key("DNF").tap();
+  await expect(time).toHaveText("12.870");
+  // A DNF keeps its time.
+  for (const s of ["1", "5", "0", "0", "DNF", "Save time"]) await key(s).tap();
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 2");
-  await expect(field(page)).toBeFocused();
-  await expect(field(page)).toHaveValue("");
+  await expect(page.getByTestId("dnf-time")).toHaveText("(15.000)");
 });
 
 test("swipes: right gives a new scramble, left deletes after the prompt", async ({ page }) => {

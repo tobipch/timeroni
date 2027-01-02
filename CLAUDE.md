@@ -44,7 +44,7 @@ components/           ErrorBoundary, Modal (native <dialog>, portalled to body, 
 components/shell/     AppShell, AppNav (bottom / side), DataBanners (storage errors, update banner),
                       InstallHint (install banner per device) + InstallGuide (steps), SetupHint (Setup banner in the installed app), useServiceWorker, useAppearance, useSessionValuesMigration
 components/timer/     TimerScreen (engine wiring), TimerStats, ScrambleBar, ScramblePreview, PenaltyBar,
-                      PbLine ("New PB" / "PB n!" above the time), OldScrambleCard, ManualEntry, UndoToast, CountEntry (FMC / MultiBLD entry, EventClock)
+                      PbLine ("New PB" / "PB n!" above the time), OldScrambleCard, ManualEntry (typing mode: field, keypad) + TypingList (last times beside it), UndoToast, CountEntry (FMC / MultiBLD entry, EventClock)
 components/session/   SessionsScreen (CubeTime list, cards, long-press menu, New Session / Customise),
                       SessionPill (header, playground puzzle picker), TargetInput
 components/times/     TimesScreen (CubeTime grid, search, sort/filter menu, select mode, long-press menu,

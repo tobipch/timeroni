@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseManualTime } from "@/lib/timer/manualEntry";
+import { addTyped, parseManualTime, togglePenalty, typedView } from "@/lib/timer/manualEntry";
 
 describe("parseManualTime", () => {
   it.each([
@@ -36,4 +36,42 @@ describe("parseManualTime", () => {
       expect(parseManualTime(sIn)).toBeNull();
     },
   );
+});
+
+describe("typing with the keypad", () => {
+  it.each([
+    ["1", "0.01"],
+    ["128", "1.28"],
+    ["1287", "12.87"],
+    ["12345", "1:23.45"],
+    ["100203", "10:02.03"],
+    ["12.3", "12.3"],
+    ["1:2", "1:2"],
+    ["1287+", "12.87+"],
+  ])("%s looks like %s", (sIn, sText) => {
+    expect(typedView(sIn).sText).toBe(sText);
+  });
+
+  it("a DNF keeps its time", () => {
+    expect(typedView("1287d")).toEqual({ sText: "DNF", penalty: "dnf", sDnfTime: "12.87" });
+    expect(typedView("d")).toEqual({ sText: "DNF", penalty: "dnf", sDnfTime: "" });
+    expect(parseManualTime("1287d")).toEqual({ nTimeMs: 12870, penalty: "dnf" });
+    expect(parseManualTime("0d")).toEqual({ nTimeMs: 0, penalty: "dnf" });
+    expect(parseManualTime("d")).toEqual({ nTimeMs: 0, penalty: "dnf" });
+    expect(parseManualTime("1:60d")).toBeNull();
+  });
+
+  it("digits go before the penalty, and not without end", () => {
+    expect(addTyped("12+", "8")).toBe("128+");
+    expect(addTyped("12d", "8")).toBe("128d");
+    expect(addTyped("123456789", "1")).toBe("123456789");
+  });
+
+  it("+2 and DNF switch on, off and over", () => {
+    expect(togglePenalty("1287", "plus2")).toBe("1287+");
+    expect(togglePenalty("1287+", "plus2")).toBe("1287");
+    expect(togglePenalty("1287+", "dnf")).toBe("1287d");
+    expect(togglePenalty("1287d", "dnf")).toBe("1287");
+    expect(togglePenalty("d", "plus2")).toBe("d");
+  });
 });

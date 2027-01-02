@@ -117,24 +117,21 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   to type a time; penalties set, not toggled, no highlight; "+" not in multiphase or typing mode), up =
   hide it (a tap also hides it). The bar is not shown automatically after a timed solve (as CubeTime);
   after a typed time it is. Comments are edited in the solve detail (Times), not on the timer.
-- **Typing mode** (`ManualEntry`, number pad via `inputMode="decimal"`): Enter saves the time and keeps the
-  field focused, so the next time can be typed right away (the scramble advances). The iPhone's number pad
-  has no Enter key, so on touch devices closing the keyboard ("Done") saves a typed time too (user request
-  2026-12-20); 150 ms later and only while the page is visible, so an app switch saves nothing. On desktop a
-  click elsewhere keeps the text. An empty field saves nothing (no error); Android shows "Done" (`enterKeyHint`).
-- **Typing right away** (user request 2027-01-02): on a computer the field has the focus whenever the typing mode opens, and a
-  digit (also `.` `,` `:` `d`) typed anywhere goes into it, except in other fields and dialogs. iOS opens its keyboard only
-  from a tap, so on touch devices a tap anywhere in the typing area opens it; "Save time" and the penalty buttons keep it open.
-  A tap beside the field with a typed time still saves it there (the field loses and regains the focus).
-  **Swipes** work there too: left = delete (same prompt as on the timer), right = new scramble (`typingPointerUp`).
-  Vertical moves scroll. Tests: `tests/e2e/typing.spec.ts`.
-- **Typing with the screen keyboard open** (user feedback 2026-12-28: it covered "Save time" with a long scramble and a
-  high Android keyboard): "Save time" is beside the field, not below it. `useAboveKeyboard` (visualViewport) limits the
-  timer screen to the part above the keyboard (`data-keyboard`: no bottom cards, smaller gaps). When even that is too
-  little, the area scrolls and the entry row sticks to its bottom edge. Not in FMC / MultiBLD (own scrolling area).
+- **Typing mode** (`ManualEntry`; user's choice 2027-01-02, variant A of the mockups: the system keyboard covered the
+  statistics, and some people only ever type): **the big time is the field**. It shows the last time; the first digit takes its
+  place ("1287" = 12.87, grows from the right), "Last 12.18" stands below. The real input lies over it with opacity 0.
+  - **Touch devices** (`useTypingPad`, pointer: coarse): the app's own keys (`typing-pad`) above the tab bar, no system keyboard
+    (`inputMode="none"`). +2 and DNF change the time that is shown: the typed one, else the last solve (again = back). So there is no
+    penalty bar. A DNF keeps its typed time ("1287d"); without a time: "0", DNF. No bars of the last attempts, image at
+    most medium. Up to 740 px height and for scrambles over 120 characters no image, the averages as one row; a longer scramble
+    scrolls, the time stays. Landscape phones: keys on the right.
+  - **Computer**: the field has the focus, keys typed anywhere go into it, Enter or "Save time" saves. From 1100 px on the last 50 times
+    stand on the right with ao5 and ao12 (`TypingList`, a click opens the solve), not in comp sim; the open friends' menu takes that place.
+  - **Swipes** as on the timer field: left = delete (same prompt), right = new scramble (`typingPointerUp`).
+  - In a race the keys rest until it is your turn. Tests: `tests/e2e/typing.spec.ts`, `mobileBugs.spec.ts`.
 - **Typing button** (user feedback 2026-12-28): General > "Show typing button" (off by default, user decision: the header
-  must not get crowded) adds a keyboard button to the timer header that switches Timer Mode; accent = typing. The
-  field takes the focus at once. Not in multiphase, FMC and MultiBLD. Timer Mode is no longer synced (typing at
+  must not get crowded) adds a keyboard button to the timer header that switches Timer Mode; accent = typing. At a
+  computer the field takes the focus. Not in multiphase, FMC and MultiBLD. Timer Mode is no longer synced (typing at
   the computer, the touch timer on the phone). Opening the field with a digit key was dropped: 1 / 2 / 3 set penalties.
 - **Resume a solve** (user request 2026-12-19, idea of a friend: ticket check on the train during 5BLD; not in
   CubeTime): pausing is a normal stop. The penalty bar then has a play icon after OK (option A of the mockups:

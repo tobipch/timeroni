@@ -583,24 +583,74 @@ html[data-tool] :is(.app-nav, .app-banners) {
   }
 }
 
-/* Typing mode with the screen keyboard open (useAboveKeyboard): only the visible part, so everything moves closer. */
-.timer-root[data-keyboard] {
-  padding-bottom: 0;
+/* Typing mode on touch devices: the app's own keys above the tab bar (user's choice 2027-01-02). */
+.typing-pad {
+  display: grid;
+  width: 100%;
+  max-width: 420px;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: 52px;
+  gap: 8px;
+  margin: 0 auto;
+  padding: 0 16px 12px;
+  touch-action: manipulation;
 }
-.timer-root[data-keyboard] .timer-footer {
+@media (max-height: 620px) {
+  .typing-pad {
+    grid-auto-rows: 42px;
+    gap: 6px;
+  }
+  .typing-frame:has(.typing-pad) [data-testid="typing-area"] {
+    gap: 4px;
+    padding-block: 0;
+  }
+  .typing-frame:has(.typing-pad) .time-display {
+    font-size: min(44px, calc(var(--time-room) / (0.6 * var(--time-chars, 1))));
+  }
+  /* The friends' line takes its place; the average in the card below is coloured too. */
+  .timer-root[data-friends] .typing-frame:has(.typing-pad) [data-testid="pb-line"] {
+    display: none;
+  }
+}
+@media (min-width: 48rem) {
+  .typing-pad {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+}
+/* Banners stand above the keys, not on them. */
+body:has(.typing-pad) .timer-banner {
+  bottom: calc(66px + env(safe-area-inset-bottom) + 244px);
+}
+/* A phone on its side: the keys beside the time. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .typing-frame:has(.typing-pad) {
+    padding-right: 300px;
+  }
+  .typing-pad-slot {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 300px;
+  }
+  body:has(.typing-pad) .timer-banner {
+    bottom: 12px;
+  }
+}
+/* Typing mode on wide screens: the last times beside it; the friends' menu takes that place while it is open. */
+.typing-list {
   display: none;
 }
-.timer-root[data-keyboard] [data-testid="typing-area"] {
-  gap: 8px;
-}
-/* Still too little room (very long scramble, small phone): the area scrolls, the entry row stays in view. */
-.timer-root[data-keyboard] [data-testid="typing-area"] > form {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-}
-html:not([data-bg-on]) .timer-root[data-keyboard] [data-testid="typing-area"] > form {
-  background: var(--color-bg);
+@media (min-width: 1100px) {
+  html:not([data-friends-panel]) .typing-frame {
+    padding-right: 320px;
+  }
+  html:not([data-friends-panel]) .typing-list {
+    position: absolute;
+    inset: 14px 20px 16px auto;
+    display: flex;
+    width: 290px;
+    flex-direction: column;
+  }
 }
 
 /* Sync nudge "Sync now": the sign-in button pulses three times; with reduced motion only a still ring. */

@@ -190,28 +190,20 @@ test("multiphase: taps record splits", async ({ page }) => {
   await expect(page.getByTestId("detail-phases")).toContainText("2: +");
 });
 
-test("typing: Enter saves and keeps the field ready; on touch devices closing the keyboard saves too", async ({ page }) => {
+test("typing: Enter saves and the next time can be typed, leaving the field saves nothing", async ({ page }) => {
   await setSetting(page, "Timer Mode", "Typing");
   const input = page.getByLabel("Enter time");
-  await input.click();
   await page.keyboard.type("1234");
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");
-  await expect(input).toBeFocused();
   await page.keyboard.type("1500");
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 2");
-  // The iPhone's number pad has no Enter key: its "Done" closes the keyboard (a blur) and saves.
   await input.fill("1100");
   await input.evaluate((el) => (el as HTMLInputElement).blur());
-  if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
-    await expect(page.getByTestId("solve-count")).toHaveText("Solves: 3");
-    await expect(input).toHaveValue("");
-  } else {
-    await page.waitForTimeout(400);
-    await expect(page.getByTestId("solve-count")).toHaveText("Solves: 2");
-    await expect(input).toHaveValue("1100");
-  }
+  await page.waitForTimeout(400);
+  await expect(page.getByTestId("solve-count")).toHaveText("Solves: 2");
+  await expect(page.getByTestId("typed-time")).toHaveText("11.00");
 });
 
 test("manual entry and comp sim rounds", async ({ page }) => {

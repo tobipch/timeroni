@@ -60,7 +60,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
   {
     sDate: "2027-01-02",
     aItems: [
-      { icon: "keyboard", area: "timer", sName: "Type times right away", sText: "In Typing mode, just type at the computer, or tap anywhere on the phone. Swipe right for a new scramble, left to delete." },
+      { icon: "keyboard", area: "timer", sName: "A new Typing mode", sText: "Number keys on the phone, with your averages in view. On a computer, your last times beside it. In Settings, General: Timer Mode." },
     ],
   },
   {

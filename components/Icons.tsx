@@ -223,6 +223,15 @@ export function CloseIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Keypad: delete the last digit. */
+export function DeleteKeyIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon width="26" height="26" {...props}>
+      <path d="M8 5h13v14H8l-6-7zM12 9.5l5 5M17 9.5l-5 5" />
+    </Icon>
+  );
+}
+
 /** Tools: Scramble Only (an isometric cube). */
 export function CubeIcon(props: SVGProps<SVGSVGElement>) {
   return (

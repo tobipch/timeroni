@@ -22,6 +22,8 @@ async function enterTime(page: Page, sTime: string) {
 }
 
 test("medals on the account page: rail, next upgrades, all medals and one with its steps", async ({ page }) => {
+  // No fade-in of the sheets: its half-way colours are no finding.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/records?*", (route) => route.fulfill({ json: RECORDS }));
   await openTimer(page);
   await seedSolves(page, [...A_TIMES, 5400]);

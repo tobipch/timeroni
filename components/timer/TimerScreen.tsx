@@ -54,7 +54,8 @@ import { parseScrambleKey, scrambleKey } from "@/lib/scramble/scrambleTypes";
 import { getServerSettings, getSettings, subscribeSettings, updateSettings, type Settings } from "@/lib/settings/settings";
 import { buildRounds } from "@/lib/stats/compsim";
 import { PbLine } from "./PbLine";
-import { useAboveKeyboard } from "./useAboveKeyboard";
+import { useTypingPad } from "@/components/timer/typingPad";
+import { TypingList } from "@/components/timer/TypingList";
 import type { Medal } from "@/lib/medals/medals";
 import { OldScrambleCard, OldScrambleLine } from "./OldScrambleCard";
 import { RoundProgress } from "./RoundProgress";
@@ -143,9 +144,7 @@ function phaseDurations(aCumulative: readonly number[]): number[] {
 }
 
 /** Bottom cards of the timer (heights fixed per layout, no CLS): bars / strip, then image and stats. */
-function footerLayout(imageSize: "small" | "medium" | "large" | null, bWideStats: boolean, bStats: boolean, bBld: boolean) {
-  // Above the cards: the 28 px bars (BLD: the 6 px strip in its 26 px target) with the gaps and padding.
-  const nAbove = bBld ? 34 : 56;
+function footerLayout(imageSize: "small" | "medium" | "large" | null, bWideStats: boolean, bStats: boolean, nAbove: number) {
   const S_HALF = "h-[120px] w-[min(180px,calc((100vw-48px)/2))]";
   if (imageSize === "large") {
     return { sImageCard: "h-[210px] w-full", sStatsCard: "h-16 w-full", nFooterPx: nAbove + 210 + (bStats ? 12 + 64 : 0) };
@@ -160,6 +159,9 @@ function footerLayout(imageSize: "small" | "medium" | "large" | null, bWideStats
   if (bWideStats) return { sImageCard: S_HALF, sStatsCard: "h-16 w-full", nFooterPx: nAbove + 64 };
   return { sImageCard: S_HALF, sStatsCard: S_HALF, nFooterPx: nAbove + 120 };
 }
+
+/** Typing mode on a phone: a scramble longer than this takes the place of its image. */
+const N_LONG_SCRAMBLE = 120;
 
 /** The session whose scramble is locked: the lock stays when the timer tab is left and opened again. */
 let sLockedSessionId: string | null = null;
@@ -316,7 +318,10 @@ export function TimerScreen() {
   // CubeTime "Timer Mode: Typing" (not available in multiphase sessions, as in CubeTime). The count events
   // have no touch surface either.
   const bManual = (settings.timerMode === "typing" && session?.type !== "multiphase") || countKind !== null;
-  useAboveKeyboard(elRoot, bManual && countKind === null);
+  const bTypingMode = bManual && countKind === null;
+  const typingPad = useTypingPad();
+  const bPad = bTypingMode && typingPad !== "none";
+  const [elPadSlot, setPadSlot] = useState<HTMLDivElement | null>(null);
   /** CubeTime's "+" in the penalty bar: typing a time in timer mode (not in multiphase sessions). */
   const bCanAddTime = session !== null && !bManual && session.type !== "multiphase" && (!race || race.bTurn);
   const sEvent = session?.event ?? null;
@@ -354,6 +359,7 @@ export function TimerScreen() {
     node.data = sText;
   }, []);
 
+  const sTypingSession = bManual ? session?.id : undefined;
   // The time is a Text node written directly (no React render per frame). The node is the one
   // rendered by React ("0.000", also in the static HTML for a fast first paint); React never
   // updates it because its rendered content never changes.
@@ -372,8 +378,8 @@ export function TimerScreen() {
     return () => {
       textNodeRef.current = null;
     };
-    // bManual: the time element is rendered in a different container in manual mode (new node).
-  }, [idleText, bManual]);
+    // The time element is rendered in a different container in manual mode, one per session (new node).
+  }, [idleText, bManual, sTypingSession]);
 
   // Keep the shown result in sync with penalty edits, deletes and undo.
   useEffect(() => {
@@ -1109,12 +1115,17 @@ export function TimerScreen() {
   const bCompsim = session?.type === "compsim";
   const currentRound = useMemo(() => (bCompsim ? (buildRounds(data.solves)[0] ?? null) : null), [bCompsim, data.solves]);
   // Without the scramble image the stats take the full width in one low row (user request).
-  const bScrambleImage = settings.bShowScrambleImage && !bNoQueue;
-  const imageSize = bScrambleImage ? settings.scrambleImageSize : null;
+  // The keypad of the typing mode leaves no room for it on low screens and beside a long scramble (big cubes, Megaminx).
+  const nScrambleLength = scrambleSlot.status === "ready" ? scrambleSlot.scramble.length : 0;
+  const bScrambleImage = settings.bShowScrambleImage && !bNoQueue && !(bPad && (typingPad === "low" || nScrambleLength > N_LONG_SCRAMBLE));
+  const imageSize = !bScrambleImage ? null : bPad && settings.scrambleImageSize === "large" ? "medium" : settings.scrambleImageSize;
   // Large: the image takes the whole width, the stats become the one-row card below it.
   const bWideStats = settings.bShowStatsOnTimer && (!bScrambleImage || imageSize === "large");
   const bBldEvent = /^\d{3}bf$/.test(session?.event ?? "");
-  const { sImageCard, sStatsCard, nFooterPx } = footerLayout(imageSize, bWideStats, settings.bShowStatsOnTimer, bBldEvent);
+  // Above the cards: the 28 px bars (BLD: the 6 px strip in its 26 px target) with the gaps and padding; no bars with the keypad.
+  const layout = footerLayout(imageSize, bWideStats, settings.bShowStatsOnTimer, bPad ? 16 : bBldEvent ? 34 : 56);
+  const { sImageCard, sStatsCard } = layout;
+  const nFooterPx = bPad && !bScrambleImage && !settings.bShowStatsOnTimer ? 0 : layout.nFooterPx;
   // The banners of the shell stand above the bottom cards, not on the averages (user request 2026-12-23).
   // Not where fields are typed into: they need that space.
   const nBannerLiftPx = bManual ? 0 : nFooterPx;
@@ -1205,7 +1216,6 @@ export function TimerScreen() {
     </div>
   );
 
-  /** Within a tap: the only moment iOS opens its keyboard. */
   const focusTypingField = () => elRoot.current?.querySelector<HTMLInputElement>('input[aria-label="Enter time"]')?.focus({ preventScroll: true });
 
   /**
@@ -1229,12 +1239,12 @@ export function TimerScreen() {
     commandsRef.current.swipe(direction);
   };
 
-  /** The typing button: the field takes the focus at once (the scramble stays above the screen keyboard). */
+  /** The typing button: the field takes the focus at once. */
   const toggleTyping = () => {
     flushSync(() => {
       updateSettings({ timerMode: bManual ? "timer" : "typing" });
     });
-    if (!bManual) focusTypingField();
+    if (!bManual && typingPad === "none") focusTypingField();
   };
 
   const scrambleElement = race?.wait ? (
@@ -1267,7 +1277,8 @@ export function TimerScreen() {
 
   const belowTime = (
     <>
-      {settings.bShowCancelInspection && (
+      {bTypingMode && lastSolve && !nextForPb && typingPad !== "low" && <p className="text-[15px] leading-5 text-muted">Last time</p>}
+      {settings.bShowCancelInspection && !bManual && (
         <button
           type="button"
           className="show-when-inspecting pointer-events-auto rounded-lg px-4 py-1 font-semibold text-muted"
@@ -1315,17 +1326,9 @@ export function TimerScreen() {
         </p>
       )}
       {bCompsim && session && <RoundProgress round={currentRound} sEvent={session.event} nDp={precisionFor(session.event, settings.nTimesDp)} />}
-      {bManual && !countKind && session && (!race || race.bTurn) && (
-        <ManualEntry
-          onSubmit={(parsed) => {
-            setTimeText(formatResult(parsed.nTimeMs, parsed.penalty, settings.nTimesDp));
-            // As after a manual entry in CubeTime, the penalty bar opens by itself.
-            void saveSolve({ nTimeMs: parsed.nTimeMs, penalty: parsed.penalty, phasesMs: null }).then(() => setActionsVisible(true));
-          }}
-        />
-      )}
       <div className="pointer-events-auto">
-        {(bActionsVisible || race?.bPenalty) && (savedSolve || bCanAddTime) && (
+        {/* The keypad has +2 and DNF itself. */}
+        {!bPad && (bActionsVisible || race?.bPenalty) && (savedSolve || bCanAddTime) && (
           <PenaltyBar
             penalty={savedSolve?.penalty ?? null}
             bShowAdd={bCanAddTime}
@@ -1358,7 +1361,7 @@ export function TimerScreen() {
         {/* Content area (excludes the navigation). Header and the bottom cards have fixed heights, so
             the time, anchored in the centre of the middle area, never moves. Everything that is not a
             control lets touches through to the surface (hold and swipe work anywhere). */}
-        <div className="pointer-events-none relative flex h-full w-full flex-col">
+        <div className={`pointer-events-none relative flex h-full w-full flex-col ${bTypingMode ? "typing-frame" : ""}`}>
           <header className="hide-when-active relative z-10 flex w-full items-center justify-between gap-2 px-4 pt-3 *:pointer-events-auto">
             <div className="min-w-0">
               <SessionPill bTimer />
@@ -1478,9 +1481,9 @@ export function TimerScreen() {
           ) : bManual ? (
             // Manual entry: nothing is timed here, so plain flow; scrolls instead of overlapping on small screens.
             // "Safe" centring: when it overflows, it starts at the top (centred, the scramble's start was cut off for good).
-            // A tap next to the controls goes to the field; a button (Save time, penalties) leaves the focus and the keyboard there.
+            // A click next to the controls goes to the field; a button (Save time, penalties) leaves the focus there.
             <div
-              className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-4 overflow-y-auto px-4 py-2 touch-pan-y"
+              className="pointer-events-auto relative z-10 flex min-h-0 flex-1 touch-pan-y flex-col items-center justify-evenly gap-2 overflow-hidden px-4 py-2"
               data-testid="typing-area"
               onPointerDown={typingPointerDown}
               onPointerUp={typingPointerUp}
@@ -1492,18 +1495,38 @@ export function TimerScreen() {
               }}
               onClick={(e) => {
                 // Not from a dialog of a child (portalled, but its clicks bubble here), nor while text is selected.
-                if (bTypingSwipedRef.current || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest("button, a, input, label")) return;
-                if (window.getSelection()?.isCollapsed === false) return;
-                // Touch: a tap beside the field saves a typed time (on blur). iOS may keep the focus there, so it is taken away here.
-                const el = document.activeElement;
-                if (el instanceof HTMLInputElement && el.value !== "" && matchMedia("(pointer: coarse)").matches) el.blur();
-                focusTypingField();
+                if (bPad || bTypingSwipedRef.current || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest("button, a, input, label")) return;
+                if (window.getSelection()?.isCollapsed !== false) focusTypingField();
               }}
             >
-              {!bTimerOnly && <div className="hide-when-active">{scrambleElement}</div>}
-              {pbLine}
-              {timeElement}
-              {belowTime}
+              {/* A very long scramble scrolls; the time stays in view. */}
+              {!bTimerOnly && <div className="hide-when-active min-h-0 max-w-full shrink overflow-y-auto">{scrambleElement}</div>}
+              {session && (
+                <ManualEntry
+                  key={session.id}
+                  time={
+                    <>
+                      {pbLine}
+                      {timeElement}
+                    </>
+                  }
+                  below={belowTime}
+                  last={
+                    savedSolve
+                      ? { sText: formatResult(savedSolve.timeMs, savedSolve.penalty, settings.nTimesDp), penalty: savedSolve.penalty, bHasTime: savedSolve.timeMs > 0 }
+                      : null
+                  }
+                  bDisabled={race !== null && !race.bTurn}
+                  bPad={bPad}
+                  elPad={elPadSlot}
+                  onLastPenalty={setPenalty}
+                  onSubmit={(parsed) => {
+                    setTimeText(formatResult(parsed.nTimeMs, parsed.penalty, settings.nTimesDp));
+                    // As after a manual entry in CubeTime, the penalty bar opens by itself.
+                    void saveSolve({ nTimeMs: parsed.nTimeMs, penalty: parsed.penalty, phasesMs: null }).then(() => setActionsVisible(true));
+                  }}
+                />
+              )}
             </div>
           ) : (
             <div className="relative z-10 min-h-0 flex-1" data-testid="timer-stage">
@@ -1525,7 +1548,7 @@ export function TimerScreen() {
             style={{ height: nFooterPx }}
           >
             {/* Comp sim: the round's slots below the time take this part (on small phones they met the bars). */}
-            {countKind !== "multi" && !bCompsim && <RecentAttempts solves={data.solves} bComplete={data.bSolvesComplete} bBld={bBldEvent} />}
+            {countKind !== "multi" && !bCompsim && !bPad && <RecentAttempts solves={data.solves} bComplete={data.bSolvesComplete} bBld={bBldEvent} />}
             <div className={imageSize === "large" ? "flex flex-col gap-3" : "flex items-end justify-between gap-3"}>
             {bScrambleImage ? (
               <div className={`flex items-center justify-center rounded-xl bg-surface p-2 ${sImageCard}`} data-testid="timer-scramble-image">
@@ -1560,7 +1583,9 @@ export function TimerScreen() {
               {data.bSolvesComplete ? `Solves: ${data.solves.length}` : ""}
             </p>
           </footer>
+          {bPad && <div ref={setPadSlot} className="typing-pad-slot pointer-events-auto relative z-10" />}
         </div>
+        {bTypingMode && !bCompsim && data.bSolvesComplete && <TypingList solves={data.solves} />}
 
         {bZen && (
           <button
