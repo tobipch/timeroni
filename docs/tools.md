@@ -427,8 +427,8 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   - The session type "Playground" (CubeTime) cannot be made any more (user decision 2026-12-31, nobody used it); those that
     exist keep working.
 - **Manchester Prestige** (Tools, user request, approved prototype v3, variant A: own API + database (MariaDB) with
-  polling): several players on their own devices solve a 3x3 at the same time (own cubing.js scramble per
-  device and round). Times are rounded half up to whole seconds (+2 included), the group's sum counts, the
+  polling): several players on their own devices solve the same event at the same time (3x3 first; own
+  cubing.js scramble per device and round). Times are rounded half up to whole seconds (+2 included), the group's sum counts, the
   average is sum / players; x.50-x.59 "a Wiise" (x.50 "the wiisest"), x.40-x.49 "Marokanner" (x.49 "the
   marokannest"), any DNF makes the group's round "West Sahara". The first sum of a line-up is the Root (hitting
   it again: roots animation, "ROOT!", confetti), the lowest the PB (confetti); a join or leave (other roster
@@ -500,6 +500,15 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   new story** (user request), as with a new line-up: the story json keeps the first rounds of all its stories
   (`aStarts`, no migration; rooms from before only know the last start), `segment` / `roundInfo` stop there; ending
   a story keeps Root and PB. The history marks where they started over.
+  **Another event** (user request 2027-01-02): the button above the scramble opens the events with a timer (`EventSheet`,
+  shared with Cube Battle); anyone switches it for everyone (action `event`, columns `event` / `notice` in `mp_rooms`, `event`
+  in `mp_rounds`, migration 0011; rounds without one are 3x3). The open round starts over under a new number, so a result still
+  on its way for the old event does not count; the others get a short notice. Root and PB belong to one event in a row
+  (`segment`), switching there and back without a round keeps them. **The story goes on**: its thresholds come from the last
+  rounds of the same event, so the first round in an event without a time (since five rounds before the story) is a warm-up
+  (`needsWarmUp`, `StoryState.bWarmUp`): no water lost or won, the stage waits. The first stage is one anyway. Margins in
+  seconds (dune, well, Root echo, delegate, averages) grow with the usual time outside 3x3 (`stageParams`, factor time / 10 s);
+  win rates for 2x2, Megaminx and 7x7 are simulated in the unit test, 3x3 is unchanged.
 - **Weekly Competition** (Tools, user request, approved prototype "New ideas", built 2026-12-24; `components/tools/weekly/`,
   `lib/weekly/`, `lib/server/weekly.ts`): the same scrambles for everyone from Monday 00:00 to Sunday 24:00 UTC, all 17
   WCA events and FTO, only for people signed in with WCA. Wide accent tile above the groups of the Tools list ("4 days

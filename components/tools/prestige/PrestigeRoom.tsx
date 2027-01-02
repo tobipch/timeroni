@@ -11,9 +11,12 @@ import { launchConfetti } from "@/lib/platform/confetti";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { generateScramble } from "@/lib/scramble/cubing";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
+import { getEvent } from "@/lib/scramble/events";
 import { Modal } from "@/components/Modal";
-import { CheckIcon, ChevronRightIcon, DotsHIcon } from "@/components/Icons";
-import { PlayerList, RoomBar, RoomSwitch, S_DANGER, S_PRIMARY, S_ROOM_CARD, S_ROOM_COLUMN, Segmented } from "@/components/tools/RoomParts";
+import { PuzzleIcon } from "@/components/PuzzleIcon";
+import { EventSheet } from "@/components/tools/EventSheet";
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, DotsHIcon } from "@/components/Icons";
+import { PlayerList, RoomBar, RoomNotice, RoomSwitch, S_DANGER, S_PRIMARY, S_ROOM_CARD, S_ROOM_COLUMN, Segmented } from "@/components/tools/RoomParts";
 import { MpFinale, MpLegend, MpToast } from "./PrestigeFx";
 import { RoomTimer } from "@/components/tools/RoomTimer";
 import { playSound } from "./sound";
@@ -54,7 +57,7 @@ type Moment =
   | { type: "secret"; nKey: number; kind: "start" | "over"; secret: SecretStory; aStars: StoryState["aStars"] };
 let nMomentKey = 0;
 
-type SheetId = "story" | "new" | "history" | "menu" | "rules" | "players";
+type SheetId = "event" | "story" | "new" | "history" | "menu" | "rules" | "players";
 const S_ROW = "flex min-h-[54px] w-full items-center gap-2 rounded-2xl bg-surface-2 px-4 text-left text-base font-semibold";
 
 /** The root animation: lines growing down from the top (CSS draws them in). */
@@ -87,17 +90,32 @@ function FxOverlay({ fx, t }: { fx: Fx; t: MpTexts }) {
 export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, onClose, onExit }: Props) {
   const room = usePrestigeRoom(identity, initial, onExit);
   const { state } = room;
-  const [queue] = useState(() => new ScrambleQueue(generateScramble, "333"));
+  const [queue] = useState(() => new ScrambleQueue(generateScramble, state.event));
   const slot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
-  useEffect(() => queue.setEvent("333"), [queue]);
+  const { event } = state;
+  const sEventName = getEvent(event).name;
 
-  // Every round brings a new scramble for this device.
+  // Every round, and every switch of the event, brings a new scramble for this device.
   const roundRef = useRef(state.nRound);
   useEffect(() => {
-    if (state.nRound === roundRef.current) return;
+    const bNewRound = state.nRound !== roundRef.current;
     roundRef.current = state.nRound;
-    queue.advance();
-  }, [state.nRound, queue]);
+    if (bNewRound && queue.getSnapshot().eventId === event) queue.advance();
+    else queue.setEvent(event);
+  }, [state.nRound, event, queue]);
+
+  // Somebody else switched the event: a short notice (not on entry).
+  const [notice, setNotice] = useState<{ nKey: number; sText: string } | null>(null);
+  const [nNoticeSeen, setNoticeSeen] = useState(state.notice?.nRound ?? 0);
+  if (state.notice && state.notice.nRound > nNoticeSeen) {
+    setNoticeSeen(state.notice.nRound);
+    if (state.notice.pid !== identity.pid) setNotice({ nKey: state.notice.nRound, sText: t.eventBy(state.notice.name, getEvent(state.notice.event as typeof event).name) });
+  }
+  useEffect(() => {
+    if (!notice) return;
+    const nTimeout = window.setTimeout(() => setNotice(null), 3000);
+    return () => window.clearTimeout(nTimeout);
+  }, [notice]);
 
   // Admins (WCA sign-in) can always open the secret journeys and choose one; the server checks it.
   const account = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
@@ -119,9 +137,9 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
   const [result, setResult] = useState<{ nRound: number; bAsking: boolean; bRight: boolean } | null>(null);
   const bAsking = result?.bAsking === true;
   const aKnown = bAsking ? state.rounds.slice(0, -1) : state.rounds;
-  const aSegment = segment(aKnown, sRoster, stretchStart(aStarts, state.nRound));
+  const aSegment = segment(aKnown, sRoster, stretchStart(aStarts, state.nRound), event);
   const stats = segmentStats(aSegment);
-  const story = storyState(aKnown, state.story, aRequired.length);
+  const story = storyState(aKnown, state.story, aRequired.length, event);
 
   // A new round arrived: other players' legends, then West Sahara / Root / PB, then the finale once per
   // journey (not for rounds that were there on entry).
@@ -146,7 +164,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
     const info = roundInfo(state.rounds, state.rounds.length - 1, aStarts);
     if (info?.event) aNew.push({ type: "fx", nKey: ++nMomentKey, fx: { kind: info.event, nRound: nLast, nSum: info.nSum, nBefore: info.before.nPb } });
     // The full story, not the one held back while counting.
-    const now = storyState(state.rounds, state.story, aRequired.length);
+    const now = storyState(state.rounds, state.story, aRequired.length, event);
     if (state.story && now?.bWon && nFinaleSeed !== state.story.nSeed) {
       setFinaleSeed(state.story.nSeed);
       aNew.push({ type: "finale", nKey: ++nMomentKey, story: now });
@@ -260,7 +278,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
   const lastRound = state.rounds[nLastIndex];
   const lastInfo = roundInfo(state.rounds, nLastIndex, aStarts);
   // The stage the last round decided: the newest log entry of the full story, if that round belongs to it.
-  const fullStory = bAsking ? storyState(state.rounds, state.story, aRequired.length) : story;
+  const fullStory = bAsking ? storyState(state.rounds, state.story, aRequired.length, event) : story;
   const bStoryRound = fullStory !== null && lastRound !== undefined && fullStory.nLastRound === lastRound.n;
   const lastEntry = bStoryRound ? (fullStory.aLog.at(-1) ?? null) : null;
 
@@ -268,7 +286,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
   const nAll = aRequired.length;
   const sGrid = aActive.length <= 4 ? undefined : "grid-cols-4";
   const sTile = aActive.length <= 4 ? "h-10 text-[15px]" : aActive.length <= 8 ? "h-9 text-[15px]" : "h-8 text-sm [@media(max-height:700px)]:h-7";
-  const M_TITLE: Record<SheetId, string> = { story: t.storyT, new: t.newStory, history: t.history, menu: `${t.room} ${state.code}`, rules: t.rulesT, players: t.playersT };
+  const M_TITLE: Record<SheetId, string> = { event: t.event, story: t.storyT, new: t.newStory, history: t.history, menu: `${t.room} ${state.code}`, rules: t.rulesT, players: t.playersT };
 
   return (
     <div className={S_ROOM_COLUMN} data-testid="mp-room">
@@ -293,7 +311,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
           </section>
         )}
         {story ? (
-          <StoryHero t={t} lang={lang} story={story} nPlayers={aActive.length} nStamp={result === null ? nStamp : null} onOpen={() => setSheet(bMeActive && (story.bOver || story.bWon) ? "new" : "story")} />
+          <StoryHero t={t} lang={lang} story={story} sEventName={sEventName} nPlayers={aActive.length} nStamp={result === null ? nStamp : null} onOpen={() => setSheet(bMeActive && (story.bOver || story.bWon) ? "new" : "story")} />
         ) : (
           bMeActive && <StoryBanner t={t} onStart={() => setSheet("new")} />
         )}
@@ -334,6 +352,19 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
         </section>
         {bMeActive && (
           <section className="flex min-h-[290px] flex-1 flex-col rounded-[26px] bg-surface p-3.5 shadow-sm">
+            {/* The timer covers it while an attempt runs. */}
+            <button
+              type="button"
+              className="-mt-1.5 mb-1 flex h-10 max-w-full items-center gap-2 self-center rounded-xl px-3 text-[15px] font-extrabold"
+              aria-label={`${t.event}: ${sEventName}`}
+              aria-haspopup="dialog"
+              onClick={() => setSheet("event")}
+              data-testid="mp-event-pick"
+            >
+              <PuzzleIcon event={event} nSize={20} />
+              <span className="truncate">{sEventName}</span>
+              <ChevronDownIcon />
+            </button>
             {bRequired ? (
               <RoomTimer
                 t={t}
@@ -345,7 +376,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
                   return [identity.bCount ? null : t.rounded(nRounded), kind ? t.kinds[kind] : null].filter(Boolean).join(" \u00b7 ");
                 }}
                 sTestPrefix="mp"
-                sScramble={slot.status === "ready" ? slot.scramble : null}
+                sScramble={slot.status === "ready" && slot.eventId === event ? slot.scramble : null}
                 bCanStart={state.nMyMs === null}
                 bBlocked={result !== null || sheet !== null || bCovered}
                 nMyMs={state.nMyMs}
@@ -371,6 +402,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
           round={lastRound}
           info={lastInfo}
           entry={lastEntry}
+          bWarmUp={fullStory !== null && fullStory.nWarmUpRound === lastRound.n}
           nNext={state.nRound}
           bAsking={bAsking}
           bRight={result.bRight}
@@ -387,11 +419,28 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
       )}
 
       <Modal sTitle={M_TITLE[shown]} bOpen={sheet !== null} onClose={() => setSheet(null)} bSheet sLang={lang === "de" ? "gsw" : "en"}>
+        {/* Fresh on every opening: nothing picked yet. */}
+        {shown === "event" && sheet === "event" && (
+          <EventSheet
+            sEvent={event}
+            sLabel={t.event}
+            sHint={t.eventHint}
+            sPickedHint={story && !story.bOver && !story.bWon ? t.eventPickedStory : t.eventPicked}
+            sPick={t.eventPick}
+            switchTo={t.eventGo}
+            sTestPrefix="mp"
+            onSwitch={(next) => {
+              setSheet(null);
+              void room.setEvent(next);
+            }}
+          />
+        )}
         {shown === "story" && story && (
           <StorySheet
             t={t}
             lang={lang}
             story={story}
+            sEventName={sEventName}
             bCanChange={bMeActive}
             onNew={() => setSheet("new")}
             onEnd={() => {
@@ -458,6 +507,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
       )}
       {moment?.type === "secret" && <SecretScreen key={`moment-${moment.nKey}`} t={t} lang={lang} kind={moment.kind} secret={moment.secret} aStars={moment.aStars} bAdmin={bAdmin} onClose={next} />}
       {bSpirit && <SpiritPopup lang={lang} onAnswer={(bUp) => void room.answerSpirit(bUp)} />}
+      {notice && <RoomNotice key={`notice-${notice.nKey}`} sText={notice.sText} sTestId="mp-notice" />}
       {toast && <MpToast key={`toast-${toast.nKey}`} kind={toast.kind} nMs={toast.nMs} t={t} />}
     </div>
   );

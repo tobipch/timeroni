@@ -96,6 +96,15 @@ export function Segmented<T extends string>({ sLabel, aOptions, value, onPick, b
   );
 }
 
+/** A short line at the top of the screen (somebody switched the event). */
+export function RoomNotice({ sText, sTestId }: { sText: string; sTestId: string }) {
+  return (
+    <div className="rise-in fixed top-[calc(env(safe-area-inset-top)+12px)] left-1/2 z-50 max-w-[92vw] -translate-x-1/2 truncate rounded-full bg-fg px-4 py-2 text-sm font-bold text-bg shadow-lg" role="status" data-testid={sTestId}>
+      {sText}
+    </div>
+  );
+}
+
 /** The other players with a remove button (menu sheets). */
 export function PlayerList({ aPlayers, sRemove, removeLabel, onRemove }: { aPlayers: readonly { pid: string; name: string }[]; sRemove: string; removeLabel: (sName: string) => string; onRemove: (sPid: string) => void }) {
   return (

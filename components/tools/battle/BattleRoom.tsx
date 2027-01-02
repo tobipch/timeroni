@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDownIcon, ChevronRightIcon } from "@/components/Icons";
 import { Modal } from "@/components/Modal";
-import { PuzzleIcon } from "@/components/PuzzleIcon";
-import { PlayerList, RoomBar, RoomSwitch, S_DANGER, S_PRIMARY, S_ROOM_CARD, S_ROOM_COLUMN, S_SHEET_CARD, Segmented } from "@/components/tools/RoomParts";
+import { EventSheet } from "@/components/tools/EventSheet";
+import { PlayerList, RoomBar, RoomNotice, RoomSwitch, S_DANGER, S_PRIMARY, S_ROOM_CARD, S_ROOM_COLUMN, S_SHEET_CARD, Segmented } from "@/components/tools/RoomParts";
 import { SessionSelect, useSaveToSession } from "@/components/tools/SaveToSession";
 import { RoomTimer, type RoomTimerTexts } from "@/components/tools/RoomTimer";
 import { useScrambleForRoom } from "@/components/tools/useScrambleForRoom";
@@ -17,7 +17,7 @@ import { getDataStore, useData } from "@/lib/data/client";
 import type { Penalty } from "@/lib/timer/time";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { triggerHaptic } from "@/lib/platform/haptics";
-import { A_TIMED_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
+import { getEvent, type EventId } from "@/lib/scramble/events";
 import { usePrecision } from "@/lib/settings/settings";
 import { formatAverageMs, formatMs } from "@/lib/timer/time";
 import { CompareTable, RoundsTable, StandingsTable, WaitingCompare } from "./Compare";
@@ -134,32 +134,6 @@ function TeamRound({ round, format }: { round: CbRound; format: Format }) {
       </ul>
       {nSum === N_CB_DNF && <p className="pb-1 text-[13px] text-muted">One DNF makes the sum a DNF.</p>}
     </section>
-  );
-}
-
-/** Pick the event for everyone; the round starts over, so it takes a second tap. */
-function EventSheet({ sEvent, onSwitch }: { sEvent: string; onSwitch: (event: EventId) => void }) {
-  const [picked, setPicked] = useState<EventId | null>(null);
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Event" data-testid="cb-events">
-        {A_TIMED_EVENTS.map((e) => {
-          const bOn = e.id === (picked ?? sEvent);
-          return (
-            <button key={e.id} type="button" aria-pressed={bOn} className={`flex h-12 min-w-0 items-center gap-2.5 rounded-[14px] px-3 font-semibold ${bOn ? "bg-fg text-bg" : "bg-surface-2"}`} onClick={() => setPicked(e.id === sEvent ? null : e.id)}>
-              <PuzzleIcon event={e.id} nSize={22} />
-              <span className="truncate">{e.name}</span>
-            </button>
-          );
-        })}
-      </div>
-      <div className="sticky bottom-0 -mx-4 bg-surface px-4 pt-2">
-        <p className="mb-2 text-center text-sm text-muted">{picked ? "The open round starts over with a new scramble." : "Anyone can switch the event, for everyone."}</p>
-        <button type="button" className={S_PRIMARY} disabled={!picked} onClick={() => picked && onSwitch(picked)}>
-          {picked ? `Switch everyone to ${eventName(picked)}` : "Pick an event"}
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -499,6 +473,11 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
         {shown === "event" && sheet === "event" && (
           <EventSheet
             sEvent={state.event}
+            sHint="Anyone can switch the event, for everyone."
+            sPickedHint="The open round starts over with a new scramble."
+            sPick="Pick an event"
+            switchTo={(sName) => `Switch everyone to ${sName}`}
+            sTestPrefix="cb"
             onSwitch={(next) => {
               setSheet(null);
               void room.setEvent(next);
@@ -577,16 +556,7 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
         )}
       </Modal>
 
-      {toast && (
-        <div
-          key={`toast-${toast.nKey}`}
-          className="rise-in fixed top-[calc(env(safe-area-inset-top)+12px)] left-1/2 z-50 -translate-x-1/2 max-w-[92vw] truncate rounded-full bg-fg px-4 py-2 text-sm font-bold text-bg shadow-lg"
-          role="status"
-          data-testid="cb-notice"
-        >
-          {toast.sText}
-        </div>
-      )}
+      {toast && <RoomNotice key={`toast-${toast.nKey}`} sText={toast.sText} sTestId="cb-notice" />}
     </div>
   );
   // A wide screen has room for everyone's times beside the room (a tournament shows its bracket instead).

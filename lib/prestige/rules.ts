@@ -1,5 +1,5 @@
 /**
- * Manchester Prestige (user request, approved prototype): several players solve a 3x3 at the same time,
+ * Manchester Prestige (user request, approved prototype): several players solve the same event at the same time,
  * each time is rounded half up to whole seconds and the group's times are added up. Pure rules, shared
  * by the server (round finalize) and the client (result cards, story).
  */
@@ -19,7 +19,13 @@ export interface MpRound {
   /** Sorted player ids of the round (a different roster starts Root and PB over). */
   roster: string;
   entries: MpEntry[];
+  /** Missing in rounds from before events could be switched: 3x3. */
+  event?: string | undefined;
 }
+
+/** A new room's event. */
+export const S_MP_EVENT = "333";
+export const eventOf = (round: Pick<MpRound, "event">): string => round.event ?? S_MP_EVENT;
 
 /** Whole seconds, half up (9.49 -> 9, 9.50 -> 10); null for a DNF. */
 export function roundedSeconds(nMs: number): number | null {
@@ -77,14 +83,14 @@ export function fastestMs(round: Pick<MpRound, "entries">): number | null {
 export const rosterKey = (aPids: readonly string[]): string => [...aPids].sort().join(",");
 
 /**
- * Root and PB live in the trailing run of rounds with the same players, from round nFrom on: a join, a
- * leave and a new story (nFrom = its first round, user request) start over.
+ * Root and PB live in the trailing run of rounds with the same players and event, from round nFrom on: a join, a
+ * leave, another event and a new story (nFrom = its first round, user request) start over.
  */
-export function segment<T extends Pick<MpRound, "roster" | "n">>(aRounds: readonly T[], sRoster: string, nFrom = 0): T[] {
+export function segment<T extends Pick<MpRound, "roster" | "n" | "event">>(aRounds: readonly T[], sRoster: string, nFrom = 0, sEvent: string = S_MP_EVENT): T[] {
   let i = aRounds.length;
   for (; i > 0; i--) {
     const round = aRounds[i - 1];
-    if (round?.roster !== sRoster || round.n < nFrom) break;
+    if (round?.roster !== sRoster || eventOf(round) !== sEvent || round.n < nFrom) break;
   }
   return aRounds.slice(i);
 }
@@ -126,7 +132,7 @@ export interface RoundInfo {
 export function roundInfo(aRounds: readonly MpRound[], nIndex: number, aStarts: readonly number[] = []): RoundInfo | null {
   const round = aRounds[nIndex];
   if (!round) return null;
-  const aSegment = segment(aRounds.slice(0, nIndex + 1), round.roster, stretchStart(aStarts, round.n));
+  const aSegment = segment(aRounds.slice(0, nIndex + 1), round.roster, stretchStart(aStarts, round.n), eventOf(round));
   const before = segmentStats(aSegment.slice(0, -1));
   const after = segmentStats(aSegment);
   const nSum = sumOf(round.entries);

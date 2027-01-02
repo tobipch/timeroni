@@ -219,6 +219,78 @@ describe("story", () => {
   });
 });
 
+describe("another event", () => {
+  const as = (event: string, r: MpRound): MpRound => ({ ...r, event });
+
+  it("starts Root and PB over, and finds them again after a switch without a round", () => {
+    const aRounds = [round(1, [10000]), round(2, [9000]), as("555", round(4, [95200])), as("555", round(5, [94000]))];
+    expect(aRounds.map((_, i) => roundInfo(aRounds, i)?.event)).toEqual(["rootPlanted", "pb", "rootPlanted", "pb"]);
+    expect(segmentStats(segment(aRounds, "x", 0, "555"))).toEqual({ nRoot: 95, nPb: 94 });
+    expect(segment(aRounds, "x")).toEqual([]);
+    expect(segment(aRounds.slice(0, 2), "x")).toHaveLength(2);
+  });
+
+  it("warms up before the journey goes on, with thresholds of the new event", () => {
+    const story: MpStory = { bOn: true, nStart: 1, nSeed: 7, level: "hard" };
+    const aRounds = [round(1, [10000])];
+    const before = storyState(aRounds, story, 1);
+    expect(before).toMatchObject({ nIndex: 1, bWarmUp: false });
+    // Switched, nothing solved yet.
+    expect(storyState(aRounds, story, 1, "555")).toMatchObject({ nIndex: 1, bWarmUp: true });
+    // A DNF gives nothing to measure by: still warming up, and it costs no water.
+    const dnf = storyState([...aRounds, as("555", round(3, [N_MP_DNF]))], story, 1, "555");
+    expect(dnf).toMatchObject({ nIndex: 1, bWarmUp: true, nWarmUpRound: 3, nWater: before?.nWater });
+    const warm = storyState([...aRounds, as("555", round(3, [95000]))], story, 1, "555");
+    expect(warm).toMatchObject({ nIndex: 1, bWarmUp: false, nWarmUpRound: 3, nLastRound: 1, nWater: before?.nWater });
+    expect(warm?.params).toMatchObject({ nRef: 95, nT: 95, nRoot: 95 });
+    // Back in 3x3, where times are known: no second warm-up, and the 5x5 times do not count.
+    expect(storyState([...aRounds, as("555", round(3, [95000]))], story, 1)?.params).toMatchObject({ nRef: 10, nT: 10 });
+    expect(storyState([...aRounds, as("555", round(3, [95000]))], story, 1)?.bWarmUp).toBe(false);
+    // The next round is the stage again.
+    expect(storyState([...aRounds, as("555", round(3, [95000])), as("555", round(4, [60000]))], story, 1, "555")?.nIndex).toBe(2);
+    // A 3x3 after a start in another event warms up, too.
+    expect(storyState([as("555", round(1, [95000]))], story, 1)?.bWarmUp).toBe(true);
+    // The start of a story is a warm-up by itself.
+    expect(storyState([], story, 1, "777")?.bWarmUp).toBe(false);
+  });
+
+  it("widens the margins for long events, never for 3x3", () => {
+    const aLong = [round(1, [60000, 61000, 62000])];
+    expect(stageParams(aLong, 3, 183, M_LEVELS.easy, "minx")).toMatchObject({ nB: 55, nS: 19, nEcho: 18, nClean: 73, nA: 63.4 });
+    expect(stageParams(aLong, 3, 183, M_LEVELS.easy)).toMatchObject({ nB: 60, nS: 3, nEcho: 3, nClean: 63, nA: 61.4 });
+    expect(stageParams([round(1, [4000, 4000, 4000])], 3, 12, M_LEVELS.easy, "222")).toMatchObject({ nB: 3, nS: 3, nEcho: 3, nClean: 6 });
+  });
+
+  it("keeps the levels' order of difficulty in short and long events", () => {
+    const random = seededRandom(77);
+    const gauss = () => Math.sqrt(-2 * Math.log(random() || 1e-9)) * Math.cos(2 * Math.PI * random());
+    // Medium stays playable and extreme hard, for times of 4 s, 1 min and 4 min.
+    for (const [event, nMean] of [["222", 4000], ["minx", 62000], ["777", 240000]] as const) {
+      const rate = (level: MpLevel) => {
+        let nWon = 0;
+        for (let g = 0; g < 300; g++) {
+          const aRounds: MpRound[] = [];
+          const story: MpStory = { bOn: true, nStart: 1, nSeed: Math.floor(random() * 2 ** 31), level };
+          for (let n = 1; n < 40; n++) {
+            aRounds.push(as(event, round(n, Array.from({ length: 3 }, () => (random() < 0.03 ? N_MP_DNF : Math.round(nMean * Math.max(0.6, 1 + gauss() * 0.106)))))));
+            const state = storyState(aRounds, story, 3, event);
+            if (state?.bWon) nWon++;
+            if (state?.bWon || state?.bOver) break;
+          }
+        }
+        return nWon / 300;
+      };
+      const aRates = A_MP_LEVELS.map(rate);
+      const sRates = `${event}: ${aRates.join(" ")}`;
+      expect(aRates[0], sRates).toBeGreaterThanOrEqual(0.7);
+      expect(aRates[1], sRates).toBeGreaterThanOrEqual(0.42);
+      expect(aRates[2], sRates).toBeGreaterThanOrEqual(0.12);
+      expect(aRates[2], sRates).toBeLessThanOrEqual(0.45);
+      expect(aRates[3], sRates).toBeLessThanOrEqual(0.16);
+    }
+  });
+});
+
 describe("texts", () => {
   it("has every text in both languages", () => {
     expect(Object.keys(M_MP_TEXTS.en).sort()).toEqual(Object.keys(M_MP_TEXTS.de).sort());

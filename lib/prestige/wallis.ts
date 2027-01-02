@@ -27,12 +27,12 @@ const fastestUnder = (r: MpRound, c: StageParams): boolean => {
   return nFast !== null && (roundedSeconds(nFast) ?? 0) < c.nB;
 };
 /** The delegate: nobody slower than this many (rounded) seconds. */
-const cleanLimit = (c: StageParams): number => c.nRef + 2;
+const cleanLimit = (c: StageParams): number => c.nClean;
 const clean = (r: MpRound, c: StageParams): boolean => r.entries.every((e) => (roundedSeconds(e.ms) ?? Infinity) <= cleanLimit(c));
 /** Without a Root there is nothing to miss. */
 const nearRoot = (r: MpRound, c: StageParams): boolean => {
   const nSum = sumOf(r.entries);
-  return nSum !== null && (c.nRoot === null || Math.abs(nSum - c.nRoot) <= c.nPlayers);
+  return nSum !== null && (c.nRoot === null || Math.abs(nSum - c.nRoot) <= c.nEcho);
 };
 const none = () => 0;
 const one = () => 1;
@@ -98,7 +98,7 @@ export const M_WALLIS_EVENTS: Record<WallisKey, StageDef> = {
     challenge: (c) =>
       c.nRoot === null
         ? ["No kei Root: mit r\u00fcewigu H\u00e4nd pflicku.", "No Root yet: pick with a steady hand."]
-        : [`Summe hechschtens ${c.nPlayers} weg va der Root (${c.nRoot}): +1 Wasser.`, `Sum within ${c.nPlayers} of the Root (${c.nRoot}): +1 water.`],
+        : [`Summe hechschtens ${c.nEcho} weg va der Root (${c.nRoot}): +1 Wasser.`, `Sum within ${c.nEcho} of the Root (${c.nRoot}): +1 water.`],
     ...outcome(nearRoot, (c) => (c.nRoot === null ? 0 : 1), none),
   },
   ringchue: {

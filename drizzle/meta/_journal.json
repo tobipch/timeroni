@@ -78,6 +78,13 @@
       "when": 1798817611598,
       "tag": "0010_friends_watch",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1798889150687,
+      "tag": "0011_prestige_event",
+      "breakpoints": true
     }
   ]
 }

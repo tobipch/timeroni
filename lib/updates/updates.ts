@@ -60,6 +60,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
   {
     sDate: "2027-01-02",
     aItems: [
+      { icon: "camel", area: "tools", sName: "Every event in Manchester Prestige", sText: "Switch the whole room from 3x3 to any event with a timer, also in the middle of a story. Tap the event above the scramble." },
       { icon: "keyboard", area: "timer", sName: "A new Typing mode", sText: "Number keys on the phone, with your averages in view. On a computer, your last times beside it. In Settings, General: Timer Mode." },
     ],
   },

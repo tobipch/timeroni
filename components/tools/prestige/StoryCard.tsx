@@ -12,6 +12,8 @@ interface Props {
   t: MpTexts;
   lang: MpLang;
   story: StoryState;
+  /** Name of the room's event. */
+  sEventName: string;
 }
 
 /** Win rates as shown (simulated in tests/unit/prestige.test.ts). */
@@ -61,7 +63,7 @@ function Progress({ story, lang }: { story: StoryState; lang: MpLang }) {
 const N_ACT_2 = 8;
 
 /** What the current stage shows: its scene and texts, or the end of a caravan without water. */
-function stageView({ t, lang, story }: Props) {
+function stageView({ t, lang, story, sEventName }: Props) {
   const nL = langIndex(lang);
   const def = stageDef(story.stage);
   const look = story.secret && secretLook(story.secret, t, lang);
@@ -73,7 +75,7 @@ function stageView({ t, lang, story }: Props) {
     sArt: story.bOver ? (look?.sOverArt ?? "night") : def.sArt,
     sTitle: story.bOver ? (look?.sOver ?? t.overT) : def.title[nL],
     sText: story.bOver ? (look?.sOverText ?? t.overP) : def.text[nL],
-    sChallenge: bEnd ? null : def.challenge(story.params)[nL],
+    sChallenge: bEnd ? null : story.bWarmUp ? t.warmUp(sEventName) : def.challenge(story.params)[nL],
     sLabel: `${t.stage(Math.min(story.nIndex + 1, nStages), nStages)} \u00b7 ${t.levels[story.level]}`,
     sWater: `${t.water} ${story.nWater} / ${story.nCap}${story.nCompass ? `, ${t.compass} ${story.nCompass}` : ""}`,
     sAct: def.act ? def.act[nL] : def.nAct === undefined ? null : (t.acts[def.nAct - 1] ?? null),

@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { S_PRIMARY } from "@/components/tools/RoomParts";
 import { langIndex, type MpLang, type MpTexts } from "@/lib/prestige/i18n";
-import { averageOf, formatMpTime, kindOf, roundedSeconds, type MpKind, type MpRound, type RoundInfo } from "@/lib/prestige/rules";
+import { averageOf, eventOf, formatMpTime, kindOf, roundedSeconds, type MpKind, type MpRound, type RoundInfo } from "@/lib/prestige/rules";
 import { stageDef, type LogEntry } from "@/lib/prestige/story";
 import { WALLIS_TEXTS } from "@/lib/prestige/wallis";
+import { getEvent, type EventId } from "@/lib/scramble/events";
 import { Scene } from "./parts";
 import { signed, stageOutcome } from "./StoryCard";
 
@@ -108,6 +109,8 @@ interface Props {
   info: RoundInfo;
   /** The story stage this round decided, if it was one. */
   entry: LogEntry | null;
+  /** The story only warmed up in a new event. */
+  bWarmUp: boolean;
   nNext: number;
   /** The sum is still hidden ("Count it myself"). */
   bAsking: boolean;
@@ -122,7 +125,7 @@ interface Props {
  * The finished round over the room: every time, its rounding, the sum, Root / PB and the story stage. Not a
  * <dialog>: the legends and the finale have to show above it (they are not in the top layer).
  */
-export function RoundResult({ t, lang, round, info, entry, nNext, bAsking, bRight, onRight, onShow, onNext }: Props) {
+export function RoundResult({ t, lang, round, info, entry, bWarmUp, nNext, bAsking, bRight, onRight, onShow, onNext }: Props) {
   const elSheet = useRef<HTMLElement>(null);
   useEffect(() => elSheet.current?.focus({ preventScroll: true }), []);
   const nAverage = averageOf(round.entries);
@@ -163,6 +166,11 @@ export function RoundResult({ t, lang, round, info, entry, nNext, bAsking, bRigh
                 <b className="mr-2.5 text-xl">{aEvent[0]}</b>
                 <span className="text-[15px] font-semibold">{aEvent[1]}</span>
               </div>
+            )}
+            {bWarmUp && (
+              <p className="shrink-0 rounded-[18px] bg-[#1b2440] px-[18px] py-3 font-semibold text-balance text-white" data-testid="mp-warmup-result">
+                {t.warmUpDone(getEvent(eventOf(round) as EventId).name)}
+              </p>
             )}
             {entry && (
               <div className="shrink-0 overflow-hidden rounded-[18px] bg-[#1b2440] text-white" data-testid="mp-stage-result">

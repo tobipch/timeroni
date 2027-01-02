@@ -1,6 +1,7 @@
 import * as z from "zod/mini";
 import { N_MP_DNF } from "@/lib/prestige/rules";
 import { A_SECRET_STORIES, type MpLevel } from "@/lib/prestige/story";
+import { A_EVENT_IDS, A_TIMED_EVENTS } from "@/lib/scramble/events";
 
 /**
  * Wire format of /api/prestige (Manchester Prestige rooms). The server is authoritative: clients send
@@ -32,6 +33,7 @@ const N_MS_MAX = 3_600_000;
 export const msSchema = z.union([z.literal(N_MP_DNF), z.number().check(z.int(), z.gte(1), z.lte(N_MS_MAX))]);
 const levelSchema = z.enum(["easy", "medium", "hard", "extreme", "secret"]) satisfies z.ZodMiniType<MpLevel>;
 const secretSchema = z.enum(A_SECRET_STORIES);
+const eventSchema = z.enum(A_EVENT_IDS).check(z.refine((s) => A_TIMED_EVENTS.some((e) => e.id === s)));
 
 const auth = { pid: pidSchema, token: tokenSchema };
 const inRoom = { ...auth, code: codeSchema };
@@ -46,6 +48,8 @@ export const mpRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("leave"), ...inRoom, ...known, target: z.optional(pidSchema) }),
   /** secret: only admins choose the secret story, for everyone else the server draws one. */
   z.object({ action: z.literal("story"), ...inRoom, ...known, bOn: z.boolean(), level: z.optional(levelSchema), secret: z.optional(secretSchema) }),
+  /** Everyone switches to another event: the open round starts over, Root and PB too. */
+  z.object({ action: z.literal("event"), ...inRoom, ...known, event: eventSchema }),
   /** Out of water, "Spirit on our side!": get up (bUp) or give up; the first answer counts for the room. */
   z.object({ action: z.literal("spirit"), ...inRoom, ...known, bUp: z.boolean() }),
 ]);
@@ -53,7 +57,10 @@ export type MpRequest = z.input<typeof mpRequestSchema>;
 export type MpParsedRequest = z.output<typeof mpRequestSchema>;
 
 const entrySchema = z.object({ pid: z.string(), name: z.string(), ms: z.number().check(z.int()) });
-const roundSchema = z.object({ n: z.number().check(z.int()), roster: z.string(), entries: z.array(entrySchema) });
+const roundSchema = z.object({ n: z.number().check(z.int()), roster: z.string(), entries: z.array(entrySchema), event: z.optional(z.string()) });
+/** The last switch of the event: who, to what, and the round it started. */
+const noticeSchema = z.object({ name: z.string(), pid: z.string(), event: z.string(), nRound: z.number().check(z.int()) });
+export type MpNotice = z.infer<typeof noticeSchema>;
 const memberSchema = z.object({ pid: z.string(), name: z.string(), bActive: z.boolean(), nSince: z.number().check(z.int()) });
 const storySchema = z.object({
   bOn: z.boolean(),
@@ -71,6 +78,9 @@ const roomStateSchema = z.object({
   nVersion: z.number().check(z.int()),
   nRound: z.number().check(z.int()),
   story: z.nullable(storySchema),
+  /** The event everyone solves. */
+  event: z._default(eventSchema, "333"),
+  notice: z.optional(z.nullable(noticeSchema)),
   members: z.array(memberSchema),
   /** Players who sent a result for the open round. */
   aSubmitted: z.array(z.string()),

@@ -131,6 +131,14 @@ test("two devices play a room: rounded sum, Root, story, leave", async ({ browse
   await b.getByRole("dialog").getByRole("button", { name: "Close" }).click();
   await expect(b.getByTestId("mp-stage-title")).toHaveText("Ufbruch i de D\u00e4mmerig", { timeout: 10_000 });
 
+  // Ben switches the event for both; the story goes on, Anna is told.
+  await b.getByTestId("mp-event-pick").click();
+  await b.getByTestId("mp-events").getByRole("button", { name: "2x2" }).click();
+  await b.getByRole("button", { name: "Alli uf 2x2 wechsle" }).click();
+  await expect(a.getByTestId("mp-notice")).toHaveText("Ben switched to 2x2", { timeout: 10_000 });
+  for (const page of [a, b]) await expect(page.getByTestId("mp-event-pick")).toHaveText("2x2");
+  await expect(a.getByTestId("mp-stage-title")).toHaveText("Setting off at dawn");
+
   // A leave is seen by the other device; Root and PB start over for the new line-up.
   await expect(b.getByTestId("mp-root")).toHaveText("\u2013");
   await b.getByRole("button", { name: "Men\u00fc" }).click();

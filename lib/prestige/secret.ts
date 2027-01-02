@@ -16,7 +16,7 @@ const allOrNothing = (r: MpRound, c: StageParams, nGain: number): number => (cou
 const hazard = (c: StageParams): Texts => [`Mindestens ${c.nNeed} under ${c.nT} Sekunde, suscht -${c.nHaz} Wasser.`, `At least ${c.nNeed} under ${c.nT} seconds, otherwise -${c.nHaz} water.`];
 const nearRoot = (r: MpRound, c: StageParams): boolean => {
   const nSum = sumOf(r.entries);
-  return c.nRoot !== null && nSum !== null && Math.abs(nSum - c.nRoot) <= c.nPlayers;
+  return c.nRoot !== null && nSum !== null && Math.abs(nSum - c.nRoot) <= c.nEcho;
 };
 const fastUnder = (r: MpRound, nB: number): boolean => {
   const nFast = fastestMs(r);
@@ -43,7 +43,7 @@ export const M_SECRET_EVENTS: Record<SecretKey, StageDef> = {
     challenge: (c) =>
       c.nRoot === null
         ? ["Na kei Root: was fr\u00fcecher golte het, gits na n\u00f6d (+0).", "No Root yet: nothing from the old days counts yet (+0)."]
-        : [`Was fr\u00fcecher golte het, gilt h\u00fct na: Summe h\u00f6chstens ${c.nPlayers} weg vo de Root (${c.nRoot}): +1 Wasser.`, `What counted before still counts: sum within ${c.nPlayers} of the Root (${c.nRoot}): +1 water.`],
+        : [`Was fr\u00fcecher golte het, gilt h\u00fct na: Summe h\u00f6chstens ${c.nEcho} weg vo de Root (${c.nRoot}): +1 Wasser.`, `What counted before still counts: sum within ${c.nEcho} of the Root (${c.nRoot}): +1 water.`],
     run: (r, c) => (nearRoot(r, c) ? 1 : 0),
   },
   lucas: {
@@ -109,7 +109,7 @@ export const M_SECRET_EVENTS: Record<SecretKey, StageDef> = {
     challenge: (c) =>
       c.nRoot === null
         ? ["Na kei Root: er strichlet nur sin Bart (+0).", "No Root yet: he just strokes his beard (+0)."]
-        : [`Summe h\u00f6chstens ${c.nPlayers} weg vo de Root (${c.nRoot}): +1. Suscht muesch zrugg g\u00e4ge Brugg (-1).`, `Sum within ${c.nPlayers} of the Root (${c.nRoot}): +1. Otherwise back towards Brugg (-1).`],
+        : [`Summe h\u00f6chstens ${c.nEcho} weg vo de Root (${c.nRoot}): +1. Suscht muesch zrugg g\u00e4ge Brugg (-1).`, `Sum within ${c.nEcho} of the Root (${c.nRoot}): +1. Otherwise back towards Brugg (-1).`],
     run: (r, c) => (c.nRoot === null ? 0 : nearRoot(r, c) ? 1 : -1),
   },
   luzaern: {

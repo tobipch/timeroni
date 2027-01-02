@@ -1,4 +1,4 @@
-import { averageOf, countUnder as under, fastestMs as fastest, isMarokanner, isWiise, N_MP_DNF, roundedSeconds, segment, segmentStats, sumOf, type MpRound } from "@/lib/prestige/rules";
+import { averageOf, countUnder as under, eventOf, fastestMs as fastest, isMarokanner, isWiise, N_MP_DNF, roundedSeconds, segment, segmentStats, S_MP_EVENT, sumOf, type MpRound } from "@/lib/prestige/rules";
 import { M_SECRET_EVENTS, SECRET_END, SECRET_START, secretJourney, type SecretKey } from "@/lib/prestige/secret";
 import { A_WALLIS_KEYS, M_WALLIS_EVENTS, WALLIS_END, type WallisKey } from "@/lib/prestige/wallis";
 
@@ -83,11 +83,16 @@ export interface StageParams extends Level {
   nS: number;
   /** The well: fastest under nB seconds. */
   nB: number;
+  /** Largest distance from the Root that still counts as near it. */
+  nEcho: number;
+  /** Slowest rounded time that still counts as clean (second secret journey). */
+  nClean: number;
   /** The segment's Root sum (the level's bonus for hitting it is nRootBonus). */
   nRoot: number | null;
 }
 
-export function stageParams(aPrev: readonly MpRound[], nPlayers: number, nRoot: number | null, level: Level): StageParams {
+/** aPrev: the earlier rounds of the same event. */
+export function stageParams(aPrev: readonly MpRound[], nPlayers: number, nRoot: number | null, level: Level, sEvent: string = S_MP_EVENT): StageParams {
   const aLast = aPrev.slice(-5).flatMap((r) => r.entries.filter((e) => e.ms !== N_MP_DNF).map((e) => e.ms));
   const aSeconds = aLast.map((nMs) => roundedSeconds(nMs) ?? 0).sort((a, b) => a - b);
   const nRef = aSeconds.length ? (aSeconds[Math.floor(aSeconds.length / 2)] ?? 12) : 12;
@@ -97,16 +102,20 @@ export function stageParams(aPrev: readonly MpRound[], nPlayers: number, nRoot: 
   // same for 1 or 10 players.
   const aRaw = [...aLast].sort((a, b) => a - b);
   const nT = aRaw.length ? Math.round((aRaw[Math.min(aRaw.length - 1, Math.floor(aRaw.length * level.nQ))] ?? 12000) / 100) / 10 : 12;
+  // The margins in seconds are made for 3x3 (about 10 s); times in longer events lie further apart.
+  const nScale = sEvent === S_MP_EVENT ? 1 : Math.max(1, nRef / 10);
   return {
     ...level,
     nPlayers,
     nRef,
     nNeed: Math.ceil(nPlayers * 0.5),
     nT,
-    nA: Math.round((nMean + level.nDA) * 10) / 10,
+    nA: Math.round((nMean + level.nDA * nScale) * 10) / 10,
     nAllowed: Math.floor(nPlayers * 0.1 + 0.5),
-    nS: Math.ceil(2 + nPlayers / 3),
-    nB: nRef - 1,
+    nS: Math.ceil((2 + nPlayers / 3) * nScale),
+    nB: nRef - Math.round(nScale),
+    nEcho: Math.round(nPlayers * nScale),
+    nClean: nRef + Math.round(2 * nScale),
     nRoot,
   };
 }
@@ -274,10 +283,10 @@ export const M_EVENTS: Record<EventKey, StageDef> = {
     challenge: (c) =>
       c.nRoot === null
         ? ["Na kei Root: s Echo blibt stumm.", "No Root yet: the echo stays silent."]
-        : [`Summe h\u00f6chstens ${c.nPlayers} weg vo de Root (${c.nRoot}): +1 Wasser.`, `Sum within ${c.nPlayers} of the Root (${c.nRoot}): +1 water.`],
+        : [`Summe h\u00f6chstens ${c.nEcho} weg vo de Root (${c.nRoot}): +1 Wasser.`, `Sum within ${c.nEcho} of the Root (${c.nRoot}): +1 water.`],
     run: (r, c) => {
       const nSum = sumOf(r.entries);
-      return c.nRoot !== null && nSum !== null && Math.abs(nSum - c.nRoot) <= c.nPlayers ? 1 : 0;
+      return c.nRoot !== null && nSum !== null && Math.abs(nSum - c.nRoot) <= c.nEcho ? 1 : 0;
     },
   },
 };
@@ -359,6 +368,10 @@ export interface StoryState {
   aLog: LogEntry[];
   /** The round that decided the newest log entry (0 without one). */
   nLastRound: number;
+  /** The next round is the first one in a new event: a warm-up, the journey waits. */
+  bWarmUp: boolean;
+  /** The newest warm-up round (0 without one). */
+  nWarmUpRound: number;
   /** Second secret journey: one entry per stage, null = still to come. */
   aStars: (boolean | null)[] | null;
   /** The water is gone and the spirit asks: get up or give up? */
@@ -372,21 +385,39 @@ export interface StoryState {
 /** About 3 % DNF per solve: bigger groups get compasses for the extra West Saharas they will see. */
 const N_DNF_RATE = 0.03;
 
-/** The journey so far (null without story mode). aRounds oldest first; nPlayersNow = current required players. */
-export function storyState(aRounds: readonly MpRound[], story: MpStory | null, nPlayersNow: number): StoryState | null {
+/** Rounds before the journey that set its first thresholds (the server reads no older ones). */
+export const N_ROUNDS_BEFORE = 5;
+
+/**
+ * After a switch of the event the group has no times to measure a challenge by: its first round is a warm-up. Not on
+ * the first stage, which asks for nothing, and not in a room that begins with 3x3 (stageParams knows usual times).
+ */
+function needsWarmUp(stage: StageKey, aPrev: readonly MpRound[], sEvent: string): boolean {
+  if (stage === "start" || stage === "secretStart") return false;
+  if (sEvent === S_MP_EVENT) return aPrev.length > 0 && !aPrev.some((r) => eventOf(r) === sEvent);
+  return !aPrev.some((r) => eventOf(r) === sEvent && r.entries.some((e) => e.ms !== N_MP_DNF));
+}
+
+/**
+ * The journey so far (null without story mode). aRounds oldest first; nPlayersNow = current required players, sEventNow =
+ * the event of the open round.
+ */
+export function storyState(aRounds: readonly MpRound[], story: MpStory | null, nPlayersNow: number, sEventNow: string = S_MP_EVENT): StoryState | null {
   if (!story || !story.bOn) return null;
   const level = M_LEVELS[story.level];
   const secret = story.level === "secret" ? (story.secret ?? "walliselle") : null;
   const bSpirit = secret === "wallis";
   const aStages = journey(story.nSeed, level.nPicks, story.level, secret ?? undefined);
   const aStars = secret === "wallis" ? A_WALLIS_KEYS.map((): boolean | null => null) : null;
-  const aPrev = aRounds.filter((r) => r.n < story.nStart);
+  const aPrev = aRounds.filter((r) => r.n < story.nStart && r.n >= story.nStart - N_ROUNDS_BEFORE);
+  const sameEvent = (sEvent: string) => aPrev.filter((r) => eventOf(r) === sEvent);
   const aStory = aRounds.filter((r) => r.n >= story.nStart);
   const nP0 = aStory[0]?.entries.length ?? nPlayersNow;
   let nCompass = Math.round((1 - (1 - N_DNF_RATE) ** nP0 - N_DNF_RATE) * (aStars ?? aStages).length);
   let nWater = Math.min(level.nCap, level.nWater);
   let nIndex = 0;
   let nLastRound = 0;
+  let nWarmUpRound = 0;
   const aLog: LogEntry[] = [];
   // Out of water, the spirit helps once: back up with 1 water, the same stage again.
   const getUp = () => {
@@ -404,16 +435,23 @@ export function storyState(aRounds: readonly MpRound[], story: MpStory | null, n
       getUp();
       if (nWater <= 0) break;
     }
+    const sEvent = eventOf(round);
+    if (needsWarmUp(key, aPrev, sEvent)) {
+      nWarmUpRound = round.n;
+      aPrev.push(round);
+      continue;
+    }
     const aSegment = segment(
       aRounds.filter((r) => r.n <= round.n),
       round.roster,
       story.nStart,
+      sEvent,
     );
     const before = segmentStats(aSegment.slice(0, -1));
     const nSum = sumOf(round.entries);
     const bRoot = nSum !== null && before.nRoot !== null && nSum === before.nRoot;
     const bPb = nSum !== null && before.nPb !== null && nSum < before.nPb;
-    const params = stageParams(aPrev, round.entries.length, before.nRoot, level);
+    const params = stageParams(sameEvent(sEvent), round.entries.length, before.nRoot, level, sEvent);
     const def = stageDef(key);
     let nDelta = def.run(round, params, bPb);
     const aExtra: LogExtra[] = [];
@@ -448,7 +486,7 @@ export function storyState(aRounds: readonly MpRound[], story: MpStory | null, n
   const bAsk = bSpirit && nWater <= 0 && story.spirit === undefined;
   const stage = aStages[nIndex] ?? "end";
   const last = aRounds[aRounds.length - 1];
-  const nRootNow = last ? segmentStats(segment(aRounds, last.roster, story.nStart)).nRoot : null;
+  const nRootNow = last ? segmentStats(segment(aRounds, last.roster, story.nStart, sEventNow)).nRoot : null;
   return {
     level: story.level,
     secret,
@@ -460,10 +498,12 @@ export function storyState(aRounds: readonly MpRound[], story: MpStory | null, n
     nCompass,
     aLog,
     nLastRound,
+    bWarmUp: needsWarmUp(stage, aPrev, sEventNow),
+    nWarmUpRound,
     aStars,
     bAsk,
     bOver: nWater <= 0 && !bAsk,
     bWon: isEndStage(stage) && nWater > 0,
-    params: stageParams(aPrev, nPlayersNow, nRootNow, level),
+    params: stageParams(sameEvent(sEventNow), nPlayersNow, nRootNow, level, sEventNow),
   };
 }

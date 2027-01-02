@@ -82,12 +82,31 @@ describe("Manchester Prestige server", () => {
           { pid: A.pid, name: "Anna", ms: 9490 },
           { pid: B.pid, name: "Ben", ms: N_MP_DNF },
         ],
+        event: "333",
       },
     ]);
     // A result for a closed round is ignored.
     const stale = state(await send(db, { action: "submit", ...A, code: sCode, nRound: 1, ms: 8000, nSinceRound: 1 }));
     expect(stale.aSubmitted).toEqual([]);
     expect(stale.rounds).toEqual([]);
+  });
+
+  it("switches the event for everyone: the open round starts over, a late result of the old one does not count", async () => {
+    const db = await serverDb();
+    const sCode = await room(db);
+    await send(db, { action: "submit", ...A, code: sCode, nRound: 1, ms: 9000 });
+    const switched = state(await send(db, { action: "event", ...B, code: sCode, event: "minx" }));
+    expect(switched).toMatchObject({ event: "minx", nRound: 2, aSubmitted: [], nMyMs: null, rounds: [], notice: { pid: B.pid, name: "Ben", event: "minx", nRound: 2 } });
+    const late = state(await send(db, { action: "submit", ...B, code: sCode, nRound: 1, ms: 9500 }));
+    expect(late).toMatchObject({ nRound: 2, aSubmitted: [] });
+    // The same event again changes nothing.
+    expect(state(await send(db, { action: "event", ...A, code: sCode, event: "minx" }))).toMatchObject({ nRound: 2, nVersion: switched.nVersion });
+    await send(db, { action: "submit", ...A, code: sCode, nRound: 2, ms: 61_000 });
+    const closed = state(await send(db, { action: "submit", ...B, code: sCode, nRound: 2, ms: 72_000 }));
+    expect(closed.rounds).toMatchObject([{ n: 2, event: "minx" }]);
+    // Only people in the room, and only events with a timer.
+    await rejects(send(db, { action: "event", ...C, code: sCode, event: "333" }), "auth");
+    for (const event of ["333fm", "333mbf", "nope"]) expect(mpRequestSchema.safeParse({ action: "event", ...A, code: sCode, event }).success).toBe(false);
   });
 
   it("answers polls with only the version when nothing changed, and only newer rounds", async () => {

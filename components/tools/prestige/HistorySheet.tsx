@@ -2,7 +2,8 @@
 import { Fragment } from "react";
 import { S_SHEET_CARD } from "@/components/tools/RoomParts";
 import type { MpTexts } from "@/lib/prestige/i18n";
-import { averageOf, roundedSeconds, roundInfo, stretchStart, type MpRound, type SegmentStats } from "@/lib/prestige/rules";
+import { averageOf, eventOf, roundedSeconds, roundInfo, stretchStart, type MpRound, type SegmentStats } from "@/lib/prestige/rules";
+import { getEvent, type EventId } from "@/lib/scramble/events";
 
 interface Props {
   t: MpTexts;
@@ -54,7 +55,7 @@ export function HistorySheet({ t, rounds, aStarts, stats, nRounds }: Props) {
         <ul className={S_SHEET_CARD} data-testid="mp-history">
           {bFreshStory && <Divider sText={t.dividerStory} />}
           {aNewest.map(({ round, info, previous }) => {
-            const sMark = previous === undefined ? null : stretchStart(aStarts, round.n) > previous.n ? t.dividerStory : previous.roster !== round.roster ? t.dividerLineup : null;
+            const sMark = previous === undefined ? null : stretchStart(aStarts, round.n) > previous.n ? t.dividerStory : eventOf(previous) !== eventOf(round) ? t.dividerEvent(getEvent(eventOf(round) as EventId).name) : previous.roster !== round.roster ? t.dividerLineup : null;
             const sTag = info?.event === "rootPlanted" ? "Root" : info?.event === "root" ? "ROOT!" : info?.event === "pb" ? "PB" : null;
             const nAverage = averageOf(round.entries);
             return (
