@@ -427,7 +427,7 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   - The session type "Playground" (CubeTime) cannot be made any more (user decision 2026-12-31, nobody used it); those that
     exist keep working.
 - **Manchester Prestige** (Tools, user request, approved prototype v3, variant A: own API + database (MariaDB) with
-  polling): several players on their own devices solve a 3x3 at the same time (own cubing.js scramble per
+  polling): several players on their own devices solve the same event at the same time (3x3 by default; own cubing.js scramble per
   device and round). Times are rounded half up to whole seconds (+2 included), the group's sum counts, the
   average is sum / players; x.50-x.59 "a Wiise" (x.50 "the wiisest"), x.40-x.49 "Marokanner" (x.49 "the
   marokannest"), any DNF makes the group's round "West Sahara". The first sum of a line-up is the Root (hitting
@@ -500,6 +500,13 @@ Battle, Manchester Prestige, Weekly Competition. Moved from CLAUDE.md; its rules
   new story** (user request), as with a new line-up: the story json keeps the first rounds of all its stories
   (`aStarts`, no migration; rooms from before only know the last start), `segment` / `roundInfo` stop there; ending
   a story keeps Root and PB. The history marks where they started over.
+  **Event of the room** (user request 2027-01-02): picked in the lobby when a room is created (the device remembers the last
+  one; a room opened from the friends' menu takes the timer's event), every timed event (`A_TIMED_EVENTS`). Anyone can switch
+  it in the room, above the round number (`EventSheet`, shared with Cube Battle; action `event`): the next round opens at once, open results
+  are dropped, Root and PB start over (the new round goes into `aStarts`), a running story ends, a ticket stays. Columns
+  `event` in `mp_rooms` and `mp_rounds` (migration 0011, default 333); the story json keeps its event, so its
+  thresholds never come from times of another one. Simulated win rates are about the same from 2x2 to 7x7, so the levels need
+  no numbers per event.
 - **Weekly Competition** (Tools, user request, approved prototype "New ideas", built 2026-12-24; `components/tools/weekly/`,
   `lib/weekly/`, `lib/server/weekly.ts`): the same scrambles for everyone from Monday 00:00 to Sunday 24:00 UTC, all 17
   WCA events and FTO, only for people signed in with WCA. Wide accent tile above the groups of the Tools list ("4 days

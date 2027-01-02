@@ -11,8 +11,10 @@ import { launchConfetti } from "@/lib/platform/confetti";
 import { triggerHaptic } from "@/lib/platform/haptics";
 import { generateScramble } from "@/lib/scramble/cubing";
 import { ScrambleQueue } from "@/lib/scramble/scrambleQueue";
+import { getEvent } from "@/lib/scramble/events";
 import { Modal } from "@/components/Modal";
-import { CheckIcon, ChevronRightIcon, DotsHIcon } from "@/components/Icons";
+import { EventSheet } from "@/components/tools/EventSheet";
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, DotsHIcon } from "@/components/Icons";
 import { PlayerList, RoomBar, RoomSwitch, S_DANGER, S_PRIMARY, S_ROOM_CARD, S_ROOM_COLUMN, Segmented } from "@/components/tools/RoomParts";
 import { MpFinale, MpLegend, MpToast } from "./PrestigeFx";
 import { RoomTimer } from "@/components/tools/RoomTimer";
@@ -54,7 +56,7 @@ type Moment =
   | { type: "secret"; nKey: number; kind: "start" | "over"; secret: SecretStory; aStars: StoryState["aStars"] };
 let nMomentKey = 0;
 
-type SheetId = "story" | "new" | "history" | "menu" | "rules" | "players";
+type SheetId = "event" | "story" | "new" | "history" | "menu" | "rules" | "players";
 const S_ROW = "flex min-h-[54px] w-full items-center gap-2 rounded-2xl bg-surface-2 px-4 text-left text-base font-semibold";
 
 /** The root animation: lines growing down from the top (CSS draws them in). */
@@ -87,17 +89,31 @@ function FxOverlay({ fx, t }: { fx: Fx; t: MpTexts }) {
 export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, onClose, onExit }: Props) {
   const room = usePrestigeRoom(identity, initial, onExit);
   const { state } = room;
-  const [queue] = useState(() => new ScrambleQueue(generateScramble, "333"));
+  const [queue] = useState(() => new ScrambleQueue(generateScramble, state.event));
   const slot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
-  useEffect(() => queue.setEvent("333"), [queue]);
 
-  // Every round brings a new scramble for this device.
-  const roundRef = useRef(state.nRound);
+  // Every round brings a new scramble for this device, another event (and the first visit) starts the queue.
+  const shownRef = useRef<{ event: string; nRound: number } | null>(null);
   useEffect(() => {
-    if (state.nRound === roundRef.current) return;
-    roundRef.current = state.nRound;
-    queue.advance();
-  }, [state.nRound, queue]);
+    const shown = shownRef.current;
+    shownRef.current = { event: state.event, nRound: state.nRound };
+    if (shown?.event !== state.event) queue.setEvent(state.event);
+    else if (shown.nRound !== state.nRound) queue.advance();
+  }, [state.event, state.nRound, queue]);
+  const sEventName = getEvent(state.event).name;
+
+  // Somebody switched the event: a short notice on every device.
+  const [shownEvent, setShownEvent] = useState(state.event);
+  const [bEventNotice, setEventNotice] = useState(false);
+  if (shownEvent !== state.event) {
+    setShownEvent(state.event);
+    setEventNotice(true);
+  }
+  useEffect(() => {
+    if (!bEventNotice) return;
+    const nTimeout = window.setTimeout(() => setEventNotice(false), 3000);
+    return () => window.clearTimeout(nTimeout);
+  }, [bEventNotice, shownEvent]);
 
   // Admins (WCA sign-in) can always open the secret journeys and choose one; the server checks it.
   const account = useSyncExternalStore(subscribeAccount, getAccount, getServerAccount);
@@ -268,7 +284,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
   const nAll = aRequired.length;
   const sGrid = aActive.length <= 4 ? undefined : "grid-cols-4";
   const sTile = aActive.length <= 4 ? "h-10 text-[15px]" : aActive.length <= 8 ? "h-9 text-[15px]" : "h-8 text-sm [@media(max-height:700px)]:h-7";
-  const M_TITLE: Record<SheetId, string> = { story: t.storyT, new: t.newStory, history: t.history, menu: `${t.room} ${state.code}`, rules: t.rulesT, players: t.playersT };
+  const M_TITLE: Record<SheetId, string> = { event: "Event", story: t.storyT, new: t.newStory, history: t.history, menu: `${t.room} ${state.code}`, rules: t.rulesT, players: t.playersT };
 
   return (
     <div className={S_ROOM_COLUMN} data-testid="mp-room">
@@ -298,7 +314,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
           bMeActive && <StoryBanner t={t} onStart={() => setSheet("new")} />
         )}
         <section className="flex shrink-0 flex-col gap-2" aria-label={t.players(aActive.length)}>
-          <div className="flex items-baseline gap-3.5 text-sm leading-none whitespace-nowrap">
+          <div className="flex items-center gap-3.5 text-sm leading-none whitespace-nowrap">
             <span className="font-bold text-muted">
               Root{" "}
               <b className="font-mono text-[26px] font-extrabold text-mp-root" data-testid="mp-root">
@@ -311,12 +327,26 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
                 {stats.nPb ?? "\u2013"}
               </b>
             </span>
-            <span className="min-w-0 flex-1 truncate text-right text-muted" data-testid="mp-round">
-              <b className="text-fg">
-                {t.round} {state.nRound}
-              </b>{" "}
-              &middot; {t.inRound(aRequired.filter((m) => setSubmitted.has(m.pid)).length, nAll)}
-            </span>
+            <div className="flex min-w-0 flex-1 flex-col items-end gap-1">
+              {/* Taller than it looks: 44 px to tap. */}
+              <button
+                type="button"
+                disabled={!bMeActive}
+                className="relative flex items-center gap-1 text-[17px] font-extrabold before:absolute before:-inset-x-2 before:-top-2.5 before:-bottom-4"
+                aria-label={`Event: ${sEventName}`}
+                onClick={() => setSheet("event")}
+                data-testid="mp-event-button"
+              >
+                {sEventName}
+                <ChevronDownIcon />
+              </button>
+              <span className="max-w-full truncate text-[13px] text-muted" data-testid="mp-round">
+                <b className="text-fg">
+                  {t.round} {state.nRound}
+                </b>{" "}
+                &middot; {t.inRound(aRequired.filter((m) => setSubmitted.has(m.pid)).length, nAll)}
+              </span>
+            </div>
           </div>
           <ul className={`grid gap-1.5 p-0.5 ${sGrid ?? ""} max-h-[120px] overflow-y-auto`} style={sGrid ? undefined : { gridTemplateColumns: `repeat(${aActive.length}, minmax(0, 1fr))` }} data-testid="mp-players">
             {aActive.map((m) => {
@@ -345,7 +375,7 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
                   return [identity.bCount ? null : t.rounded(nRounded), kind ? t.kinds[kind] : null].filter(Boolean).join(" \u00b7 ");
                 }}
                 sTestPrefix="mp"
-                sScramble={slot.status === "ready" ? slot.scramble : null}
+                sScramble={slot.status === "ready" && slot.eventId === state.event ? slot.scramble : null}
                 bCanStart={state.nMyMs === null}
                 bBlocked={result !== null || sheet !== null || bCovered}
                 nMyMs={state.nMyMs}
@@ -402,7 +432,19 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
         )}
         {/* Fresh on every opening: the level of the last story is picked. */}
         {shown === "new" && sheet === "new" && <NewStorySheet t={t} lang={lang} first={state.story?.level ?? "easy"} bTicket={state.story?.bTicket === true} bAdmin={bAdmin} onStart={startStory} />}
-        {shown === "history" && <HistorySheet t={t} rounds={aKnown} aStarts={aStarts} stats={stats} nRounds={aSegment.length} />}
+        {shown === "history" && <HistorySheet t={t} rounds={aKnown} aStarts={aStarts} event={state.event} stats={stats} nRounds={aSegment.length} />}
+        {/* Fresh on every opening: nothing picked. */}
+        {shown === "event" && sheet === "event" && (
+          <EventSheet
+            t={{ hint: t.eventHint, pickedHint: state.story?.bOn ? t.eventPickedStory : t.eventPicked, pick: t.eventPick, switchTo: t.eventSwitch }}
+            sEvent={state.event}
+            sTestId="mp-events"
+            onSwitch={(event) => {
+              setSheet(null);
+              void room.switchEvent(event);
+            }}
+          />
+        )}
         {shown === "rules" && <RuleList t={t} />}
         {shown === "players" && (
           <div className="flex flex-col gap-3">
@@ -458,6 +500,11 @@ export function PrestigeRoom({ identity, initial, t, lang, onLang, onIdentity, o
       )}
       {moment?.type === "secret" && <SecretScreen key={`moment-${moment.nKey}`} t={t} lang={lang} kind={moment.kind} secret={moment.secret} aStars={moment.aStars} bAdmin={bAdmin} onClose={next} />}
       {bSpirit && <SpiritPopup lang={lang} onAnswer={(bUp) => void room.answerSpirit(bUp)} />}
+      {bEventNotice && (
+        <div className="rise-in fixed top-[calc(env(safe-area-inset-top)+12px)] left-1/2 z-50 max-w-[92vw] -translate-x-1/2 truncate rounded-full bg-fg px-4 py-2 text-sm font-bold text-bg shadow-lg" role="status" data-testid="mp-notice">
+          {t.eventNow(sEventName)}
+        </div>
+      )}
       {toast && <MpToast key={`toast-${toast.nKey}`} kind={toast.kind} nMs={toast.nMs} t={t} />}
     </div>
   );

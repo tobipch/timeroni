@@ -1,5 +1,5 @@
 /**
- * Manchester Prestige (user request, approved prototype): several players solve a 3x3 at the same time,
+ * Manchester Prestige (user request, approved prototype): several players solve the same event (3x3 by default) at the same time,
  * each time is rounded half up to whole seconds and the group's times are added up. Pure rules, shared
  * by the server (round finalize) and the client (result cards, story).
  */
@@ -19,7 +19,11 @@ export interface MpRound {
   /** Sorted player ids of the round (a different roster starts Root and PB over). */
   roster: string;
   entries: MpEntry[];
+  /** Missing = 3x3 (rounds from before events could be picked). */
+  event?: string | undefined;
 }
+
+export const eventOf = (x: { event?: string | undefined }): string => x.event ?? "333";
 
 /** Whole seconds, half up (9.49 -> 9, 9.50 -> 10); null for a DNF. */
 export function roundedSeconds(nMs: number): number | null {

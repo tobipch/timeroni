@@ -191,6 +191,12 @@ describe("story", () => {
     expect(big?.aLog[1]).toEqual({ stage: "quicksand", nDelta: 0, aExtra: [{ type: "compass" }] });
   });
 
+  it("takes its thresholds only from times of its own event", () => {
+    const aRounds = [round(1, [10000]), { ...round(2, [40000]), event: "444" }];
+    expect(storyState(aRounds, { bOn: true, nStart: 3, nSeed: 1, level: "easy", event: "444" }, 1)?.params.nRef).toBe(40);
+    expect(storyState(aRounds, { bOn: true, nStart: 3, nSeed: 1, level: "easy" }, 1)?.params.nRef).toBe(10);
+  });
+
   it("reaches the sea and the win rates match the levels (1 to 10 players)", () => {
     const random = seededRandom(123);
     const gauss = () => Math.sqrt(-2 * Math.log(random() || 1e-9)) * Math.cos(2 * Math.PI * random());

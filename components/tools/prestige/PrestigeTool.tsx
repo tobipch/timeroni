@@ -7,6 +7,7 @@ import { useReportRoom } from "@/components/tools/useReportRoom";
 import { callPrestige, loadIdentity, type MpCallResult, saveIdentity, type MpIdentity } from "@/lib/prestige/client";
 import { M_MP_TEXTS, type MpLang, type MpTexts } from "@/lib/prestige/i18n";
 import { codeSchema, N_NAME_MAX, type MpRoomState } from "@/lib/prestige/protocol";
+import { A_TIMED_EVENTS, type EventId } from "@/lib/scramble/events";
 import { PrestigeRoom } from "./PrestigeRoom";
 import { LangToggle, Rules } from "./parts";
 import type { RoomProblem } from "@/lib/rooms/client";
@@ -63,7 +64,7 @@ export function PrestigeTool({ sInvite = null, onClose }: { sInvite?: string | n
     setBusy(true);
     setProblem(null);
     const auth = { pid: identity.pid, token: identity.token };
-    finish(bCreate ? await callPrestige({ action: "create", ...auth, name: sName }) : await callPrestige({ action: "join", ...auth, code: sRoom, name: sName }), sName);
+    finish(bCreate ? await callPrestige({ action: "create", ...auth, name: sName, event: identity.event }) : await callPrestige({ action: "join", ...auth, code: sRoom, name: sName }), sName);
   };
 
   // Into the invited room, or back into the last room after a reload (as long as it exists and this device still has its place).
@@ -133,6 +134,16 @@ export function PrestigeTool({ sInvite = null, onClose }: { sInvite?: string | n
               value={identity.name}
               onChange={(e) => update({ name: e.target.value })}
             />
+            <label htmlFor="mp-event" className="mt-2 text-sm font-semibold">
+              {t.eventNew}
+            </label>
+            <select id="mp-event" className="h-10 rounded-lg bg-surface-2 px-3 font-semibold" value={identity.event} onChange={(e) => update({ event: e.target.value as EventId })}>
+              {A_TIMED_EVENTS.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.name}
+                </option>
+              ))}
+            </select>
             <button type="submit" disabled={bBusy} className="rounded-lg bg-accent py-2.5 font-semibold text-white disabled:opacity-60">
               {t.create}
             </button>

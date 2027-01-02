@@ -74,6 +74,7 @@ export const mpRooms = mysqlTable("mp_rooms", {
   round: int("round").notNull(),
   version: int("version").notNull(),
   story: json("story"),
+  event: varchar("event", { length: 16 }).notNull().default("333"),
 });
 
 /** Players of a room: a device's random id, its name and sha256 of its secret token. */
@@ -118,6 +119,7 @@ export const mpRounds = mysqlTable(
     n: int("n").notNull(),
     roster: text("roster").notNull(),
     entries: json("entries").notNull(),
+    event: varchar("event", { length: 16 }).notNull().default("333"),
   },
   (t) => [primaryKey({ columns: [t.room, t.n] })],
 );

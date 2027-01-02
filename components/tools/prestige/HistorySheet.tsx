@@ -2,13 +2,16 @@
 import { Fragment } from "react";
 import { S_SHEET_CARD } from "@/components/tools/RoomParts";
 import type { MpTexts } from "@/lib/prestige/i18n";
-import { averageOf, roundedSeconds, roundInfo, stretchStart, type MpRound, type SegmentStats } from "@/lib/prestige/rules";
+import { getEvent, type EventId } from "@/lib/scramble/events";
+import { averageOf, eventOf, roundedSeconds, roundInfo, stretchStart, type MpRound, type SegmentStats } from "@/lib/prestige/rules";
 
 interface Props {
   t: MpTexts;
   rounds: readonly MpRound[];
   /** First rounds of the room's stories (Root and PB start over there). */
   aStarts: readonly number[];
+  /** The room's event now. */
+  event: EventId;
   /** Root, PB and rounds of the current stretch. */
   stats: SegmentStats;
   nRounds: number;
@@ -27,11 +30,12 @@ function Divider({ sText }: { sText: string }) {
 }
 
 /** Every round of the room, newest first, with its sum; the marks show where Root and PB started over. */
-export function HistorySheet({ t, rounds, aStarts, stats, nRounds }: Props) {
+export function HistorySheet({ t, rounds, aStarts, event, stats, nRounds }: Props) {
   const aNewest = rounds.map((round, i) => ({ round, info: roundInfo(rounds, i, aStarts), previous: rounds[i - 1] })).reverse();
   const last = rounds.at(-1);
-  // A story that has no round yet: its mark is the first line.
-  const bFreshStory = nRounds === 0 && last !== undefined && aStarts.some((n) => n > last.n);
+  const eventMark = (sEvent: string) => t.dividerEvent(getEvent(sEvent as EventId).name);
+  // A story or an event that has no round yet: its mark is the first line.
+  const bFresh = nRounds === 0 && last !== undefined && aStarts.some((n) => n > last.n);
   /** Rounds before this one belong to an earlier Root / PB. */
   const nCurrentFrom = rounds[rounds.length - nRounds]?.n ?? Infinity;
   return (
@@ -52,9 +56,9 @@ export function HistorySheet({ t, rounds, aStarts, stats, nRounds }: Props) {
       </dl>
       {aNewest.length > 0 && (
         <ul className={S_SHEET_CARD} data-testid="mp-history">
-          {bFreshStory && <Divider sText={t.dividerStory} />}
+          {bFresh && <Divider sText={eventOf(last) === event ? t.dividerStory : eventMark(event)} />}
           {aNewest.map(({ round, info, previous }) => {
-            const sMark = previous === undefined ? null : stretchStart(aStarts, round.n) > previous.n ? t.dividerStory : previous.roster !== round.roster ? t.dividerLineup : null;
+            const sMark = previous === undefined ? null : eventOf(previous) !== eventOf(round) ? eventMark(eventOf(round)) : stretchStart(aStarts, round.n) > previous.n ? t.dividerStory : previous.roster !== round.roster ? t.dividerLineup : null;
             const sTag = info?.event === "rootPlanted" ? "Root" : info?.event === "root" ? "ROOT!" : info?.event === "pb" ? "PB" : null;
             const nAverage = averageOf(round.entries);
             return (

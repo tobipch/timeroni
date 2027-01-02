@@ -61,6 +61,7 @@ export const A_UPDATES: readonly UpdateDay[] = [
     sDate: "2027-01-02",
     aItems: [
       { icon: "keyboard", area: "timer", sName: "A new Typing mode", sText: "Number keys on the phone, with your averages in view. On a computer, your last times beside it. In Settings, General: Timer Mode." },
+      { icon: "camel", area: "tools", sName: "Any event in Manchester Prestige", sText: "Choose the event when you create a room, or tap it in the room to switch for everyone. In Tools, under Manchester Prestige." },
     ],
   },
   {

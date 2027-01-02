@@ -179,7 +179,7 @@ export const A_TOOL_TUTORIALS: readonly (Tutorial & { tool: ToolKey })[] = [
     sTitle: "Manchester Prestige",
     sMinutes: "about 1 min",
     aCards: [
-      { scene: "prestigeRoom", sTitle: "A game for the group", sText: "Everyone solves a 3x3 at the same time on their own phone. Create a room and share the code, here MPRS. Swiss German or English.", sWhere: `${S_TOOLS}Manchester Prestige` },
+      { scene: "prestigeRoom", sTitle: "A game for the group", sText: "Everyone solves the same event at the same time on their own phone. Pick the event, create a room and share the code, here MPRS. Swiss German or English.", sWhere: `${S_TOOLS}Manchester Prestige` },
       { scene: "prestigeRounding", sTitle: "Whole seconds", sText: "Times are rounded to whole seconds and the sum counts. 10.51 is a Wiise, 12.47 a Marokanner. Turn on Count it myself and you add up the sum before it shows." },
       { scene: "prestigeStory", sTitle: "Story mode", sText: "Tap Start and pick a level: every round is a stage on the way to the sea, like Quicksand: no DNF now. A new story starts Root and PB over." },
     ],

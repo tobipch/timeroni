@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDownIcon, ChevronRightIcon } from "@/components/Icons";
 import { Modal } from "@/components/Modal";
-import { PuzzleIcon } from "@/components/PuzzleIcon";
+import { EventSheet, type EventSheetTexts } from "@/components/tools/EventSheet";
 import { PlayerList, RoomBar, RoomSwitch, S_DANGER, S_PRIMARY, S_ROOM_CARD, S_ROOM_COLUMN, S_SHEET_CARD, Segmented } from "@/components/tools/RoomParts";
 import { SessionSelect, useSaveToSession } from "@/components/tools/SaveToSession";
 import { RoomTimer, type RoomTimerTexts } from "@/components/tools/RoomTimer";
@@ -17,7 +17,7 @@ import { getDataStore, useData } from "@/lib/data/client";
 import type { Penalty } from "@/lib/timer/time";
 import { launchConfetti } from "@/lib/platform/confetti";
 import { triggerHaptic } from "@/lib/platform/haptics";
-import { A_TIMED_EVENTS, getEvent, type EventId } from "@/lib/scramble/events";
+import { getEvent, type EventId } from "@/lib/scramble/events";
 import { usePrecision } from "@/lib/settings/settings";
 import { formatAverageMs, formatMs } from "@/lib/timer/time";
 import { CompareTable, RoundsTable, StandingsTable, WaitingCompare } from "./Compare";
@@ -47,6 +47,12 @@ const T: RoomTimerTexts = {
 };
 
 const eventName = (sEvent: string): string => getEvent(sEvent as EventId).name;
+const T_EVENT: EventSheetTexts = {
+  hint: "Anyone can switch the event, for everyone.",
+  pickedHint: "The open round starts over with a new scramble.",
+  pick: "Pick an event",
+  switchTo: (sName) => `Switch everyone to ${sName}`,
+};
 const A_COLORS = ["#365deb", "#d93f45", "#1f8a52", "#c45a10", "#7c43b0", "#0b7f94", "#b8327f", "#7f6151"];
 
 function colorOf(sPid: string): string {
@@ -134,32 +140,6 @@ function TeamRound({ round, format }: { round: CbRound; format: Format }) {
       </ul>
       {nSum === N_CB_DNF && <p className="pb-1 text-[13px] text-muted">One DNF makes the sum a DNF.</p>}
     </section>
-  );
-}
-
-/** Pick the event for everyone; the round starts over, so it takes a second tap. */
-function EventSheet({ sEvent, onSwitch }: { sEvent: string; onSwitch: (event: EventId) => void }) {
-  const [picked, setPicked] = useState<EventId | null>(null);
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Event" data-testid="cb-events">
-        {A_TIMED_EVENTS.map((e) => {
-          const bOn = e.id === (picked ?? sEvent);
-          return (
-            <button key={e.id} type="button" aria-pressed={bOn} className={`flex h-12 min-w-0 items-center gap-2.5 rounded-[14px] px-3 font-semibold ${bOn ? "bg-fg text-bg" : "bg-surface-2"}`} onClick={() => setPicked(e.id === sEvent ? null : e.id)}>
-              <PuzzleIcon event={e.id} nSize={22} />
-              <span className="truncate">{e.name}</span>
-            </button>
-          );
-        })}
-      </div>
-      <div className="sticky bottom-0 -mx-4 bg-surface px-4 pt-2">
-        <p className="mb-2 text-center text-sm text-muted">{picked ? "The open round starts over with a new scramble." : "Anyone can switch the event, for everyone."}</p>
-        <button type="button" className={S_PRIMARY} disabled={!picked} onClick={() => picked && onSwitch(picked)}>
-          {picked ? `Switch everyone to ${eventName(picked)}` : "Pick an event"}
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -498,6 +478,8 @@ export function BattleRoom({ identity, initial, onClose, onExit }: Props) {
         {/* Fresh on every opening: nothing picked yet. */}
         {shown === "event" && sheet === "event" && (
           <EventSheet
+            t={T_EVENT}
+            sTestId="cb-events"
             sEvent={state.event}
             onSwitch={(next) => {
               setSheet(null);

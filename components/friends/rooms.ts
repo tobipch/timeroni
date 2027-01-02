@@ -36,7 +36,7 @@ export async function openRoom(kind: ToolKind, sName: string, event: EventId, ba
   }
   if (kind === "prestige") {
     const { pid, token, name } = loadIdentity();
-    const result = await callPrestige({ action: "create", pid, token, name });
+    const result = await callPrestige({ action: "create", pid, token, name, event });
     return result.bOk ? (result.response.bUnchanged ? { bOk: false, code: "server" } : { bOk: true, sCode: result.response.state.code }) : result;
   }
   const { pid, token, name } = loadPlayIdentity("royale");

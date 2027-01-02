@@ -1,4 +1,4 @@
-import { averageOf, countUnder as under, fastestMs as fastest, isMarokanner, isWiise, N_MP_DNF, roundedSeconds, segment, segmentStats, sumOf, type MpRound } from "@/lib/prestige/rules";
+import { averageOf, countUnder as under, eventOf, fastestMs as fastest, isMarokanner, isWiise, N_MP_DNF, roundedSeconds, segment, segmentStats, sumOf, type MpRound } from "@/lib/prestige/rules";
 import { M_SECRET_EVENTS, SECRET_END, SECRET_START, secretJourney, type SecretKey } from "@/lib/prestige/secret";
 import { A_WALLIS_KEYS, M_WALLIS_EVENTS, WALLIS_END, type WallisKey } from "@/lib/prestige/wallis";
 
@@ -32,6 +32,8 @@ export interface MpStory {
   bTicket?: boolean | undefined;
   /** Which secret story (level "secret"); missing in rooms from before the second one: "walliselle". */
   secret?: SecretStory | undefined;
+  /** The event it is played with (missing = 3x3); an event switch ends the story. */
+  event?: string | undefined;
   /** The group's answer to the spirit and the last closed round at that moment (rounds up to it no longer count). */
   spirit?: { nRound: number; bUp: boolean } | undefined;
 }
@@ -380,7 +382,8 @@ export function storyState(aRounds: readonly MpRound[], story: MpStory | null, n
   const bSpirit = secret === "wallis";
   const aStages = journey(story.nSeed, level.nPicks, story.level, secret ?? undefined);
   const aStars = secret === "wallis" ? A_WALLIS_KEYS.map((): boolean | null => null) : null;
-  const aPrev = aRounds.filter((r) => r.n < story.nStart);
+  // Times of another event say nothing about this one.
+  const aPrev = aRounds.filter((r) => r.n < story.nStart && eventOf(r) === eventOf(story));
   const aStory = aRounds.filter((r) => r.n >= story.nStart);
   const nP0 = aStory[0]?.entries.length ?? nPlayersNow;
   let nCompass = Math.round((1 - (1 - N_DNF_RATE) ** nP0 - N_DNF_RATE) * (aStars ?? aStages).length);

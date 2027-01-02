@@ -52,6 +52,7 @@ test("two devices play a room: rounded sum, Root, story, leave", async ({ browse
   test.skip(!bDb, "needs E2E_DATABASE_URL (MariaDB) for the rooms");
   test.setTimeout(90_000);
   const a = await device(browser, "Anna");
+  await a.getByLabel("Event of the new room").selectOption("skewb");
   await a.getByRole("button", { name: "Create room" }).click();
   const sCode = (await a.getByTestId("mp-code").textContent()) ?? "";
   expect(sCode).toMatch(/^[A-Z]{4}$/);
@@ -61,6 +62,20 @@ test("two devices play a room: rounded sum, Root, story, leave", async ({ browse
   await b.getByRole("button", { name: "Join" }).click();
   await expect(b.getByTestId("mp-players").getByRole("listitem")).toHaveCount(2);
   await expect(a.getByTestId("mp-players").getByRole("listitem")).toHaveCount(2, { timeout: 10_000 });
+
+  // The room's event gives the scrambles; Ben switches everyone to 3x3.
+  for (const page of [a, b]) {
+    await expect(page.getByTestId("mp-event-button")).toHaveText("Skewb");
+    await expect(page.getByTestId("mp-scramble")).toHaveText(/^([RLUB]'?\s*){6,}$/, { timeout: 20_000 });
+  }
+  await b.getByTestId("mp-event-button").click();
+  await b.getByTestId("mp-events").getByRole("button", { name: "3x3" }).click();
+  await b.getByRole("button", { name: "Switch everyone to 3x3" }).click();
+  for (const page of [a, b]) {
+    await expect(page.getByTestId("mp-notice")).toHaveText("Now 3x3 for everyone", { timeout: 10_000 });
+    await expect(page.getByTestId("mp-round")).toHaveText(/Round 2/);
+    await expect(page.getByTestId("mp-scramble")).toHaveText(/[FD]/, { timeout: 20_000 });
+  }
 
   // A times a solve with the timer (hold, release, stop), sets +2 and sends it.
   await expect(a.getByTestId("mp-scramble")).not.toHaveText(/Generating/, { timeout: 20_000 });
@@ -101,7 +116,7 @@ test("two devices play a room: rounded sum, Root, story, leave", async ({ browse
     await expect(page.getByTestId("mp-root")).toHaveText("20");
     await expect(page.getByTestId("mp-result")).toContainText("the marokannest Marokanner");
     await expect(page.getByTestId("mp-result")).toContainText("the wiisest Wiise");
-    await expect(page.getByTestId("mp-round")).toHaveText(/Round 2/);
+    await expect(page.getByTestId("mp-round")).toHaveText(/Round 3/);
   }
   // Ben sees his own legend, then Anna's, then the Root.
   await expect(b.getByTestId("mp-legend")).toHaveAttribute("data-kind", "w0");

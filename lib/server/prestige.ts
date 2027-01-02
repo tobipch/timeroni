@@ -2,6 +2,7 @@ import { asc, desc, and, eq, gt, gte } from "drizzle-orm";
 import * as schema from "@/lib/server/db/schema";
 import type { Db } from "@/lib/server/sync";
 import type { MpParsedRequest, MpResponse, MpRoomState } from "@/lib/prestige/protocol";
+import type { EventId } from "@/lib/scramble/events";
 import { rosterKey, type MpEntry, type MpRound } from "@/lib/prestige/rules";
 import { A_SECRET_STORIES, isUnlockLevel, storyStarts, storyState, type MpStory, type StoryState } from "@/lib/prestige/story";
 import { addResult, authed, completeRound, createRoom, finishRequest, joinRoom, leaveRoom, N_ROUNDS_MAX, pollRoom, RoomError, roomPeople, type RoomTables, type Tx } from "@/lib/server/rooms";
@@ -25,7 +26,7 @@ const N_JOURNEY_ROUNDS_MAX = 20;
 /** Rounds before the journey that set the first thresholds (stageParams). */
 const N_ROUNDS_BEFORE = 5;
 
-const toRound = (r: typeof schema.mpRounds.$inferSelect): MpRound => ({ n: r.n, roster: r.roster, entries: r.entries as MpEntry[] });
+const toRound = (r: typeof schema.mpRounds.$inferSelect): MpRound => ({ n: r.n, roster: r.roster, entries: r.entries as MpEntry[], event: r.event });
 
 /** The room's journey as every device computes it. */
 async function journeyState(tx: Tx, sCode: string, story: MpStory): Promise<StoryState | null> {
@@ -44,7 +45,7 @@ async function finalize(tx: Tx, sCode: string): Promise<void> {
   if (!room) return;
   const aEntries = await completeRound(tx, T, sCode, room.round);
   if (!aEntries) return;
-  await tx.insert(schema.mpRounds).values({ room: sCode, n: room.round, roster: rosterKey(aEntries.map((e) => e.pid)), entries: aEntries });
+  await tx.insert(schema.mpRounds).values({ room: sCode, n: room.round, roster: rosterKey(aEntries.map((e) => e.pid)), entries: aEntries, event: room.event });
   // The round that wins a hard or extreme journey brings the room a ticket for one secret journey.
   let story = room.story as MpStory | null;
   if (story?.bOn && !story.bTicket && isUnlockLevel(story.level) && room.round - story.nStart < N_JOURNEY_ROUNDS_MAX) {
@@ -67,6 +68,7 @@ async function roomState(tx: Tx, sCode: string, sPid: string, nSinceRound: numbe
     code: room.code,
     nVersion: room.version,
     nRound: room.round,
+    event: room.event as EventId,
     story: (room.story as MpStory | null) ?? null,
     ...(await roomPeople(tx, T, sCode, room.round, sPid)),
     rounds: aRounds.reverse().map(toRound),
@@ -82,7 +84,7 @@ export async function handlePrestige(db: Db, request: MpParsedRequest, nNow: num
   if (request.action === "create") {
     const state = await db.transaction(async (tx) => {
       const sCode = await createRoom(tx, T, request, nNow, random, async (sNew) => {
-        const [inserted] = await tx.insert(schema.mpRooms).ignore().values({ code: sNew, round: 1, version: 1, story: null, createdAt: nNow, updatedAt: nNow });
+        const [inserted] = await tx.insert(schema.mpRooms).ignore().values({ code: sNew, round: 1, version: 1, story: null, event: request.event, createdAt: nNow, updatedAt: nNow });
         return inserted.affectedRows > 0;
       });
       return roomState(tx, sCode, request.pid, 0);
@@ -131,8 +133,22 @@ export async function handlePrestige(db: Db, request: MpParsedRequest, nNow: num
         const story: MpStory = request.bOn
           ? { bOn: true, nStart: room.round, nSeed: Math.floor(random() * 2 ** 31), level, aStarts: [...aStarts.filter((n) => n !== room.round), room.round].slice(-N_ROUNDS_MAX), ...keep }
           : { bOn: false, nStart: previous?.nStart ?? 0, nSeed: 0, level, aStarts, ...keep };
+        if (request.bOn) story.event = room.event;
         if (bSecret) story.secret = (bAdmin ? request.secret : undefined) ?? A_SECRET_STORIES[Math.floor(random() * A_SECRET_STORIES.length)] ?? "walliselle";
         await tx.update(schema.mpRooms).set({ story }).where(eq(schema.mpRooms.code, sCode));
+        step.bChanged = true;
+        break;
+      }
+      case "event": {
+        await authed(tx, T, request, true);
+        step.nSince = request.nSinceRound;
+        if (request.event === room.event) break;
+        const nNext = room.round + 1;
+        const previous = room.story as MpStory | null;
+        // Sums of two events cannot be compared: Root and PB start over as with a new story, a running one ends, the ticket stays.
+        const story: MpStory = { bOn: false, nStart: nNext, nSeed: 0, level: previous?.level ?? "easy", aStarts: [...storyStarts(previous), nNext].slice(-N_ROUNDS_MAX), ...(previous?.bTicket ? { bTicket: true } : {}) };
+        await tx.delete(schema.mpResults).where(eq(schema.mpResults.room, sCode));
+        await tx.update(schema.mpRooms).set({ event: request.event, round: nNext, story }).where(eq(schema.mpRooms.code, sCode));
         step.bChanged = true;
         break;
       }

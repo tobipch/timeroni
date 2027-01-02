@@ -9,7 +9,7 @@ test.use({ serviceWorkers: "block" });
 
 /** A one-player room on the page itself (the server's own rules are covered by prestigeServer.test.ts). */
 async function fakeRoom(page: Page, start: Pick<MpRoomState, "story" | "rounds">): Promise<MpRoomState> {
-  const room: MpRoomState = { code: "KLMN", nVersion: 1, nRound: start.rounds.length + 1, members: [], aSubmitted: [], nMyMs: null, ...start };
+  const room: MpRoomState = { code: "KLMN", nVersion: 1, nRound: start.rounds.length + 1, event: "333", members: [], aSubmitted: [], nMyMs: null, ...start };
   await page.route("**/api/prestige", async (route) => {
     const request = route.request().postDataJSON() as MpRequest;
     if (request.action === "poll" && request.nVersion === room.nVersion) return route.fulfill({ json: { bUnchanged: true, nVersion: room.nVersion } });

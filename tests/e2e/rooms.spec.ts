@@ -94,7 +94,7 @@ for (const colorScheme of ["dark", "light"] as const) {
     await page.getByRole("button", { name: "New story" }).click();
     await check("prestige new story");
     await closeSheet();
-    for (const sButton of ["History", "Menu"]) {
+    for (const sButton of ["Event: 3x3", "History", "Menu"]) {
       await page.getByRole("button", { name: sButton }).click();
       await check(`prestige ${sButton}`);
       await closeSheet();

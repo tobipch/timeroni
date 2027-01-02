@@ -1,4 +1,5 @@
 import { testDb } from "./testDb";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { mpRequestSchema, type MpRequest, type MpResponse, type MpRoomState } from "@/lib/prestige/protocol";
 import { N_MP_DNF, type MpRound } from "@/lib/prestige/rules";
@@ -82,6 +83,7 @@ describe("Manchester Prestige server", () => {
           { pid: A.pid, name: "Anna", ms: 9490 },
           { pid: B.pid, name: "Ben", ms: N_MP_DNF },
         ],
+        event: "333",
       },
     ]);
     // A result for a closed round is ignored.
@@ -158,14 +160,37 @@ describe("Manchester Prestige server", () => {
     const db = await serverDb();
     const sCode = await room(db);
     const on = state(await send(db, { action: "story", ...A, code: sCode, bOn: true, level: "hard" }, 1000, () => 0.5));
-    expect(on.story).toEqual({ bOn: true, nStart: 1, nSeed: 2 ** 30, level: "hard", aStarts: [1] });
+    expect(on.story).toEqual({ bOn: true, nStart: 1, nSeed: 2 ** 30, level: "hard", aStarts: [1], event: "333" });
     const again = state(await send(db, { action: "story", ...B, code: sCode, bOn: true }, 1000, () => 0.25));
-    expect(again.story).toEqual({ bOn: true, nStart: 1, nSeed: 2 ** 29, level: "hard", aStarts: [1] });
+    expect(again.story).toEqual({ bOn: true, nStart: 1, nSeed: 2 ** 29, level: "hard", aStarts: [1], event: "333" });
     const off = state(await send(db, { action: "story", ...A, code: sCode, bOn: false }));
     // The start stays: ending a story does not bring an older Root back.
     expect(off.story).toEqual({ bOn: false, nStart: 1, nSeed: 0, level: "hard", aStarts: [1] });
     const sCode2 = state(await send(db, { action: "create", ...C, name: "C" })).code;
     expect(state(await send(db, { action: "story", ...C, code: sCode2, bOn: true })).story?.level).toBe("easy");
+  });
+
+  it("a room has an event; a switch drops the open round, ends the story and keeps the ticket", async () => {
+    const db = await serverDb();
+    const created = state(await send(db, { action: "create", ...A, name: "Anna", event: "444" }));
+    const sCode = created.code;
+    expect(created.event).toBe("444");
+    expect(state(await send(db, { action: "create", ...C, name: "C" })).event).toBe("333");
+    state(await send(db, { action: "join", ...B, code: sCode, name: "Ben" }));
+    await send(db, { action: "submit", ...A, code: sCode, nRound: 1, ms: 40_000 });
+    const played = state(await send(db, { action: "submit", ...B, code: sCode, nRound: 1, ms: 50_000 }));
+    expect(played.rounds[0]?.event).toBe("444");
+    const story = state(await send(db, { action: "story", ...A, code: sCode, bOn: true, level: "hard" })).story;
+    expect(story?.event).toBe("444");
+    await db.update(schema.mpRooms).set({ story: { ...story, bTicket: true } }).where(eq(schema.mpRooms.code, sCode));
+    await send(db, { action: "submit", ...A, code: sCode, nRound: 2, ms: 41_000 });
+    const switched = state(await send(db, { action: "event", ...B, code: sCode, event: "skewb" }));
+    expect(switched).toMatchObject({ event: "skewb", nRound: 3, aSubmitted: [] });
+    expect(switched.story).toEqual({ bOn: false, nStart: 3, nSeed: 0, level: "hard", aStarts: [2, 3], bTicket: true });
+    // A time for the old event comes too late; the same event again changes nothing.
+    expect(state(await send(db, { action: "submit", ...A, code: sCode, nRound: 2, ms: 41_000 })).aSubmitted).toEqual([]);
+    expect(state(await send(db, { action: "event", ...A, code: sCode, event: "skewb" })).nVersion).toBe(switched.nVersion);
+    await rejects(send(db, { action: "event", ...C, code: sCode, event: "333" }), "auth");
   });
 
   /** Anna alone in a room, `aMs` solved one after the other. */
