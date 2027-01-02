@@ -58,6 +58,12 @@ export const N_RECENT_DAYS = 10;
 
 export const A_UPDATES: readonly UpdateDay[] = [
   {
+    sDate: "2027-01-02",
+    aItems: [
+      { icon: "keyboard", area: "timer", sName: "Type times right away", sText: "In Typing mode, just type at the computer, or tap anywhere on the phone. Swipe right for a new scramble, left to delete." },
+    ],
+  },
+  {
     sDate: "2027-01-01",
     aItems: [
       { icon: "pencil", area: "tools", sName: "Own algorithms for One Handed", sText: "Pick other algorithms for one-handed than for 3x3. In Tools, in the Alg Trainer: One Handed, a set, then Algs." },

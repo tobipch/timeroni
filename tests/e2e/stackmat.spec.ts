@@ -148,7 +148,7 @@ test("the page may use the microphone (header)", async ({ request }) => {
   expect((await request.get("/worklets/stackmat.js")).headers()["content-type"]).toContain("javascript");
 });
 
-test("the typing button is off by default and switches between timer and typing", async ({ page, isMobile }) => {
+test("the typing button is off by default and switches between timer and typing", async ({ page }) => {
   await openTimer(page);
   await expect(page.getByRole("button", { name: "Type times" })).toHaveCount(0);
   await setSetting(page, "Show typing button", true);
@@ -157,8 +157,7 @@ test("the typing button is off by default and switches between timer and typing"
   await button.click();
   await expect(button).toHaveAttribute("aria-pressed", "true");
   const field = page.getByLabel("Enter time");
-  if (isMobile) await expect(field).not.toBeFocused();
-  else await expect(field).toBeFocused();
+  await expect(field).toBeFocused();
   await field.fill("1234");
   await field.press("Enter");
   await expect(page.getByTestId("solve-count")).toHaveText("Solves: 1");

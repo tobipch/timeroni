@@ -1,10 +1,11 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { flushSync } from "react-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { BluetoothIcon, CloseIcon, CubeIcon, KeyboardIcon, LockIcon, MoonStarsIcon, SpinnerIcon, StackmatIcon, CrownIcon } from "@/components/Icons";
 import { SessionPill } from "@/components/session/SessionPill";
+import { isEditableTarget, isModalOpen } from "@/components/timer/keyTarget";
 import { ManualEntry } from "@/components/timer/ManualEntry";
 import { PenaltyBar } from "@/components/timer/PenaltyBar";
 import { ScrambleBar } from "@/components/timer/ScrambleBar";
@@ -98,15 +99,6 @@ const A_ACTIVE_PHASES: readonly TimerPhase[] = ["inspecting", "holding", "ready"
 function eventTime(e: Event): number {
   const nNow = performance.now();
   return e.timeStamp > 0 && e.timeStamp <= nNow + 1000 ? e.timeStamp : nNow;
-}
-
-function isEditableTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
-}
-
-function isModalOpen(): boolean {
-  return document.querySelector("dialog[open], [aria-modal='true']") !== null;
 }
 
 function isAttemptOver(state: TimerState): state is Extract<TimerState, { phase: "stopped" | "result" }> {
@@ -278,6 +270,9 @@ export function TimerScreen() {
   const bAwaitingSaveRef = useRef(false);
   /** Resolves when the latest solve's save has finished (a delete without prompt waits for it). */
   const savingRef = useRef<Promise<void>>(Promise.resolve());
+  const typingSwipeRef = useRef<{ nX: number; nY: number } | null>(null);
+  /** The click that ends a swipe with the mouse is no tap. */
+  const bTypingSwipedRef = useRef(false);
   /** Actions for swipes and keyboard shortcuts; refreshed every render so handlers see current state. */
   const hidActionsRef = useRef(false);
   const commandsRef = useRef<{
@@ -1210,12 +1205,36 @@ export function TimerScreen() {
     </div>
   );
 
-  /** The typing button: at a computer the field takes the focus; on a phone its keyboard would cover the scramble. */
+  /** Within a tap: the only moment iOS opens its keyboard. */
+  const focusTypingField = () => elRoot.current?.querySelector<HTMLInputElement>('input[aria-label="Enter time"]')?.focus({ preventScroll: true });
+
+  /**
+   * Typing mode: swipes as on the timer field, left deletes and right gives a new scramble (user request 2027-01-02).
+   * Vertical moves scroll. Not from the scramble (own swipe) and the controls.
+   */
+  const typingPointerDown = (e: ReactPointerEvent) => {
+    bTypingSwipedRef.current = false;
+    typingSwipeRef.current = null;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (!e.isPrimary || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest("button, a, input, [data-testid='scramble-swipe']")) return;
+    typingSwipeRef.current = { nX: e.clientX, nY: e.clientY };
+  };
+  const typingPointerUp = (e: ReactPointerEvent) => {
+    const start = typingSwipeRef.current;
+    if (!start || !e.isPrimary) return;
+    typingSwipeRef.current = null;
+    const direction = classifySwipe(e.clientX - start.nX, e.clientY - start.nY, settings.nGestureDistance);
+    if (direction !== "left" && direction !== "right") return;
+    bTypingSwipedRef.current = true;
+    commandsRef.current.swipe(direction);
+  };
+
+  /** The typing button: the field takes the focus at once (the scramble stays above the screen keyboard). */
   const toggleTyping = () => {
     flushSync(() => {
       updateSettings({ timerMode: bManual ? "timer" : "typing" });
     });
-    if (!bManual && matchMedia("(pointer: fine)").matches) elRoot.current?.querySelector<HTMLInputElement>('input[aria-label="Enter time"]')?.focus();
+    if (!bManual) focusTypingField();
   };
 
   const scrambleElement = race?.wait ? (
@@ -1459,7 +1478,28 @@ export function TimerScreen() {
           ) : bManual ? (
             // Manual entry: nothing is timed here, so plain flow; scrolls instead of overlapping on small screens.
             // "Safe" centring: when it overflows, it starts at the top (centred, the scramble's start was cut off for good).
-            <div className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-4 overflow-y-auto px-4 py-2" data-testid="typing-area">
+            // A tap next to the controls goes to the field; a button (Save time, penalties) leaves the focus and the keyboard there.
+            <div
+              className="pointer-events-auto relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center-safe gap-4 overflow-y-auto px-4 py-2 touch-pan-y"
+              data-testid="typing-area"
+              onPointerDown={typingPointerDown}
+              onPointerUp={typingPointerUp}
+              onPointerCancel={() => {
+                typingSwipeRef.current = null;
+              }}
+              onMouseDown={(e) => {
+                if (e.target instanceof Element && e.target.closest("button")) e.preventDefault();
+              }}
+              onClick={(e) => {
+                // Not from a dialog of a child (portalled, but its clicks bubble here), nor while text is selected.
+                if (bTypingSwipedRef.current || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest("button, a, input, label")) return;
+                if (window.getSelection()?.isCollapsed === false) return;
+                // Touch: a tap beside the field saves a typed time (on blur). iOS may keep the focus there, so it is taken away here.
+                const el = document.activeElement;
+                if (el instanceof HTMLInputElement && el.value !== "" && matchMedia("(pointer: coarse)").matches) el.blur();
+                focusTypingField();
+              }}
+            >
               {!bTimerOnly && <div className="hide-when-active">{scrambleElement}</div>}
               {pbLine}
               {timeElement}

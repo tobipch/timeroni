@@ -122,13 +122,19 @@ zen mode, stats card on the timer. Moved from CLAUDE.md; its rules and conventio
   has no Enter key, so on touch devices closing the keyboard ("Done") saves a typed time too (user request
   2026-12-20); 150 ms later and only while the page is visible, so an app switch saves nothing. On desktop a
   click elsewhere keeps the text. An empty field saves nothing (no error); Android shows "Done" (`enterKeyHint`).
+- **Typing right away** (user request 2027-01-02): on a computer the field has the focus whenever the typing mode opens, and a
+  digit (also `.` `,` `:` `d`) typed anywhere goes into it, except in other fields and dialogs. iOS opens its keyboard only
+  from a tap, so on touch devices a tap anywhere in the typing area opens it; "Save time" and the penalty buttons keep it open.
+  A tap beside the field with a typed time still saves it there (the field loses and regains the focus).
+  **Swipes** work there too: left = delete (same prompt as on the timer), right = new scramble (`typingPointerUp`).
+  Vertical moves scroll. Tests: `tests/e2e/typing.spec.ts`.
 - **Typing with the screen keyboard open** (user feedback 2026-12-28: it covered "Save time" with a long scramble and a
   high Android keyboard): "Save time" is beside the field, not below it. `useAboveKeyboard` (visualViewport) limits the
   timer screen to the part above the keyboard (`data-keyboard`: no bottom cards, smaller gaps). When even that is too
   little, the area scrolls and the entry row sticks to its bottom edge. Not in FMC / MultiBLD (own scrolling area).
 - **Typing button** (user feedback 2026-12-28): General > "Show typing button" (off by default, user decision: the header
-  must not get crowded) adds a keyboard button to the timer header that switches Timer Mode; accent = typing. At a
-  computer the field takes the focus. Not in multiphase, FMC and MultiBLD. Timer Mode is no longer synced (typing at
+  must not get crowded) adds a keyboard button to the timer header that switches Timer Mode; accent = typing. The
+  field takes the focus at once. Not in multiphase, FMC and MultiBLD. Timer Mode is no longer synced (typing at
   the computer, the touch timer on the phone). Opening the field with a digit key was dropped: 1 / 2 / 3 set penalties.
 - **Resume a solve** (user request 2026-12-19, idea of a friend: ticket check on the train during 5BLD; not in
   CubeTime): pausing is a normal stop. The penalty bar then has a play icon after OK (option A of the mockups:
