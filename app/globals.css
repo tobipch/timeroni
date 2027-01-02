@@ -1922,3 +1922,12 @@ body:has(.typing-pad) .timer-banner {
     top: 104%;
   }
 }
+
+/* Easter egg "13 Sterne" (lib/stars/emojiDigits.ts): emojis are twice as wide as digits, and transparent in gradient text. */
+html[data-emoji-digits] {
+  --emoji-fit: 0.5;
+}
+html[data-emoji-digits] :is(.bg-clip-text, .versus-banner) {
+  background: none;
+  color: var(--color-accent-text);
+}

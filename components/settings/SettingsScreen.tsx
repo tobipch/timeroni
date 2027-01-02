@@ -30,6 +30,7 @@ import {
 import { canVibrate } from "@/lib/platform/haptics";
 import { PageMain } from "@/components/shell/PageMain";
 import { BluetoothSettings } from "./BluetoothSettings";
+import { StarsTitle } from "@/components/stars/StarsTitle";
 import { StackmatSettings } from "./StackmatSettings";
 
 // The account overview, the tutorials (scenes, practice fields) and the updates list load only when they are opened.
@@ -193,7 +194,11 @@ export function SettingsScreen() {
               <ChevronLeftIcon />
               {group === "gestures" ? "Tutorials" : "Settings"}
             </button>
-            <h1 className={group === "sync" ? "sr-only" : "text-[34px] leading-tight font-bold"}>{A_GROUPS.find((g) => g.id === group)?.sTitle}</h1>
+            {group === "about" ? (
+              <StarsTitle sTitle="About" sClassName="text-[34px] leading-tight font-bold" />
+            ) : (
+              <h1 className={group === "sync" ? "sr-only" : "text-[34px] leading-tight font-bold"}>{A_GROUPS.find((g) => g.id === group)?.sTitle}</h1>
+            )}
             {bSaveFailed && (
               <p role="alert" className="text-sm text-warn-12">
                 Settings could not be saved on this device. They apply until you reload.

@@ -9,6 +9,7 @@ import { OfficialPrGate } from "@/components/official/OfficialPrGate";
 import { FriendsGate } from "@/components/friends/FriendsGate";
 import { RecapGate } from "@/components/recap/RecapGate";
 import { FeedbackHint } from "@/components/feedback/FeedbackHint";
+import { StarsGate } from "@/components/stars/StarsGate";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppNav } from "./AppNav";
 import { BackgroundLayer } from "./BackgroundLayer";
@@ -48,6 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <PageTransition>{children}</PageTransition>
       <AppNav />
       <StatusBarRefresh />
+      <StarsGate />
       <ErrorBoundary name="Friends">
         <FriendsGate />
       </ErrorBoundary>

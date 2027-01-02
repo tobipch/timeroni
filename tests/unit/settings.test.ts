@@ -68,6 +68,7 @@ describe("settings parsing", () => {
       bShowZenMode: false,
       bShowTypingButton: false,
       bShowConfetti: true,
+      bThirteenStars: false,
       bOverrideAppearance: false,
       bDarkMode: true,
       nLastBackupAt: 0,

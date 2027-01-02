@@ -8,5 +8,5 @@ const N_MONO_ADVANCE_EM = 0.62;
  * container's width the value may take (a label beside it takes the rest).
  */
 export function fitFontSize(sValue: string, nMaxPx: number, nSharePct = 100): string {
-  return `min(${nMaxPx}px, ${(nSharePct / (Math.max(1, sValue.length) * N_MONO_ADVANCE_EM)).toFixed(3)}cqi)`;
+  return `min(${nMaxPx}px, calc(${(nSharePct / (Math.max(1, sValue.length) * N_MONO_ADVANCE_EM)).toFixed(3)}cqi * var(--emoji-fit, 1)))`;
 }

@@ -126,6 +126,8 @@ export const settingsSchema = z.object({
   /** Keyboard button on the timer that switches Timer Mode (user feedback 2026-12-28); off by default (user decision). */
   bShowTypingButton: z.catch(z.boolean(), false),
   bShowConfetti: z.catch(z.boolean(), true),
+  /** Easter egg "13 Sterne" (lib/stars/emojiDigits.ts): numbers as emojis; only on this device, not synced. */
+  bThirteenStars: z.catch(z.boolean(), false),
   /** CubeTime "Override System Appearance" + "Dark Mode"; one button in Settings: Dark, Light, System. */
   bOverrideAppearance: z.catch(z.boolean(), false),
   bDarkMode: z.catch(z.boolean(), true),
